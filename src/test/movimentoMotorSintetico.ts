@@ -43,6 +43,7 @@ function montarTrilha(
   duracao: number,
   pontosEm: (t: number) => PontosMundo,
   colunaX: number,
+  ruidoDoPonto?: (nome: string) => number,
 ): TrilhaPose {
   const n = Math.max(1, Math.floor(duracao * b.fps));
   const ppm = b.altura / METROS_NA_ALTURA;
@@ -56,8 +57,9 @@ function montarTrilha(
     if (perda !== true) {
       for (const [nome, p] of Object.entries(mundo)) {
         if (Array.isArray(perda) && perda.includes(nome)) continue;
-        const x = b.largura * colunaX + b.direcao * p.x * ppm + (b.ruidoPx > 0 ? g() * b.ruidoPx : 0);
-        const y = 0.92 * b.altura - p.y * ppm + (b.ruidoPx > 0 ? g() * b.ruidoPx : 0);
+        const sigma = ruidoDoPonto ? ruidoDoPonto(nome) : b.ruidoPx;
+        const x = b.largura * colunaX + b.direcao * p.x * ppm + (sigma > 0 ? g() * sigma : 0);
+        const y = 0.92 * b.altura - p.y * ppm + (sigma > 0 ? g() * sigma : 0);
         pontos[nome] = { x, y, conf: b.confianca };
       }
     }
@@ -299,4 +301,210 @@ export function eventosVerdadeMarcha(c: ConfigMarcha = {}): VerdadeMarcha {
   }
   eventos.sort((a, b) => a.i - b.i || (a.lado < b.lado ? -1 : 1));
   return { eventos, tempoApoio: { D: apoio.D * T, E: apoio.E * T } };
+}
+
+// ---------- corrida de lado ----------
+
+export interface ConfigCorridaLateral extends BaseSintetica {
+  duracao?: number;
+  /** Instante do primeiro contato do pé direito, em segundos. */
+  inicio?: number;
+  /** Duração da passada (um pé até o mesmo pé), em segundos. */
+  passada?: number;
+  /** Tempo de contato (do contato inicial à saída do pé), em segundos, por pé. */
+  tempoContato?: Record<Lado, number>;
+  /** Atraso do contato do pé E, em fração da passada, além de meia passada: faz o passo D→E durar diferente do E→D. */
+  atrasoE?: number;
+  /** Velocidade da esteira (m/s): o quadril fica parado na imagem e o pé apoiado anda para trás com o chão. */
+  velocidade?: number;
+  /** Flexão do joelho no contato inicial (°), por pé. */
+  flexaoContato?: Record<Lado, number>;
+  /** Pico de flexão do joelho no apoio (°), por pé, no meio do apoio. Precisa ser maior que a flexão do contato e que 10°. */
+  flexaoApoio?: Record<Lado, number>;
+  /** Quanto o tornozelo fica à frente do quadril além do ponto padrão (m), por pé; vale no apoio inteiro, então o contato fica mais à frente. */
+  avancoDoTornozelo?: Record<Lado, number>;
+  /** Ruído (px) dos pontos da perna, do joelho ao pé, por pé; sem isto vale `ruidoPx`. Perda de pontos de um pé: `perdidos`, pelos nomes. */
+  ruidoPorPePx?: Partial<Record<Lado, number>>;
+  /**
+   * Ângulo do pé com o chão no contato (°), por pé: positivo = retropé (ponta acima do calcanhar, que toca o chão primeiro), negativo = antepé
+   * (ponta abaixo do calcanhar, que toca o chão primeiro). O pé assenta (0°) até o meio do apoio. Sem isto o pé fica plano o apoio inteiro.
+   */
+  anguloDoPeNoContato?: Record<Lado, number>;
+}
+
+export interface VerdadeCorridaLateral {
+  /** Contatos e saídas do pé como o profissional os confirmaria (`sugerido: false`, `tFino` exato), dentro do vídeo. */
+  eventos: EventoPasso[];
+  /** Tempo de contato (s) por pé. */
+  tempoContato: Record<Lado, number>;
+}
+
+const SUAVE = (u: number) => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, u)))) / 2;
+/** Levantada do tornozelo durante o apoio (m): o calcanhar parte do chão e sobe devagar, como num pé que rola; sem isto o apoio seria um platô exato. */
+const LEVANTE_NO_APOIO = 0.02;
+const ELEVACAO_NO_BALANCO = 0.4;
+const ELEVACAO_DO_QUADRIL_NO_VOO = 0.03;
+const FLEXAO_NA_SAIDA = 10;
+const FRACAO_PARA_ASSENTAR = 0.5;
+
+const porPe = <T>(valor: Record<Lado, T> | undefined, padrao: T): Record<Lado, T> => valor ?? { D: padrao, E: padrao };
+
+interface ApoioCorrida { lado: Lado; contato: number; saida: number }
+
+function parametrosCorridaLateral(c: ConfigCorridaLateral) {
+  const T = c.passada ?? 0.7;
+  const tc = porPe(c.tempoContato, 0.22);
+  const v = c.velocidade ?? 3;
+  const atrasoE = c.atrasoE ?? 0;
+  const inicio = c.inicio ?? 0.3;
+  if (Math.max(tc.D, tc.E) > T / 2 - 0.05) throw new Error('corrida sintética: o tempo de contato precisa ser menor que meia passada, para haver voo entre os apoios');
+  return {
+    T, tc, v, inicio, atrasoE,
+    kContato: porPe(c.flexaoContato, 15), kApoio: porPe(c.flexaoApoio, 45), avanco: porPe(c.avancoDoTornozelo, 0), anguloPe: porPe(c.anguloDoPeNoContato, 0),
+    comeco: { D: inicio, E: inicio + T / 2 + atrasoE * T } as Record<Lado, number>,
+  };
+}
+type ParametrosCorrida = ReturnType<typeof parametrosCorridaLateral>;
+
+/** Apoios (contato e saída) de cada pé que tocam o intervalo [−T, fim], em ordem de contato. */
+function apoiosDaCorrida(p: ParametrosCorrida, fim: number): ApoioCorrida[] {
+  const apoios: ApoioCorrida[] = [];
+  for (const lado of ['D', 'E'] as const) {
+    for (let n = -1; p.comeco[lado] + n * p.T < fim; n++) {
+      const contato = p.comeco[lado] + n * p.T;
+      apoios.push({ lado, contato, saida: contato + p.tc[lado] });
+    }
+  }
+  return apoios.sort((a, b) => a.contato - b.contato);
+}
+
+/** Quanto o tornozelo sobe (m), em relação ao pé plano, para o ponto mais baixo do pé (o calcanhar no retropé, a ponta no antepé) ficar no chão com o pé a `phi` rad. */
+function levanteDoTornozeloPeloAngulo(phi: number): number {
+  if (phi === 0) return 0;
+  return (phi > 0 ? PE.atras * Math.sin(phi) : -PE.frente * Math.sin(phi)) + PE.abaixo * (Math.cos(phi) - 1);
+}
+
+/** Altura do quadril (m) em que a perna de comprimento 2L, com o tornozelo a `dx` à frente e a `yTornozelo` do chão, fica com a flexão dada. */
+function alturaDoQuadril(flexao: number, dx: number, yTornozelo: number): number {
+  const d = 2 * L1 * Math.cos((flexao * RAD) / 2);
+  if (!(d > Math.abs(dx))) throw new Error(`corrida sintética: a perna não alcança o tornozelo com flexão de ${flexao}° a ${dx.toFixed(2)} m do quadril`);
+  return yTornozelo + Math.sqrt(d * d - dx * dx);
+}
+
+/**
+ * Alturas do quadril que fazem o joelho ter, em cada apoio, a flexão pedida no contato, a do pico no meio do apoio e 10° na saída, com
+ * a perna sempre ao alcance do tornozelo. Entre elas a altura varia por cosseno (derivada zero em cada marco) e no voo sobe um pouco.
+ */
+function marcosDoQuadril(p: ParametrosCorrida, apoios: ApoioCorrida[]): { t: number; y: number }[] {
+  const marcos: { t: number; y: number }[] = [];
+  apoios.forEach((a, k) => {
+    const tc = p.tc[a.lado], off = p.avanco[a.lado], meio = p.v * (tc / 2);
+    const noContato = ALTURA_TORNOZELO, naSaida = ALTURA_TORNOZELO + LEVANTE_NO_APOIO;
+    const yc = alturaDoQuadril(p.kContato[a.lado], off + meio, noContato + levanteDoTornozeloPeloAngulo(p.anguloPe[a.lado] * RAD));
+    const ym = alturaDoQuadril(p.kApoio[a.lado], off, (noContato + naSaida) / 2);
+    const ys = alturaDoQuadril(FLEXAO_NA_SAIDA, off - meio, naSaida);
+    marcos.push({ t: a.contato, y: yc }, { t: a.contato + tc / 2, y: ym }, { t: a.saida, y: ys });
+    const proximo = apoios[k + 1];
+    if (proximo) {
+      const yProximo = alturaDoQuadril(p.kContato[proximo.lado], p.avanco[proximo.lado] + p.v * (p.tc[proximo.lado] / 2), ALTURA_TORNOZELO);
+      marcos.push({ t: (a.saida + proximo.contato) / 2, y: Math.max(ys, yProximo) + ELEVACAO_DO_QUADRIL_NO_VOO });
+    }
+  });
+  return marcos;
+}
+
+function alturaNoInstante(marcos: { t: number; y: number }[], t: number): number {
+  if (t <= marcos[0].t) return marcos[0].y;
+  const ultimo = marcos[marcos.length - 1];
+  if (t >= ultimo.t) return ultimo.y;
+  let i = 0;
+  while (marcos[i + 1].t < t) i++;
+  const a = marcos[i], b = marcos[i + 1];
+  return a.y + (b.y - a.y) * SUAVE((t - a.t) / (b.t - a.t));
+}
+
+/** Tornozelo e ângulo do pé de um pé no instante t, no referencial do quadril (x para a frente do corredor). */
+function tornozeloDaCorrida(p: ParametrosCorrida, lado: Lado, t: number): { alvo: V; phi: number } {
+  const tc = p.tc[lado], off = p.avanco[lado];
+  const n = Math.floor((t - p.comeco[lado]) / p.T);
+  const u = t - p.comeco[lado] - n * p.T;
+  if (u < tc) {
+    const phi = p.anguloPe[lado] * RAD * (1 - SUAVE(u / (tc * FRACAO_PARA_ASSENTAR)));
+    return { alvo: { x: off + p.v * (tc / 2 - u), y: ALTURA_TORNOZELO + LEVANTE_NO_APOIO * SUAVE(u / tc) + levanteDoTornozeloPeloAngulo(phi) }, phi };
+  }
+  const s = (u - tc) / (p.T - tc);
+  return {
+    alvo: {
+      x: off - (p.v * tc) / 2 + p.v * tc * SUAVE(s),
+      y: ALTURA_TORNOZELO + LEVANTE_NO_APOIO * (1 - SUAVE(s)) + ELEVACAO_NO_BALANCO * Math.sin(Math.PI * s),
+    },
+    phi: -0.35 * Math.sin(Math.PI * s),
+  };
+}
+
+/** Joelho e tornozelo de uma perna de dois segmentos iguais, do quadril em (0, yQuadril) até o tornozelo-alvo. */
+function pernaPorCinematicaInversa(yQuadril: number, alvo: V): { joelho: V; tornozelo: V } {
+  const dx = alvo.x, dy = alvo.y - yQuadril;
+  const d = Math.min(Math.hypot(dx, dy), (L1 + L2) * 0.999);
+  const gama = Math.atan2(dx, -dy);
+  const delta = Math.acos(Math.min(1, Math.max(-1, d / (2 * L1))));
+  const interno = Math.acos(Math.min(1, Math.max(-1, (2 * L1 * L1 - d * d) / (2 * L1 * L1))));
+  const theta = gama + delta, flexao = Math.PI - interno;
+  const joelho = { x: L1 * Math.sin(theta), y: yQuadril - L1 * Math.cos(theta) };
+  const psi = theta - flexao;
+  return { joelho, tornozelo: { x: joelho.x + L2 * Math.sin(psi), y: joelho.y - L2 * Math.cos(psi) } };
+}
+
+/**
+ * Corrida em esteira vista de lado, com o quadril parado na imagem. O pé apoiado fica no chão e anda para trás com a esteira; no balanço
+ * o calcanhar sobe. Contato e saída acontecem nos instantes conhecidos de `verdadeCorridaLateral`: no contato o calcanhar toca o chão e
+ * na saída o joelho está no ponto de menor flexão antes do balanço. O quadril sobe e desce para o joelho ter a flexão pedida em cada pé.
+ */
+export function gerarCorridaLateral(c: ConfigCorridaLateral = {}): TrilhaPose {
+  const p = parametrosCorridaLateral(c);
+  const base = { ...padrao(c), fps: c.fps ?? 120 };
+  const duracao = c.duracao ?? 10;
+  const marcos = marcosDoQuadril(p, apoiosDaCorrida(p, duracao + p.T));
+  const pontosEm = (t: number): PontosMundo => {
+    const m: PontosMundo = {};
+    const quadril = { x: 0, y: alturaNoInstante(marcos, t) };
+    for (const lado of ['D', 'E'] as const) {
+      const s = lado.toLowerCase();
+      const { alvo, phi } = tornozeloDaCorrida(p, lado, t);
+      const { joelho, tornozelo } = pernaPorCinematicaInversa(quadril.y, alvo);
+      const dir = { x: Math.cos(phi), y: Math.sin(phi) }, perp = { x: -dir.y, y: dir.x };
+      m[`quadril_${s}`] = quadril; m[`joelho_${s}`] = joelho; m[`tornozelo_${s}`] = tornozelo;
+      m[`calcanhar_${s}`] = soma(soma(tornozelo, -PE.atras, dir), -PE.abaixo, perp);
+      m[`pe_${s}`] = soma(soma(tornozelo, PE.frente, dir), -PE.abaixo, perp);
+    }
+    const lean = 8 + Math.sin((2 * Math.PI * t) / (p.T / 2));
+    const ombro = soma(quadril, LT, acima(lean));
+    m.ombro_d = ombro; m.ombro_e = ombro;
+    cabecaLateral(m, ombro, lean);
+    return m;
+  };
+  const ruidoPorPe = c.ruidoPorPePx;
+  const ruidoDoPonto = (nome: string): number => {
+    const lado = /^(?:joelho|tornozelo|calcanhar|pe)_([de])$/.exec(nome)?.[1];
+    if (lado === 'd') return ruidoPorPe?.D ?? base.ruidoPx;
+    if (lado === 'e') return ruidoPorPe?.E ?? base.ruidoPx;
+    return base.ruidoPx;
+  };
+  return montarTrilha(base, duracao, pontosEm, 0.5, ruidoDoPonto);
+}
+
+/** Contatos e saídas conhecidos da mesma configuração de `gerarCorridaLateral`, com o instante exato em `tFino` e o quadro mais próximo em `i`. */
+export function verdadeCorridaLateral(c: ConfigCorridaLateral = {}): VerdadeCorridaLateral {
+  const p = parametrosCorridaLateral(c);
+  const fps = c.fps ?? 120, duracao = c.duracao ?? 10;
+  const nQuadros = Math.floor(duracao * fps);
+  const eventos: EventoPasso[] = [];
+  for (const a of apoiosDaCorrida(p, duracao)) {
+    for (const [tipo, t] of [['contato', a.contato], ['saida', a.saida]] as const) {
+      const i = Math.round(t * fps);
+      if (t >= 0 && i < nQuadros) eventos.push({ id: `${a.lado}-${tipo}-${i}`, lado: a.lado, tipo, i, t: i / fps, sugerido: false, tFino: t });
+    }
+  }
+  eventos.sort((a, b) => a.i - b.i || (a.lado < b.lado ? -1 : 1));
+  return { eventos, tempoContato: p.tc };
 }

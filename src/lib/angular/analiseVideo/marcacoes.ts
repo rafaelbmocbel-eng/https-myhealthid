@@ -1,6 +1,6 @@
 import { COR_CENTRO, COR_LADO, type MarcacaoAnguloUi, type PontoPx, type PontosDoQuadro, type LigacaoUi } from '@/lib/angular/analiseVideo/tiposUi';
 import { itemPonto, itemReta, itensDoAngulo, ordenarCamadas, separarRotulos, type ContextoDesenho, type ItemDesenho } from '@/lib/angular/desenho';
-import { calcularAnguloNoQuadro, pontosDaDefinicao, definicaoPrecisaDeDirecao, type DefinicaoAngulo } from '@/lib/angular/video/angulos';
+import { calcularAnguloNoQuadro, definicaoPrecisaDeDirecao, eixosDaPelve, pontosDaDefinicao, type DefinicaoAngulo } from '@/lib/angular/video/angulos';
 import { NOMES_PONTOS, ladoDe, type Lado, type QuadroPose } from '@/lib/angular/video/tipos';
 import { estimarDirecao, pontoDoQuadro } from '@/lib/angular/video/trilha';
 import type { TrilhaPose } from '@/lib/angular/video/tipos';
@@ -33,9 +33,10 @@ const BRACO_MIN = 8;
 
 /**
  * Marcação do ângulo de `def` no quadro; null se faltar ponto. `graus` é o valor já calculado (o mesmo do gráfico).
- * Os braços de referência (tracejados) ficam sempre no `b`.
+ * Os braços de referência (tracejados) ficam sempre no `b`. `direcao` (para onde o paciente anda) só importa para a referência
+ * "horizontal na direção", que aponta para esse lado.
  */
-export function marcacaoDoAngulo(def: DefinicaoAngulo, quadro: QuadroPose | undefined, graus: number | null): MarcacaoAnguloUi | null {
+export function marcacaoDoAngulo(def: DefinicaoAngulo, quadro: QuadroPose | undefined, graus: number | null, direcao: 1 | -1 = 1): MarcacaoAnguloUi | null {
   if (!quadro || graus === null || !Number.isFinite(graus)) return null;
   const lado = def.lado;
 
@@ -62,6 +63,7 @@ export function marcacaoDoAngulo(def: DefinicaoAngulo, quadro: QuadroPose | unde
     const comp = Math.max(dist(D, P), BRACO_MIN);
     let ref: PontoPx;
     if (def.referencia === 'horizontal') ref = { x: P.x >= D.x ? 1 : -1, y: 0 };
+    else if (def.referencia === 'horizontal_na_direcao') ref = { x: def.direcaoFixa ?? direcao, y: 0 };
     else ref = { x: 0, y: def.referencia === 'vertical_cima' ? -1 : 1 };
     return { id: def.id, vertice: D, a: P, b: soma(D, mult(ref, comp)), graus, lado, tracejadoB: true };
   }
@@ -73,6 +75,15 @@ export function marcacaoDoAngulo(def: DefinicaoAngulo, quadro: QuadroPose | unde
     return { id: def.id, vertice: a0, a: a1, b: soma(a0, mult(unit(sub(b1, b0)), comp)), graus, lado, tracejadoB: true };
   }
 
+  if (def.tipo === 'aducao') {
+    const H = pontoPorEspec(quadro, def.quadril), K = pontoPorEspec(quadro, def.joelho), Hc = pontoPorEspec(quadro, def.quadrilContra);
+    if (!H || !K || !Hc) return null;
+    const eixos = eixosDaPelve(H, Hc);
+    if (!eixos) return null;
+    // O arco vai da perpendicular à linha dos quadris (tracejada, que sai do quadril para baixo) até a coxa.
+    return { id: def.id, vertice: H, a: K, b: soma(H, mult(eixos.n, Math.max(dist(H, K), BRACO_MIN))), graus, lado, tracejadoB: true };
+  }
+
   const H = pontoPorEspec(quadro, def.quadril), K = pontoPorEspec(quadro, def.joelho), T = pontoPorEspec(quadro, def.tornozelo);
   if (!H || !K || !T) return null;
   return { id: def.id, vertice: K, a: T, b: soma(K, mult(unit(sub(K, H)), Math.max(dist(K, T), BRACO_MIN))), graus, lado, tracejadoB: true };
@@ -82,7 +93,7 @@ export function marcacaoDoAngulo(def: DefinicaoAngulo, quadro: QuadroPose | unde
 export function marcacoesDoQuadro(defs: DefinicaoAngulo[], quadro: QuadroPose | undefined, direcao: 1 | -1): MarcacaoAnguloUi[] {
   if (!quadro) return [];
   return defs.flatMap((d) => {
-    const m = marcacaoDoAngulo(d, quadro, calcularAnguloNoQuadro(d, quadro, direcao));
+    const m = marcacaoDoAngulo(d, quadro, calcularAnguloNoQuadro(d, quadro, direcao), direcao);
     return m ? [m] : [];
   });
 }

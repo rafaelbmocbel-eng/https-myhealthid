@@ -22,8 +22,20 @@ const FRACAO_PLATO = 0.05;
 const TOLERANCIA_EM_PE = 0.2;
 /** Menor proeminência relativa de um pico para ser uma repetição, como no motor de métricas (metricas.ts). */
 const PROEMINENCIA_RELATIVA = 0.4;
+
+export interface FaixaDaPassada { min: number; max: number }
+
 /** Duração plausível de uma passada na marcha (mesma regra do motor de métricas): fora disso o intervalo é ignorado, não é passada. */
-export const PASSADA_MARCHA_S = { min: 0.6, max: 2.5 };
+export const PASSADA_MARCHA_S: FaixaDaPassada = { min: 0.6, max: 2.5 };
+
+/**
+ * Duração aceita de uma passada na corrida (do contato de um pé ao contato seguinte do mesmo pé): filtro de engenharia, não limite clínico.
+ * O mínimo do motor de métricas (0,3 s) deixava passar um passo (de um pé ao outro, cerca de 0,35 s a 170 passos por minuto) quando o modelo
+ * troca direita e esquerda e dois contatos seguidos ficam com o mesmo pé; 0,5 s equivale a 240 passos por minuto, acima do que um corredor
+ * recreativo faz. O máximo de 1,6 s não separa um contato perdido (duas passadas seguidas, cerca de 1,4 s a 170 passos por minuto): quem
+ * avisa é a alternância dos pés (um contato a menos deixa dois contatos seguidos do outro pé) e, com passadas suficientes, a duração discrepante.
+ */
+export const PASSADA_CORRIDA_S: FaixaDaPassada = { min: 0.5, max: 1.6 };
 
 export interface ParametrosPicos {
   /** Amplitude mínima (P95 − P5) da série para haver repetição, na unidade da série. */
@@ -227,11 +239,11 @@ export function repeticoesDoAgachamento(tempos: readonly number[], brutas: Repet
 export interface PassadasMarcha { repeticoes: Repeticao[]; ignoradas: number; semSaida: number }
 
 /**
- * Passadas da marcha: do contato de um pé ao contato seguinte do mesmo pé, com a saída desse pé entre os dois. Intervalos fora de
- * 0,6 a 2,5 s não são passadas (provável contato perdido) e são ignorados; passada sem saída fica como incompleta.
+ * Passadas: do contato de um pé ao contato seguinte do mesmo pé, com a saída desse pé entre os dois. Intervalos fora da faixa (na marcha,
+ * 0,6 a 2,5 s) não são passadas (provável contato perdido) e são ignorados; passada sem saída fica como incompleta.
  * A ordem é a do início (os dois pés intercalados).
  */
-export function repeticoesDaMarcha(eventos: EventoPasso[]): PassadasMarcha {
+export function repeticoesDaMarcha(eventos: EventoPasso[], faixa: FaixaDaPassada = PASSADA_MARCHA_S): PassadasMarcha {
   type Item = { lado: Lado; a: EventoPasso; b: EventoPasso; s: EventoPasso | undefined };
   const itens: Item[] = [];
   let ignoradas = 0;
@@ -241,7 +253,7 @@ export function repeticoesDaMarcha(eventos: EventoPasso[]): PassadasMarcha {
     for (let k = 0; k + 1 < contatos.length; k++) {
       const a = contatos[k], b = contatos[k + 1];
       const dur = tempoDoEvento(b) - tempoDoEvento(a);
-      if (!(dur >= PASSADA_MARCHA_S.min && dur <= PASSADA_MARCHA_S.max)) { ignoradas++; continue; }
+      if (!(dur >= faixa.min && dur <= faixa.max)) { ignoradas++; continue; }
       itens.push({ lado, a, b, s: saidas.find((e) => e.i > a.i && e.i < b.i) });
     }
   }

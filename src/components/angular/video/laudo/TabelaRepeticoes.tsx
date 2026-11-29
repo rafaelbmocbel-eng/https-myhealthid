@@ -5,7 +5,7 @@ import {
   capitalizar, comPontoFinal, fraseRepeticoesCompletas, INTRO_MEDIDAS, legendaDaMedida, numeroComCasas, ROTULO_SINALIZADOR, rotuloDaRepeticao, TEXTO_MEDIDA_SEM_VALOR,
   TEXTO_NENHUMA_REPETICAO, valorComUnidade,
 } from '@/lib/angular/movimento/frases';
-import { faseDo } from '@/lib/angular/movimento/protocolos';
+import { ehProtocoloDePassadas, faseDo } from '@/lib/angular/movimento/protocolos';
 import type { AnaliseMovimento, ChaveLado, MedidaPorRepeticao, Protocolo } from '@/lib/angular/movimento/tipos';
 import { ROTULO_LADO } from '@/lib/angular/movimento/vocabulario';
 import Disclosure from './Disclosure';
@@ -18,9 +18,9 @@ interface Props {
 const LADOS: ChaveLado[] = ['D', 'E'];
 const lados = (m: MedidaPorRepeticao): ChaveLado[] => (m.def.porLado ? LADOS : ['unico']);
 
-function cabecalhoDoLado(l: ChaveLado, marcha: boolean): string {
+function cabecalhoDoLado(l: ChaveLado, passadas: boolean): string {
   if (l === 'unico') return 'Valor';
-  return capitalizar(marcha ? `pé ${ROTULO_LADO[l]}` : ROTULO_LADO[l]);
+  return capitalizar(passadas ? `pé ${ROTULO_LADO[l]}` : ROTULO_LADO[l]);
 }
 
 /** Valores citados num achado de repetição discrepante ou de primeira/última repetição: "medida:lado:posição". */
@@ -47,7 +47,7 @@ function resumoDaMedida(analise: AnaliseMovimento, m: MedidaPorRepeticao): strin
 // O CSS global do app põe `table { display: block }` no celular, o que encolhe as colunas: a classe `table` das tabelas daqui restaura o layout.
 function BlocoMedida({ analise, protocolo, m, destaques, aberto }: { analise: AnaliseMovimento; protocolo: Protocolo; m: MedidaPorRepeticao; destaques: Set<string>; aberto: boolean }) {
   const def = m.def;
-  const marcha = protocolo.gesto === 'marcha';
+  const passadas = ehProtocoloDePassadas(protocolo);
   const ls = lados(m);
   const fase = faseDo(protocolo, def.fase);
   const celula = (v: number | null | undefined) => (finito(v) ? numeroComCasas(v, def.unidade) : TEXTO_MEDIDA_SEM_VALOR);
@@ -65,14 +65,14 @@ function BlocoMedida({ analise, protocolo, m, destaques, aberto }: { analise: An
           <thead className="bg-muted/60">
             <tr>
               <th scope="col" className="w-[46%] px-2 py-2 text-left font-semibold">{capitalizar(protocolo.rotuloRepeticao.singular)}</th>
-              {ls.map((l) => <th key={l} scope="col" className="px-2 py-2 text-right font-semibold">{cabecalhoDoLado(l, marcha)}</th>)}
+              {ls.map((l) => <th key={l} scope="col" className="px-2 py-2 text-right font-semibold">{cabecalhoDoLado(l, passadas)}</th>)}
             </tr>
           </thead>
           <tbody>
             {analise.repeticoes.map((r, i) => (
               <tr key={r.numero} className="border-t border-border/60" data-testid="linha-repeticao">
                 <th scope="row" className={cn('break-words px-2 py-2 text-left font-medium', r.sinalizadores.length > 0 && 'italic text-muted-foreground')}>
-                  {rotuloDaRepeticao(r.numero, r.lado && marcha ? ROTULO_LADO[r.lado] : null, r.sinalizadores)}
+                  {rotuloDaRepeticao(r.numero, r.lado && passadas ? ROTULO_LADO[r.lado] : null, r.sinalizadores)}
                 </th>
                 {ls.map((l) => {
                   const destacado = destaques.has(`${def.id}:${l}:${i}`);
@@ -107,7 +107,7 @@ function BlocoMedida({ analise, protocolo, m, destaques, aberto }: { analise: An
 
 function RepeticoesIdentificadas({ analise, protocolo }: Props) {
   const rot = protocolo.rotuloRepeticao;
-  const marcha = protocolo.gesto === 'marcha';
+  const passadas = ehProtocoloDePassadas(protocolo);
   const completas = analise.repeticoes.filter((r) => !r.sinalizadores.includes('incompleta')).length;
   return (
     <Disclosure titulo={`${capitalizar(rot.plural)} identificadas`} resumo={`${fraseRepeticoesCompletas(rot.singular, rot.plural, completas, analise.repeticoes.length)} · tempos no vídeo`} testid="repeticoes-identificadas">
@@ -118,7 +118,7 @@ function RepeticoesIdentificadas({ analise, protocolo }: Props) {
             <tr>
               <th scope="col" className="w-[22%] px-1.5 py-2 text-left font-semibold">{capitalizar(rot.singular)}</th>
               <th scope="col" className="px-1.5 py-2 text-right font-semibold">Início</th>
-              <th scope="col" className="px-1.5 py-2 text-right font-semibold">{marcha ? 'Saída do pé' : 'Ponto mais baixo'}</th>
+              <th scope="col" className="px-1.5 py-2 text-right font-semibold">{passadas ? 'Saída do pé' : 'Ponto mais baixo'}</th>
               <th scope="col" className="px-1.5 py-2 text-right font-semibold">Fim</th>
               <th scope="col" className="px-1.5 py-2 text-right font-semibold">Duração</th>
             </tr>
@@ -126,7 +126,7 @@ function RepeticoesIdentificadas({ analise, protocolo }: Props) {
           <tbody>
             {analise.repeticoes.map((r) => (
               <tr key={r.numero} className="border-t border-border/60">
-                <th scope="row" className="px-1.5 py-2 text-left font-medium">{r.numero}{r.lado && marcha ? ` · ${r.lado}` : ''}</th>
+                <th scope="row" className="px-1.5 py-2 text-left font-medium">{r.numero}{r.lado && passadas ? ` · ${r.lado}` : ''}</th>
                 <td className="px-1.5 py-2 text-right">{numeroComCasas(r.inicioT, 's')}</td>
                 <td className="px-1.5 py-2 text-right">{numeroComCasas(r.fundoT, 's')}</td>
                 <td className="px-1.5 py-2 text-right">{numeroComCasas(r.fimT, 's')}</td>

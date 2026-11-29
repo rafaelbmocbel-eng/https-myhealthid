@@ -17,7 +17,7 @@ import {
   notaDoGatilhoSemEstudo, TEXTO_MEDIDA_SEM_VALOR, TEXTO_METODO_FONTES, TEXTO_MINIMO_REPETICOES, TEXTO_NENHUMA_REPETICAO, TEXTO_SEM_CRITERIOS, TEXTO_SEM_INDISPONIVEIS, textoIncertezaDoAchado, textoMedidaDoAchado,
   taxaEfetivaTexto, textoRepeticoesDoAchado, TITULO_LAUDO, tituloDoAchado, TITULOS, valorComUnidade, comPontoFinal,
 } from './frases';
-import { achadoDoCatalogo, achadosAvaliaveis, GATILHOS, medidaDo, faseDo, protocoloDo } from './protocolos';
+import { achadoDoCatalogo, achadosAvaliaveis, ehProtocoloDePassadas, GATILHOS, medidaDo, faseDo, protocoloDo } from './protocolos';
 import type {
   Achado, AchadoLaudo, AnaliseMovimento, Biblioteca, ChaveLado, ContextoLaudo, CriterioProfissional, EntradaBiblioteca, FonteBiblio, GraficoLaudo,
   HipoteseLaudo, ItemConferirLaudo, LaudoMovimento, MedidaPorRepeticao, Protocolo, ReferenciaLaudo, SecaoLaudo, TabelaLaudo, TipoGatilho,
@@ -115,7 +115,7 @@ function achadoDoLaudo(a: Achado, analise: AnaliseMovimento, protocolo: Protocol
   return {
     achado: a,
     titulo: tituloDoAchado(
-      a, nomeDaMedida, protocolo.gesto === 'marcha', (protocolo.achados.find((x) => x.chave === a.chave)?.medidas.length ?? 0) > 1,
+      a, nomeDaMedida, ehProtocoloDePassadas(protocolo), (protocolo.achados.find((x) => x.chave === a.chave)?.medidas.length ?? 0) > 1,
       numeros.length === 1 ? { rotulo: protocolo.rotuloRepeticao.singular, numero: numeros[0] } : undefined,
     ),
     descricao,
@@ -193,19 +193,19 @@ const CHAVES_LADO: ChaveLado[] = ['D', 'E'];
 
 const lados = (m: MedidaPorRepeticao): ChaveLado[] => (m.def.porLado ? CHAVES_LADO : ['unico']);
 
-function rotuloDoLado(l: ChaveLado, marcha: boolean): string {
+function rotuloDoLado(l: ChaveLado, passadas: boolean): string {
   if (l === 'unico') return 'Sem lado';
-  return marcha ? `Pé ${ROTULO_LADO[l]}` : capitalizar(ROTULO_LADO[l]);
+  return passadas ? `Pé ${ROTULO_LADO[l]}` : capitalizar(ROTULO_LADO[l]);
 }
 
 function tabelaDeRepeticoes(analise: AnaliseMovimento, protocolo: Protocolo): TabelaLaudo | null {
   if (!analise.repeticoes.length) return null;
-  const marcha = protocolo.gesto === 'marcha';
+  const passadas = ehProtocoloDePassadas(protocolo);
   const nome = capitalizar(protocolo.rotuloRepeticao.singular);
-  const colunas = [nome, ...(marcha ? ['Pé'] : []), 'Início (s)', marcha ? 'Saída do pé (s)' : 'Ponto mais baixo (s)', 'Fim (s)', 'Duração (s)', 'Observação'];
+  const colunas = [nome, ...(passadas ? ['Pé'] : []), 'Início (s)', passadas ? 'Saída do pé (s)' : 'Ponto mais baixo (s)', 'Fim (s)', 'Duração (s)', 'Observação'];
   const linhas = analise.repeticoes.map((r) => [
     String(r.numero),
-    ...(marcha ? [r.lado ? ROTULO_LADO[r.lado] : '–'] : []),
+    ...(passadas ? [r.lado ? ROTULO_LADO[r.lado] : '–'] : []),
     fmt(r.inicioT, 2), fmt(r.fundoT, 2), fmt(r.fimT, 2), fmt(r.duracao, 2),
     r.sinalizadores.length ? r.sinalizadores.map((s) => ROTULO_SINALIZADOR[s]).join('; ') : '–',
   ]);
@@ -216,7 +216,7 @@ function tabelaDeRepeticoes(analise: AnaliseMovimento, protocolo: Protocolo): Ta
   };
 }
 
-function tabelaResumoDasMedidas(analise: AnaliseMovimento, marcha: boolean): TabelaLaudo {
+function tabelaResumoDasMedidas(analise: AnaliseMovimento, passadas: boolean): TabelaLaudo {
   const linhas: string[][] = [];
   for (const m of analise.medidas) {
     for (const l of lados(m)) {
@@ -224,7 +224,7 @@ function tabelaResumoDasMedidas(analise: AnaliseMovimento, marcha: boolean): Tab
       const u = m.incerteza[l] ?? null;
       linhas.push([
         `${m.def.nome} (${m.def.unidade})`,
-        rotuloDoLado(l, marcha),
+        rotuloDoLado(l, passadas),
         r ? String(r.n) : '0',
         numeroComCasas(r?.media ?? null, m.def.unidade),
         numeroComCasas(r?.dp ?? null, m.def.unidade),
@@ -241,12 +241,12 @@ function tabelaResumoDasMedidas(analise: AnaliseMovimento, marcha: boolean): Tab
 }
 
 function tabelaDaMedida(m: MedidaPorRepeticao, analise: AnaliseMovimento, protocolo: Protocolo): TabelaLaudo {
-  const marcha = protocolo.gesto === 'marcha';
+  const passadas = ehProtocoloDePassadas(protocolo);
   const def = m.def;
   const ls = lados(m);
   const celula = (v: number | null | undefined) => (finito(v) ? numeroComCasas(v, def.unidade) : TEXTO_MEDIDA_SEM_VALOR);
   const linhas = analise.repeticoes.map((r, i) => [
-    rotuloDaRepeticao(r.numero, r.lado && marcha ? ROTULO_LADO[r.lado] : null, r.sinalizadores),
+    rotuloDaRepeticao(r.numero, r.lado && passadas ? ROTULO_LADO[r.lado] : null, r.sinalizadores),
     ...ls.map((l) => celula(m.valores[l]?.[i])),
   ]);
   const resumo = (l: ChaveLado) => analise.resumos[def.id]?.[l];
@@ -259,18 +259,17 @@ function tabelaDaMedida(m: MedidaPorRepeticao, analise: AnaliseMovimento, protoc
   const fase = faseDo(protocolo, def.fase);
   return {
     titulo: `${def.nome} (${def.unidade})`,
-    colunas: [capitalizar(protocolo.rotuloRepeticao.singular), ...ls.map((l) => (l === 'unico' ? 'Valor' : rotuloDoLado(l, marcha)))],
+    colunas: [capitalizar(protocolo.rotuloRepeticao.singular), ...ls.map((l) => (l === 'unico' ? 'Valor' : rotuloDoLado(l, passadas)))],
     linhas,
     legenda: legendaDaMedida(fase ? `${fase.nome} (${fase.descricao.replace(/\.$/, '')})` : def.fase, def.extracao, def.formula, m.avisos),
   };
 }
 
 function secaoDeMedidas(analise: AnaliseMovimento, protocolo: Protocolo): SecaoLaudo {
-  const marcha = protocolo.gesto === 'marcha';
   const tabelas: TabelaLaudo[] = [];
   const reps = tabelaDeRepeticoes(analise, protocolo);
   if (reps) tabelas.push(reps);
-  tabelas.push(tabelaResumoDasMedidas(analise, marcha));
+  tabelas.push(tabelaResumoDasMedidas(analise, ehProtocoloDePassadas(protocolo)));
   if (analise.repeticoes.length) for (const m of analise.medidas) tabelas.push(tabelaDaMedida(m, analise, protocolo));
   return secao(ID_SECAO.medidas, TITULOS.medidas, {
     paragrafos: analise.repeticoes.length ? [INTRO_MEDIDAS] : [INTRO_MEDIDAS, TEXTO_NENHUMA_REPETICAO],
@@ -280,17 +279,17 @@ function secaoDeMedidas(analise: AnaliseMovimento, protocolo: Protocolo): SecaoL
 
 // ---------- pontos perdidos ----------
 
-const ladoNaFrase = (l: ChaveLado, marcha: boolean): string => (l === 'unico' ? '' : ` (${marcha ? 'pé' : 'lado'} ${ROTULO_LADO[l]})`);
+const ladoNaFrase = (l: ChaveLado, passadas: boolean): string => (l === 'unico' ? '' : ` (${passadas ? 'pé' : 'lado'} ${ROTULO_LADO[l]})`);
 
 /** Seção que lista o que ficou de fora por pontos perdidos; null quando nada ficou (depois da correção a seção some). */
 function secaoDePontosPerdidos(analise: AnaliseMovimento, protocolo: Protocolo): SecaoLaudo | null {
   const entradas = analise.pontosPerdidos?.entradas ?? [];
   if (!entradas.length) return null;
-  const marcha = protocolo.gesto === 'marcha';
+  const passadas = ehProtocoloDePassadas(protocolo);
   const nome = capitalizar(protocolo.rotuloRepeticao.singular);
   const itens = entradas.map((e) => {
     const pontos = e.pontos.map((p) => `${listaDeRotulos([p.rotulo])} em ${p.quadrosSemPonto} de ${p.quadrosNaJanela} quadros da janela (sem ponto nos quadros ${faixasEmTexto(p.faixas)})`).join('; ');
-    return `${nome} ${e.numero} · ${e.nomeMedida}${ladoNaFrase(e.lado, marcha)}: sem ponto confiável de ${pontos}, na janela de ${segundosEmTexto(e.janela.inicioT)} a ${segundosEmTexto(e.janela.fimT)}.`;
+    return `${nome} ${e.numero} · ${e.nomeMedida}${ladoNaFrase(e.lado, passadas)}: sem ponto confiável de ${pontos}, na janela de ${segundosEmTexto(e.janela.inicioT)} a ${segundosEmTexto(e.janela.fimT)}.`;
   });
   return secao(ID_SECAO.pontosPerdidos, TITULO_PONTOS_PERDIDOS, {
     paragrafos: [TEXTO_INTRO_PONTOS_PERDIDOS_NO_LAUDO, `Regra: ${TEXTO_REGRA_PONTOS_PERDIDOS}`],
@@ -307,7 +306,7 @@ function marcosDasRepeticoes(analise: AnaliseMovimento): MarcadorGrafico[] {
 }
 
 function graficosDoLaudo(analise: AnaliseMovimento, protocolo: Protocolo): GraficoLaudo[] {
-  const marcadores = protocolo.gesto === 'marcha' ? marcadoresDeEventos(analise.eventos) : marcosDasRepeticoes(analise);
+  const marcadores = ehProtocoloDePassadas(protocolo) ? marcadoresDeEventos(analise.eventos) : marcosDasRepeticoes(analise);
   return gruposDeArticulacoes(protocolo.articulacoes).flatMap((g) => {
     const series = seriesDoGrupoDaAnalise(g, analise.series);
     const tempos = series.flatMap((s) => s.pontos.map((p) => p.t));
@@ -374,7 +373,7 @@ function tabelaDeCriterios(analise: AnaliseMovimento, protocolo: Protocolo, usad
       const porDiferenca = achadoDoCatalogo(c.chave).grandeza === 'diferenca_entre_lados';
       const resultados = analise.achados
         .filter((a) => a.gatilho === 'criterio_profissional' && a.veredito?.criterio.id === c.id)
-        .map((a) => `${a.lado && !porDiferenca ? `${protocolo.gesto === 'marcha' ? 'pé' : 'lado'} ${ROTULO_LADO[a.lado]}: ` : ''}${ROTULO_SITUACAO[a.situacao]}`);
+        .map((a) => `${a.lado && !porDiferenca ? `${ehProtocoloDePassadas(protocolo) ? 'pé' : 'lado'} ${ROTULO_LADO[a.lado]}: ` : ''}${ROTULO_SITUACAO[a.situacao]}`);
       return [
         c.rotulo,
         medidaDo(protocolo, c.metrica)?.nome ?? c.metrica,

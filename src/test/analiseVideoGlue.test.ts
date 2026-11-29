@@ -3,13 +3,14 @@ import { configurar, poseSintetica, trilhaSintetica as trilhaDaFigura, type Gest
 import { trilhaVazia, MAX_QUADROS_SEM_RASTREIO } from '../lib/angular/analiseVideo/trilhaVazia';
 import { landmarksDoRosto } from '../lib/angular/video/rostoPorQuadro';
 import {
-  LIGACOES_CORPO, marcacaoDoAngulo, marcacoesDoQuadro, pontosDasDefinicoes, pontosParaTela, quadroComPontos, rotuloDoPonto,
+  direcaoDaTrilha, LIGACOES_CORPO, marcacaoDoAngulo, marcacoesDoQuadro, pontosDasDefinicoes, pontosParaTela, quadroComPontos, rotuloDoPonto,
 } from '../lib/angular/analiseVideo/marcacoes';
 import {
   bandasDoGrupo, cartoesDeMetricas, eventoParaUi, formatarMetrica, gruposDeArticulacoes, grupoInicial, marcadoresDeEventos, marcadoresExtras, modeloParaUi, seriesDoGrupo, seriesDoGrupoDaAnalise,
 } from '../lib/angular/analiseVideo/resultados';
 import { analisarGesto } from '../lib/angular/video/metricas';
-import { anguloJoelho, calcularAnguloNoQuadro, elevacaoBraco, inclinacaoTronco } from '../lib/angular/video/angulos';
+import { anguloAducaoQuadril, anguloDoPe, anguloJoelho, calcularAnguloNoQuadro, elevacaoBraco, inclinacaoTronco } from '../lib/angular/video/angulos';
+import type { PontoPose, QuadroPose } from '../lib/angular/video/tipos';
 import { MODELOS_GESTO, modeloDoGesto } from '../lib/angular/video/modelos';
 import type { ReferenciaBiomecanica } from '../lib/angular/video/referencias';
 import { caixaDoRostoPorLandmarks } from '../lib/social/rosto';
@@ -122,6 +123,97 @@ describe('ângulos desenhados no quadro', () => {
     const pts = pontosDasDefinicoes([anguloJoelho('D'), inclinacaoTronco]);
     expect(pts).toEqual(expect.arrayContaining(['quadril_d', 'joelho_d', 'tornozelo_d', 'quadril_e', 'ombro_d']));
     expect(pts.some((p) => p.endsWith('_medio'))).toBe(false);
+  });
+});
+
+describe('definições da corrida na aba de vídeo: ângulo do pé e adução do quadril', () => {
+  const p = (x: number, y: number): PontoPose => ({ x, y, conf: 0.95 });
+  const quadro = (pontos: Record<string, PontoPose>): QuadroPose => ({ i: 0, t: 0, pontos });
+  const entre = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    (Math.acos((a.x * b.x + a.y * b.y) / (Math.hypot(a.x, a.y) * Math.hypot(b.x, b.y))) * 180) / Math.PI;
+  const doPe = (dx: number, dy: number) => quadro({ calcanhar_d: p(500, 800), pe_d: p(500 + dx, 800 + dy) });
+
+  it('o ângulo do pé tem o vértice no calcanhar, a ponta do pé como braço e a horizontal como referência tracejada', () => {
+    const q = doPe(200, -50);
+    const graus = calcularAnguloNoQuadro(anguloDoPe('D'), q, 1);
+    const m = marcacaoDoAngulo(anguloDoPe('D'), q, graus, 1)!;
+    expect(m.vertice).toEqual({ x: 500, y: 800 });
+    expect(m.a).toEqual({ x: 700, y: 750 });
+    expect(m.tracejadoB).toBe(true);
+    expect(m.b.y).toBeCloseTo(m.vertice.y, 9);
+    expect(m.graus).toBeCloseTo(14.04, 2);
+    expect(entre({ x: m.a.x - m.vertice.x, y: m.a.y - m.vertice.y }, { x: m.b.x - m.vertice.x, y: m.b.y - m.vertice.y })).toBeCloseTo(Math.abs(m.graus), 6);
+  });
+
+  it('a referência do pé aponta para o lado em que o corredor vai: para a direita da imagem com a direção 1, para a esquerda com −1', () => {
+    const direita = marcacaoDoAngulo(anguloDoPe('D'), doPe(200, -50), 14.04, 1)!;
+    const esquerda = marcacaoDoAngulo(anguloDoPe('D'), doPe(-200, -50), calcularAnguloNoQuadro(anguloDoPe('D'), doPe(-200, -50), -1), -1)!;
+    expect(direita.b.x).toBeGreaterThan(direita.vertice.x);
+    expect(esquerda.b.x).toBeLessThan(esquerda.vertice.x);
+    expect(esquerda.graus).toBeCloseTo(14.04, 2);
+    expect(entre({ x: esquerda.a.x - esquerda.vertice.x, y: esquerda.a.y - esquerda.vertice.y }, { x: esquerda.b.x - esquerda.vertice.x, y: esquerda.b.y - esquerda.vertice.y })).toBeCloseTo(Math.abs(esquerda.graus), 6);
+  });
+
+  it('com direção fixa na definição, a referência do pé aponta para ela e não para a direção que a trilha recebeu', () => {
+    const paraEsquerda = { ...anguloDoPe('D'), direcaoFixa: -1 as const };
+    const esquerda = marcacaoDoAngulo(paraEsquerda, doPe(-200, -50), calcularAnguloNoQuadro(paraEsquerda, doPe(-200, -50), 1), 1)!;
+    expect(esquerda.b.x).toBeLessThan(esquerda.vertice.x);
+    expect(esquerda.graus).toBeCloseTo(14.04, 2);
+    const paraDireita = { ...anguloDoPe('D'), direcaoFixa: 1 as const };
+    const direita = marcacaoDoAngulo(paraDireita, doPe(200, -50), calcularAnguloNoQuadro(paraDireita, doPe(200, -50), -1), -1)!;
+    expect(direita.b.x).toBeGreaterThan(direita.vertice.x);
+    expect(direita.graus).toBeCloseTo(14.04, 2);
+  });
+
+  const frontal = (pelve: number, aducao: number) => {
+    const inc = (pelve * Math.PI) / 180, a = (aducao * Math.PI) / 180;
+    const h = p(960, 560), hc = p(960 - 98 * Math.cos(inc), 560 - 98 * Math.sin(inc));
+    const baixo = { x: -Math.sin(inc), y: Math.cos(inc) }, paraOOutro = { x: -Math.cos(inc), y: -Math.sin(inc) };
+    const joelho = p(h.x + 220 * (Math.sin(a) * paraOOutro.x + Math.cos(a) * baixo.x), h.y + 220 * (Math.sin(a) * paraOOutro.y + Math.cos(a) * baixo.y));
+    return quadro({ quadril_d: h, quadril_e: hc, joelho_d: joelho });
+  };
+
+  it('a adução do quadril tem o vértice no quadril, a coxa como braço e a perpendicular à linha dos quadris, para baixo, como referência', () => {
+    for (const pelve of [0, 6, -9]) {
+      const q = frontal(pelve, 10);
+      const graus = calcularAnguloNoQuadro(anguloAducaoQuadril('D'), q, 1);
+      expect(graus).toBeCloseTo(10, 6);
+      const m = marcacaoDoAngulo(anguloAducaoQuadril('D'), q, graus)!;
+      const braco = { x: m.a.x - m.vertice.x, y: m.a.y - m.vertice.y }, ref = { x: m.b.x - m.vertice.x, y: m.b.y - m.vertice.y };
+      expect(m.vertice).toEqual({ x: q.pontos.quadril_d.x, y: q.pontos.quadril_d.y });
+      expect(m.a).toEqual({ x: q.pontos.joelho_d.x, y: q.pontos.joelho_d.y });
+      expect(m.tracejadoB).toBe(true);
+      expect(ref.y, `pelve ${pelve}`).toBeGreaterThan(0);
+      expect(ref.x * (q.pontos.quadril_e.x - q.pontos.quadril_d.x) + ref.y * (q.pontos.quadril_e.y - q.pontos.quadril_d.y), `pelve ${pelve}`).toBeCloseTo(0, 6);
+      expect(entre(braco, ref), `pelve ${pelve}`).toBeCloseTo(10, 6);
+    }
+  });
+
+  it('sem os três pontos, com os quadris sobrepostos ou sem valor, não há marcação (nada é inventado)', () => {
+    const q = frontal(0, 10);
+    const sem = { ...q, pontos: { ...q.pontos } };
+    delete sem.pontos.quadril_e;
+    expect(marcacaoDoAngulo(anguloAducaoQuadril('D'), sem, 10)).toBeNull();
+    const vertical = quadro({ ...q.pontos, quadril_e: p(q.pontos.quadril_d.x, q.pontos.quadril_d.y + 100) });
+    expect(marcacaoDoAngulo(anguloAducaoQuadril('D'), vertical, 10)).toBeNull();
+    expect(marcacaoDoAngulo(anguloAducaoQuadril('D'), q, null)).toBeNull();
+    expect(marcacaoDoAngulo(anguloDoPe('D'), quadro({ calcanhar_d: p(500, 800) }), 14)).toBeNull();
+  });
+
+  it('as marcações do quadro trazem as duas definições, e a direção chega à referência do pé', () => {
+    const q = quadro({ ...frontal(0, 10).pontos, calcanhar_d: p(500, 800), pe_d: p(300, 750) });
+    const marcas = marcacoesDoQuadro([anguloDoPe('D'), anguloAducaoQuadril('D')], q, -1);
+    expect(marcas.map((m) => m.id)).toEqual(['pe_d', 'aducao_d']);
+    expect(marcas[0].b.x).toBeLessThan(marcas[0].vertice.x);
+    expect(marcas[0].graus).toBeCloseTo(14.04, 2);
+    expect(marcas[1].graus).toBeCloseTo(10, 6);
+  });
+
+  it('a direção só é estimada para a definição que depende dela; os pontos reais vêm das duas definições', () => {
+    const virado = { fps: 30, largura: 1920, altura: 1080, quadros: [quadro({ calcanhar_d: p(500, 800), pe_d: p(300, 750) })] };
+    expect(direcaoDaTrilha(virado, [anguloDoPe('D')])).toBe(-1);
+    expect(direcaoDaTrilha(virado, [anguloAducaoQuadril('D')])).toBe(1);
+    expect(pontosDasDefinicoes([anguloDoPe('E'), anguloAducaoQuadril('D')])).toEqual(['calcanhar_e', 'pe_e', 'quadril_d', 'joelho_d', 'quadril_e']);
   });
 });
 

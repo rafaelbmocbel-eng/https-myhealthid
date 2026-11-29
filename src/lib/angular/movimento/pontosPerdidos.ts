@@ -22,7 +22,9 @@ const sfx = (chave: string): string => chave.slice(-1);
 /** Pontos reais da trilha de que a série de uma medida depende, quando a série não é um ângulo do protocolo. */
 function pontosDoDeslocamento(chave: string): string[] {
   if (chave === 'avanco_d' || chave === 'avanco_e') return [`joelho_${sfx(chave)}`, `pe_${sfx(chave)}`];
+  if (chave === 'posicao_d' || chave === 'posicao_e') return [`quadril_${sfx(chave)}`, `tornozelo_${sfx(chave)}`];
   switch (chave) {
+    case 'oscilacao': return ['quadril_d', 'quadril_e'];
     case 'profundidade': return ['quadril_d', 'joelho_d', 'quadril_e', 'joelho_e'];
     case 'desvio_pelve':
     case 'quadril_tornozelo': return ['quadril_d', 'quadril_e', 'tornozelo_d', 'tornozelo_e'];

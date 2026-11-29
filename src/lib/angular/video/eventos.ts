@@ -6,7 +6,8 @@ import { estimarDirecao, pontoDoQuadro } from './trilha';
 /**
  * Eventos do ciclo (contato inicial do pé e saída do pé do chão), detectados a partir da trilha.
  * São SUGESTÕES: o profissional confere no quadro a quadro e ajusta com `adicionarEvento`, `moverEvento` e `removerEvento`.
- * A precisão é de um quadro (1/fps): a 30 fps são ~33 ms, o que pesa nos tempos curtos da corrida.
+ * A resolução é de um quadro (1/fps): a 30 fps são ~33 ms, o que pesa nos tempos curtos da corrida. O erro do método não é de um quadro e
+ * não foi medido neste aplicativo; os números da literatura estão no comentário de cada detector.
  */
 export interface EventoPasso {
   id: string;
@@ -159,7 +160,13 @@ export function detectarEventosMarcha(trilha: TrilhaPose, opcoes: OpcoesEventos 
 /**
  * Corrida: o contato inicial é o primeiro quadro em que o calcanhar chega à sua posição mais baixa (Fellin et al., 2010; PMID 20478742:
  * mínimo da altura do marcador do calcanhar, com erro absoluto de cerca de 22–25 ms em marcadores), e a saída do pé é o pico de extensão do
- * joelho que antecede a fase de balanço (mesmo estudo: erro de cerca de 5 ms). Em vídeo comum o erro é de um ou dois quadros.
+ * joelho que antecede a fase de balanço (mesmo estudo: erro de cerca de 5 ms). Esses erros são de marcadores em laboratório: com pontos de
+ * pose em vídeo comum o erro deste método ainda não foi medido, e o laudo informa uma incerteza dos tempos (2 quadros ou 20 ms, o maior).
+ *
+ * Pendência (a definir na validação com vídeo real; sem limite numérico e sem mudar o método): o contato é achado só pelo calcanhar. O melhor
+ * método de contato muda com o tipo de pisada (Leitch 2011, PMID 21084195), e em pisada de mediopé ou de antepé o instante pode sair tarde; as
+ * medidas lidas no contato (flexão do joelho, tíbia, ângulo do pé, posição do tornozelo) saem então de um instante posterior ao contato. Ainda não há
+ * sinal por passada nem alternativa; o profissional confere o contato no quadro a quadro.
  */
 export function detectarEventosCorrida(trilha: TrilhaPose, opcoes: OpcoesEventos = {}): EventoPasso[] {
   const d = opcoes.direcao ?? estimarDirecao(trilha);

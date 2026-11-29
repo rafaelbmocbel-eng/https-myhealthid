@@ -1,4 +1,4 @@
-import { CATALOGO_ACHADOS, formulaDaIncerteza, indisponiveisDoProtocolo, novoCriterio, protocoloDo } from '../lib/angular/movimento';
+import { CATALOGO_ACHADOS, ehProtocoloDePassadas, formulaDaIncerteza, indisponiveisDoProtocolo, novoCriterio, protocoloDo } from '../lib/angular/movimento';
 import { resumir } from '../lib/angular/movimento/estatistica';
 import type {
   Achado, AnaliseMovimento, Biblioteca, ChaveAchado, ContextoLaudo, CriterioProfissional, FonteBiblio, IdProtocolo, SituacaoCriterio, TipoGatilho,
@@ -63,15 +63,15 @@ export function achado(chave: ChaveAchado, p: ReturnType<typeof protocoloDo>, ex
 /** Análise escrita à mão: 4 repetições e valores inventados, no formato exato do contrato. */
 export function analiseFixa(id: IdProtocolo = 'agachamento_lateral', achados: Achado[] = [], extra: Partial<AnaliseMovimento> = {}): AnaliseMovimento {
   const p = protocoloDo(id);
-  const marcha = p.gesto === 'marcha';
+  const passadas = ehProtocoloDePassadas(p);
   const repeticoes = Array.from({ length: 4 }, (_, k) => ({
-    numero: k + 1, lado: marcha ? (k % 2 === 0 ? ('D' as const) : ('E' as const)) : null, inicioI: k * 30, fundoI: k * 30 + 15, fimI: k * 30 + 30,
+    numero: k + 1, lado: passadas ? (k % 2 === 0 ? ('D' as const) : ('E' as const)) : null, inicioI: k * 30, fundoI: k * 30 + 15, fimI: k * 30 + 30,
     inicioT: k, fundoT: k + 0.5, fimT: k + 1, duracao: 1, sinalizadores: [],
   }));
   const medidas = p.medidas.map((def, j) => {
     const base = 20 + j * 3;
     const serie = (desloc: number) => repeticoes.map((_, k) => base + desloc + k * 0.5);
-    if (def.porLado && marcha) {
+    if (def.porLado && passadas) {
       return { def, valores: { D: repeticoes.map((r, k) => (r.lado === 'D' ? base + k : null)), E: repeticoes.map((r, k) => (r.lado === 'E' ? base + 2 + k : null)) }, incerteza: { D: 1.2, E: 1.1 }, avisos: [] };
     }
     if (def.porLado) return { def, valores: { D: serie(0), E: serie(4) }, incerteza: { D: 1.2, E: 1.1 }, avisos: [] };

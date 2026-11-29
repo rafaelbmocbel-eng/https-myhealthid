@@ -32,13 +32,16 @@ export interface AnguloTresPontos extends DefinicaoBase {
  *  - vertical, sem sinal: 0–180° contados a partir da vertical escolhida;
  *  - vertical, assinado: positivo quando a ponta `para` está do lado para onde o paciente anda/olha (direção estimada, ou
  *    `direcaoFixa` quando o lado não importa, como na vista frontal: aí + é para a direita da imagem);
- *  - horizontal: inclinação da reta (−90 a 90°); positivo quando o lado direito da imagem está mais baixo.
+ *  - horizontal: inclinação da reta (−90 a 90°); positivo quando o lado direito da imagem está mais baixo;
+ *  - horizontal_na_direcao: ângulo da reta com a horizontal medida na direção do paciente (−180 a 180°): 0° = reta horizontal apontando
+ *    para onde o paciente anda, positivo quando a ponta `para` está acima de `de`. Como `direcao × vx` entra na conta, o valor é o mesmo
+ *    com o paciente virado para a direita ou para a esquerda (espelho).
  */
 export interface AnguloSegmento extends DefinicaoBase {
   tipo: 'segmento';
   de: string;
   para: string;
-  referencia: 'vertical_cima' | 'vertical_baixo' | 'horizontal';
+  referencia: 'vertical_cima' | 'vertical_baixo' | 'horizontal' | 'horizontal_na_direcao';
   assinado?: boolean;
   direcaoFixa?: 1 | -1;
 }
@@ -67,7 +70,19 @@ export interface AnguloValgo extends DefinicaoBase {
   quadrilContra: string;
 }
 
-export type DefinicaoAngulo = AnguloTresPontos | AnguloSegmento | AnguloEntreSegmentos | AnguloValgo;
+/**
+ * Adução do quadril na vista frontal: ângulo da coxa (quadril → joelho) com a perpendicular à linha dos quadris, que aponta para baixo no
+ * referencial da pelve. Positivo quando o joelho vai em direção ao outro quadril (adução), negativo para fora. Como a referência é a própria
+ * linha dos quadris, o valor não muda com a inclinação da câmera e não depende de saber se a vista é anterior ou posterior.
+ */
+export interface AnguloAducao extends DefinicaoBase {
+  tipo: 'aducao';
+  quadril: string;
+  joelho: string;
+  quadrilContra: string;
+}
+
+export type DefinicaoAngulo = AnguloTresPontos | AnguloSegmento | AnguloEntreSegmentos | AnguloValgo | AnguloAducao;
 
 export interface OpcoesAngulo {
   /** Para onde o paciente está virado (+1 direita da imagem, −1 esquerda). Sem isto é estimado pelos pés. */
@@ -96,7 +111,8 @@ function normalizarReta(g: number): number {
 }
 
 export const definicaoPrecisaDeDirecao = (def: DefinicaoAngulo): boolean =>
-  (def.tipo === 'tres_pontos' && def.saida === 'flexao_assinada') || (def.tipo === 'segmento' && !!def.assinado && def.referencia !== 'horizontal' && def.direcaoFixa === undefined);
+  (def.tipo === 'tres_pontos' && def.saida === 'flexao_assinada') ||
+  (def.tipo === 'segmento' && def.direcaoFixa === undefined && (def.referencia === 'horizontal_na_direcao' || (!!def.assinado && def.referencia !== 'horizontal')));
 
 /** Pontos da trilha de que a definição depende (incluindo os virtuais `_medio` e as alternativas). */
 export function pontosDaDefinicao(def: DefinicaoAngulo): string[] {
@@ -104,10 +120,24 @@ export function pontosDaDefinicao(def: DefinicaoAngulo): string[] {
   if (def.tipo === 'tres_pontos') nomes = [def.a, def.vertice, def.c];
   else if (def.tipo === 'segmento') nomes = [def.de, def.para];
   else if (def.tipo === 'entre_segmentos') nomes = [...def.a, ...def.b];
+  else if (def.tipo === 'aducao') nomes = [def.quadril, def.joelho, def.quadrilContra];
   else nomes = [def.quadril, def.joelho, def.tornozelo, def.quadrilContra];
   const saida: string[] = [];
   for (const spec of nomes) for (const n of spec.split('|')) if (!saida.includes(n)) saida.push(n);
   return saida;
+}
+
+/**
+ * Eixos da pelve no plano da imagem, a partir do quadril de referência `h` e do outro quadril `hc`: `d` é o vetor unitário de `h` para `hc`
+ * e `n` o unitário perpendicular a `d` que aponta para baixo da imagem (y > 0). Null com os quadris no mesmo ponto ou um sobre o outro na
+ * vertical, em que "para baixo" não se define.
+ */
+export function eixosDaPelve(h: { x: number; y: number }, hc: { x: number; y: number }): { d: { x: number; y: number }; n: { x: number; y: number } } | null {
+  const dx = hc.x - h.x, dy = hc.y - h.y;
+  const comprimento = Math.hypot(dx, dy);
+  if (comprimento === 0 || dx === 0) return null;
+  const d = { x: dx / comprimento, y: dy / comprimento };
+  return { d, n: dx > 0 ? { x: -d.y, y: d.x } : { x: d.y, y: -d.x } };
 }
 
 /** Ângulo da definição em um quadro, em graus; null se faltar algum ponto utilizável ou se algum segmento tiver comprimento zero. */
@@ -142,6 +172,10 @@ export function calcularAnguloNoQuadro(def: DefinicaoAngulo, quadro: QuadroPose 
       const g = normalizarReta(Math.atan2(vy, vx) * GRAUS);
       return def.assinado ? g : Math.abs(g);
     }
+    if (def.referencia === 'horizontal_na_direcao') {
+      const g = Math.atan2(-vy, d * vx) * GRAUS;
+      return def.assinado ? g : Math.abs(g);
+    }
     const para = def.referencia === 'vertical_baixo' ? vy : -vy;
     return Math.atan2(def.assinado ? d * vx : Math.abs(vx), para) * GRAUS;
   }
@@ -154,6 +188,15 @@ export function calcularAnguloNoQuadro(def: DefinicaoAngulo, quadro: QuadroPose 
     if (nu === 0 || nw === 0) return null;
     const bruto = Math.acos(Math.min(1, Math.max(-1, (u.x * w.x + u.y * w.y) / (nu * nw)))) * GRAUS;
     return (def.desloc ?? 0) + (def.escala ?? 1) * bruto;
+  }
+
+  if (def.tipo === 'aducao') {
+    const H = ponto(quadro, def.quadril, confMin), K = ponto(quadro, def.joelho, confMin), Hc = ponto(quadro, def.quadrilContra, confMin);
+    if (!H || !K || !Hc) return null;
+    const eixos = eixosDaPelve(H, Hc);
+    const u = { x: K.x - H.x, y: K.y - H.y };
+    if (!eixos || norma(u) === 0) return null;
+    return Math.atan2(u.x * eixos.d.x + u.y * eixos.d.y, u.x * eixos.n.x + u.y * eixos.n.y) * GRAUS;
   }
 
   const H = ponto(quadro, def.quadril, confMin), K = ponto(quadro, def.joelho, confMin), A = ponto(quadro, def.tornozelo, confMin), Hc = ponto(quadro, def.quadrilContra, confMin);
@@ -244,6 +287,23 @@ export const anguloValgo = (lado: Lado): AnguloValgo => ({
   id: `valgo_${sfx(lado)}`, nome: `Valgo do joelho ${lateral(lado)}`, lado, tipo: 'valgo',
   quadril: `quadril_${sfx(lado)}`, joelho: `joelho_${sfx(lado)}`, tornozelo: `tornozelo_${sfx(lado)}`, quadrilContra: `quadril_${sfx(lado === 'D' ? 'E' : 'D')}`,
   descricao: 'Desvio do joelho em relação à reta quadril–tornozelo no plano frontal (projeção 2D); positivo = para dentro.',
+});
+
+/**
+ * Ângulo do pé com o chão: reta calcanhar → ponta do pé com a horizontal, medido na direção do corredor (`atan2(−(y_pe − y_calc), direção × (x_pe − x_calc))`).
+ * Positivo = ponta do pé acima do calcanhar. Sem referência em pé o valor inclui o desvio fixo entre os pontos do modelo e a sola do calçado.
+ */
+export const anguloDoPe = (lado: Lado): AnguloSegmento => ({
+  id: `pe_${sfx(lado)}`, nome: `Pé ${lateral(lado)}`, lado, tipo: 'segmento',
+  de: `calcanhar_${sfx(lado)}`, para: `pe_${sfx(lado)}`, referencia: 'horizontal_na_direcao', assinado: true,
+  descricao: 'Ângulo do pé com o chão (reta calcanhar–ponta do pé com a horizontal); positivo = ponta do pé acima do calcanhar.',
+});
+
+/** Adução do quadril na vista frontal (positivo = joelho em direção ao outro quadril); a referência é a linha dos quadris. */
+export const anguloAducaoQuadril = (lado: Lado): AnguloAducao => ({
+  id: `aducao_${sfx(lado)}`, nome: `Adução do quadril ${lateral(lado)}`, lado, tipo: 'aducao',
+  quadril: `quadril_${sfx(lado)}`, joelho: `joelho_${sfx(lado)}`, quadrilContra: `quadril_${sfx(lado === 'D' ? 'E' : 'D')}`,
+  descricao: 'Ângulo da coxa com a perpendicular à linha dos quadris (projeção 2D); positivo = joelho em direção ao outro quadril.',
 });
 
 /** Elevação do braço (ombro → cotovelo) em relação à vertical para baixo: 0° = braço ao lado do corpo, 90° = horizontal, 180° = acima da cabeça. */

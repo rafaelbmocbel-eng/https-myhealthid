@@ -1,6 +1,6 @@
 import { avaliarCriterio, criterioAplicavel, criterioValidoNoProtocolo } from './criterios';
 import { escoreZModificado, finito, fmt, fmtUn, mad, mediana } from './estatistica';
-import { achadoDoCatalogo, achadosAvaliaveis, FATOR_MULTIPLAS_COMPARACOES, GATILHOS } from './protocolos';
+import { achadoDoCatalogo, achadosAvaliaveis, ehProtocoloDePassadas, FATOR_MULTIPLAS_COMPARACOES, GATILHOS } from './protocolos';
 import type {
   Achado, AchadoDoProtocolo, ChaveLado, CriterioProfissional, DefAchado, DefMedidaRepeticao, Lado, MedidaPorRepeticao, Protocolo, Repeticao, ResumoMedida,
   ResumosPorMedida, TipoGatilho,
@@ -42,7 +42,7 @@ const ladoDaChave = (l: ChaveLado): Lado | null => (l === 'unico' ? null : l);
 
 function fraseLado(protocolo: Protocolo, lado: Lado | null): string {
   if (lado === null) return '';
-  return protocolo.gesto === 'marcha' ? ` nas passadas do pé ${ROTULO_LADO[lado]}` : ` no lado ${ROTULO_LADO[lado]}`;
+  return ehProtocoloDePassadas(protocolo) ? ` nas passadas do pé ${ROTULO_LADO[lado]}` : ` no lado ${ROTULO_LADO[lado]}`;
 }
 
 const nomeDaMedida = (def: DefMedidaRepeticao): string => def.nome;
@@ -109,8 +109,8 @@ class Construtor {
       const dif = Math.abs(rD.media - rE.media), uDif = Math.hypot(uD, uE), dpMax = Math.max(rD.dp, rE.dp);
       if (!(dif > uDif && dif > dpMax)) return;
       const maior: Lado = rD.media >= rE.media ? 'D' : 'E';
-      const gait = this.e.protocolo.gesto === 'marcha';
-      const onde = (l: Lado) => (gait ? `nas passadas do pé ${ROTULO_LADO[l]}` : `no lado ${ROTULO_LADO[l]}`);
+      const passadas = ehProtocoloDePassadas(this.e.protocolo);
+      const onde = (l: Lado) => (passadas ? `nas passadas do pé ${ROTULO_LADO[l]}` : `no lado ${ROTULO_LADO[l]}`);
       this.adicionar(ap, cat, m, ['D', 'E'], {
         gatilho: 'assimetria_entre_lados', lado: maior, repeticoes: this.posicoes(m, ['D', 'E']), valor: dif, incerteza: uDif,
         valoresPorLado: { D: rD.media, E: rE.media },

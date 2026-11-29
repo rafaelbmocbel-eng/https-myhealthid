@@ -6,6 +6,7 @@ import {
 } from '@/lib/angular/movimento/frasesPontosPerdidos';
 import { capitalizar } from '@/lib/angular/movimento/frases';
 import { agruparItensACorrigir, type ItemACorrigir } from '@/lib/angular/movimento/pontosPerdidos';
+import { ehProtocoloDePassadas } from '@/lib/angular/movimento/protocolos';
 import type { ChaveLado, PontosPerdidos, Protocolo } from '@/lib/angular/movimento/tipos';
 import { ROTULO_LADO } from '@/lib/angular/movimento/vocabulario';
 import Disclosure from './Disclosure';
@@ -27,11 +28,11 @@ interface Props {
 
 const botao = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]';
 
-const ladoNaFrase = (l: ChaveLado, marcha: boolean): string => (l === 'unico' ? '' : ` (${marcha ? 'pé' : 'lado'} ${ROTULO_LADO[l]})`);
+const ladoNaFrase = (l: ChaveLado, passadas: boolean): string => (l === 'unico' ? '' : ` (${passadas ? 'pé' : 'lado'} ${ROTULO_LADO[l]})`);
 
-function CartaoDoPonto({ item, marcha, rotuloRepeticao, aoIr }: { item: ItemACorrigir; marcha: boolean; rotuloRepeticao: string; aoIr?: (alvo: AlvoDeCorrecao) => void }) {
+function CartaoDoPonto({ item, passadas, rotuloRepeticao, aoIr }: { item: ItemACorrigir; passadas: boolean; rotuloRepeticao: string; aoIr?: (alvo: AlvoDeCorrecao) => void }) {
   const quadros = item.quadrosSemPonto === 1 ? 'quadro' : 'quadros';
-  const medidas = item.medidas.map((m) => `${m.nome}${ladoNaFrase(m.lado, marcha)}`);
+  const medidas = item.medidas.map((m) => `${m.nome}${ladoNaFrase(m.lado, passadas)}`);
   const ir = (quadro: number) => () => aoIr?.({ quadro, ponto: item.ponto });
   // Dois itens podem cair no mesmo quadro (os dois joelhos da mesma repetição): o nome do botão diz de qual ponto e repetição ele fala.
   const nomeDoBotao = (texto: string): string => `${texto}: ${item.rotulo}, ${rotuloRepeticao} ${item.numero}`;
@@ -74,7 +75,7 @@ export default function PontosAConferir({ pontosPerdidos, protocolo, aoIrAoQuadr
   if (!itens.length) {
     return <p className="px-1 text-[11px] leading-snug text-muted-foreground" role="status" data-testid="sem-pontos-perdidos">{TEXTO_SEM_PONTOS_PERDIDOS}</p>;
   }
-  const marcha = protocolo.gesto === 'marcha';
+  const passadas = ehProtocoloDePassadas(protocolo);
   const numeros = [...new Set(itens.map((i) => i.numero))];
   return (
     <section className="space-y-2" aria-labelledby="laudo-pontos-titulo" data-testid="pontos-a-conferir">
@@ -92,7 +93,7 @@ export default function PontosAConferir({ pontosPerdidos, protocolo, aoIrAoQuadr
         <div key={numero} className="space-y-2" role="group" aria-label={`${capitalizar(protocolo.rotuloRepeticao.singular)} ${numero}`} data-testid={`pontos-repeticao-${numero}`}>
           <h4 className="text-xs font-semibold">{capitalizar(protocolo.rotuloRepeticao.singular)} {numero}</h4>
           <ul className="space-y-2">
-            {itens.filter((i) => i.numero === numero).map((i) => <CartaoDoPonto key={i.chave} item={i} marcha={marcha} rotuloRepeticao={capitalizar(protocolo.rotuloRepeticao.singular)} aoIr={aoIrAoQuadro} />)}
+            {itens.filter((i) => i.numero === numero).map((i) => <CartaoDoPonto key={i.chave} item={i} passadas={passadas} rotuloRepeticao={capitalizar(protocolo.rotuloRepeticao.singular)} aoIr={aoIrAoQuadro} />)}
           </ul>
         </div>
       ))}

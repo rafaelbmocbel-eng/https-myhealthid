@@ -1,6 +1,6 @@
 import { angulosPorQuadro, type AmostraAngulo } from '../video/angulos';
 import { janelaEmAmostras, suavizar } from '../video/suavizar';
-import { detectarEventosMarcha, type EventoPasso } from '../video/eventos';
+import { detectarEventosCorrida, detectarEventosMarcha, tempoDoEvento, type EventoPasso } from '../video/eventos';
 import type { Lado, TrilhaPose } from '../video/tipos';
 import { deteccaoPct, estimarDirecao } from '../video/trilha';
 import { detectarAchados } from './achados';
@@ -9,14 +9,16 @@ import {
   coloracaoDoRuido, desvioEmPe, expandir, FATOR_COBERTURA, fpsEfetivo, incertezaAngularGeral, JANELA_SUAVIZACAO_S, janelaDaSerie, MIN_QUADROS_EM_PE, processarSerie, quadroDaTrilha,
   type SerieProcessada,
 } from './incerteza';
-import { calcularMedidas, quadrosDeIncertezaDoTempo } from './medidasPorRepeticao';
+import { calcularMedidas, incertezaDoTempoS } from './medidasPorRepeticao';
 import { diagnosticarPontosPerdidos, pontosPerdidosVazios } from './pontosPerdidos';
-import { DESCRICAO_INCERTEZA, formulaDaIncerteza, indisponiveisDoProtocolo, protocoloDo } from './protocolos';
-import { marcarDuracoesDiscrepantes, picosRasosNaoContados, repeticoesDaMarcha, repeticoesDoAgachamento, segmentarPicos, type ParametrosPicos } from './repeticoes';
+import { descricaoDaIncerteza, ehProtocoloDePassadas, formulaDaIncerteza, indisponiveisDoProtocolo, protocoloDo } from './protocolos';
 import {
-  brutoAlturaPelve, brutoAvanco, brutoDesvioPelve, brutoProfundidade, brutoQuadrilTornozelo, comoFonte, type Fonte,
+  marcarDuracoesDiscrepantes, picosRasosNaoContados, repeticoesDaMarcha, repeticoesDoAgachamento, segmentarPicos, type FaixaDaPassada, type ParametrosPicos,
+} from './repeticoes';
+import {
+  brutoAlturaPelve, brutoAvanco, brutoDesvioPelve, brutoOscilacaoVertical, brutoPosicaoTornozelo, brutoProfundidade, brutoQuadrilTornozelo, comoFonte, type Fonte,
 } from './seriesDerivadas';
-import type { AnaliseMovimento, ChaveLado, IdProtocolo, MedidaPorRepeticao, OpcoesAnalise, Protocolo, Repeticao } from './tipos';
+import type { AnaliseMovimento, ChaveLado, IdProtocolo, MedidaPorRepeticao, OpcoesAnalise, PassadasDoProtocolo, Protocolo, Repeticao } from './tipos';
 
 /*
  * Motor da Etapa 3 (agente M): trilha de pose → repetições, medidas por repetição e por lado, resumos, incerteza do vídeo e achados.
@@ -36,8 +38,6 @@ const AMPLITUDE_MIN_JOELHO_GRAUS = 20;
 const DESCIDA_MIN_QUADRIL = 0.06;
 const DIST_MIN_FUNDOS_S = 0.8;
 const MIN_REPETICOES_COM_VALOR = 3;
-
-const sfx = (l: Lado) => l.toLowerCase();
 
 const trilhaVazia = (): TrilhaPose => ({ fps: 30, largura: 1, altura: 1, quadros: [] });
 
@@ -77,17 +77,38 @@ function mediaDasSeries(series: (number | null)[][], n: number): (number | null)
   });
 }
 
+interface ContextoDasSeries { trilha: TrilhaPose; direcao: 1 | -1; fps: number; suavizacaoS: number }
+
+/**
+ * Séries derivadas (deslocamentos normalizados) que cada medida pede, por id da medida: cada entrada devolve as séries com a chave que
+ * `chaveDaSerie` (medidasPorRepeticao.ts) usa para ligar a medida a elas. Medida nova que não é ângulo entra aqui e em `chaveDaSerie`;
+ * os ângulos vêm de `Protocolo.articulacoes`. A ordem é a das séries (não a das medidas do protocolo), porque mudar a ordem muda a ordem de `Object.values`.
+ */
+const SERIES_DERIVADAS: Record<string, (c: ContextoDasSeries) => Record<string, Fonte>> = {
+  avanco_joelho_fundo: (c) => ({
+    avanco_d: comoFonte(brutoAvanco(c.trilha, 'D', c.direcao), c.fps, c.suavizacaoS),
+    avanco_e: comoFonte(brutoAvanco(c.trilha, 'E', c.direcao), c.fps, c.suavizacaoS),
+  }),
+  profundidade_quadril: (c) => ({ profundidade: comoFonte(brutoProfundidade(c.trilha), c.fps, c.suavizacaoS) }),
+  desvio_lateral_pelve_fundo: (c) => ({ desvio_pelve: comoFonte(brutoDesvioPelve(c.trilha), c.fps, c.suavizacaoS) }),
+  descida_pelve: (c) => ({
+    altura_pelve: comoFonte(brutoAlturaPelve(c.trilha), c.fps, c.suavizacaoS),
+    quadril_tornozelo: comoFonte(brutoQuadrilTornozelo(c.trilha), c.fps, c.suavizacaoS),
+  }),
+  posicao_tornozelo_contato: (c) => ({
+    posicao_d: comoFonte(brutoPosicaoTornozelo(c.trilha, 'D', c.direcao), c.fps, c.suavizacaoS),
+    posicao_e: comoFonte(brutoPosicaoTornozelo(c.trilha, 'E', c.direcao), c.fps, c.suavizacaoS),
+  }),
+  oscilacao_vertical_pelve: (c) => ({ oscilacao: comoFonte(brutoOscilacaoVertical(c.trilha), c.fps, c.suavizacaoS) }),
+};
+
 function construirDeslocamentos(p: Protocolo, trilha: TrilhaPose, direcao: 1 | -1, fps: number, suavizacaoS: number): Record<string, Fonte> {
-  const f: Record<string, Fonte> = {};
   const ids = new Set(p.medidas.map((m) => m.id));
-  if (ids.has('avanco_joelho_fundo')) {
-    for (const lado of ['D', 'E'] as const) f[`avanco_${sfx(lado)}`] = comoFonte(brutoAvanco(trilha, lado, direcao), fps, suavizacaoS);
-  }
-  if (ids.has('profundidade_quadril')) f.profundidade = comoFonte(brutoProfundidade(trilha), fps, suavizacaoS);
-  if (ids.has('desvio_lateral_pelve_fundo')) f.desvio_pelve = comoFonte(brutoDesvioPelve(trilha), fps, suavizacaoS);
-  if (ids.has('descida_pelve') || (p.gesto === 'agachamento' && p.planoFilmado === 'frontal')) {
-    f.altura_pelve = comoFonte(brutoAlturaPelve(trilha), fps, suavizacaoS);
-    f.quadril_tornozelo = comoFonte(brutoQuadrilTornozelo(trilha), fps, suavizacaoS);
+  // A segmentação do agachamento de frente lê a altura da pelve e a distância quadril–tornozelo, mesmo que o protocolo não tenha a medida.
+  if (p.gesto === 'agachamento' && p.planoFilmado === 'frontal') ids.add('descida_pelve');
+  const f: Record<string, Fonte> = {};
+  for (const [id, construir] of Object.entries(SERIES_DERIVADAS)) {
+    if (ids.has(id)) Object.assign(f, construir({ trilha, direcao, fps, suavizacaoS }));
   }
   return f;
 }
@@ -138,17 +159,74 @@ function segmentarAgachamentoFrontal(trilha: TrilhaPose, tempos: readonly number
   return { repeticoes: repeticoesDoAgachamento(tempos, brutas), eventos: [], avisos };
 }
 
-function segmentarMarcha(trilha: TrilhaPose, opcoes: OpcoesAnalise, direcao: 1 | -1): Segmentacao {
+/** Passadas a partir dos eventos recebidos (já conferidos pelo profissional) ou, sem eles, dos que `sugerir` achar na trilha. */
+function segmentarPassadas(trilha: TrilhaPose, opcoes: OpcoesAnalise, faixa: FaixaDaPassada, sugerir: () => EventoPasso[]): Segmentacao {
   const n = trilha.quadros.length;
-  const recebidos = opcoes.eventos ?? detectarEventosMarcha(trilha, { direcao });
+  const recebidos = opcoes.eventos ?? sugerir();
   const eventos = recebidos.filter((e) => Number.isInteger(e.i) && e.i >= 0 && e.i < n && finito(e.t));
   const avisos: string[] = [];
   if (eventos.length < recebidos.length) avisos.push(`${recebidos.length - eventos.length} evento(s) de contato ou saída do pé estavam fora do trecho analisado e foram ignorados.`);
   if (!eventos.some((e) => e.tipo === 'contato')) avisos.push('Não achei contatos do pé no chão: sem eles não há passadas. Marque os contatos e as saídas no quadro a quadro.');
-  const r = repeticoesDaMarcha(eventos);
-  if (r.ignoradas) avisos.push(`${r.ignoradas} intervalo(s) entre contatos do mesmo pé fora de 0,6 a 2,5 s foram ignorados (provável contato perdido ou pausa): confira os eventos.`);
+  const r = repeticoesDaMarcha(eventos, faixa);
+  if (r.ignoradas) avisos.push(`${r.ignoradas} intervalo(s) entre contatos do mesmo pé fora de ${fmt(faixa.min, 1)} a ${fmt(faixa.max, 1)} s foram ignorados (provável contato perdido ou pausa): confira os eventos.`);
   if (r.semSaida) avisos.push(`${r.semSaida} passada(s) sem a saída do pé marcada ficaram sem medidas: marque a saída do pé no quadro a quadro.`);
   return { repeticoes: r.repeticoes, eventos, avisos };
+}
+
+function segmentarMarcha(trilha: TrilhaPose, opcoes: OpcoesAnalise, direcao: 1 | -1, faixa: FaixaDaPassada): Segmentacao {
+  return segmentarPassadas(trilha, opcoes, faixa, () => detectarEventosMarcha(trilha, { direcao }));
+}
+
+/** Um intervalo entre contatos do mesmo pé é suspeito quando dura menos que isto vezes o passo mediano (uma passada comum dura cerca de dois passos). */
+const FRACAO_MINIMA_DA_PASSADA_EM_PASSOS = 1.5;
+
+/**
+ * Confere se os contatos alternam entre os pés (D, E, D, E) e se algum intervalo entre contatos do mesmo pé é curto demais para ser uma
+ * passada. O modelo de pose pode trocar direita e esquerda quando as pernas se cruzam (Menychtas 2023, em marcha), e dois contatos
+ * seguidos no mesmo pé viram uma passada curta que passaria no filtro de duração e corromperia a comparação entre os lados.
+ * O passo mediano é o intervalo típico entre o contato de um pé e o do outro. Com passos muito desiguais (o maior com mais de dois terços
+ * da passada, isto é, mais que o dobro do menor) ele passa de 1 ÷ 1,5 da passada e o aviso sai sem troca de pés; é bem além do que se vê numa corrida.
+ */
+function avisosDaAlternanciaDosPes(eventos: EventoPasso[]): string[] {
+  const contatos = eventos.filter((e) => e.tipo === 'contato').sort((a, b) => tempoDoEvento(a) - tempoDoEvento(b));
+  // Com contatos de um pé só (o profissional marcou só a perna próxima da câmera) não há o que alternar; o aviso de passadas por pé já diz que falta o outro.
+  if (!contatos.some((c) => c.lado === 'D') || !contatos.some((c) => c.lado === 'E')) return [];
+  const avisos: string[] = [];
+  const repetidos = contatos.filter((c, k) => k > 0 && c.lado === contatos[k - 1].lado).length;
+  if (repetidos > 0) {
+    avisos.push(`Os contatos do pé não alternam entre o direito e o esquerdo (D, E, D, E) em ${repetidos} ${repetidos === 1 ? 'lugar' : 'lugares'}: pode ser contato perdido, contato a mais ou troca de direita e esquerda pelo modelo de pose, o que muda a comparação entre os lados. Confira os eventos no quadro a quadro.`);
+  }
+  const passos = contatos.slice(1).flatMap((c, k) => (c.lado !== contatos[k].lado ? [tempoDoEvento(c) - tempoDoEvento(contatos[k])] : []));
+  const passo = mediana(passos);
+  if (passo === null) return avisos;
+  let curtos = 0;
+  for (const lado of ['D', 'E'] as const) {
+    const doPe = contatos.filter((c) => c.lado === lado);
+    for (let k = 1; k < doPe.length; k++) if (tempoDoEvento(doPe[k]) - tempoDoEvento(doPe[k - 1]) < FRACAO_MINIMA_DA_PASSADA_EM_PASSOS * passo) curtos++;
+  }
+  if (curtos > 0) {
+    avisos.push(`${curtos} ${curtos === 1 ? 'intervalo entre contatos do mesmo pé é menor' : 'intervalos entre contatos do mesmo pé são menores'} que ${fmt(FRACAO_MINIMA_DA_PASSADA_EM_PASSOS, 1)} vez o passo mediano (${fmt(passo, 2)} s): ${curtos === 1 ? 'pode ser' : 'podem ser'} troca de direita e esquerda pelo modelo de pose ou contato a mais. Confira os eventos no quadro a quadro.`);
+  }
+  return avisos;
+}
+
+/**
+ * Passadas da corrida. Na vista lateral o contato e a saída vêm de `detectarEventosCorrida`; a vista frontal ainda não tem método de
+ * sugestão, e só valem os eventos que o profissional marcou. Os eventos, sugeridos ou conferidos, passam pela conferência dos pés.
+ */
+function segmentarCorrida(trilha: TrilhaPose, opcoes: OpcoesAnalise, direcao: 1 | -1, passadas: PassadasDoProtocolo): Segmentacao {
+  const sugerir = (): EventoPasso[] => {
+    if (passadas.eventos === 'corrida_frontal') return [];
+    return detectarEventosCorrida(trilha, { direcao });
+  };
+  const seg = segmentarPassadas(trilha, opcoes, { min: passadas.duracaoMinS, max: passadas.duracaoMaxS }, sugerir);
+  seg.avisos.push(...avisosDaAlternanciaDosPes(seg.eventos));
+  return seg;
+}
+
+function segmentarDasPassadas(passadas: PassadasDoProtocolo, trilha: TrilhaPose, opcoes: OpcoesAnalise, direcao: 1 | -1): Segmentacao {
+  if (passadas.eventos === 'marcha') return segmentarMarcha(trilha, opcoes, direcao, { min: passadas.duracaoMinS, max: passadas.duracaoMaxS });
+  return segmentarCorrida(trilha, opcoes, direcao, passadas);
 }
 
 /** Folga, em segundos, entre uma repetição e o trecho em pé: a descida e a subida ainda mexem na série perto dos marcos. */
@@ -214,6 +292,22 @@ function contarPorLado(repeticoes: Repeticao[]): Record<Lado, number> {
   return c;
 }
 
+/**
+ * Aviso de passadas completas por pé. Sem recomendação no protocolo (marcha) só avisa abaixo do mínimo dos gatilhos; com ela (corrida)
+ * avisa abaixo do recomendado e diz o que acontece abaixo do mínimo, que não muda.
+ */
+function avisoDePassadasPorPe(por: Record<Lado, number>, completas: number, passadas: PassadasDoProtocolo): string | null {
+  if (!completas) return null;
+  const contagem = `Há ${por.D} passada(s) completa(s) do pé direito e ${por.E} do esquerdo`;
+  const recomendadas = passadas.passadasPorPeRecomendadas;
+  if (recomendadas === undefined) {
+    if (por.D >= MIN_REPETICOES_COM_VALOR && por.E >= MIN_REPETICOES_COM_VALOR) return null;
+    return `${contagem}: a comparação entre os lados exige pelo menos ${MIN_REPETICOES_COM_VALOR} por pé (grave pelo menos 10 passos, 5 de cada pé).`;
+  }
+  if (por.D >= recomendadas && por.E >= recomendadas) return null;
+  return `${contagem}: recomendado ${recomendadas} por pé; abaixo de ${MIN_REPETICOES_COM_VALOR} por pé a comparação entre os lados não é feita.`;
+}
+
 function analisar(p: Protocolo, trilha: TrilhaPose, opcoes: OpcoesAnalise): AnaliseMovimento {
   const quadros = trilha.quadros;
   const quadroS = quadroDaTrilha(trilha);
@@ -234,15 +328,16 @@ function analisar(p: Protocolo, trilha: TrilhaPose, opcoes: OpcoesAnalise): Anal
     angulos[def.id] = processarSerie(angulosPorQuadro(trilha, def, { direcao }).map((a) => a.graus), fps, suavizacaoS);
   }
   const deslocamentos = construirDeslocamentos(p, trilha, direcao, fps, suavizacaoS);
+  avisos.push(...new Set(Object.values(deslocamentos).flatMap((f) => (f.aviso ? [f.aviso] : []))));
 
   let seg: Segmentacao;
   if (!quadros.length) seg = { repeticoes: [], eventos: [], avisos: [] };
-  else if (p.gesto === 'marcha') seg = segmentarMarcha(trilha, opcoes, direcao);
+  else if (ehProtocoloDePassadas(p)) seg = segmentarDasPassadas(p.passadas, trilha, opcoes, direcao);
   else if (p.planoFilmado === 'frontal') seg = segmentarAgachamentoFrontal(trilha, tempos, deslocamentos, fps);
   else seg = segmentarAgachamentoLateral(tempos, angulos, fps);
   const { repeticoes, eventos } = seg;
   avisos.push(...seg.avisos);
-  marcarDuracoesDiscrepantes(repeticoes, quadrosDeIncertezaDoTempo(p) * quadroS);
+  marcarDuracoesDiscrepantes(repeticoes, incertezaDoTempoS(p, quadroS));
 
   if (p.gesto === 'agachamento' && repeticoes.length) {
     const emPe = quadrosEmPe(quadros.length, repeticoes, fps);
@@ -277,11 +372,9 @@ function analisar(p: Protocolo, trilha: TrilhaPose, opcoes: OpcoesAnalise): Anal
     const k = repeticoes.length - completas.length;
     avisos.push(`${k} ${k === 1 ? rotulo.singular + ' incompleta ficou' : rotulo.plural + ' incompletas ficaram'} na lista sem medidas: o movimento toca a ponta do trecho analisado ou falta o evento que o fecha.`);
   }
-  if (p.gesto === 'marcha') {
-    const por = contarPorLado(repeticoes);
-    if (completas.length && (por.D < MIN_REPETICOES_COM_VALOR || por.E < MIN_REPETICOES_COM_VALOR)) {
-      avisos.push(`Há ${por.D} passada(s) completa(s) do pé direito e ${por.E} do esquerdo: a comparação entre os lados exige pelo menos ${MIN_REPETICOES_COM_VALOR} por pé (grave pelo menos 10 passos, 5 de cada pé).`);
-    }
+  if (ehProtocoloDePassadas(p)) {
+    const aviso = avisoDePassadasPorPe(contarPorLado(repeticoes), completas.length, p.passadas);
+    if (aviso) avisos.push(aviso);
   } else if (completas.length > 0 && completas.length < MIN_REPETICOES_COM_VALOR) {
     avisos.push(`Foram identificadas ${completas.length} ${completas.length === 1 ? rotulo.singular : rotulo.plural} completa(s): com menos de ${MIN_REPETICOES_COM_VALOR}, a variação, a tendência e a comparação entre os lados não são calculadas.`);
   }
@@ -313,7 +406,7 @@ function analisar(p: Protocolo, trilha: TrilhaPose, opcoes: OpcoesAnalise): Anal
       quadroS,
       nAmostras: usadas.reduce((s, x) => s + x.nAmostras, 0),
       formula: formulaDaIncerteza(p),
-      descricao: DESCRICAO_INCERTEZA,
+      descricao: descricaoDaIncerteza(p),
     },
     series,
     eventos,
@@ -339,7 +432,7 @@ function analiseSemMedidas(p: Protocolo, trilha: TrilhaPose, opcoes: OpcoesAnali
   return {
     protocolo: p.id, planoFilmado: p.planoFilmado, direcao: opcoes.direcao ?? 1, repeticoes: [], medidas, resumos, achados: [],
     indisponiveis: indisponiveisDoProtocolo(p), pontosPerdidos: pontosPerdidosVazios(),
-    incerteza: { angularGraus: null, quadroS: quadroDaTrilha(trilha), nAmostras: 0, formula: formulaDaIncerteza(p), descricao: DESCRICAO_INCERTEZA },
+    incerteza: { angularGraus: null, quadroS: quadroDaTrilha(trilha), nAmostras: 0, formula: formulaDaIncerteza(p), descricao: descricaoDaIncerteza(p) },
     series: Object.fromEntries(p.articulacoes.filter((d) => !!d).map((d) => [d.id, [] as AmostraAngulo[]])), eventos: [], avisos,
   };
 }

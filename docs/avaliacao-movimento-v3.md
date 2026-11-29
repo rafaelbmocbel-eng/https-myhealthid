@@ -122,7 +122,7 @@ Achado que exige o outro plano não é calculado: vira `indisponiveis`, com o mo
 
 - **Repetições e marcos.** Toda repetição tem três marcos (`inicio`, `fundo`, `fim`). No agachamento, `fundo` é o ponto mais baixo;
   na marcha, uma repetição é uma passada (contato do pé até o contato seguinte do mesmo pé) e `fundo` é a saída do pé. As fases
-  são janelas entre marcos; cada medida declara a fase e a extração (`valor_no_marco`, `maximo`, `amplitude`, `media`, `duracao`).
+  são janelas entre marcos; cada medida declara a fase e a extração (`valor_no_marco`, `maximo`, `minimo`, `amplitude`, `media`, `excursao_desde_o_inicio`, `duracao`).
 - **Alinhamento.** Cada array de `MedidaPorRepeticao.valores` tem o comprimento de `repeticoes`, com `null` onde não houve medida.
   Na marcha, numa medida por lado, `valores.D` só tem número nas passadas do pé D e `valores.E` nas do pé E. As posições (0-based)
   são o que `Achado.repeticoes` guarda; `Repeticao.numero` (1-based) é só para leitura.

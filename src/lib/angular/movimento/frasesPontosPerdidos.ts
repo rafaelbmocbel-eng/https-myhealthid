@@ -72,6 +72,7 @@ export function instanteDaLeitura(extracao: ExtracaoMedida, nomeDaFase: string, 
     case 'maximo': return 'instante do valor máximo';
     case 'minimo': return 'instante do valor mínimo';
     case 'amplitude': return 'instante do extremo';
+    case 'excursao_desde_o_inicio': return `início da fase "${nomeDaFase}" ou instante do valor máximo`;
     default: return `instante da fase "${nomeDaFase}"`;
   }
 }

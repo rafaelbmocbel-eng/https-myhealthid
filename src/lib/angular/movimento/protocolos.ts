@@ -1,9 +1,10 @@
 import { anguloJoelho, anguloQuadril, anguloTornozelo, anguloValgo, inclinacaoLateralTronco, inclinacaoTronco, linhaDaPelve } from '../video/angulos';
 import { modeloDoGesto, type IdGesto } from '../video/modelos';
 import type { Lado } from '../video/tipos';
+import { PASSADA_MARCHA_S } from './repeticoes';
 import type {
-  AchadoDoProtocolo, AchadoIndisponivel, ChaveAchado, DefAchado, DefGatilho, DefMedidaRepeticao, FaseMovimento, GrandezaMedida, IdProtocolo, PlanoCamera, Protocolo,
-  TipoGatilho,
+  AchadoDoProtocolo, AchadoIndisponivel, ChaveAchado, DefAchado, DefGatilho, DefMedidaRepeticao, FaseMovimento, GrandezaMedida, IdProtocolo, PassadasDoProtocolo, PlanoCamera,
+  Protocolo, TipoGatilho,
 } from './tipos';
 import { ROTULO_PLANO } from './vocabulario';
 
@@ -212,44 +213,104 @@ export const FORMULAS_INCERTEZA: Record<GrandezaMedida, string> = {
   tempo: 'Tempos: u = n ÷ taxa efetiva da trilha, com n em quadros.',
 };
 
-const DETALHE_DO_TEMPO = {
+/**
+ * Piso, em milissegundos, da incerteza dos tempos de contato e de saída do pé na corrida: vale o maior entre este piso e dois quadros,
+ * até a validação própria medir o erro do método (a literatura com marcadores dá 22 a 25 ms para o contato; ver `TEMPO_DAS_LIMITACOES`).
+ */
+export const PISO_DO_TEMPO_DA_CORRIDA_MS = 20;
+
+/** Texto por tipo de repetição: agachamento (repetição em pé) ou passadas, que na marcha e na corrida têm erro de tempo diferente. */
+type TipoDeTexto = 'agachamento' | 'marcha' | 'corrida';
+
+const DETALHE_DO_TEMPO_FIXO = {
   agachamento:
     'Na duração da repetição do agachamento, n = 2 (o fator de cobertura sobre o erro de um quadro: o início e o fim vêm do cruzamento de um nível numa série ruidosa).',
   marcha: 'Nos eventos da marcha, n = 1 (contato e saída do pé têm o instante refinado entre quadros).',
 };
 
-export const DESCRICAO_INCERTEZA =
+/** O texto do tempo depende de como o protocolo acha os eventos; na corrida os números vêm do protocolo, para o texto não divergir do motor. */
+function detalheDoTempo(p: Protocolo): string {
+  const passadas = p.passadas;
+  if (!passadas) return DETALHE_DO_TEMPO_FIXO.agachamento;
+  if (passadas.eventos === 'marcha') return DETALHE_DO_TEMPO_FIXO.marcha;
+  const piso = passadas.pisoDeIncertezaDoTempoMs;
+  const nuncaAbaixo = piso ? `, e u nunca fica abaixo de ${String(piso).replace('.', ',')} ms` : '';
+  return `Nos eventos da corrida, n = ${passadas.quadrosDeIncertezaDoTempo}${nuncaAbaixo} (o erro do método que sugere o contato e a saída do pé ainda não foi medido neste aplicativo).`;
+}
+
+const descricaoDaIncertezaDe = (semTrechoEmPe: string): string =>
   'Estimada do próprio vídeo, pelo quanto a série bruta se afasta da suavizada e, nos agachamentos, pelo quanto a série oscila nos trechos em pé. ' +
   'É um piso, não um intervalo de confiança: não capta erro sistemático do detector (um ponto deslocado de forma constante, por exemplo) nem o efeito ' +
-  'da perspectiva e, na marcha, que não tem trecho em pé, só enxerga o ruído rápido entre quadros, de modo que uma oscilação lenta dos pontos pode ' +
+  `da perspectiva e, ${semTrechoEmPe}, só enxerga o ruído rápido entre quadros, de modo que uma oscilação lenta dos pontos pode ` +
   'aparecer como variação entre passadas.';
+
+const ehProtocoloDeCorrida = (p: Protocolo): boolean => !!p.passadas && p.passadas.eventos !== 'marcha';
+
+/** Texto do agachamento e da marcha; o da corrida é `descricaoDaIncerteza(p)`. */
+export const DESCRICAO_INCERTEZA = descricaoDaIncertezaDe('na marcha, que não tem trecho em pé');
+
+const DESCRICAO_INCERTEZA_CORRIDA = descricaoDaIncertezaDe('na corrida, que não tem trecho em pé');
+
+/**
+ * Medida lida no instante de um evento (o primeiro marco da fase): o valor lido muda com o erro do instante do evento. Vale para o valor no
+ * marco e para a excursão desde o início, que subtrai o valor lido no marco. Os extremos e a média da janela ficam de fora: perto do extremo a
+ * série quase não muda, e a borda da janela pouco pesa na média.
+ */
+export const lidaNoInstanteDeUmEvento = (def: DefMedidaRepeticao): boolean =>
+  def.grandeza !== 'tempo' && (def.extracao === 'valor_no_marco' || def.extracao === 'excursao_desde_o_inicio');
+
+/**
+ * A incerteza das medidas lidas num evento soma o erro do instante do evento só nos protocolos de corrida (Mundt 2024: errar o contato em 20 ms
+ * mudou o ângulo do joelho em até 20°). A marcha e o agachamento mantêm a incerteza que já tinham.
+ */
+export function somaErroDoInstanteDoEvento(p: Protocolo): boolean {
+  return ehProtocoloDeCorrida(p);
+}
+
+const ERRO_DO_INSTANTE_NA_FORMULA =
+  'Nas medidas lidas no instante de um evento do pé (o valor no contato e a excursão a partir dele), u soma, em quadratura, o erro do instante do evento: ' +
+  'u_total = raiz( u² + d² ), em que d é o quanto o valor lido muda quando o instante do evento anda até u_tempo para qualquer lado ' +
+  '(o maior |valor no instante deslocado − valor no instante|, com o deslocamento de no máximo u_tempo para cada lado, na série suavizada; ' +
+  'numa série que muda em linha reta, |variação do valor por segundo| × u_tempo), ' +
+  'u_tempo é a incerteza dos tempos informada acima, e d de cada pé é a mediana das passadas dele. Sem este termo, um evento fora do lugar ' +
+  'mudaria o valor lido mais do que a incerteza informada. O valor lido é o da série suavizada (janela de 0,12 s): numa mudança brusca da série, ' +
+  'como o contato, ele sai alisado, e essa diferença não está em u_total.';
+
+/** O texto de "o que a incerteza é e o que não é" do protocolo: só a corrida cita a corrida, para os laudos da marcha e do agachamento não mudarem. */
+export const descricaoDaIncerteza = (p: Protocolo): string => (ehProtocoloDeCorrida(p) ? DESCRICAO_INCERTEZA_CORRIDA : DESCRICAO_INCERTEZA);
 
 /** Texto da fórmula da incerteza para um protocolo: só as grandezas que ele realmente usa, na ordem angulo, deslocamento, tempo. */
 export function formulaDaIncerteza(p: Protocolo): string {
   const usadas = new Set(p.medidas.map((m) => m.grandeza));
-  return (['angulo', 'deslocamento', 'tempo'] as const)
+  const base = (['angulo', 'deslocamento', 'tempo'] as const)
     .filter((g) => usadas.has(g))
-    .map((g) => (g === 'tempo' ? `${FORMULAS_INCERTEZA.tempo} ${DETALHE_DO_TEMPO[p.gesto === 'marcha' ? 'marcha' : 'agachamento']}` : FORMULAS_INCERTEZA[g]))
+    .map((g) => (g === 'tempo' ? `${FORMULAS_INCERTEZA.tempo} ${detalheDoTempo(p)}` : FORMULAS_INCERTEZA[g]))
     .join(' ');
+  return somaErroDoInstanteDoEvento(p) && p.medidas.some(lidaNoInstanteDeUmEvento) ? `${base} ${ERRO_DO_INSTANTE_NA_FORMULA}` : base;
 }
 
 // ---------- limitações ----------
 
-const TEMPO_DAS_LIMITACOES = {
+const TEMPO_DAS_LIMITACOES: Record<TipoDeTexto, string> = {
   agachamento:
     'O ponto mais baixo, o início e o fim de cada repetição são achados na série suavizada, e a duração da repetição tem incerteza de dois quadros (2 ÷ taxa efetiva do vídeo).',
   marcha: 'Os eventos de contato e de saída do pé e os tempos têm erro de um quadro (1 ÷ taxa efetiva do vídeo).',
+  corrida:
+    'Os instantes de contato e de saída do pé são sugestões, e o erro do método não foi medido neste aplicativo; em laboratório, com marcadores, o contato pela altura do calcanhar teve ' +
+    `erro absoluto de cerca de 22 a 25 ms (Fellin 2010). A incerteza informada para os tempos é a maior entre dois quadros (2 ÷ taxa efetiva do vídeo) e ${PISO_DO_TEMPO_DA_CORRIDA_MS} ms.`,
 };
 
-const INCERTEZA_DAS_LIMITACOES = {
+const INCERTEZA_DAS_LIMITACOES: Record<TipoDeTexto, string> = {
   agachamento:
     'A incerteza estimada é um piso: vem do resíduo entre a série bruta e a suavizada e da oscilação da série nos trechos em pé; não capta erro sistemático do detector.',
   marcha:
     'A incerteza estimada é um piso: vem só do resíduo entre a série bruta e a suavizada (não há trecho em pé na marcha para medir a oscilação lenta dos pontos); não capta erro sistemático do detector, e uma oscilação lenta pode aparecer como variação entre passadas.',
+  corrida:
+    'A incerteza estimada é um piso: vem só do resíduo entre a série bruta e a suavizada (não há trecho em pé na corrida para medir a oscilação lenta dos pontos); não capta erro sistemático do detector, e uma oscilação lenta pode aparecer como diferença ou variação entre passadas.',
 };
 
-const limitacoesComuns = (gesto: IdGesto): string[] => {
-  const g = gesto === 'marcha' ? 'marcha' : 'agachamento';
+/** Limitações comuns a todo protocolo do tipo: o protocolo acrescenta as suas. Corrida: `limitacoesComuns('corrida')`. */
+export const limitacoesComuns = (g: TipoDeTexto): string[] => {
   return [
     'A medida é feita em duas dimensões e só vale no plano filmado: o movimento fora desse plano (rotação, profundidade) não é captado e altera os ângulos.',
     'A câmera precisa estar nivelada e parada: a inclinação da imagem soma um valor fixo à inclinação do tronco e desloca o avanço do joelho, a profundidade e o deslocamento da pelve, e pés fora do eixo também alteram essas medidas.',
@@ -506,6 +567,7 @@ export const PROTOCOLOS: Protocolo[] = [
     id: 'marcha_lateral',
     nome: 'Marcha — vista lateral',
     gesto: 'marcha',
+    passadas: { eventos: 'marcha', duracaoMinS: PASSADA_MARCHA_S.min, duracaoMaxS: PASSADA_MARCHA_S.max, quadrosDeIncertezaDoTempo: 1 },
     planoFilmado: 'lateral',
     rotuloRepeticao: { singular: 'passada', plural: 'passadas' },
     descricao: 'Tempo de apoio, flexão do joelho no balanço, amplitude do quadril e inclinação do tronco, por passada e por pé.',
@@ -540,6 +602,11 @@ export function protocoloDo(id: IdProtocolo): Protocolo {
 
 /** Protocolos de um gesto do motor (agachamento → lateral e frontal; marcha → lateral; os demais gestos ainda não têm protocolo). */
 export const protocolosDoGesto = (gesto: IdGesto): Protocolo[] => PROTOCOLOS.filter((p) => p.gesto === gesto);
+
+/** Protocolo de passadas (marcha, corrida): quem declara `passadas`. Não depende do gesto, para a corrida entrar sem copiar a marcha. */
+export function ehProtocoloDePassadas(p: Protocolo): p is Protocolo & { passadas: PassadasDoProtocolo } {
+  return !!p.passadas;
+}
 
 export const medidaDo = (p: Protocolo, id: string): DefMedidaRepeticao | undefined => p.medidas.find((m) => m.id === id);
 

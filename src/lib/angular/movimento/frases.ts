@@ -86,6 +86,7 @@ export const TEXTO_EXTRACAO: Record<ExtracaoMedida, string> = {
   minimo: 'menor valor da janela',
   amplitude: 'amplitude (maior − menor valor) da janela',
   media: 'média da janela',
+  excursao_desde_o_inicio: 'maior valor da janela menos o valor no primeiro instante dela',
   duracao: 'tempo entre os dois marcos da janela',
 };
 
@@ -271,13 +272,13 @@ export function linhaResumoDoAchado(titulo: string, a: Achado, situacao: string)
  * cartão dela e o da variação da mesma medida teriam o mesmo título). O título do critério do profissional já é específico.
  */
 export function tituloDoAchado(
-  a: Pick<Achado, 'titulo' | 'gatilho' | 'lado'>, nomeDaMedida: string, marcha: boolean, variasMedidas: boolean,
+  a: Pick<Achado, 'titulo' | 'gatilho' | 'lado'>, nomeDaMedida: string, passadas: boolean, variasMedidas: boolean,
   repeticao?: { rotulo: string; numero: number },
 ): string {
   if (a.gatilho === 'criterio_profissional') return a.titulo;
   const base = variasMedidas ? `${a.titulo}: ${nomeDaMedida}` : a.titulo;
   const detalhes: string[] = [];
-  if (a.gatilho !== 'assimetria_entre_lados' && a.lado !== null) detalhes.push(`${marcha ? 'pé' : 'lado'} ${ROTULO_LADO[a.lado]}`);
+  if (a.gatilho !== 'assimetria_entre_lados' && a.lado !== null) detalhes.push(`${passadas ? 'pé' : 'lado'} ${ROTULO_LADO[a.lado]}`);
   if (a.gatilho === 'repeticao_discrepante' && repeticao) detalhes.push(`${repeticao.rotulo} ${repeticao.numero}`);
   return detalhes.length ? `${base} (${detalhes.join(', ')})` : base;
 }

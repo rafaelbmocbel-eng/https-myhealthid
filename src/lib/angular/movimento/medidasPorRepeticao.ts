@@ -1,5 +1,5 @@
-import { faseDo } from './protocolos';
-import { finito, resolucaoDaUnidade, resumir, validos, type Num } from './estatistica';
+import { ehProtocoloDePassadas, faseDo, lidaNoInstanteDeUmEvento, somaErroDoInstanteDoEvento } from './protocolos';
+import { finito, mediana, resolucaoDaUnidade, resumir, validos, type Num } from './estatistica';
 import { expandir, FATOR_COBERTURA, residuoNasJanelas, type SerieProcessada } from './incerteza';
 import type { Fonte } from './seriesDerivadas';
 import type {
@@ -52,11 +52,15 @@ export interface EntradaMedidas {
 }
 
 /**
- * Quadros de incerteza de um tempo. Na marcha os marcos são eventos (contato e saída do pé, com instante refinado entre quadros): um
- * quadro. No agachamento o início e o fim vêm do cruzamento de um nível numa série ruidosa, e o instante oscila mais que um quadro
- * quando o vídeo é ruidoso: dois quadros (o fator de cobertura sobre o erro de um quadro).
+ * Quadros de incerteza de um tempo. Nas passadas os marcos são eventos (contato e saída do pé) e o protocolo diz quantos quadros valem:
+ * na marcha, um (instante refinado entre quadros). No agachamento o início e o fim vêm do cruzamento de um nível numa série ruidosa, e o
+ * instante oscila mais que um quadro quando o vídeo é ruidoso: dois quadros (o fator de cobertura sobre o erro de um quadro).
  */
-export const quadrosDeIncertezaDoTempo = (protocolo: Protocolo): number => (protocolo.gesto === 'marcha' ? 1 : FATOR_COBERTURA);
+export const quadrosDeIncertezaDoTempo = (protocolo: Protocolo): number => protocolo.passadas?.quadrosDeIncertezaDoTempo ?? FATOR_COBERTURA;
+
+/** Incerteza de um tempo, em segundos: os quadros do protocolo, nunca abaixo do piso em milissegundos que um protocolo de passadas declarar. */
+export const incertezaDoTempoS = (protocolo: Protocolo, quadroS: number): number =>
+  Math.max(quadrosDeIncertezaDoTempo(protocolo) * quadroS, (protocolo.passadas?.pisoDeIncertezaDoTempoMs ?? 0) / 1000);
 
 /** Meia-largura, em segundos, da vizinhança do marco em que se estima a incerteza de uma medida lida num instante só. */
 const VIZINHANCA_MARCO_S = 0.3;
@@ -72,27 +76,55 @@ export interface ResultadoMedidas {
   falhas: FalhaDePontos[];
 }
 
-/** Chave da série que alimenta a medida, por lado; null para os tempos (que não usam série). */
+/**
+ * Chave da série que alimenta a medida, por lado; null para os tempos (que não usam série). As chaves de ângulo são o id da articulação do
+ * protocolo (`joelho_d`, `tibia_e`, `pe_d`, `aducao_e`, `valgo_d`...); as demais são deslocamentos (ver `SERIES_DERIVADAS` em analisarMovimento.ts).
+ */
 export function chaveDaSerie(idMedida: string, lado: ChaveLado): string | null {
   const s = lado === 'E' ? 'e' : 'd';
   switch (idMedida) {
     case 'flexao_joelho_max':
     case 'flexao_joelho_pico_balanco':
+    case 'flexao_joelho_contato':
+    case 'flexao_joelho_pico_apoio':
+    case 'excursao_joelho_apoio':
       return `joelho_${s}`;
     case 'flexao_quadril_max':
     case 'amplitude_quadril':
+    case 'flexao_quadril_contato':
+    case 'extensao_quadril_apoio':
       return `quadril_${s}`;
     case 'dorsiflexao_max':
+    case 'dorsiflexao_contato':
       return `tornozelo_${s}`;
+    case 'angulo_tibia_contato':
+      return `tibia_${s}`;
+    case 'angulo_pe_contato':
+      return `pe_${s}`;
     case 'inclinacao_tronco_fundo':
     case 'inclinacao_tronco_media':
+    case 'inclinacao_tronco_contato':
+    case 'inclinacao_tronco_apoio':
       return 'tronco';
     case 'avanco_joelho_fundo':
       return `avanco_${s}`;
+    case 'posicao_tornozelo_contato':
+      return `posicao_${s}`;
     case 'profundidade_quadril':
       return 'profundidade';
+    case 'oscilacao_vertical_pelve':
+      return 'oscilacao';
     case 'valgo_joelho_max':
+    case 'valgo_joelho_apoio':
       return `valgo_${s}`;
+    case 'aducao_quadril_apoio':
+      return `aducao_${s}`;
+    case 'queda_pelve_apoio':
+      return `queda_${s}`;
+    case 'inclinacao_lateral_tronco_apoio':
+      return `tronco_lat_${s}`;
+    case 'distancia_minima_joelhos':
+      return 'joelhos';
     case 'desvio_lateral_pelve_fundo':
       return 'desvio_pelve';
     case 'descida_pelve':
@@ -155,7 +187,7 @@ function extrair(
   const v = validos(trecho);
   if (!v.length || v.length < FRACAO_MINIMA_VALIDOS * trecho.length) return { valor: null, faltou: true, falha: { regra: 'fase', janela: [inicio, fim], extremoI: null } };
   const e = extremos(v);
-  const exigeMaximo = def.extracao === 'maximo' || def.extracao === 'amplitude';
+  const exigeMaximo = def.extracao === 'maximo' || def.extracao === 'amplitude' || def.extracao === 'excursao_desde_o_inicio';
   const exigeMinimo = def.extracao === 'minimo' || def.extracao === 'amplitude';
   const iMaximo = inicio + trecho.findIndex((x) => x === e.max), iMinimo = inicio + trecho.findIndex((x) => x === e.min);
   if (exigeMaximo && !extremoCoberto(serie.bruto, iMaximo, meiaExtremo)) return faltaNoExtremo(serie.bruto.length, iMaximo, meiaExtremo);
@@ -164,7 +196,11 @@ function extrair(
   if (def.extracao === 'maximo') valor = e.max;
   else if (def.extracao === 'minimo') valor = e.min;
   else if (def.extracao === 'media') valor = e.media;
-  else valor = e.max - e.min;
+  else if (def.extracao === 'excursao_desde_o_inicio') {
+    const noInicio = suave[a];
+    if (!finito(noInicio) || !extremoCoberto(serie.bruto, a, meiaExtremo)) return faltaNoExtremo(serie.bruto.length, a, meiaExtremo);
+    valor = e.max - noInicio;
+  } else valor = e.max - e.min;
   if (divisor !== null) {
     if (!(divisor > 0)) return { valor: null, faltou: true };
     valor = (valor / divisor) * 100;
@@ -200,6 +236,38 @@ function incertezaNasJanelas(serie: SerieProcessada, janelas: readonly Janela[])
   return piso !== null ? Math.max(doResiduo, piso) : doResiduo;
 }
 
+/**
+ * Quanto o valor lido no primeiro marco da fase muda se o evento estiver fora do lugar: o maior |valor em (instante + δ) − valor no instante|
+ * da série suavizada, para δ entre −`erroS` e +`erroS` (a série entre dois quadros é a reta que os liga). Numa série que muda em linha reta
+ * isto é |variação por segundo| × `erroS`; perto de uma quina (o contato) lê o que a série de fato faz dos dois lados do instante. O valor de
+ * cada passada completa do pé entra, e o que sobra é a mediana: uma passada fora do comum não puxa a incerteza do pé. Null sem nenhuma passada
+ * com a série lida em torno do marco.
+ */
+function variacaoPeloErroDoInstante(suave: readonly Num[], def: DefMedidaRepeticao, fase: FaseMovimento, repeticoes: Repeticao[], lado: ChaveLado, quadroS: number, erroS: number): number | null {
+  const meia = erroS / quadroS;
+  const porPassada: number[] = [];
+  for (const rep of repeticoes) {
+    if (rep.sinalizadores.includes('incompleta')) continue;
+    if (def.porLado && rep.lado !== null && rep.lado !== lado) continue;
+    const a = indiceDoMarco(rep, fase.de);
+    const no = suave[a];
+    if (!finito(no)) continue;
+    const em = (j: number): number | null => {
+      const i = Math.floor(a + j), fracao = a + j - i;
+      const antes = suave[i], depois = suave[i + 1];
+      if (fracao === 0) return finito(antes) ? antes : null;
+      return finito(antes) && finito(depois) ? antes + (depois - antes) * fracao : null;
+    };
+    const passos = [-meia, ...Array.from({ length: 2 * Math.floor(meia) + 1 }, (_, k) => k - Math.floor(meia)), meia];
+    const variacoes = passos.flatMap((j) => {
+      const v = em(j);
+      return v === null ? [] : [Math.abs(v - no)];
+    });
+    if (variacoes.length > 1) porPassada.push(Math.max(...variacoes));
+  }
+  return mediana(porPassada);
+}
+
 /** Nunca informa incerteza menor que o último dígito exibido (ver `resolucaoDaUnidade`). */
 const comPisoDeResolucao = (u: number | null, unidade: string): number | null => (u === null ? null : Math.max(u, resolucaoDaUnidade(unidade)));
 
@@ -229,11 +297,15 @@ export function calcularMedidas(e: EntradaMedidas): ResultadoMedidas {
       const normalizador = def.id === 'descida_pelve' ? deslocamentos.quadril_tornozelo : undefined;
       refsPx[def.id][lado] = def.id === 'descida_pelve' ? (normalizador?.refPx ?? null) : (fonteDesloc?.refPx ?? null);
 
-      const uSerie = serie && fase ? incertezaNasJanelas(serie, janelasDaMedida(def, fase, repeticoes, lado, 1 / quadroS)) : (serie?.u ?? null);
+      let uSerie = serie && fase ? incertezaNasJanelas(serie, janelasDaMedida(def, fase, repeticoes, lado, 1 / quadroS)) : (serie?.u ?? null);
+      if (uSerie !== null && serie && fase && somaErroDoInstanteDoEvento(protocolo) && lidaNoInstanteDeUmEvento(def)) {
+        const doInstante = variacaoPeloErroDoInstante(serie.suave, def, fase, repeticoes, lado, quadroS, incertezaDoTempoS(protocolo, quadroS));
+        if (doInstante !== null) uSerie = Math.hypot(uSerie, doInstante);
+      }
       if (def.grandeza === 'tempo') {
-        const quadros = quadrosDeIncertezaDoTempo(protocolo);
-        incerteza[lado] = comPisoDeResolucao(quadros * quadroS, def.unidade);
-        if (quadros > 1 && lado === lados[0]) avisos.push('Início e fim da repetição são achados por um nível na série suavizada, que oscila com o ruído do vídeo: a incerteza da duração é de dois quadros.');
+        incerteza[lado] = comPisoDeResolucao(incertezaDoTempoS(protocolo, quadroS), def.unidade);
+        // Só na repetição em pé: nas passadas os marcos são eventos, não o cruzamento de um nível.
+        if (!ehProtocoloDePassadas(protocolo) && lado === lados[0]) avisos.push('Início e fim da repetição são achados por um nível na série suavizada, que oscila com o ruído do vídeo: a incerteza da duração é de dois quadros.');
       } else if (def.id === 'descida_pelve') {
         const ref = normalizador?.refPx ?? null;
         incerteza[lado] = comPisoDeResolucao(uSerie !== null && ref !== null && ref > 0 ? (uSerie / ref) * 100 : null, def.unidade);

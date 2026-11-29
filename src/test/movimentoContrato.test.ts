@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as movimento from '../lib/angular/movimento';
 import {
   achadoDoCatalogo, achadosAvaliaveis, avaliarCriterio, BIBLIOTECA, CATALOGO_ACHADOS, CHAVES_ACHADO, criterioAplicavel, criterioValidoNoProtocolo, DESCRICAO_INCERTEZA,
-  ehChaveAchado, entradaDaBiblioteca, faseDo, FORMULAS_INCERTEZA, formulaDaIncerteza, GATILHOS, indisponiveisDoProtocolo, medidaDo, novoCriterio, PROTOCOLOS, protocoloDo,
+  descricaoDaIncerteza, ehChaveAchado, entradaDaBiblioteca, faseDo, FORMULAS_INCERTEZA, formulaDaIncerteza, GATILHOS, indisponiveisDoProtocolo, medidaDo, novoCriterio, PROTOCOLOS, protocoloDo,
   protocolosDoGesto, ROTULO_FORCA, ROTULO_PLANO, ROTULO_SITUACAO, termoProibido,
   type AnaliseMovimento, type ChaveAchado, type ContextoLaudo, type CriterioProfissional, type IdProtocolo, type LaudoMovimento, type MarcoRepeticao, type TipoGatilho,
 } from '../lib/angular/movimento';
@@ -30,6 +30,9 @@ function textos(o: unknown, saida: string[] = []): string[] {
   }
   return saida;
 }
+
+/** Os textos que o motor monta para cada protocolo (método da incerteza e o que ela é): entram no laudo e no PDF, então passam pelas mesmas regras. */
+const textosGeradosPorProtocolo = (): string[] => PROTOCOLOS.flatMap((p) => [formulaDaIncerteza(p), descricaoDaIncerteza(p)]);
 
 describe('API pública da Etapa 3', () => {
   it('exporta, por um único ponto de entrada, tudo o que M, L e R usam', () => {
@@ -121,6 +124,10 @@ describe('protocolos', () => {
       expect(fase, `${m.id} → fase ${m.fase}`).toBeDefined();
       if (m.extracao === 'valor_no_marco') expect(fase?.de, m.id).toBe(fase?.ate);
       if (m.extracao === 'duracao') expect(m.grandeza, m.id).toBe('tempo');
+      if (m.extracao === 'excursao_desde_o_inicio') {
+        expect(m.grandeza, m.id).not.toBe('tempo');
+        expect(fase?.de, m.id).not.toBe(fase?.ate);
+      }
       expect(m.formula.length, m.id).toBeGreaterThan(10);
       expect(medidaDo(p, m.id)).toBe(m);
     }
@@ -182,7 +189,7 @@ describe('protocolos', () => {
 
 describe('vocabulário e texto seguro para PDF', () => {
   it('nenhum texto do contrato julga o corpo ou o desempenho', () => {
-    const conteudo = textos([CATALOGO_ACHADOS, GATILHOS, PROTOCOLOS, FORMULAS_INCERTEZA, DESCRICAO_INCERTEZA, ROTULO_SITUACAO, ROTULO_FORCA, ROTULO_PLANO]);
+    const conteudo = textos([CATALOGO_ACHADOS, GATILHOS, PROTOCOLOS, FORMULAS_INCERTEZA, DESCRICAO_INCERTEZA, ROTULO_SITUACAO, ROTULO_FORCA, ROTULO_PLANO, textosGeradosPorProtocolo()]);
     expect(conteudo.length).toBeGreaterThan(100);
     for (const s of conteudo) expect(termoProibido(s), s).toBeNull();
   });
@@ -194,7 +201,7 @@ describe('vocabulário e texto seguro para PDF', () => {
 
   it('só usa caracteres que o gerador de PDF imprime (Latin-1 e os que ele converte)', () => {
     const permitido = new RegExp('^[\\x20-\\x7E\\u00A0-\\u00FF≥≤−–—·→“”‘’]*$');
-    const conteudo = textos([CATALOGO_ACHADOS, GATILHOS, PROTOCOLOS, FORMULAS_INCERTEZA, DESCRICAO_INCERTEZA, ROTULO_SITUACAO, ROTULO_FORCA, ROTULO_PLANO]);
+    const conteudo = textos([CATALOGO_ACHADOS, GATILHOS, PROTOCOLOS, FORMULAS_INCERTEZA, DESCRICAO_INCERTEZA, ROTULO_SITUACAO, ROTULO_FORCA, ROTULO_PLANO, textosGeradosPorProtocolo()]);
     for (const s of conteudo) expect(permitido.test(s), s).toBe(true);
   });
 

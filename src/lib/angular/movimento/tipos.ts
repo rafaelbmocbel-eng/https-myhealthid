@@ -76,7 +76,7 @@ export type SinalizadorRepeticao =
 export interface Repeticao {
   /** 1, 2, 3... como o profissional lê. A posição na lista (índice 0-based) é o que `Achado.repeticoes` e os valores usam. */
   numero: number;
-  /** Pé que define a passada na marcha; null no agachamento (a repetição vale para os dois lados). */
+  /** Pé que define a passada (marcha, corrida); null no agachamento (a repetição vale para os dois lados). */
   lado: Lado | null;
   inicioI: number;
   fundoI: number;
@@ -103,15 +103,17 @@ export type GrandezaMedida = 'angulo' | 'deslocamento' | 'tempo';
  * Como o valor da fase vira um número, sempre sobre a série SUAVIZADA, na janela [de, ate] da fase da repetição:
  *  - valor_no_marco: valor no marco `de` da fase (a fase é um instante: de === ate);
  *  - maximo / minimo: extremo da janela; amplitude: máximo − mínimo da janela; media: média da janela;
+ *  - excursao_desde_o_inicio: máximo da janela − valor da série no marco `de` da fase (nunca negativo: o marco faz parte da janela). Tira da
+ *    medida o valor fixo do início (a inclinação da câmera, por exemplo) e fica só com o quanto a série sobe depois dele;
  *  - duracao: tempo do marco `ate` − tempo do marco `de`, em segundos.
  */
-export type ExtracaoMedida = 'valor_no_marco' | 'maximo' | 'minimo' | 'amplitude' | 'media' | 'duracao';
+export type ExtracaoMedida = 'valor_no_marco' | 'maximo' | 'minimo' | 'amplitude' | 'media' | 'excursao_desde_o_inicio' | 'duracao';
 
 export interface DefMedidaRepeticao {
   /** Estável: é a chave de `MedidaPorRepeticao`, de `resumos` e dos critérios. */
   id: string;
   nome: string;
-  /** '°', 's', '% da coxa', '% da base de apoio', '% do comprimento do pé'. As normalizadas dispensam a escala em cm. */
+  /** '°', 's', '% da coxa', '% da base de apoio', '% do comprimento do pé', '% do comprimento da perna'. As normalizadas dispensam a escala em cm. */
   unidade: string;
   /** true = um valor por lado (D e E); false = um valor só ('unico'). */
   porLado: boolean;
@@ -310,7 +312,7 @@ export interface OpcoesAnalise {
   /** Só os que estiverem ativos e aplicáveis entram (ver `criterioAplicavel`). */
   criterios?: CriterioProfissional[];
   escalaCmPorPixel?: number | null;
-  /** Marcha: eventos já conferidos pelo profissional na tela. Sem isto são detectados automaticamente. */
+  /** Passadas: eventos já conferidos pelo profissional na tela. Sem isto são detectados automaticamente. */
   eventos?: EventoPasso[];
   /** Para onde o paciente está virado/andando (+1 direita da imagem). Sem isto é estimado pelos pés. */
   direcao?: 1 | -1;
@@ -407,9 +409,35 @@ export interface AnaliseMovimento {
   incerteza: IncertezaEstimada;
   /** Séries angulares suavizadas usadas nas medidas, por id de articulação (para os gráficos). */
   series: Record<string, AmostraAngulo[]>;
-  /** Marcha: eventos usados (detectados ou conferidos); vazio no agachamento. */
+  /** Passadas: eventos usados (detectados ou conferidos); vazio no agachamento. */
   eventos: EventoPasso[];
   avisos: string[];
+}
+
+/**
+ * Protocolo de passadas: cada repetição é uma passada (do contato de um pé ao contato seguinte do mesmo pé, com a saída do pé no meio).
+ * Quem tem este campo usa os textos, as colunas "Pé" e "Saída do pé" e os marcadores de evento das passadas; quem não tem é tratado como
+ * repetição em pé (agachamento). Não depende do gesto: a corrida entra declarando este campo, sem copiar nada da marcha.
+ */
+export interface PassadasDoProtocolo {
+  eventos: 'marcha' | 'corrida_lateral' | 'corrida_frontal';
+  /** Duração plausível de uma passada, em segundos: intervalo entre contatos do mesmo pé fora desta faixa é ignorado (provável contato perdido). */
+  duracaoMinS: number;
+  duracaoMaxS: number;
+  /**
+   * Incerteza dos tempos, em quadros: 1 quando o instante do evento é refinado entre quadros (marcha); 2 é o fator de cobertura sobre o
+   * erro de um quadro, para quando o método de detecção tem erro maior que um quadro.
+   */
+  quadrosDeIncertezaDoTempo: 1 | 2;
+  /** Piso da incerteza dos tempos, em milissegundos: vale o maior entre os quadros e este piso. Ausente = só os quadros. */
+  pisoDeIncertezaDoTempoMs?: number;
+  /** true = o protocolo não calcula tempos derivados (duração da passada, contato, voo): só mostra o instante de cada evento. Reservado; ainda sem uso. */
+  semTempos?: boolean;
+  /**
+   * Passadas completas por pé que o protocolo recomenda: abaixo disso o laudo avisa. Não muda o mínimo dos gatilhos (3 por pé).
+   * Ausente = só avisa abaixo do mínimo dos gatilhos, com o texto de gravação da marcha.
+   */
+  passadasPorPeRecomendadas?: number;
 }
 
 export interface Protocolo {
@@ -417,6 +445,8 @@ export interface Protocolo {
   nome: string;
   /** Gesto do motor ao qual o protocolo pertence: agrupa os protocolos na tela (agachamento → lateral e frontal). */
   gesto: IdGesto;
+  /** Presente nos protocolos de passadas (marcha, corrida); ausente nos de repetição em pé. Ver `ehProtocoloDePassadas`. */
+  passadas?: PassadasDoProtocolo;
   planoFilmado: PlanoCamera;
   rotuloRepeticao: { singular: string; plural: string };
   descricao: string;
