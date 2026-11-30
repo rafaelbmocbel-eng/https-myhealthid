@@ -79,6 +79,13 @@ export function fmt(n: Num, casas = 1): string {
   return arred < 0 ? `−${texto}` : texto;
 }
 
+/** Número em pt-BR com as casas que ele tem, até `maximo` (0,5 vira "0,5", 0,45 vira "0,45", 2 vira "2"): para limites de faixa, que não devem perder um dígito. */
+export function fmtComSuasCasas(n: Num, maximo = 3): string {
+  if (!finito(n)) return '–';
+  const texto = fmt(n, maximo);
+  return texto.includes(',') ? texto.replace(/,?0+$/, '') : texto;
+}
+
 /** Casas decimais com que a unidade é exibida: tempos em centésimos de segundo; ângulos e percentuais em décimos. */
 const casasDaUnidade = (unidade: string): number => (unidade === 's' ? 2 : 1);
 

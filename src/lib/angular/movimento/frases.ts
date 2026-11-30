@@ -155,6 +155,12 @@ export const comPontoFinal = comPonto;
 /** Achados cujas fontes tratam do valor da medida em si (o nível), não da variação nem da diferença entre os lados. */
 const ACHADOS_DE_NIVEL: ReadonlySet<ChaveAchado> = new Set<ChaveAchado>([
   'inclinacao_tronco', 'avanco_joelho', 'valgo_dinamico', 'desvio_lateral_pelve', 'inclinacao_tronco_marcha',
+  'inclinacao_tronco_corrida', 'padrao_contato_pe_corrida', 'posicao_pe_contato_corrida',
+]);
+
+/** Achados cuja diferença entre os lados é descrita pelas fontes só entre grupos de pessoas (ou entre cadências), nunca entre os dois lados de uma pessoa. */
+const ACHADOS_DE_NIVEL_COM_DIFERENCA_ENTRE_LADOS: ReadonlySet<ChaveAchado> = new Set<ChaveAchado>([
+  'valgo_dinamico', 'padrao_contato_pe_corrida', 'posicao_pe_contato_corrida',
 ]);
 
 /**
@@ -169,7 +175,7 @@ export function notaDoGatilhoSemEstudo(chave: ChaveAchado, gatilho: TipoGatilho)
   if (gatilho === 'repeticao_discrepante') {
     return 'Nenhuma das fontes citadas estudou uma repetição que difere das demais na mesma pessoa: a ligação deste fator com essa repetição é inferência.';
   }
-  if (gatilho === 'assimetria_entre_lados' && chave === 'valgo_dinamico') {
+  if (gatilho === 'assimetria_entre_lados' && ACHADOS_DE_NIVEL_COM_DIFERENCA_ENTRE_LADOS.has(chave)) {
     return 'As fontes citadas comparam, em geral, grupos de pessoas e não os dois lados de uma mesma pessoa: a ligação deste fator com a diferença entre os lados medida aqui é, em boa parte, inferência.';
   }
   return null;

@@ -6,7 +6,7 @@ import type { AnaliseMovimento, IdProtocolo } from '../lib/angular/movimento/tip
 import { termoProibido } from '../lib/angular/movimento/vocabulario';
 import { aleatorio } from '../lib/angular/video/figuraSintetica';
 import { NOMES_PONTOS, type QuadroPose, type TrilhaPose } from '../lib/angular/video/tipos';
-import { trilhaAgachamentoFrontal, trilhaAgachamentoLateral, trilhaMarcha } from './movimentoMotorSintetico';
+import { gerarCorridaLateral, trilhaAgachamentoFrontal, trilhaAgachamentoLateral, trilhaMarcha, verdadeCorridaLateral } from './movimentoMotorSintetico';
 
 const permitido = new RegExp('^[\\x20-\\x7E\\u00A0-\\u00FF≥≤−–—·→“”‘’]*$');
 
@@ -200,6 +200,7 @@ describe('trilhas degeneradas: nenhuma exceção, listas vazias e avisos', () =>
   it('opções estranhas: suavização inválida, escala inválida, eventos inválidos e critérios com valor inválido', () => {
     const lateral = trilhaAgachamentoLateral({ ruidoPx: 1, semente: 3 });
     const marcha = trilhaMarcha({ ruidoPx: 1, semente: 3 });
+    const corrida = gerarCorridaLateral({ ruidoPx: 1, semente: 3, duracao: 3, fps: 60 });
     const criterio = { ...novoCriterio({ id: 'x', chave: 'assimetria_flexao_joelho', metrica: 'flexao_joelho_max', operador: '<=', valor: Number.NaN, unidade: '°', rotulo: 'x', definidoPor: 'Y' }), ativo: true };
     for (const opcoes of [
       { suavizacaoS: Number.NaN }, { suavizacaoS: -1 }, { suavizacaoS: 0 }, { suavizacaoS: 100 }, { escalaCmPorPixel: Number.NaN }, { escalaCmPorPixel: -3 }, { escalaCmPorPixel: 0 },
@@ -208,6 +209,8 @@ describe('trilhas degeneradas: nenhuma exceção, listas vazias e avisos', () =>
     ]) {
       verificar(analisarMovimento('agachamento_lateral', lateral, opcoes), `opções ${JSON.stringify(opcoes)}`);
       verificar(analisarMovimento('marcha_lateral', marcha, opcoes), `opções (marcha) ${JSON.stringify(opcoes)}`);
+      // A janela de 100 s vira milhares de amostras e custa segundos nas 11 séries do protocolo da corrida: a marcha e o agachamento já a exercitam.
+      if (!('suavizacaoS' in opcoes && opcoes.suavizacaoS === 100)) verificar(analisarMovimento('corrida_lateral', corrida, opcoes), `opções (corrida) ${JSON.stringify(opcoes)}`);
     }
   });
 
@@ -223,7 +226,7 @@ describe('trilhas degeneradas: nenhuma exceção, listas vazias e avisos', () =>
     expect(() => analisarMovimento('inventado' as IdProtocolo, trilhaDe([]))).toThrow();
   });
 
-  it('fuzz: 120 trilhas aleatórias (pontos soltos, saltos, quadros vazios) nos três protocolos', () => {
+  it('fuzz: 120 trilhas aleatórias (pontos soltos, saltos, quadros vazios) nos quatro protocolos', () => {
     const rnd = aleatorio(20260718);
     for (let k = 0; k < 120; k++) {
       const n = 1 + Math.floor(rnd() * 260);
@@ -239,6 +242,67 @@ describe('trilhas degeneradas: nenhuma exceção, listas vazias e avisos', () =>
       });
       paraTodos(trilhaDe(quadros, modo === 2 ? 25 : 30), `fuzz ${k}`);
     }
+  }, 20000);
+});
+
+describe('corrida de lado: trilhas degeneradas próprias do protocolo', () => {
+  const PES = ['calcanhar_d', 'calcanhar_e', 'pe_d', 'pe_e'];
+  const ev = (c = {}) => verdadeCorridaLateral(c).eventos;
+
+  it('o protocolo da corrida está entre os que as trilhas degeneradas exercitam', () => {
+    expect(IDS_PROTOCOLO).toContain('corrida_lateral');
+    expect(paraTodos(trilhaDe([]), 'vazia').map((a) => a.protocolo)).toContain('corrida_lateral');
+  });
+
+  it('sem calcanhar nem ponta do pé em nenhum quadro: o ângulo do pé fica sem valor, as outras medidas seguem e nada lança', () => {
+    const c = { perdidos: () => PES };
+    const a = analisarMovimento('corrida_lateral', gerarCorridaLateral(c), { eventos: ev(c) });
+    verificar(a, 'sem pés');
+    const pe = a.medidas.find((m) => m.def.id === 'angulo_pe_contato');
+    expect(pe?.valores.D?.every((x) => x === null)).toBe(true);
+    expect(a.medidas.find((m) => m.def.id === 'flexao_joelho_pico_apoio')?.valores.D?.some((x) => x !== null)).toBe(true);
+  });
+
+  it('sem os eventos dados, o detector sugere os eventos mesmo sem calcanhar (tornozelo de reserva) e sem ponto nenhum do pé', () => {
+    const semCalcanhar = analisarMovimento('corrida_lateral', gerarCorridaLateral({ perdidos: () => ['calcanhar_d', 'calcanhar_e'] }));
+    verificar(semCalcanhar, 'sem calcanhar');
+    expect(semCalcanhar.repeticoes.length).toBeGreaterThan(10);
+    verificar(analisarMovimento('corrida_lateral', gerarCorridaLateral({ perdidos: () => PES })), 'sem os quatro pontos do pé');
+  });
+
+  it('sem um dos quadris em todos os quadros (a posição do tornozelo usa o quadril do mesmo pé) e sem os dois', () => {
+    for (const perdidos of [['quadril_e'], ['quadril_d'], ['quadril_d', 'quadril_e'], ['ombro_d', 'ombro_e']]) {
+      const c = { perdidos: () => perdidos };
+      const a = analisarMovimento('corrida_lateral', gerarCorridaLateral(c), { eventos: ev(c) });
+      verificar(a, `sem ${perdidos.join(' e ')}`);
+    }
+  });
+
+  it('eventos só de um pé, só contatos, só saídas e fora do trecho: avisa, não lança e não inventa passada', () => {
+    const c = {};
+    const todos = ev(c);
+    const variantes: [string, ReturnType<typeof ev>][] = [
+      ['só o pé D', todos.filter((e) => e.lado === 'D')],
+      ['só contatos', todos.filter((e) => e.tipo === 'contato')],
+      ['só saídas', todos.filter((e) => e.tipo === 'saida')],
+      ['fora do trecho', todos.map((e) => ({ ...e, i: e.i + 100000 }))],
+      ['pés trocados em um evento', todos.map((e, k) => (k === 4 ? { ...e, lado: e.lado === 'D' ? ('E' as const) : ('D' as const) } : e))],
+    ];
+    for (const [nome, eventos] of variantes) {
+      const a = analisarMovimento('corrida_lateral', gerarCorridaLateral(c), { eventos });
+      verificar(a, nome);
+      if (nome === 'só saídas' || nome === 'fora do trecho') expect(a.repeticoes, nome).toEqual([]);
+    }
+  });
+
+  it('a taxa de quadros fora do plausível não lança nem some com o aviso do achado de tempo', () => {
+    for (const fps of [Number.NaN, 0, -30, 1e6]) {
+      const base = gerarCorridaLateral({ duracao: 4 });
+      verificar(analisarMovimento('corrida_lateral', { ...base, fps }), `fps ${fps}`);
+    }
+    const lenta = analisarMovimento('corrida_lateral', gerarCorridaLateral({ fps: 30, duracao: 8 }));
+    verificar(lenta, '30 q/s');
+    expect(lenta.avisos.join(' ')).toContain('exige 100 quadros por segundo ou mais e não foi avaliado');
   });
 });
 
@@ -247,6 +311,7 @@ describe('desempenho', () => {
     ['agachamento_lateral', trilhaAgachamentoLateral({ reps: 12, periodo: 3, repouso: 2, ruidoPx: 1.2, semente: 2, flexao: (l) => (l === 'D' ? 108 : 100) })],
     ['agachamento_frontal', trilhaAgachamentoFrontal({ reps: 12, periodo: 3, repouso: 2, ruidoPx: 1.2, semente: 2 })],
     ['marcha_lateral', trilhaMarcha({ duracao: 40, ruidoPx: 1.2, semente: 2 })],
+    ['corrida_lateral', gerarCorridaLateral({ duracao: 12, ruidoPx: 1.2, semente: 2 })],
   ];
 
   it.each(casos)('%s: trilha de 1200 quadros em tempo razoável', (id, trilha) => {

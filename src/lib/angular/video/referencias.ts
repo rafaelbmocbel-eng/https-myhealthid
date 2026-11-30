@@ -180,7 +180,7 @@ export const REFERENCIAS: ReferenciaBiomecanica[] = [
     fonte: { ...SOUZA_2016, trecho: 'In general, normal peak knee flexion approaches approximately 45° at midstance [...]. Although explicit cutoffs have not been developed for this variable' },
   }], ['corrida']),
   semReferencia('tempo_contato.corrida', 'tempo_contato', 'ms', [{
-    texto: 'Não há ponto de corte validado para a mecânica da corrida em vídeo 2D: segundo a revisão, os cortes para classificar a cinemática como anormal ou preditiva de lesão ainda não existem.',
+    texto: 'Não há ponto de corte validado para a mecânica da corrida em vídeo 2D: segundo a revisão, os cortes para classificar a cinemática ou prever lesão ainda não existem.',
     fonte: { ...SOUZA_2016, trecho: 'To date, cutoffs for kinematics to be identified as abnormal, or predictive of injury, do not exist.' },
   }], ['corrida']),
 

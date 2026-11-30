@@ -133,9 +133,9 @@ Foram avaliadas **55 fontes**: as 51 da curadoria anterior e 4 incluídas nesta 
 
 **Mantidas: 37** (2 sem ressalva específica e 35 com ressalva) · **removidas: 18**. Nível de qualidade das mantidas: alta 2, moderada 35, baixa 0. Das removidas: alta 0, moderada 5, baixa 13 (sair não significa só qualidade baixa: aplicabilidade indireta e redundância também removem).
 
-**Fatores:** antes 39 (36 com fonte e 3 a confirmar); depois **35** (31 com fonte e **4 a confirmar**). Quatro fatores foram eliminados (`equilibrio_apos_avc`, `alteracoes_neuromotoras_apos_avc`, `tensao_dos_flexores_do_quadril` e `condicao_do_quadril` da marcha) e um passou a "a confirmar" (`restricao_do_avanco_do_joelho`).
+**Fatores:** antes 39 (36 com fonte e 3 a confirmar); depois **52** (31 com fonte e **21 a confirmar**). Na re-curadoria da marcha e do agachamento eram 35 (31 com fonte e 4 a confirmar): quatro fatores foram eliminados (`equilibrio_apos_avc`, `alteracoes_neuromotoras_apos_avc`, `tensao_dos_flexores_do_quadril` e `condicao_do_quadril` da marcha) e um passou a "a confirmar" (`restricao_do_avanco_do_joelho`). Os outros 17 são da corrida de lado (entrada mínima, todos a confirmar e sem fonte): nenhuma fonte entrou, então as avaliações, a tabela de decisões e a lista de fontes não mudam.
 
-**Itens a conferir:** antes 47 (25 com fonte e 22 sem); depois 47 (25 com fonte e 22 sem referência verificada). Todo item com fonte aponta para uma fonte retida.
+**Itens a conferir:** antes 47 (25 com fonte e 22 sem); depois 67 (25 com fonte e 42 sem referência verificada): os 20 da corrida de lado não têm fonte. Todo item com fonte aponta para uma fonte retida.
 
 ### Onde os itens ficaram "não avaliável" (fontes mantidas)
 

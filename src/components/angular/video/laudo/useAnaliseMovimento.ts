@@ -10,7 +10,7 @@ export interface EntradaAnaliseMovimento {
   trilha: TrilhaPose;
   criterios: CriterioProfissional[];
   escalaCmPorPixel: number | null;
-  /** Marcha: eventos conferidos pelo profissional; null deixa o motor detectar. */
+  /** Passadas (marcha e corrida): eventos conferidos pelo profissional; null deixa o motor detectar. */
   eventos: EventoPasso[] | null;
   direcao: 1 | -1;
   /** Dados que a análise não tem (vídeo, data, correções). Precisa vir memoizado: a identidade dele dispara o recálculo do laudo. */

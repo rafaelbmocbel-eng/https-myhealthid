@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { PacienteSelect } from '@/components/paciente/PacienteSelect';
 import MarchaVideo from '@/components/angular/MarchaVideo';
 import PontoAPontoVideo from '@/components/angular/PontoAPontoVideo';
+import CorridaVideo from '@/components/angular/CorridaVideo';
 import CameraNivel from '@/components/angular/CameraNivel';
 import ComparadorFotos, { type ExtrasDaArte } from '@/components/angular/ComparadorFotos';
 import ExportarSocialDialog from '@/components/angular/ExportarSocialDialog';
@@ -52,6 +53,14 @@ const MODOS: { id: ModoDaPagina; rotulo: string; Icone: typeof Camera }[] = [
   { id: 'marcha', rotulo: 'Análise em vídeo', Icone: Film },
 ];
 
+type ModoDeVideo = 'ponto' | 'auto' | 'corrida';
+const MODOS_DE_VIDEO: { id: ModoDeVideo; rotulo: string }[] = [
+  { id: 'ponto', rotulo: 'Ponto a ponto' },
+  { id: 'auto', rotulo: 'Gesto automático' },
+  { id: 'corrida', rotulo: 'Corrida' },
+];
+const TELA_DO_VIDEO = { ponto: PontoAPontoVideo, auto: MarchaVideo, corrida: CorridaVideo } as const;
+
 // Análise angular em foto: uma sessão com até quatro posições (frente, perfil direito, perfil esquerdo, costas). Em cada uma o
 // profissional marca os pontos (ou deixa o app sugerir) e o app calcula. Nível e escala corrigem a foto torta e dão medidas em
 // centímetros. A foto fica só no navegador; o prontuário recebe as medidas, uma nota por posição, ligadas pela sessão.
@@ -77,7 +86,7 @@ export default function AnaliseAngular() {
 
   const [anteriorId, setAnteriorId] = useState('');
   const [comFoto, setComFoto] = useState(true);
-  const [modoVideo, setModoVideo] = useState<'ponto' | 'auto'>('ponto');
+  const [modoVideo, setModoVideo] = useState<ModoDeVideo>('ponto');
   const [estilo, setEstiloLocal] = useState<EstiloMarcacao>(() => lerEstilo());
   const visao = useVisaoDaFoto();
   const visaoLivre = useVisaoDaFoto();
@@ -103,6 +112,7 @@ export default function AnaliseAngular() {
     if (comparando) comparadorRef.current?.scrollIntoView?.({ block: 'start' });
   }, [comparando]);
 
+  const TelaDoVideo = TELA_DO_VIDEO[modoVideo];
   const disponiveis = useMemo(() => medidasDaVista(vista), [vista]);
   const medidaAtiva: Medida = disponiveis.find((m) => m.id === item.ativa) ?? disponiveis[0];
 
@@ -297,13 +307,13 @@ export default function AnaliseAngular() {
 
         {modoAnalise === 'marcha' ? (
           <div className="space-y-3">
-            <div role="tablist" aria-label="Tipo de análise em vídeo" className="grid grid-cols-2 gap-1.5 rounded-2xl bg-muted/60 p-1.5">
-              {([['ponto', 'Ponto a ponto'], ['auto', 'Gesto automático']] as const).map(([id, rotulo]) => (
+            <div role="tablist" aria-label="Tipo de análise em vídeo" className="grid grid-cols-3 gap-1.5 rounded-2xl bg-muted/60 p-1.5">
+              {MODOS_DE_VIDEO.map(({ id, rotulo }) => (
                 <button key={id} type="button" role="tab" aria-selected={modoVideo === id} onClick={() => setModoVideo(id)}
-                  className={cn('rounded-xl px-3 py-2 text-sm font-semibold transition-all', modoVideo === id ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}>{rotulo}</button>
+                  className={cn('flex min-h-11 items-center justify-center rounded-xl px-1.5 py-2 text-center text-[13px] font-semibold leading-tight transition-all sm:px-3 sm:text-sm', modoVideo === id ? 'bg-background shadow-sm' : 'text-foreground/70 hover:text-foreground')}>{rotulo}</button>
               ))}
             </div>
-            {modoVideo === 'ponto' ? <PontoAPontoVideo paciente={paciente} estilo={estilo} aoMudarEstilo={mudarEstilo} /> : <MarchaVideo paciente={paciente} estilo={estilo} aoMudarEstilo={mudarEstilo} />}
+            <TelaDoVideo paciente={paciente} estilo={estilo} aoMudarEstilo={mudarEstilo} />
           </div>
         ) : modoAnalise === 'livre' ? (
           <AnaliseLivre livre={livre} visao={visaoLivre} paciente={paciente} estilo={estilo} aoMudarEstilo={mudarEstilo} aoAbrirArte={abrirArteDaLivre} />

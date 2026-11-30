@@ -5,6 +5,7 @@ import { finito, type Num } from './estatistica';
 import { instanteDaLeitura, motivoDoPontoPerdido } from './frasesPontosPerdidos';
 import { FRACAO_MINIMA_VALIDOS, type FalhaDePontos } from './medidasPorRepeticao';
 import { faseDo, medidaDo } from './protocolos';
+import { pontosDaOscilacaoVertical, pontosDaPosicaoDoTornozelo } from './seriesDerivadas';
 import type {
   ChaveLado, EntradaPontoPerdido, PontoFaltante, PontosPerdidos, Protocolo, Repeticao, ResumoPontoPerdido,
 } from './tipos';
@@ -19,12 +20,15 @@ export const pontosPerdidosVazios = (): PontosPerdidos => ({ entradas: [], porPo
 
 const sfx = (chave: string): string => chave.slice(-1);
 
-/** Pontos reais da trilha de que a série de uma medida depende, quando a série não é um ângulo do protocolo. */
-function pontosDoDeslocamento(chave: string): string[] {
+/**
+ * Pontos reais da trilha de que a série de uma medida depende, quando a série não é um ângulo do protocolo. A posição do tornozelo e a oscilação
+ * vertical dependem do quadril de referência que o vídeo escolheu (o ponto médio, que usa os dois quadris, ou um quadril de reserva).
+ */
+function pontosDoDeslocamento(chave: string, trilha: TrilhaPose): string[] {
   if (chave === 'avanco_d' || chave === 'avanco_e') return [`joelho_${sfx(chave)}`, `pe_${sfx(chave)}`];
-  if (chave === 'posicao_d' || chave === 'posicao_e') return [`quadril_${sfx(chave)}`, `tornozelo_${sfx(chave)}`];
+  if (chave === 'posicao_d' || chave === 'posicao_e') return pontosDaPosicaoDoTornozelo(trilha, sfx(chave) === 'e' ? 'E' : 'D');
   switch (chave) {
-    case 'oscilacao': return ['quadril_d', 'quadril_e'];
+    case 'oscilacao': return pontosDaOscilacaoVertical(trilha);
     case 'profundidade': return ['quadril_d', 'joelho_d', 'quadril_e', 'joelho_e'];
     case 'desvio_pelve':
     case 'quadril_tornozelo': return ['quadril_d', 'quadril_e', 'tornozelo_d', 'tornozelo_e'];
@@ -34,9 +38,9 @@ function pontosDoDeslocamento(chave: string): string[] {
 }
 
 /** Pontos do corpo (nomes da trilha, sem os virtuais `_medio`) de que depende a série de uma medida. */
-export function pontosDaSerie(protocolo: Protocolo, chave: string): string[] {
+export function pontosDaSerie(protocolo: Protocolo, chave: string, trilha: TrilhaPose): string[] {
   const def = protocolo.articulacoes.find((d) => d.id === chave);
-  return def ? pontosDasDefinicoes([def]) : pontosDoDeslocamento(chave);
+  return def ? pontosDasDefinicoes([def]) : pontosDoDeslocamento(chave, trilha);
 }
 
 /** Índices em ordem crescente → faixas contínuas [de, até] inclusive. */
@@ -103,7 +107,7 @@ function entradaDaFalha(f: FalhaDePontos, e: EntradaDoDiagnostico): EntradaPonto
 
   const total = ate - de + 1;
   const pontos: PontoFaltante[] = [];
-  for (const nome of pontosDaSerie(protocolo, f.serie)) {
+  for (const nome of pontosDaSerie(protocolo, f.serie, trilha)) {
     const semPonto = (j: number): boolean => !pontoUsavel(trilha.quadros[j]?.pontos[nome]);
     const quadros = semMedida.filter(semPonto);
     if (quadros.length) pontos.push({ ponto: nome, rotulo: rotuloDoPonto(nome), quadrosSemPonto: quadros.length, quadrosNaJanela: total, faixas: estenderFaixas(emFaixas(quadros), semPonto, n) });

@@ -36,7 +36,22 @@ const DIST_MIN_MARCHA_S = 0.35;
 const DIST_MIN_CORRIDA_S = 0.2;
 const AMPLITUDE_MIN_PCT_ALTURA = 0.03;
 /** Fração da amplitude de altura do calcanhar abaixo do ponto mais baixo que marca o começo do contato (corrida). */
-const LIMIAR_CONTATO = 0.06;
+export const LIMIAR_CONTATO = 0.06;
+
+export interface FaixaDaPassada { min: number; max: number }
+
+/** Duração plausível de uma passada na marcha (mesma regra do motor de métricas): fora disso o intervalo é ignorado, não é passada. */
+export const PASSADA_MARCHA_S: FaixaDaPassada = { min: 0.6, max: 2.5 };
+
+/**
+ * Duração aceita de uma passada na corrida (do contato de um pé ao contato seguinte do mesmo pé): filtro de engenharia, não limite clínico.
+ * Vale na aba Métricas e no laudo, uma faixa só. O mínimo de 0,3 s que a aba Métricas tinha deixava passar um passo (de um pé ao outro, cerca de
+ * 0,35 s a 170 passos por minuto) quando o modelo troca direita e esquerda e dois contatos seguidos ficam com o mesmo pé; 0,5 s equivale a 240
+ * passos por minuto, acima do que um corredor recreativo faz. O máximo de 1,6 s não separa um contato perdido (duas passadas seguidas, cerca de
+ * 1,4 s a 170 passos por minuto): quem avisa é a alternância dos pés (um contato a menos deixa dois contatos seguidos do outro pé) e, com
+ * passadas suficientes, a duração discrepante.
+ */
+export const PASSADA_CORRIDA_S: FaixaDaPassada = { min: 0.5, max: 1.6 };
 
 const idDe = (lado: Lado, tipo: EventoPasso['tipo'], i: number) => `${lado}-${tipo}-${i}`;
 

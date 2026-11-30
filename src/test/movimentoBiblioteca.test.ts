@@ -56,8 +56,8 @@ function textosProprios(e: EntradaBiblioteca): string[] {
 }
 
 describe('biblioteca de hipóteses: cobertura', () => {
-  it('tem uma entrada para cada uma das 13 chaves do catálogo, e a chave do registro repete a da entrada', () => {
-    expect(CHAVES_ACHADO).toHaveLength(13);
+  it('tem uma entrada para cada uma das 19 chaves do catálogo, e a chave do registro repete a da entrada', () => {
+    expect(CHAVES_ACHADO).toHaveLength(19);
     for (const chave of CHAVES_ACHADO) {
       const e = entradaDaBiblioteca(chave);
       expect(e, chave).not.toBeNull();
@@ -226,6 +226,25 @@ describe('documento de curadoria', () => {
 
   it('diz o que ficou sem referência verificada', () => {
     expect(DOC).toMatch(/sem referência verificada/i);
+  });
+
+  it('a tabela de cobertura traz, por chave, os fatores, os fatores com fonte, os a confirmar e os itens a conferir da biblioteca', () => {
+    for (const chave of CHAVES_ACHADO) {
+      const e = entradaDaBiblioteca(chave);
+      const fatores = e?.fatores ?? [], itens = e?.conferir ?? [];
+      const linha = `| \`${chave}\` | ${fatores.length} | ${fatores.filter((x) => x.forca !== 'a_confirmar').length} | ${fatores.filter((x) => x.forca === 'a_confirmar').length} | ${itens.filter((x) => x.fonte).length} de ${itens.length} |`;
+      expect(DOC, chave).toContain(linha);
+    }
+  });
+
+  it('o total do documento (fatores, fatores com fonte, a confirmar, itens a conferir) é o da biblioteca', () => {
+    const fatores = Object.values(BIBLIOTECA).flatMap((e) => e.fatores);
+    const itens = Object.values(BIBLIOTECA).flatMap((e) => e.conferir);
+    const comFonte = fatores.filter((f) => f.forca !== 'a_confirmar').length;
+    expect(DOC).toContain(
+      `Total: ${fatores.length} fatores (${comFonte} com fonte e ${fatores.length - comFonte} a confirmar) e ${itens.length} itens a conferir (${itens.filter((i) => i.fonte).length} com fonte e ${itens.filter((i) => !i.fonte).length} marcados como sem referência verificada)`,
+    );
+    expect(DOC).toContain(`Todas as ${CHAVES_ACHADO.length} chaves do catálogo têm entrada`);
   });
 });
 

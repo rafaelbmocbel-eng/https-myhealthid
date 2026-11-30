@@ -35,6 +35,7 @@ import type { AnaliseParaExportar } from '@/lib/angular/analise';
 import type { Landmark } from '@/lib/angular/pose';
 import { detectorDeTeste } from './ganchoTeste';
 import { carregarExportarVideoDialog, exportarVideoDisponivel, type PropsExportarVideoDialog } from './exportarVideoLigacao';
+import ApresentacaoCorrida from './ApresentacaoCorrida';
 import EnviarVideo from './EnviarVideo';
 import EscolherModelo from './EscolherModelo';
 import PainelRastreio from './PainelRastreio';
@@ -74,13 +75,20 @@ const botaoIcone = 'flex h-11 min-w-11 items-center justify-center gap-1.5 round
 
 export interface AnaliseVideoProps {
   paciente: { id: string; nome: string; sobrenome?: string | null } | null | undefined;
-  /** De onde o profissional veio: "ponto" põe a medida ponto a ponto em primeiro plano, "gesto" o rastreio do gesto. */
-  entrada: 'gesto' | 'ponto';
+  /** De onde o profissional veio: "ponto" põe a medida ponto a ponto em primeiro plano, "gesto" o rastreio do gesto e "corrida" o rastreio com a apresentação da corrida na tela de envio. */
+  entrada: 'gesto' | 'ponto' | 'corrida';
   modeloInicial?: IdGesto;
   /** Estilo das linhas; sem ele a análise usa (e grava) o estilo salvo no aparelho, o mesmo da análise em foto. */
   estilo?: EstiloMarcacao;
   aoMudarEstilo?: (e: EstiloMarcacao) => void;
 }
+
+const DICA_DO_ENVIO_DE_LADO = 'Câmera parada, de lado, com o corpo inteiro no quadro.';
+const DICA_DO_ENVIO: Record<AnaliseVideoProps['entrada'], string> = {
+  ponto: DICA_DO_ENVIO_DE_LADO,
+  corrida: DICA_DO_ENVIO_DE_LADO,
+  gesto: 'Grave de lado (ou de frente, no salto e no ombro), com a câmera parada e o corpo inteiro no quadro, boa luz e roupa justa.',
+};
 
 const nomeCompleto = (p: { nome: string; sobrenome?: string | null } | null | undefined) => (p ? `${p.nome} ${p.sobrenome ?? ''}`.trim() : 'Paciente');
 const nomeDoProfissional = (p: { nome?: string | null; sobrenome?: string | null; crefito?: string | null } | null | undefined): string | undefined => {
@@ -620,7 +628,8 @@ export default function AnaliseVideo({ paciente, entrada, modeloInicial = 'march
     return (
       <div className="space-y-3">
         {pendente && <p className="rounded-xl bg-primary/10 p-3 text-sm font-medium" role="status">Análise aberta ({MODELOS_GESTO.find((m) => m.id === pendente.modeloId)?.nome ?? 'gesto'}). Escolha agora o vídeo dela para retomar.</p>}
-        <EnviarVideo aoEscolherVideo={escolherVideo} aoAbrirAnalise={abrirArquivo} ocupado={abrindo} dica={entrada === 'ponto' ? 'Câmera parada, de lado, com o corpo inteiro no quadro.' : 'Grave de lado (ou de frente, no salto e no ombro), com a câmera parada e o corpo inteiro no quadro, boa luz e roupa justa.'} />
+        {entrada === 'corrida' && <ApresentacaoCorrida />}
+        <EnviarVideo aoEscolherVideo={escolherVideo} aoAbrirAnalise={abrirArquivo} ocupado={abrindo} dica={DICA_DO_ENVIO[entrada]} />
       </div>
     );
   }

@@ -1,7 +1,11 @@
-import { anguloJoelho, anguloQuadril, anguloTornozelo, anguloValgo, inclinacaoLateralTronco, inclinacaoTronco, linhaDaPelve } from '../video/angulos';
-import { modeloDoGesto, type IdGesto } from '../video/modelos';
+import { anguloDoPe, anguloJoelho, anguloQuadril, anguloTibia, anguloTornozelo, anguloValgo, inclinacaoLateralTronco, inclinacaoTronco, linhaDaPelve } from '../video/angulos';
+import { trechoMaximoS } from '../analiseVideo/tempo';
+import { LIMIAR_CONTATO } from '../video/eventos';
+import { PASSADAS_A_GRAVAR_POR_PE_NA_CORRIDA, TAXA_A_GRAVAR_NA_CORRIDA_FPS, modeloDoGesto, type IdGesto } from '../video/modelos';
 import type { Lado } from '../video/tipos';
-import { PASSADA_MARCHA_S } from './repeticoes';
+import { fmtComSuasCasas } from './estatistica';
+import { JANELA_SUAVIZACAO_S } from './incerteza';
+import { PASSADA_CORRIDA_S, PASSADA_MARCHA_S } from './repeticoes';
 import type {
   AchadoDoProtocolo, AchadoIndisponivel, ChaveAchado, DefAchado, DefGatilho, DefMedidaRepeticao, FaseMovimento, GrandezaMedida, IdProtocolo, PassadasDoProtocolo, PlanoCamera,
   Protocolo, TipoGatilho,
@@ -9,7 +13,7 @@ import type {
 import { ROTULO_PLANO } from './vocabulario';
 
 /*
- * Catálogo de achados, gatilhos e protocolos (agachamento de lado e de frente, marcha de lado). É o texto de produto da Etapa 3:
+ * Catálogo de achados, gatilhos e protocolos (agachamento de lado e de frente, marcha de lado, corrida de lado). É o texto de produto da Etapa 3:
  * quem implementa a análise (M), o laudo (L) e a biblioteca de hipóteses (R) lê daqui e não redefine nada.
  *
  * Princípios (docs/avaliacao-movimento-v3.md): os protocolos DESCREVEM e MEDEM; não treinam, não dão nota e não diagnosticam.
@@ -19,6 +23,9 @@ import { ROTULO_PLANO } from './vocabulario';
  */
 
 // ---------- catálogo de achados ----------
+
+/** Gatilhos dos achados da corrida que comparam um valor por pé: diferença entre os pés, variação entre passadas e passada discrepante (a tendência da primeira para a última não vale em um trecho de poucos segundos). */
+const GATILHOS_DA_CORRIDA_POR_PE: TipoGatilho[] = ['assimetria_entre_lados', 'variacao_entre_repeticoes', 'repeticao_discrepante', 'criterio_profissional'];
 
 /**
  * As chaves são fixas e compartilhadas (M gera, L imprime, R tem hipóteses para cada uma). `gatilhos` diz quais regras podem criar
@@ -122,6 +129,55 @@ export const CATALOGO_ACHADOS: Record<ChaveAchado, DefAchado> = {
     gatilhos: ['criterio_profissional'],
     grandeza: 'media',
   },
+  assimetria_tempo_contato_corrida: {
+    chave: 'assimetria_tempo_contato_corrida',
+    titulo: 'Diferença entre os lados no tempo de contato',
+    oQueCompara: 'Média do tempo de contato (do contato inicial à saída do pé) nas passadas do pé direito comparada com a das passadas do pé esquerdo.',
+    gatilhos: ['assimetria_entre_lados', 'criterio_profissional'],
+    grandeza: 'diferenca_entre_lados',
+  },
+  assimetria_flexao_joelho_apoio_corrida: {
+    chave: 'assimetria_flexao_joelho_apoio_corrida',
+    titulo: 'Diferença entre os lados no pico de flexão do joelho no apoio',
+    oQueCompara:
+      'Média, nas passadas de cada pé, do pico de flexão do joelho entre o contato e a saída do pé, e da excursão (pico menos o valor no contato), comparadas entre os lados.',
+    gatilhos: ['assimetria_entre_lados', 'criterio_profissional'],
+    grandeza: 'diferenca_entre_lados',
+  },
+  assimetria_extensao_quadril_corrida: {
+    chave: 'assimetria_extensao_quadril_corrida',
+    titulo: 'Diferença entre os lados na extensão do quadril no apoio',
+    oQueCompara:
+      'Média, nas passadas de cada pé, do pico de extensão do quadril no apoio e da amplitude do quadril na passada, comparadas entre os lados.',
+    gatilhos: ['assimetria_entre_lados', 'criterio_profissional'],
+    grandeza: 'diferenca_entre_lados',
+  },
+  padrao_contato_pe_corrida: {
+    chave: 'padrao_contato_pe_corrida',
+    titulo: 'Medidas do contato inicial do pé: ângulo do pé, da tíbia e flexão do joelho',
+    oQueCompara: 'Valor de cada medida no contato inicial, por pé, e sua variação entre as passadas.',
+    gatilhos: GATILHOS_DA_CORRIDA_POR_PE,
+    grandeza: 'media_por_lado',
+  },
+  posicao_pe_contato_corrida: {
+    chave: 'posicao_pe_contato_corrida',
+    titulo: 'Posição do tornozelo em relação ao quadril no contato (observação do sobrepasso)',
+    oQueCompara:
+      'Distância horizontal, com sinal, entre o tornozelo e o quadril no contato inicial, em % do comprimento da perna; positivo = tornozelo à frente do quadril.',
+    gatilhos: GATILHOS_DA_CORRIDA_POR_PE,
+    grandeza: 'media_por_lado',
+    criterioDebatido: true,
+    notaCriterio:
+      'O sobrepasso é descrito na literatura por uma regra visual (a linha vertical do maléolo cair à frente da pelve) e não por um limite validado numa medida contínua: nenhum limite vem definido e o critério fica desligado. O número é uma observação medida; só vira veredito se o profissional definir e ativar um critério.',
+  },
+  inclinacao_tronco_corrida: {
+    chave: 'inclinacao_tronco_corrida',
+    titulo: 'Inclinação do tronco no apoio e no contato',
+    oQueCompara: 'Média da inclinação da reta quadril–ombro com a vertical no apoio, no contato, e sua variação entre as passadas.',
+    // Sem trecho em pé não há como medir o jitter correlacionado do detector, como na marcha: a medida segue na tabela e só vira achado por critério do profissional.
+    gatilhos: ['criterio_profissional'],
+    grandeza: 'media',
+  },
 };
 
 export const CHAVES_ACHADO = Object.keys(CATALOGO_ACHADOS) as ChaveAchado[];
@@ -219,6 +275,23 @@ export const FORMULAS_INCERTEZA: Record<GrandezaMedida, string> = {
  */
 export const PISO_DO_TEMPO_DA_CORRIDA_MS = 20;
 
+/**
+ * Taxa efetiva mínima, em quadros por segundo, para avaliar o achado de diferença no tempo de contato. É escolha do aplicativo, apoiada em Mundt 2024
+ * (PMID 38984681: 100 Hz como mínimo para detectar os eventos com um método de marcadores aplicado a vídeo 2D) e em Souza 2016 (PMID 26616185:
+ * câmeras de 120 Hz ou mais): abaixo disso um quadro vale mais de 10 ms e a diferença entre os pés cabe no erro do instante dos eventos.
+ */
+export const TAXA_MINIMA_DO_TEMPO_DE_CONTATO_FPS = 100;
+
+/**
+ * Passadas da corrida de lado: a faixa é a mesma da aba Métricas (`PASSADA_CORRIDA_S`), a incerteza dos tempos vale o maior entre dois quadros e o
+ * piso em milissegundos, e o aviso de passadas por pé recomenda 7 (Dingenen 2018, PMID 30005426: a média de pelo menos 7 passos). O texto das
+ * limitações do tempo (`tempoDaLimitacaoDeCorrida`) é gerado deste objeto.
+ */
+export const PASSADAS_DA_CORRIDA_LATERAL: PassadasDoProtocolo = {
+  eventos: 'corrida_lateral', duracaoMinS: PASSADA_CORRIDA_S.min, duracaoMaxS: PASSADA_CORRIDA_S.max, quadrosDeIncertezaDoTempo: 2,
+  pisoDeIncertezaDoTempoMs: PISO_DO_TEMPO_DA_CORRIDA_MS, passadasPorPeRecomendadas: 7,
+};
+
 /** Texto por tipo de repetição: agachamento (repetição em pé) ou passadas, que na marcha e na corrida têm erro de tempo diferente. */
 type TipoDeTexto = 'agachamento' | 'marcha' | 'corrida';
 
@@ -267,37 +340,60 @@ export function somaErroDoInstanteDoEvento(p: Protocolo): boolean {
   return ehProtocoloDeCorrida(p);
 }
 
+const JANELA_DO_VALOR_LIDO_TEXTO = `${String(JANELA_SUAVIZACAO_S).replace('.', ',')} s`;
+
 const ERRO_DO_INSTANTE_NA_FORMULA =
-  'Nas medidas lidas no instante de um evento do pé (o valor no contato e a excursão a partir dele), u soma, em quadratura, o erro do instante do evento: ' +
-  'u_total = raiz( u² + d² ), em que d é o quanto o valor lido muda quando o instante do evento anda até u_tempo para qualquer lado ' +
+  'Nas medidas lidas no instante de um evento do pé (o valor no contato e a excursão a partir dele), u soma, em quadratura, dois termos: u_total = raiz( u² + d² + v² ). ' +
+  'O termo d é o erro do instante do evento: o quanto o valor lido muda quando o instante do evento anda até u_tempo para qualquer lado ' +
   '(o maior |valor no instante deslocado − valor no instante|, com o deslocamento de no máximo u_tempo para cada lado, na série suavizada; ' +
-  'numa série que muda em linha reta, |variação do valor por segundo| × u_tempo), ' +
-  'u_tempo é a incerteza dos tempos informada acima, e d de cada pé é a mediana das passadas dele. Sem este termo, um evento fora do lugar ' +
-  'mudaria o valor lido mais do que a incerteza informada. O valor lido é o da série suavizada (janela de 0,12 s): numa mudança brusca da série, ' +
-  'como o contato, ele sai alisado, e essa diferença não está em u_total.';
+  'numa série que muda em linha reta, |variação do valor por segundo| × u_tempo), em que u_tempo é a incerteza dos tempos informada acima. ' +
+  `O termo v é o viés do alisado: o valor lido sai da série suavizada (janela de ${JANELA_DO_VALOR_LIDO_TEXTO}), que arredonda a quina do contato, e v é |valor bruto − valor suavizado| no quadro do evento, ` +
+  'com o valor bruto sem nenhuma suavização. ' +
+  'Tanto d quanto v são calculados em cada passada completa do pé, e a incerteza usa a mediana delas. ' +
+  'Sem estes termos, um evento fora do lugar ou uma quina alisada deixariam o valor lido mais longe do valor da série do que a incerteza informada. ' +
+  'O valor lido continua sendo o da série suavizada, isto é, sai alisado; a incerteza informada inclui esse viés, mas não corrige o valor. ' +
+  'O valor bruto de um quadro leva também o ruído desse quadro, que já está em u, então v alarga um pouco a incerteza mesmo onde não há quina.';
 
 /** O texto de "o que a incerteza é e o que não é" do protocolo: só a corrida cita a corrida, para os laudos da marcha e do agachamento não mudarem. */
 export const descricaoDaIncerteza = (p: Protocolo): string => (ehProtocoloDeCorrida(p) ? DESCRICAO_INCERTEZA_CORRIDA : DESCRICAO_INCERTEZA);
 
 /** Texto da fórmula da incerteza para um protocolo: só as grandezas que ele realmente usa, na ordem angulo, deslocamento, tempo. */
 export function formulaDaIncerteza(p: Protocolo): string {
+  const comErroDoInstante = somaErroDoInstanteDoEvento(p) && p.medidas.some(lidaNoInstanteDeUmEvento);
   const usadas = new Set(p.medidas.map((m) => m.grandeza));
+  // O trecho do erro do instante cita u_tempo: a frase dos tempos, que o define, sai também no protocolo sem medida de tempo.
+  if (comErroDoInstante) usadas.add('tempo');
   const base = (['angulo', 'deslocamento', 'tempo'] as const)
     .filter((g) => usadas.has(g))
     .map((g) => (g === 'tempo' ? `${FORMULAS_INCERTEZA.tempo} ${detalheDoTempo(p)}` : FORMULAS_INCERTEZA[g]))
     .join(' ');
-  return somaErroDoInstanteDoEvento(p) && p.medidas.some(lidaNoInstanteDeUmEvento) ? `${base} ${ERRO_DO_INSTANTE_NA_FORMULA}` : base;
+  return comErroDoInstante ? `${base} ${ERRO_DO_INSTANTE_NA_FORMULA}` : base;
 }
 
 // ---------- limitações ----------
+
+const QUADROS_POR_EXTENSO: Record<PassadasDoProtocolo['quadrosDeIncertezaDoTempo'], string> = { 1: 'um quadro', 2: 'dois quadros' };
+
+/** Limitação dos tempos da corrida, montada dos números do protocolo (quadros e piso em milissegundos) para o texto não divergir do motor. */
+export function tempoDaLimitacaoDeCorrida(passadas: PassadasDoProtocolo): string {
+  const n = passadas.quadrosDeIncertezaDoTempo;
+  const piso = passadas.pisoDeIncertezaDoTempoMs;
+  const incerteza = piso === undefined
+    ? `A incerteza informada para os tempos é de ${QUADROS_POR_EXTENSO[n]} (${n} ÷ taxa efetiva do vídeo).`
+    : `A incerteza informada para os tempos é a maior entre ${QUADROS_POR_EXTENSO[n]} (${n} ÷ taxa efetiva do vídeo) e ${fmtComSuasCasas(piso)} ms.`;
+  return (
+    'Os instantes de contato e de saída do pé são sugestões, e o erro do método não foi medido neste aplicativo; em laboratório, com marcadores, o contato pela altura do calcanhar teve ' +
+    `erro absoluto de cerca de 22 a 25 ms (Fellin 2010). ${incerteza} ` +
+    `Tempos de contato pedem 100 a 120 quadros por segundo ou mais (Mundt 2024; Souza 2016): o corte de ${TAXA_MINIMA_DO_TEMPO_DE_CONTATO_FPS} quadros por segundo é escolha do aplicativo, ` +
+    'e abaixo dele o achado de diferença no tempo de contato não é avaliado.'
+  );
+}
 
 const TEMPO_DAS_LIMITACOES: Record<TipoDeTexto, string> = {
   agachamento:
     'O ponto mais baixo, o início e o fim de cada repetição são achados na série suavizada, e a duração da repetição tem incerteza de dois quadros (2 ÷ taxa efetiva do vídeo).',
   marcha: 'Os eventos de contato e de saída do pé e os tempos têm erro de um quadro (1 ÷ taxa efetiva do vídeo).',
-  corrida:
-    'Os instantes de contato e de saída do pé são sugestões, e o erro do método não foi medido neste aplicativo; em laboratório, com marcadores, o contato pela altura do calcanhar teve ' +
-    `erro absoluto de cerca de 22 a 25 ms (Fellin 2010). A incerteza informada para os tempos é a maior entre dois quadros (2 ÷ taxa efetiva do vídeo) e ${PISO_DO_TEMPO_DA_CORRIDA_MS} ms.`,
+  corrida: tempoDaLimitacaoDeCorrida(PASSADAS_DA_CORRIDA_LATERAL),
 };
 
 const INCERTEZA_DAS_LIMITACOES: Record<TipoDeTexto, string> = {
@@ -335,6 +431,13 @@ const FASES_MARCHA: FaseMovimento[] = [
   { id: 'passada', nome: 'Passada', descricao: 'Do contato inicial de um pé ao contato seguinte do mesmo pé.', de: 'inicio', ate: 'fim' },
   { id: 'apoio', nome: 'Apoio', descricao: 'Do contato inicial à saída do pé.', de: 'inicio', ate: 'fundo' },
   { id: 'balanco', nome: 'Balanço', descricao: 'Da saída do pé ao contato seguinte do mesmo pé.', de: 'fundo', ate: 'fim' },
+];
+
+const FASES_CORRIDA: FaseMovimento[] = [
+  { id: 'passada', nome: 'Passada', descricao: 'Do contato inicial de um pé ao contato seguinte do mesmo pé.', de: 'inicio', ate: 'fim' },
+  { id: 'contato', nome: 'Contato inicial', descricao: 'Instante do contato inicial do pé.', de: 'inicio', ate: 'inicio' },
+  { id: 'apoio', nome: 'Apoio', descricao: 'Do contato inicial à saída do pé.', de: 'inicio', ate: 'fundo' },
+  { id: 'balanco', nome: 'Balanço e voo', descricao: 'Da saída do pé ao contato seguinte do mesmo pé.', de: 'fundo', ate: 'fim' },
 ];
 
 // ---------- medidas ----------
@@ -422,6 +525,90 @@ const MEDIDAS_MARCHA_LATERAL: DefMedidaRepeticao[] = [
   },
 ];
 
+/**
+ * Medidas da corrida de lado (docs/avaliacao-movimento-v3.md). Cada uma diz a fase, a extração e o sinal. Nenhuma tem referência descritiva
+ * verificada para adultos corredores nem ponto de corte; "apoio médio" não é marco do aplicativo, então as medidas usam o contato, o pico ou a média do apoio.
+ */
+const MEDIDAS_CORRIDA_LATERAL: DefMedidaRepeticao[] = [
+  {
+    id: 'tempo_contato', nome: 'Tempo de contato', unidade: 's', porLado: true, fase: 'apoio', extracao: 'duracao', grandeza: 'tempo', planoCamera: 'lateral',
+    formula: 'tempo entre o contato inicial e a saída do mesmo pé, com o instante de cada evento refinado entre quadros (eventos sugeridos e conferidos pelo profissional)',
+  },
+  {
+    id: 'duracao_passada', nome: 'Duração da passada', unidade: 's', porLado: true, fase: 'passada', extracao: 'duracao', grandeza: 'tempo', planoCamera: 'lateral',
+    formula: 'tempo entre dois contatos consecutivos do mesmo pé',
+  },
+  {
+    id: 'inclinacao_tronco_contato', nome: 'Inclinação do tronco no contato', unidade: '°', porLado: false, fase: 'contato', extracao: 'valor_no_marco', grandeza: 'angulo', planoCamera: 'lateral',
+    formula:
+      'inclinação da reta quadril–ombro (pontos médios dos quadris e dos ombros; sem um dos lados, o lado disponível) com a vertical, no instante do contato inicial; ' +
+      'positivo = ombro à frente do quadril, na direção da corrida; é a reta quadril–ombro, não a curvatura da coluna',
+  },
+  {
+    id: 'inclinacao_tronco_apoio', nome: 'Inclinação do tronco no apoio', unidade: '°', porLado: false, fase: 'apoio', extracao: 'media', grandeza: 'angulo', planoCamera: 'lateral',
+    formula: 'média da inclinação da reta quadril–ombro com a vertical entre o contato e a saída do pé; positivo = ombro à frente do quadril, na direção da corrida',
+  },
+  {
+    id: 'flexao_quadril_contato', nome: 'Flexão do quadril no contato', unidade: '°', porLado: true, fase: 'contato', extracao: 'valor_no_marco', grandeza: 'angulo', planoCamera: 'lateral',
+    formula:
+      'ângulo ombro–quadril–joelho do pé da passada (desvio com sinal entre o tronco e a coxa; 0° = em pé), no instante do contato inicial; ' +
+      'positivo = coxa à frente do tronco; soma a inclinação do tronco, o movimento da pelve e o do quadril',
+  },
+  {
+    id: 'extensao_quadril_apoio', nome: 'Pico de extensão do quadril no apoio', unidade: '°', porLado: true, fase: 'apoio', extracao: 'minimo', grandeza: 'angulo', planoCamera: 'lateral',
+    formula: 'menor valor do ângulo ombro–quadril–joelho do pé da passada entre o contato e a saída do pé; negativo = extensão (coxa atrás do tronco); o valor sai com o sinal da série',
+  },
+  {
+    id: 'amplitude_quadril', nome: 'Amplitude do quadril na passada', unidade: '°', porLado: true, fase: 'passada', extracao: 'amplitude', grandeza: 'angulo', planoCamera: 'lateral',
+    formula: 'maior − menor valor do ângulo ombro–quadril–joelho (assinado) do pé que define a passada, entre dois contatos consecutivos',
+  },
+  {
+    id: 'flexao_joelho_contato', nome: 'Flexão do joelho no contato', unidade: '°', porLado: true, fase: 'contato', extracao: 'valor_no_marco', grandeza: 'angulo', planoCamera: 'lateral',
+    formula: 'ângulo quadril–joelho–tornozelo do pé da passada (0° = estendido; flexão positiva), no instante do contato inicial',
+  },
+  {
+    id: 'flexao_joelho_pico_apoio', nome: 'Pico de flexão do joelho no apoio', unidade: '°', porLado: true, fase: 'apoio', extracao: 'maximo', grandeza: 'angulo', planoCamera: 'lateral',
+    formula: 'maior flexão do joelho (0° = estendido) entre o contato e a saída do pé',
+  },
+  {
+    id: 'excursao_joelho_apoio', nome: 'Excursão do joelho no apoio', unidade: '°', porLado: true, fase: 'apoio', extracao: 'excursao_desde_o_inicio', grandeza: 'angulo', planoCamera: 'lateral',
+    formula: 'maior flexão do joelho entre o contato e a saída do pé menos a flexão do joelho no contato',
+  },
+  {
+    id: 'angulo_tibia_contato', nome: 'Ângulo da tíbia no contato', unidade: '°', porLado: true, fase: 'contato', extracao: 'valor_no_marco', grandeza: 'angulo', planoCamera: 'lateral',
+    formula:
+      'inclinação da reta joelho–tornozelo com a vertical para baixo, no instante do contato inicial; positivo = tornozelo à frente do joelho; ' +
+      'é lido no contato, não na resposta de carga',
+  },
+  {
+    id: 'dorsiflexao_contato', nome: 'Dorsiflexão do tornozelo no contato', unidade: '°', porLado: true, fase: 'contato', extracao: 'valor_no_marco', grandeza: 'angulo', planoCamera: 'lateral',
+    formula:
+      'ângulo entre a perna (tornozelo–joelho) e o eixo do pé (calcanhar–ponta), contado a partir do neutro de 90°, no instante do contato inicial; positivo = dorsiflexão; ' +
+      'só na tabela, nunca vira achado, e o ângulo do tornozelo teve erro grande nos estudos em marcha (Menychtas 2023; Hulleck 2024)',
+  },
+  {
+    id: 'angulo_pe_contato', nome: 'Ângulo do pé com o chão no contato', unidade: '°', porLado: true, fase: 'contato', extracao: 'valor_no_marco', grandeza: 'angulo', planoCamera: 'lateral',
+    formula:
+      'ângulo da reta calcanhar–ponta do pé com a horizontal, no instante do contato inicial; positivo = ponta do pé acima do calcanhar, na direção da corrida; ' +
+      'sem referência em pé, o valor inclui o desvio fixo entre os pontos do modelo e a sola do calçado: só compara um pé com o outro e uma passada com outra',
+  },
+  {
+    id: 'posicao_tornozelo_contato', nome: 'Posição do tornozelo em relação ao quadril no contato', unidade: '% do comprimento da perna', porLado: true, fase: 'contato', extracao: 'valor_no_marco',
+    grandeza: 'deslocamento', planoCamera: 'lateral',
+    formula:
+      '(posição horizontal do tornozelo − posição horizontal do quadril) × direção ÷ comprimento da perna × 100, no instante do contato inicial; o quadril é o ponto médio dos dois quadris ' +
+      '(ou o quadril do mesmo pé, com aviso, quando o ponto médio falta em muitos quadros) e o comprimento da perna é a mediana, no vídeo, de quadril–joelho mais joelho–tornozelo; ' +
+      'direção = +1 se o corredor vai para a direita da imagem e −1 se vai para a esquerda; positivo = tornozelo à frente do quadril; substituto do sobrepasso, sem validação',
+  },
+  {
+    id: 'oscilacao_vertical_pelve', nome: 'Oscilação vertical da pelve', unidade: '% do comprimento da perna', porLado: false, fase: 'passada', extracao: 'amplitude', grandeza: 'deslocamento',
+    planoCamera: 'lateral',
+    formula:
+      'maior − menor valor de −(posição vertical do ponto médio dos quadris) ÷ comprimento da perna × 100 entre dois contatos do mesmo pé (o ponto médio cai para o quadril disponível); ' +
+      'só na tabela, nunca vira achado',
+  },
+];
+
 // ---------- achados por protocolo ----------
 
 const LIM_LADOS_LATERAL = 'A comparação entre os lados depende de o detector enxergar os dois membros: de lado, o membro mais distante da câmera é menos confiável.';
@@ -494,6 +681,63 @@ const ACHADOS_MARCHA_LATERAL: AchadoDoProtocolo[] = [
   },
 ];
 
+const LIM_RUIDO_LENTO_CORRIDA =
+  'Na corrida não há trecho em pé para medir a oscilação lenta dos pontos do detector: a incerteza vem só do resíduo da suavização, e uma oscilação lenta pode aparecer como diferença ou variação entre passadas.';
+const LIM_EVENTOS_CORRIDA =
+  'Depende dos eventos de contato e de saída do pé, sugeridos com erro maior que um quadro e sem validação neste aplicativo: confira-os quadro a quadro.';
+const LIM_LIDA_NO_CONTATO =
+  'É lida no instante do contato inicial, achado pela altura do calcanhar: em pisada de mediopé ou de antepé o contato pode sair atrasado (inferência do aplicativo, ainda sem teste com vídeo real), e a série suavizada arredonda a quina do contato (a incerteza informada inclui essa diferença no contato).';
+const LIM_VALOR_ABSOLUTO_BLAZEPOSE =
+  'Com BlazePose, a flexão mínima do joelho saiu cerca de 18° maior e o ângulo do pé saiu menor que com marcadores (Young 2023): valores absolutos no contato não são comparáveis com a literatura; compare os pés e as passadas.';
+
+const ACHADOS_CORRIDA_LATERAL: AchadoDoProtocolo[] = [
+  {
+    chave: 'assimetria_tempo_contato_corrida', planoExigido: 'lateral', medidas: ['tempo_contato'], taxaMinimaFps: TAXA_MINIMA_DO_TEMPO_DE_CONTATO_FPS,
+    limitacoes: [
+      LIM_PASSADA, LIM_EVENTOS_CORRIDA, LIM_LADOS_LATERAL, LIM_RUIDO_LENTO_CORRIDA,
+      `Só é avaliado com ${TAXA_MINIMA_DO_TEMPO_DE_CONTATO_FPS} quadros por segundo ou mais: abaixo disso um quadro vale mais de ${Math.round(1000 / TAXA_MINIMA_DO_TEMPO_DE_CONTATO_FPS)} ms e a diferença entre os pés cabe no erro do instante dos eventos.`,
+    ],
+  },
+  {
+    chave: 'assimetria_flexao_joelho_apoio_corrida', planoExigido: 'lateral', medidas: ['flexao_joelho_pico_apoio', 'excursao_joelho_apoio'],
+    limitacoes: [
+      LIM_PASSADA, LIM_EVENTOS_CORRIDA, LIM_LADOS_LATERAL, LIM_RUIDO_LENTO_CORRIDA,
+      'A excursão (pico menos o valor no contato) não depende do valor fixo do contato, mas herda o erro do instante do contato e a quina alisada.',
+      'O pico de flexão e a excursão leem o pico do joelho na série suavizada, que arredonda o pico: se ele for em quina, o valor lido pode ficar abaixo do verdadeiro por mais que a incerteza informada, porque o termo do viés do alisado vale só no instante do contato.',
+    ],
+  },
+  {
+    chave: 'assimetria_extensao_quadril_corrida', planoExigido: 'lateral', medidas: ['extensao_quadril_apoio', 'amplitude_quadril'],
+    limitacoes: [
+      LIM_PASSADA, LIM_LADOS_LATERAL, LIM_RUIDO_LENTO_CORRIDA,
+      'O ângulo do quadril é o ângulo entre o tronco e a coxa: soma a inclinação do tronco, o movimento da pelve e o do quadril, e não foi validado por nenhum estudo verificado.',
+      'O pico de extensão e a amplitude saem da série suavizada, que arredonda o pico (ele costuma cair perto da saída do pé): o valor lido sai alisado, e a incerteza informada para essas duas medidas não inclui essa diferença nem o erro do instante da saída.',
+    ],
+  },
+  {
+    chave: 'padrao_contato_pe_corrida', planoExigido: 'lateral', medidas: ['angulo_pe_contato', 'angulo_tibia_contato', 'flexao_joelho_contato'],
+    // Com ruído lento nos pontos (AR(1) de 2 px, coeficiente 0,9) e passadas idênticas, a variação e a passada discrepante do ângulo do pé disparavam em muitos vídeos sintéticos (medido em docs/avaliacao-movimento-v3.md): ele só vale por diferença entre os pés ou por critério.
+    semGatilhosNaMedida: { angulo_pe_contato: ['variacao_entre_repeticoes', 'repeticao_discrepante'] },
+    limitacoes: [
+      LIM_PASSADA, LIM_EVENTOS_CORRIDA, LIM_LADOS_LATERAL, LIM_RUIDO_LENTO_CORRIDA, LIM_LIDA_NO_CONTATO, LIM_VALOR_ABSOLUTO_BLAZEPOSE,
+      'O ângulo do pé não tem referência em pé: o valor inclui o desvio fixo entre os pontos do modelo e a sola do calçado. O aplicativo não classifica o tipo de pisada.',
+      'O ângulo do pé usa dois pontos próximos (calcanhar e ponta): com ruído lento nos pontos a variação entre as passadas aparecia em vídeos de passadas idênticas, então ela não é avaliada para essa medida; só a diferença entre os pés e o critério do profissional valem.',
+    ],
+  },
+  {
+    chave: 'posicao_pe_contato_corrida', planoExigido: 'lateral', medidas: ['posicao_tornozelo_contato'],
+    limitacoes: [
+      LIM_PASSADA, LIM_EVENTOS_CORRIDA, LIM_LADOS_LATERAL, LIM_RUIDO_LENTO_CORRIDA, LIM_LIDA_NO_CONTATO,
+      'É um substituto do sobrepasso: o centro de massa não é medido em vídeo, e a regra da literatura é visual e dicotômica (a linha vertical do maléolo cair à frente da pelve), não um limite numa medida contínua.',
+      'Souza 2016 avalia essa regra visual na resposta de carga; o aplicativo lê a posição no contato inicial.',
+    ],
+  },
+  {
+    chave: 'inclinacao_tronco_corrida', planoExigido: 'lateral', medidas: ['inclinacao_tronco_apoio', 'inclinacao_tronco_contato'],
+    limitacoes: ['É a inclinação da reta quadril–ombro: não informa a curvatura da coluna.', LIM_RUIDO_LENTO_CORRIDA, 'Sem critério definido pelo profissional, a medida aparece só na tabela, não como achado.'],
+  },
+];
+
 // ---------- gravação ----------
 
 const GRAVAR_LATERAL = [
@@ -505,6 +749,19 @@ const GRAVAR_FRONTAL = [
   'Grave de frente, com a câmera parada, na altura do quadril, o corpo inteiro no quadro e os dois pés visíveis.',
   'Boa luz e roupa justa nas pernas, para o detector enxergar joelhos e tornozelos.',
 ];
+
+/** Gravação da corrida de lado (docs/avaliacao-movimento-v3.md): cada item vem de Souza 2016 (PMID 26616185), de Mundt 2024 ou de convenção do aplicativo, dita como tal. */
+const GRAVAR_CORRIDA = {
+  lateral: [
+    'Grave de lado, com a câmera parada num tripé, em ângulo fixo e perpendicular ao corredor, na altura do quadril e com o corpo inteiro no quadro (da cabeça à ponta do pé), com margem. Anote a distância e repita a mesma posição nas avaliações seguintes; evite lente ultra grande angular.',
+    `Grave com ${TAXA_A_GRAVAR_NA_CORRIDA_FPS} quadros por segundo ou mais (câmera lenta do celular). Abaixo de ${TAXA_MINIMA_DO_TEMPO_DE_CONTATO_FPS} quadros por segundo o achado de diferença no tempo de contato não é avaliado. ` +
+      `A ${TAXA_A_GRAVAR_NA_CORRIDA_FPS} quadros por segundo o aplicativo analisa trechos de até ${trechoMaximoS(TAXA_A_GRAVAR_NA_CORRIDA_FPS)} s: na tela de escolha da taxa, escolha a taxa Máxima e um trecho dessa duração.`,
+    'Prefira esteira, com velocidade fixa e anotada, depois de 6 a 10 minutos de adaptação (Souza 2016). Em solo, só com a câmera parada e o corredor atravessando o centro do quadro; a câmera que acompanha o corredor não foi estudada em corrida: não use.',
+    `Grave pelo menos ${PASSADAS_A_GRAVAR_POR_PE_NA_CORRIDA} passadas de cada pé, em ritmo estável, para sobrarem pelo menos ${PASSADAS_DA_CORRIDA_LATERAL.passadasPorPeRecomendadas} passadas completas por pé (a literatura aponta a média de pelo menos 7 passos, Dingenen 2018).`,
+    'Roupa justa, com short ou calça justa que deixe os joelhos à mostra; calçado habitual, registrado; boa luz e fundo liso; corredor olhando à frente, relaxado. Marcadores não são necessários para o rastreio por pose.',
+    'Para comparar o pé direito e o esquerdo, grave também do outro lado: a perna mais distante da câmera é menos confiável. Uma segunda vista, em ângulo reto com esta, é a recomendação da literatura (Souza 2016), mas ainda não é medida por este aplicativo.',
+  ],
+};
 
 const GRAVAR_AGACHAMENTO = { lateral: [...GRAVAR_LATERAL, 'Em pé, de lado, com os pés inteiros no quadro; 3 a 5 repetições, vídeos de 5 a 30 s.'], frontal: [...GRAVAR_FRONTAL, 'Pés na posição habitual do agachamento; 3 a 5 repetições, vídeos de 5 a 30 s.'] };
 
@@ -590,6 +847,47 @@ export const PROTOCOLOS: Protocolo[] = [
       'Cada passada pertence a um pé: a comparação entre os lados usa passadas de instantes diferentes, e a velocidade pode mudar entre elas.',
     ],
   },
+  {
+    id: 'corrida_lateral',
+    nome: 'Corrida — vista lateral',
+    gesto: 'corrida',
+    passadas: PASSADAS_DA_CORRIDA_LATERAL,
+    planoFilmado: 'lateral',
+    rotuloRepeticao: { singular: 'passada', plural: 'passadas' },
+    descricao:
+      'Tempo de contato, duração da passada, inclinação do tronco, ângulos do quadril, do joelho, da tíbia, do tornozelo e do pé no contato e no apoio, posição do tornozelo em relação ao quadril e oscilação vertical da pelve, por passada e por pé.',
+    segmentacao:
+      'Cada passada vai do contato inicial de um pé ao contato seguinte do mesmo pé; a saída do pé separa o apoio do balanço e voo. O contato é o começo do trecho em que o calcanhar fica no ponto mais baixo ' +
+      `(o primeiro quadro em que a altura dele chega a ${Math.round(LIMIAR_CONTATO * 100)}% da amplitude do movimento, contada a partir do ponto mais baixo; sem o calcanhar, vale o tornozelo), ` +
+      'e a saída do pé é o pico de extensão do joelho entre o apoio e o balanço; o instante de cada evento é refinado entre quadros. Os eventos são sugeridos pelo algoritmo, sem validação neste aplicativo, ' +
+      `e podem ser corrigidos pelo profissional na tela. Só valem intervalos entre contatos do mesmo pé de ${fmtComSuasCasas(PASSADAS_DA_CORRIDA_LATERAL.duracaoMinS)} a ${fmtComSuasCasas(PASSADAS_DA_CORRIDA_LATERAL.duracaoMaxS)} s, ` +
+      'e passadas sem os três eventos ficam como incompletas.',
+    fases: FASES_CORRIDA,
+    gravacao: GRAVAR_CORRIDA,
+    fpsSugerido: modeloDoGesto('corrida').fpsSugerido,
+    articulacoes: [...ambos(anguloQuadril), ...ambos(anguloJoelho), ...ambos(anguloTornozelo), ...ambos(anguloTibia), ...ambos(anguloDoPe), inclinacaoTronco],
+    medidas: MEDIDAS_CORRIDA_LATERAL,
+    achados: ACHADOS_CORRIDA_LATERAL,
+    limitacoes: [
+      ...limitacoesComuns('corrida'),
+      'Os pontos do corpo são previstos pelo modelo de pose do aplicativo (MediaPipe, versão leve). Em corrida, o erro em graus medido com OpenPose foi de cerca de 5 a 8° no quadril, joelho e tornozelo, no plano sagital, depois de remover o desvio fixo e alinhar no tempo, e variou entre pessoas (Van Hooren 2023). ' +
+        'Com BlazePose, a mesma família do modelo deste aplicativo, um estudo em corrida de esteira achou concordância boa a excelente com o Vicon (ICC acima de 0,75), erro médio de tempo de 0,011 a 0,033 s e vieses nos ângulos do joelho e do pé (Young 2023). ' +
+        'Com MediaPipe, em marcha, um estudo achou o pior resultado entre os métodos comparados e não o recomendou para análise de marcha (Menychtas 2023: idosos, 17 pessoas) e outro achou concordância boa a excelente nos tempos de marcha, salvo dois com concordância moderada (Hii 2023). Este aplicativo não foi validado para corrida.',
+      'Em marcha, o ângulo do tornozelo teve erro grande com o MediaPipe (Menychtas 2023: articulação do tornozelo mal identificada) e com o BlazePose (Hulleck 2024: erro médio de 13,4 a 16,3° no tornozelo esquerdo). Nenhum estudo verificado validou o calcanhar e a ponta do pé em corrida: confira os dois no quadro antes de ler qualquer medida do pé ou do tornozelo.',
+      'Não são medidos: rotação do fêmur e do pé, ângulo de progressão do pé, pronação do retropé e centro de massa real.',
+      'Não existem pontos de corte validados para classificar a cinemática da corrida nem para prever lesão (Souza 2016). Os números descrevem este vídeo.',
+      'Velocidade, calçado e cadência mudam estes valores: compare avaliações com a mesma velocidade e o mesmo calçado. Se o vídeo foi gravado em esteira, o ângulo do pé no contato e a excursão do joelho no apoio podem ser diferentes na corrida em solo (Van Hooren 2020).',
+      'As medidas não foram comparadas aqui com a captura de movimento 3D de laboratório: valem como observação e para comparar este corredor com ele mesmo. Em revisão com metanálise, a medida em vídeo 2D foi reprodutível, mas a concordância com o 3D foi de baixa a moderada para a maioria dos parâmetros da corrida (Leporace 2023).',
+      'De lado, a perna mais distante da câmera é menos confiável (Young 2023, BlazePose: erro de tempo de 0,014 a 0,033 s na perna distante, contra 0,011 a 0,014 s na próxima; o artigo diz 240 quadros por segundo no método e 60 na discussão): dê mais peso à perna mais próxima e, para comparar os lados, grave também do outro lado.',
+      LIM_VALOR_ABSOLUTO_BLAZEPOSE,
+      'O ângulo do quadril é o ângulo entre o tronco e a coxa: soma a inclinação do tronco, o movimento da pelve e o do quadril, e não foi validado por nenhum estudo verificado.',
+      'O ângulo do pé no contato não tem referência em pé: o valor inclui o desvio fixo entre os pontos do modelo e a sola do calçado. Compare só um pé com o outro e uma passada com outra. O aplicativo não classifica o tipo de pisada.',
+      'A posição do tornozelo em relação ao quadril é um substituto do sobrepasso: o centro de massa não é medido em vídeo e a regra da literatura é visual e dicotômica; Souza 2016 avalia essa regra na resposta de carga, e o aplicativo lê a posição no contato inicial.',
+      'O contato é achado pela altura do calcanhar: em pisada de mediopé ou de antepé (cerca de 1 em cada 4 corredores com calçado, segundo número citado por Altman e Davis 2012) ele pode sair atrasado (inferência do aplicativo, ainda sem teste com vídeo real), e as medidas lidas no contato saem de um instante posterior; o melhor método muda com o tipo de pisada (Leitch 2011). Confira o contato quadro a quadro.',
+      'As medidas lidas no contato saem da série suavizada, que arredonda a quina do contato: o valor lido sai alisado. A incerteza informada para elas inclui a diferença, no instante do contato, entre o valor bruto e o suavizado. Os picos (flexão do joelho no apoio, extensão do quadril) também saem da série suavizada, e essa diferença no contato não cobre o arredondamento de um pico em quina.',
+      LIM_PASSADA,
+    ],
+  },
 ];
 
 export const IDS_PROTOCOLO: IdProtocolo[] = PROTOCOLOS.map((p) => p.id);
@@ -600,7 +898,7 @@ export function protocoloDo(id: IdProtocolo): Protocolo {
   return p;
 }
 
-/** Protocolos de um gesto do motor (agachamento → lateral e frontal; marcha → lateral; os demais gestos ainda não têm protocolo). */
+/** Protocolos de um gesto do motor (agachamento → lateral e frontal; marcha → lateral; corrida → lateral, a vista frontal ainda não existe; os demais gestos ainda não têm protocolo). */
 export const protocolosDoGesto = (gesto: IdGesto): Protocolo[] => PROTOCOLOS.filter((p) => p.gesto === gesto);
 
 /** Protocolo de passadas (marcha, corrida): quem declara `passadas`. Não depende do gesto, para a corrida entrar sem copiar a marcha. */

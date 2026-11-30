@@ -29,6 +29,8 @@ export interface EntradaAchados {
   refsPx: Record<string, Partial<Record<ChaveLado, number | null>>>;
   criterios: CriterioProfissional[];
   escalaCmPorPixel: number | null;
+  /** Taxa efetiva da trilha, em quadros por segundo: o achado com `taxaMinimaFps` maior que ela não é avaliado. Ausente = todos são avaliados. */
+  taxaEfetivaFps?: number;
 }
 
 const LIMITE_ESCORE_Z = 3.5;
@@ -267,18 +269,31 @@ class Construtor {
   }
 }
 
-/** Todos os achados avaliáveis do protocolo (plano certo), na ordem do protocolo e dos gatilhos. */
+/** Folga para a taxa de 100 quadros por segundo não virar 99,99999 pela conta 1 ÷ (1 ÷ taxa). */
+const TOLERANCIA_DA_TAXA_FPS = 1e-6;
+
+/** O achado exige uma taxa mínima e a taxa efetiva é menor: ele não é avaliado (nem por gatilho estatístico, nem por critério do profissional). */
+const abaixoDaTaxaMinima = (ap: AchadoDoProtocolo, taxaFps: number | undefined): boolean =>
+  ap.taxaMinimaFps !== undefined && taxaFps !== undefined && taxaFps < ap.taxaMinimaFps - TOLERANCIA_DA_TAXA_FPS;
+
+/** Achados do protocolo que a taxa efetiva da trilha impede de avaliar, na ordem do protocolo. */
+export const achadosSemTaxaMinima = (protocolo: Protocolo, taxaFps: number): AchadoDoProtocolo[] =>
+  achadosAvaliaveis(protocolo).filter((ap) => abaixoDaTaxaMinima(ap, taxaFps));
+
+/** Todos os achados avaliáveis do protocolo (plano certo, taxa suficiente), na ordem do protocolo e dos gatilhos. */
 export function detectarAchados(e: EntradaAchados): Achado[] {
   const b = new Construtor(e);
   const ativos = e.criterios.filter((c) => criterioAplicavel(c) && criterioValidoNoProtocolo(c, e.protocolo));
   for (const ap of achadosAvaliaveis(e.protocolo)) {
+    if (abaixoDaTaxaMinima(ap, e.taxaEfetivaFps)) continue;
     const cat = achadoDoCatalogo(ap.chave);
     const medidas = ap.medidas.map((id) => e.medidas.find((m) => m.def.id === id)).filter((m): m is MedidaPorRepeticao => !!m);
     for (const m of medidas) {
-      if (cat.gatilhos.includes('assimetria_entre_lados')) b.assimetria(ap, cat, m);
-      if (cat.gatilhos.includes('variacao_entre_repeticoes')) b.variacao(ap, cat, m);
-      if (cat.gatilhos.includes('tendencia_primeira_ultima')) b.tendencia(ap, cat, m);
-      if (cat.gatilhos.includes('repeticao_discrepante')) b.discrepante(ap, cat, m);
+      const vale = (g: TipoGatilho): boolean => cat.gatilhos.includes(g) && !(ap.semGatilhosNaMedida?.[m.def.id] ?? []).includes(g);
+      if (vale('assimetria_entre_lados')) b.assimetria(ap, cat, m);
+      if (vale('variacao_entre_repeticoes')) b.variacao(ap, cat, m);
+      if (vale('tendencia_primeira_ultima')) b.tendencia(ap, cat, m);
+      if (vale('repeticao_discrepante')) b.discrepante(ap, cat, m);
     }
     for (const c of ativos.filter((x) => x.chave === ap.chave)) b.criterio(ap, cat, c);
   }

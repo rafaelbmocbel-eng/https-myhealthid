@@ -94,6 +94,17 @@ function quadrilDeReferencia(trilha: TrilhaPose, reservas: readonly string[], me
   };
 }
 
+/** Pontos reais da trilha por trás do quadril de referência: o ponto médio depende dos dois quadris, e a reserva, de um só. */
+const pontosDoQuadril = (nome: string): string[] => (nome === 'quadril_medio' ? ['quadril_d', 'quadril_e'] : [nome]);
+
+/** Pontos reais de que a posição do tornozelo de um pé depende neste vídeo: o quadril de referência que `brutoPosicaoTornozelo` escolhe e o tornozelo do pé. */
+export const pontosDaPosicaoDoTornozelo = (trilha: TrilhaPose, lado: Lado): string[] => [
+  ...pontosDoQuadril(quadrilDeReferencia(trilha, [`quadril_${sfx(lado)}`], '', '').nome), `tornozelo_${sfx(lado)}`,
+];
+
+/** Pontos reais de que a oscilação vertical da pelve depende neste vídeo: o quadril de referência que `brutoOscilacaoVertical` escolhe. */
+export const pontosDaOscilacaoVertical = (trilha: TrilhaPose): string[] => pontosDoQuadril(quadrilDeReferencia(trilha, ['quadril_d', 'quadril_e'], '', '').nome);
+
 /** Série sem nenhum valor porque não há comprimento da perna; o aviso só sai se há quadros (a trilha vazia já tem o seu). */
 const semEscala = (trilha: TrilhaPose, medida: string): SerieBruta => ({
   bruto: trilha.quadros.map(() => null), refPx: null, ...(trilha.quadros.length ? { aviso: semComprimentoDaPerna(medida) } : {}),

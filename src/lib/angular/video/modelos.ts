@@ -49,6 +49,16 @@ const GRAVAR_LATERAL = [
   'Boa luz e roupa justa, para o detector enxergar as articulações.',
 ];
 
+/** Aviso da corrida que também aparece antes do envio do vídeo (ApresentacaoCorrida): uma só frase para as duas telas. */
+export const AVISO_CORRIDA_SEM_PONTO_DE_CORTE =
+  'Segundo Souza (2016), ainda não existem pontos de corte para classificar a cinemática da corrida ou prever lesão: os números descrevem, não diagnosticam.';
+
+/** Passadas de cada pé a gravar na corrida: margem do aplicativo para sobrarem pelo menos 7 completas por pé (docs/avaliacao-movimento-v3.md). A tela de envio, o gesto e o laudo leem este número. */
+export const PASSADAS_A_GRAVAR_POR_PE_NA_CORRIDA = 10;
+
+/** Taxa de gravação que o aplicativo pede na corrida (Mundt 2024; Souza 2016): a tela de envio, o gesto e o laudo leem este número. */
+export const TAXA_A_GRAVAR_NA_CORRIDA_FPS = 120;
+
 export const MODELOS_GESTO: ModeloGesto[] = [
   {
     id: 'marcha',
@@ -92,7 +102,7 @@ export const MODELOS_GESTO: ModeloGesto[] = [
     vista: 'lateral',
     gravacao: [
       ...GRAVAR_LATERAL,
-      'Em esteira ou em linha reta, pelo menos 8 passadas; vídeos de 5 a 30 s.',
+      `Em esteira ou em linha reta, pelo menos ${PASSADAS_A_GRAVAR_POR_PE_NA_CORRIDA} passadas de cada pé; vídeos de 5 a 30 s.`,
       'Quanto mais quadros por segundo, melhor: Souza (2016; PMID 26616185) cita câmeras com taxa maior (por exemplo, ≥120 Hz) como mais adequadas à cinemática da corrida, e, no mínimo, duas vistas em ângulo reto.',
     ],
     fpsSugerido: 60,
@@ -118,7 +128,7 @@ export const MODELOS_GESTO: ModeloGesto[] = [
     ],
     avisos: [
       'Os tempos de contato e de voo são curtos: cada quadro vale 1/fps de erro (a 30 quadros/s, cerca de 33 ms). Confira os eventos no quadro a quadro.',
-      'Segundo Souza (2016), ainda não existem pontos de corte para classificar a cinemática da corrida como anormal ou preditiva de lesão: os números descrevem, não diagnosticam.',
+      AVISO_CORRIDA_SEM_PONTO_DE_CORTE,
       'Souza (2016) relata que, em uma câmera só, a reprodutibilidade varia muito entre as medidas (por exemplo, boa para a flexão do joelho e ruim para a distância calcanhar–centro de massa).',
     ],
   },

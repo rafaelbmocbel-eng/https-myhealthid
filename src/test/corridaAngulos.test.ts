@@ -1096,7 +1096,7 @@ describe('P06: a incerteza das medidas lidas no contato soma o erro do instante 
   });
 
   it('o método do laudo declara o termo só para a corrida com medida lida no evento', () => {
-    expect(formulaDaIncerteza(protocolo())).toContain('u_total = raiz( u² + d² )');
+    expect(formulaDaIncerteza(protocolo())).toContain('u_total = raiz( u² + d² + v² )');
     expect(formulaDaIncerteza(protocolo())).toContain('em quadratura');
     expect(formulaDaIncerteza(comoMarcha(protocolo()))).not.toContain('u_total');
     expect(formulaDaIncerteza(protocoloDo('marcha_lateral'))).not.toContain('u_total');
@@ -1110,7 +1110,7 @@ describe('P06: a incerteza das medidas lidas no contato soma o erro do instante 
     const frontal = protocoloFrontal([medidaDe('aducao_quadril_apoio', '°', true, 'apoio', 'valor_no_marco', 'frontal')]);
     for (const p of [lateral, frontal, protocolo()]) {
       const f = formulaDaIncerteza(p);
-      expect(f).toContain('u_total = raiz( u² + d² )');
+      expect(f).toContain('u_total = raiz( u² + d² + v² )');
       expect(f).toContain('o maior |valor no instante deslocado − valor no instante|');
       expect([...new Set([...f].filter((c) => !permitido.test(c)))], f).toEqual([]);
       expect(textoSeguroParaPdf(f), f).not.toContain('?');
@@ -1120,7 +1120,7 @@ describe('P06: a incerteza das medidas lidas no contato soma o erro do instante 
 
   it('o trecho do erro do instante não promete quadros de erro: diz só que o evento fora do lugar muda o valor lido', () => {
     const f = formulaDaIncerteza(protocolo());
-    expect(f).toContain('um evento fora do lugar mudaria o valor lido mais do que a incerteza informada');
+    expect(f).toContain('um evento fora do lugar ou uma quina alisada deixariam o valor lido mais longe do valor da série do que a incerteza informada');
     expect(f).not.toMatch(/um ou dois quadros|adiante ou atrás/);
   });
 
@@ -1229,14 +1229,16 @@ describe('a tabela de séries derivadas e os pontos a conferir', () => {
   it('pontosDaSerie lista os pontos de cada série nova: pé, adução, posição do tornozelo e oscilação', () => {
     const p = protocoloFrontal([]);
     const lateral = protocoloLateral();
-    expect(pontosDaSerie(lateral, 'pe_d')).toEqual(['calcanhar_d', 'pe_d']);
-    expect(pontosDaSerie(lateral, 'pe_e')).toEqual(['calcanhar_e', 'pe_e']);
-    expect(pontosDaSerie(p, 'aducao_d')).toEqual(['quadril_d', 'joelho_d', 'quadril_e']);
-    expect(pontosDaSerie(p, 'aducao_e')).toEqual(['quadril_e', 'joelho_e', 'quadril_d']);
-    expect(pontosDaSerie(lateral, 'posicao_d')).toEqual(['quadril_d', 'tornozelo_d']);
-    expect(pontosDaSerie(lateral, 'posicao_e')).toEqual(['quadril_e', 'tornozelo_e']);
-    expect(pontosDaSerie(lateral, 'oscilacao')).toEqual(['quadril_d', 'quadril_e']);
-    expect(pontosDaSerie(lateral, 'serie_que_nao_existe')).toEqual([]);
+    const trilha = gerarCorridaLateral({});
+    expect(pontosDaSerie(lateral, 'pe_d', trilha)).toEqual(['calcanhar_d', 'pe_d']);
+    expect(pontosDaSerie(lateral, 'pe_e', trilha)).toEqual(['calcanhar_e', 'pe_e']);
+    expect(pontosDaSerie(p, 'aducao_d', trilha)).toEqual(['quadril_d', 'joelho_d', 'quadril_e']);
+    expect(pontosDaSerie(p, 'aducao_e', trilha)).toEqual(['quadril_e', 'joelho_e', 'quadril_d']);
+    // O ponto médio dos quadris é a referência quando está utilizável em pelo menos 70% dos quadros, e ele depende dos dois quadris.
+    expect(pontosDaSerie(lateral, 'posicao_d', trilha)).toEqual(['quadril_d', 'quadril_e', 'tornozelo_d']);
+    expect(pontosDaSerie(lateral, 'posicao_e', trilha)).toEqual(['quadril_d', 'quadril_e', 'tornozelo_e']);
+    expect(pontosDaSerie(lateral, 'oscilacao', trilha)).toEqual(['quadril_d', 'quadril_e']);
+    expect(pontosDaSerie(lateral, 'serie_que_nao_existe', trilha)).toEqual([]);
   });
 
   it('sem o tornozelo perto do contato, a posição do tornozelo da passada fica sem valor e o ponto a conferir é o tornozelo daquele pé', () => {

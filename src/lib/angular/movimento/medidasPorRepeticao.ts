@@ -236,6 +236,27 @@ function incertezaNasJanelas(serie: SerieProcessada, janelas: readonly Janela[])
   return piso !== null ? Math.max(doResiduo, piso) : doResiduo;
 }
 
+/** Passadas completas do pé que a medida lê (todas, se a medida não é por pé). */
+const passadasCompletasDoPe = (repeticoes: Repeticao[], def: DefMedidaRepeticao, lado: ChaveLado): Repeticao[] =>
+  repeticoes.filter((rep) => !rep.sinalizadores.includes('incompleta') && !(def.porLado && rep.lado !== null && rep.lado !== lado));
+
+/**
+ * Viés do alisado (opção B): o valor lido no primeiro marco da fase sai da série suavizada, que arredonda a quina do contato. A série "menos suavizada"
+ * é a bruta, sem suavizar: uma suavização mais curta (0,06 s ou cinco amostras) ainda arredondava a quina a 120 q/s e deixava o valor verdadeiro fora
+ * do intervalo (medido na figura sintética, docs/avaliacao-movimento-v3.md). O viés de cada passada completa do pé é |bruto − suavizado| no quadro do
+ * evento, e o que entra é a mediana das passadas, como no erro do instante. O bruto de um quadro leva o ruído desse quadro, que já está em u: sem quina
+ * o termo só alarga um pouco. Sem suavização o termo é zero; null sem passada com o bruto no quadro do evento.
+ */
+function viesDoAlisadoNoEvento(serie: Pick<SerieProcessada, 'suave' | 'bruto'>, def: DefMedidaRepeticao, fase: FaseMovimento, repeticoes: Repeticao[], lado: ChaveLado): number | null {
+  const porPassada: number[] = [];
+  for (const rep of passadasCompletasDoPe(repeticoes, def, lado)) {
+    const a = indiceDoMarco(rep, fase.de);
+    const bruto = serie.bruto[a], suave = serie.suave[a];
+    if (finito(bruto) && finito(suave)) porPassada.push(Math.abs(bruto - suave));
+  }
+  return mediana(porPassada);
+}
+
 /**
  * Quanto o valor lido no primeiro marco da fase muda se o evento estiver fora do lugar: o maior |valor em (instante + δ) − valor no instante|
  * da série suavizada, para δ entre −`erroS` e +`erroS` (a série entre dois quadros é a reta que os liga). Numa série que muda em linha reta
@@ -246,9 +267,7 @@ function incertezaNasJanelas(serie: SerieProcessada, janelas: readonly Janela[])
 function variacaoPeloErroDoInstante(suave: readonly Num[], def: DefMedidaRepeticao, fase: FaseMovimento, repeticoes: Repeticao[], lado: ChaveLado, quadroS: number, erroS: number): number | null {
   const meia = erroS / quadroS;
   const porPassada: number[] = [];
-  for (const rep of repeticoes) {
-    if (rep.sinalizadores.includes('incompleta')) continue;
-    if (def.porLado && rep.lado !== null && rep.lado !== lado) continue;
+  for (const rep of passadasCompletasDoPe(repeticoes, def, lado)) {
     const a = indiceDoMarco(rep, fase.de);
     const no = suave[a];
     if (!finito(no)) continue;
@@ -267,6 +286,9 @@ function variacaoPeloErroDoInstante(suave: readonly Num[], def: DefMedidaRepetic
   }
   return mediana(porPassada);
 }
+
+/** A incerteza de um valor é maior ou igual ao próprio valor médio (em módulo): o intervalo cobre o zero. Sem valor ou sem incerteza, não. */
+export const intervaloCobreOZero = (incerteza: Num | undefined, media: Num | undefined): boolean => finito(incerteza) && finito(media) && incerteza >= Math.abs(media);
 
 /** Nunca informa incerteza menor que o último dígito exibido (ver `resolucaoDaUnidade`). */
 const comPisoDeResolucao = (u: number | null, unidade: string): number | null => (u === null ? null : Math.max(u, resolucaoDaUnidade(unidade)));
@@ -300,7 +322,8 @@ export function calcularMedidas(e: EntradaMedidas): ResultadoMedidas {
       let uSerie = serie && fase ? incertezaNasJanelas(serie, janelasDaMedida(def, fase, repeticoes, lado, 1 / quadroS)) : (serie?.u ?? null);
       if (uSerie !== null && serie && fase && somaErroDoInstanteDoEvento(protocolo) && lidaNoInstanteDeUmEvento(def)) {
         const doInstante = variacaoPeloErroDoInstante(serie.suave, def, fase, repeticoes, lado, quadroS, incertezaDoTempoS(protocolo, quadroS));
-        if (doInstante !== null) uSerie = Math.hypot(uSerie, doInstante);
+        const doAlisado = viesDoAlisadoNoEvento(serie, def, fase, repeticoes, lado);
+        for (const termo of [doInstante, doAlisado]) if (termo !== null && termo > 0) uSerie = Math.hypot(uSerie, termo);
       }
       if (def.grandeza === 'tempo') {
         incerteza[lado] = comPisoDeResolucao(incertezaDoTempoS(protocolo, quadroS), def.unidade);

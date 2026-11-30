@@ -233,10 +233,11 @@ describe('pontos perdidos nos outros protocolos', () => {
 
   it('a série de cada medida declara os pontos de que depende', () => {
     const p = protocoloDo('agachamento_lateral');
-    expect(pontosDaSerie(p, 'joelho_e')).toEqual(['quadril_e', 'joelho_e', 'tornozelo_e']);
-    expect(pontosDaSerie(p, 'tronco').sort()).toEqual(['ombro_d', 'ombro_e', 'quadril_d', 'quadril_e']);
-    expect(pontosDaSerie(p, 'avanco_d')).toEqual(['joelho_d', 'pe_d']);
-    expect(pontosDaSerie(p, 'inexistente')).toEqual([]);
+    const trilha = lateral();
+    expect(pontosDaSerie(p, 'joelho_e', trilha)).toEqual(['quadril_e', 'joelho_e', 'tornozelo_e']);
+    expect(pontosDaSerie(p, 'tronco', trilha).sort()).toEqual(['ombro_d', 'ombro_e', 'quadril_d', 'quadril_e']);
+    expect(pontosDaSerie(p, 'avanco_d', trilha)).toEqual(['joelho_d', 'pe_d']);
+    expect(pontosDaSerie(p, 'inexistente', trilha)).toEqual([]);
     expect(emFaixas([5, 3, 4, 9, 10, 12])).toEqual([[3, 5], [9, 10], [12, 12]]);
   });
 });

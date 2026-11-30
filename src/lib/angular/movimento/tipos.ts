@@ -21,7 +21,7 @@ export type { AmostraAngulo, EventoPasso, Lado };
 // ---------- protocolos ----------
 
 /** Protocolo = movimento + vista. O mesmo rastreio (TrilhaPose) alimenta todos; o plano de câmera é uma propriedade declarada. */
-export type IdProtocolo = 'agachamento_lateral' | 'agachamento_frontal' | 'marcha_lateral';
+export type IdProtocolo = 'agachamento_lateral' | 'agachamento_frontal' | 'marcha_lateral' | 'corrida_lateral';
 
 /** Plano em que o vídeo foi filmado. A medida 2D só vale nesse plano. */
 export type PlanoCamera = 'lateral' | 'frontal';
@@ -43,7 +43,13 @@ export type ChaveAchado =
   | 'assimetria_tempo_apoio'
   | 'assimetria_flexao_joelho_marcha'
   | 'assimetria_amplitude_quadril'
-  | 'inclinacao_tronco_marcha';
+  | 'inclinacao_tronco_marcha'
+  | 'assimetria_tempo_contato_corrida'
+  | 'assimetria_flexao_joelho_apoio_corrida'
+  | 'assimetria_extensao_quadril_corrida'
+  | 'padrao_contato_pe_corrida'
+  | 'posicao_pe_contato_corrida'
+  | 'inclinacao_tronco_corrida';
 
 /**
  * Três marcos dentro de uma repetição. `fundo` é o marco intermediário: o ponto mais baixo no agachamento e a saída do pé
@@ -204,6 +210,16 @@ export interface AchadoDoProtocolo {
   medidas: string[];
   /** Limitações próprias deste achado neste protocolo (copiadas para `Achado.limitacoes`). */
   limitacoes: string[];
+  /**
+   * Taxa efetiva mínima da trilha, em quadros por segundo, para o achado ser avaliado. Abaixo dela o achado não é avaliado e a análise avisa:
+   * o erro de um quadro passa a pesar mais que a diferença que o achado procura. Ausente = avaliado com qualquer taxa.
+   */
+  taxaMinimaFps?: number;
+  /**
+   * Gatilhos estatísticos que não valem para uma medida deste achado neste protocolo (a medida segue no achado e no critério do profissional).
+   * Serve à medida que, com ruído lento nos pontos, passou a disparar o gatilho em vídeos de passadas idênticas (medido na figura sintética).
+   */
+  semGatilhosNaMedida?: Record<string, TipoGatilho[]>;
 }
 
 export type SituacaoCriterio = 'dentro_do_criterio' | 'no_limite' | 'fora_do_criterio' | 'sem_referencia';

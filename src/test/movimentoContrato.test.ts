@@ -16,10 +16,12 @@ const CATALOGO_FIXO: ChaveAchado[] = [
   'assimetria_flexao_joelho', 'assimetria_flexao_quadril', 'assimetria_dorsiflexao', 'valgo_dinamico', 'desvio_lateral_pelve', 'inclinacao_tronco',
   'avanco_joelho', 'variacao_profundidade', 'tendencia_na_serie', 'assimetria_tempo_apoio', 'assimetria_flexao_joelho_marcha',
   'assimetria_amplitude_quadril', 'inclinacao_tronco_marcha',
+  'assimetria_tempo_contato_corrida', 'assimetria_flexao_joelho_apoio_corrida', 'assimetria_extensao_quadril_corrida', 'padrao_contato_pe_corrida',
+  'posicao_pe_contato_corrida', 'inclinacao_tronco_corrida',
 ];
 const GATILHOS_FIXOS: TipoGatilho[] = ['assimetria_entre_lados', 'variacao_entre_repeticoes', 'tendencia_primeira_ultima', 'repeticao_discrepante', 'criterio_profissional'];
 const MARCOS: MarcoRepeticao[] = ['inicio', 'fundo', 'fim'];
-const IDS: IdProtocolo[] = ['agachamento_lateral', 'agachamento_frontal', 'marcha_lateral'];
+const IDS: IdProtocolo[] = ['agachamento_lateral', 'agachamento_frontal', 'marcha_lateral', 'corrida_lateral'];
 
 /** Todas as frases do conteúdo de produto (sem as definições de ângulo do motor, que não são deste contrato). */
 function textos(o: unknown, saida: string[] = []): string[] {
@@ -49,7 +51,7 @@ describe('API pública da Etapa 3', () => {
 });
 
 describe('catálogo de achados', () => {
-  it('tem exatamente as 13 chaves combinadas e cada definição repete a própria chave', () => {
+  it('tem exatamente as 19 chaves combinadas e cada definição repete a própria chave', () => {
     expect([...CHAVES_ACHADO].sort()).toEqual([...CATALOGO_FIXO].sort());
     for (const chave of CATALOGO_FIXO) {
       expect(achadoDoCatalogo(chave).chave).toBe(chave);
@@ -68,10 +70,11 @@ describe('catálogo de achados', () => {
     }
   });
 
-  it('só o avanço do joelho é critério debatido (desligado por padrão, com a nota)', () => {
+  it('só o avanço do joelho e a posição do tornozelo na corrida são critério debatido (desligado por padrão, com a nota)', () => {
     const debatidos = Object.values(CATALOGO_ACHADOS).filter((d) => d.criterioDebatido).map((d) => d.chave);
-    expect(debatidos).toEqual(['avanco_joelho']);
+    expect(debatidos).toEqual(['avanco_joelho', 'posicao_pe_contato_corrida']);
     expect(CATALOGO_ACHADOS.avanco_joelho.notaCriterio).toMatch(/desligado/);
+    expect(CATALOGO_ACHADOS.posicao_pe_contato_corrida.notaCriterio).toMatch(/nenhum limite vem definido e o critério fica desligado/);
   });
 
   it('define os cinco gatilhos, cada um com regra escrita e mínimo de repetições', () => {
@@ -86,7 +89,7 @@ describe('catálogo de achados', () => {
 });
 
 describe('protocolos', () => {
-  it('existem os três, na ordem esperada, e protocoloDo os encontra', () => {
+  it('existem os quatro, na ordem esperada, e protocoloDo os encontra', () => {
     expect(PROTOCOLOS.map((p) => p.id)).toEqual(IDS);
     for (const id of IDS) expect(protocoloDo(id).id).toBe(id);
     expect(() => protocoloDo('inventado' as IdProtocolo)).toThrow();
@@ -95,7 +98,9 @@ describe('protocolos', () => {
   it('protocolosDoGesto agrupa por gesto do motor', () => {
     expect(protocolosDoGesto('agachamento').map((p) => p.id)).toEqual(['agachamento_lateral', 'agachamento_frontal']);
     expect(protocolosDoGesto('marcha').map((p) => p.id)).toEqual(['marcha_lateral']);
-    expect(protocolosDoGesto('corrida')).toEqual([]);
+    expect(protocolosDoGesto('corrida').map((p) => p.id)).toEqual(['corrida_lateral']);
+    expect(protocolosDoGesto('salto')).toEqual([]);
+    expect(protocolosDoGesto('ombro')).toEqual([]);
   });
 
   it.each(IDS)('%s: todo achado pertence ao catálogo, sem repetição', (id) => {
@@ -162,6 +167,8 @@ describe('protocolos', () => {
       ['assimetria_dorsiflexao', 'assimetria_flexao_joelho', 'assimetria_flexao_quadril', 'avanco_joelho', 'inclinacao_tronco'],
     );
     expect(indisponiveisDoProtocolo(protocoloDo('marcha_lateral'))).toEqual([]);
+    // Os achados da corrida de frente só entram com o protocolo frontal: até lá a corrida de lado não tem indisponíveis, como a marcha.
+    expect(indisponiveisDoProtocolo(protocoloDo('corrida_lateral'))).toEqual([]);
     for (const i of [...lateral, ...frontal]) {
       expect(i.planoExigido).not.toBe(i.planoFilmado);
       expect(i.motivo).toContain(ROTULO_PLANO[i.planoExigido]);

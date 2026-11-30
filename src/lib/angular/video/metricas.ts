@@ -1,5 +1,5 @@
 import { angulosPorQuadro, type AmostraAngulo } from './angulos';
-import { detectarEventosCorrida, detectarEventosMarcha, eventosDo, extremosLocais, tempoDoEvento, type EventoPasso } from './eventos';
+import { detectarEventosCorrida, detectarEventosMarcha, eventosDo, extremosLocais, PASSADA_CORRIDA_S, PASSADA_MARCHA_S, tempoDoEvento, type EventoPasso } from './eventos';
 import { modeloDoGesto, type IdGesto, type ModeloGesto } from './modelos';
 import { estatisticas, janelaEmAmostras, preencherLacunas, suavizar } from './suavizar';
 import type { Lado, ResultadoMetrica, TrilhaPose } from './tipos';
@@ -192,18 +192,23 @@ function pontoDoPe(trilha: TrilhaPose, i: number, lado: Lado) {
   return pontoDoQuadro(q, `calcanhar_${sfx(lado)}`) ?? pontoDoQuadro(q, `tornozelo_${sfx(lado)}`);
 }
 
-const PASSADA_MARCHA = { min: 0.6, max: 2.5 };
-const PASSADA_CORRIDA = { min: 0.3, max: 1.6 };
-
 function metricasLocomocao(trilha: TrilhaPose, eventos: EventoPasso[], series: Record<string, AmostraAngulo[]>, ctx: ContextoMetricas, direcao: 1 | -1, corrida: boolean): { metricas: ResultadoMetrica[]; avisos: string[] } {
   const avisos: string[] = [];
   const out: ResultadoMetrica[] = [];
   const quadroMs = 1000 / trilha.fps;
-  const lim = corrida ? PASSADA_CORRIDA : PASSADA_MARCHA;
+  const lim = corrida ? PASSADA_CORRIDA_S : PASSADA_MARCHA_S;
   const ciclos: Record<Lado, Ciclo[]> = { D: ciclosDoLado(eventos, trilha, 'D', lim.min, lim.max), E: ciclosDoLado(eventos, trilha, 'E', lim.min, lim.max) };
 
   if (!eventos.some((e) => e.tipo === 'contato')) avisos.push('Não achei contatos do pé no chão: os tempos do ciclo ficam sem valor. Marque-os no quadro a quadro.');
   else if (ciclos.D.length + ciclos.E.length < 3) avisos.push('Poucos ciclos completos: os valores ficam instáveis. Grave mais passos ou confira os eventos.');
+  if (corrida) {
+    const ignorados = LADOS.reduce((n, l) => n + Math.max(0, eventosDo(eventos, l, 'contato').length - 1 - ciclos[l].length), 0);
+    if (ignorados > 0) {
+      const faixaTexto = `${String(lim.min).replace('.', ',')} a ${String(lim.max).replace('.', ',')} s`;
+      const passosPorMin = Math.round(120 / lim.min);
+      avisos.push(`${ignorados} intervalo(s) entre contatos do mesmo pé fora de ${faixaTexto} foram ignorados nos tempos da passada, de contato e de voo (provável contato perdido, pausa ou passada mais curta que ${String(lim.min).replace('.', ',')} s, acima de ${passosPorMin} passos por minuto): confira os eventos no quadro a quadro.`);
+    }
+  }
   if (corrida && trilha.fps < 120) {
     avisos.push(`Com ${Math.round(trilha.fps)} quadros/s cada quadro vale cerca de ${Math.round(quadroMs)} ms de erro nos tempos de contato e de voo. Souza (2016; PMID 26616185) cita câmeras com taxas maiores (por exemplo, ≥120 Hz) como mais adequadas à corrida: grave em câmera lenta, se o celular permitir.`);
   }

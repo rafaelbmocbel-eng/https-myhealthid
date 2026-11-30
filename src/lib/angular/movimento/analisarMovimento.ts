@@ -3,22 +3,24 @@ import { janelaEmAmostras, suavizar } from '../video/suavizar';
 import { detectarEventosCorrida, detectarEventosMarcha, tempoDoEvento, type EventoPasso } from '../video/eventos';
 import type { Lado, TrilhaPose } from '../video/tipos';
 import { deteccaoPct, estimarDirecao } from '../video/trilha';
-import { detectarAchados } from './achados';
-import { finito, fmt, mediana, percentil, resumir, validos } from './estatistica';
+import { achadosSemTaxaMinima, detectarAchados } from './achados';
+import { finito, fmt, fmtComSuasCasas, mediana, percentil, resumir, validos } from './estatistica';
 import {
   coloracaoDoRuido, desvioEmPe, expandir, FATOR_COBERTURA, fpsEfetivo, incertezaAngularGeral, JANELA_SUAVIZACAO_S, janelaDaSerie, MIN_QUADROS_EM_PE, processarSerie, quadroDaTrilha,
   type SerieProcessada,
 } from './incerteza';
-import { calcularMedidas, incertezaDoTempoS } from './medidasPorRepeticao';
+import { calcularMedidas, incertezaDoTempoS, intervaloCobreOZero } from './medidasPorRepeticao';
 import { diagnosticarPontosPerdidos, pontosPerdidosVazios } from './pontosPerdidos';
-import { descricaoDaIncerteza, ehProtocoloDePassadas, formulaDaIncerteza, indisponiveisDoProtocolo, protocoloDo } from './protocolos';
+import {
+  achadoDoCatalogo, descricaoDaIncerteza, ehProtocoloDePassadas, formulaDaIncerteza, indisponiveisDoProtocolo, lidaNoInstanteDeUmEvento, protocoloDo, somaErroDoInstanteDoEvento,
+} from './protocolos';
 import {
   marcarDuracoesDiscrepantes, picosRasosNaoContados, repeticoesDaMarcha, repeticoesDoAgachamento, segmentarPicos, type FaixaDaPassada, type ParametrosPicos,
 } from './repeticoes';
 import {
   brutoAlturaPelve, brutoAvanco, brutoDesvioPelve, brutoOscilacaoVertical, brutoPosicaoTornozelo, brutoProfundidade, brutoQuadrilTornozelo, comoFonte, type Fonte,
 } from './seriesDerivadas';
-import type { AnaliseMovimento, ChaveLado, IdProtocolo, MedidaPorRepeticao, OpcoesAnalise, PassadasDoProtocolo, Protocolo, Repeticao } from './tipos';
+import type { AnaliseMovimento, ChaveLado, IdProtocolo, MedidaPorRepeticao, OpcoesAnalise, PassadasDoProtocolo, Protocolo, Repeticao, ResumosPorMedida } from './tipos';
 
 /*
  * Motor da Etapa 3 (agente M): trilha de pose → repetições, medidas por repetição e por lado, resumos, incerteza do vídeo e achados.
@@ -168,7 +170,7 @@ function segmentarPassadas(trilha: TrilhaPose, opcoes: OpcoesAnalise, faixa: Fai
   if (eventos.length < recebidos.length) avisos.push(`${recebidos.length - eventos.length} evento(s) de contato ou saída do pé estavam fora do trecho analisado e foram ignorados.`);
   if (!eventos.some((e) => e.tipo === 'contato')) avisos.push('Não achei contatos do pé no chão: sem eles não há passadas. Marque os contatos e as saídas no quadro a quadro.');
   const r = repeticoesDaMarcha(eventos, faixa);
-  if (r.ignoradas) avisos.push(`${r.ignoradas} intervalo(s) entre contatos do mesmo pé fora de ${fmt(faixa.min, 1)} a ${fmt(faixa.max, 1)} s foram ignorados (provável contato perdido ou pausa): confira os eventos.`);
+  if (r.ignoradas) avisos.push(`${r.ignoradas} intervalo(s) entre contatos do mesmo pé fora de ${fmtComSuasCasas(faixa.min)} a ${fmtComSuasCasas(faixa.max)} s foram ignorados (provável contato perdido ou pausa): confira os eventos.`);
   if (r.semSaida) avisos.push(`${r.semSaida} passada(s) sem a saída do pé marcada ficaram sem medidas: marque a saída do pé no quadro a quadro.`);
   return { repeticoes: r.repeticoes, eventos, avisos };
 }
@@ -308,6 +310,44 @@ function avisoDePassadasPorPe(por: Record<Lado, number>, completas: number, pass
   return `${contagem}: recomendado ${recomendadas} por pé; abaixo de ${MIN_REPETICOES_COM_VALOR} por pé a comparação entre os lados não é feita.`;
 }
 
+/** Avisos dos achados que a taxa efetiva impede de avaliar: com a taxa baixa um quadro vale mais que a diferença que o achado procura. */
+function avisosDeAchadosSemTaxa(p: Protocolo, fps: number): string[] {
+  return achadosSemTaxaMinima(p, fps).map((ap) => {
+    const titulo = achadoDoCatalogo(ap.chave).titulo;
+    return `Com ${fmtComSuasCasas(fps, 2)} quadros por segundo cada quadro vale cerca de ${fmt(1000 / fps, 0)} ms: o achado "${titulo}" exige ${fmtComSuasCasas(ap.taxaMinimaFps)} quadros por segundo ou mais e não foi avaliado. A medida segue na tabela, como observação.`;
+  });
+}
+
+const LADOS_NO_AVISO: Record<ChaveLado, string> = { D: 'direito', E: 'esquerdo', unico: '' };
+
+/**
+ * Aviso das medidas lidas no contato cuja incerteza é maior ou igual ao próprio valor médio: o intervalo cobre o zero e o número informa pouco.
+ * É uma comparação do valor com a sua incerteza, sem ponto de corte. Só a corrida soma o erro do instante do evento à incerteza; o texto diz até
+ * que taxa mais quadros por segundo estreitam o intervalo (a taxa em que os quadros de incerteza chegam ao piso de milissegundos do protocolo).
+ */
+export function avisoDeIntervaloSemUtilidade(p: Protocolo, medidas: MedidaPorRepeticao[], resumos: ResumosPorMedida, fps: number): string | null {
+  if (!ehProtocoloDePassadas(p) || !somaErroDoInstanteDoEvento(p)) return null;
+  const largas: string[] = [];
+  for (const m of medidas) {
+    if (!lidaNoInstanteDeUmEvento(m.def)) continue;
+    const lados = (Object.keys(m.incerteza) as ChaveLado[]).filter((lado) => intervaloCobreOZero(m.incerteza[lado], resumos[m.def.id]?.[lado]?.media));
+    if (!lados.length) continue;
+    const pes = lados.map((lado) => LADOS_NO_AVISO[lado]).join(' e ');
+    largas.push(pes ? `${m.def.nome}, pé ${pes}` : m.def.nome);
+  }
+  if (!largas.length) return null;
+  const { quadrosDeIncertezaDoTempo: quadros, pisoDeIncertezaDoTempoMs: piso } = p.passadas;
+  const taxaDoPiso = piso ? (quadros * 1000) / piso : null;
+  let fim = '';
+  if (piso && taxaDoPiso !== null && fps < taxaDoPiso) {
+    fim = ` Mais quadros por segundo diminuem o erro do instante do contato até ${fmtComSuasCasas(taxaDoPiso, 2)} (piso de ${fmtComSuasCasas(piso)} ms): grave e analise com essa taxa ou mais.`;
+  } else if (piso && taxaDoPiso !== null) {
+    fim = ` O erro do instante do contato já está no piso de ${fmtComSuasCasas(piso)} ms (a partir de ${fmtComSuasCasas(taxaDoPiso, 2)} quadros por segundo): mais quadros não o diminuem.`;
+  }
+  const rotulo = largas.length === 1 ? 'medida lida no contato tem' : 'medidas lidas no contato têm';
+  return `Com ${fmtComSuasCasas(fps, 2)} quadros por segundo, ${largas.length} ${rotulo} incerteza maior ou igual ao próprio valor médio (o intervalo cobre o zero): ${largas.join('; ')}. Nesses casos o valor no contato informa pouco.${fim}`;
+}
+
 function analisar(p: Protocolo, trilha: TrilhaPose, opcoes: OpcoesAnalise): AnaliseMovimento {
   const quadros = trilha.quadros;
   const quadroS = quadroDaTrilha(trilha);
@@ -379,9 +419,15 @@ function analisar(p: Protocolo, trilha: TrilhaPose, opcoes: OpcoesAnalise): Anal
     avisos.push(`Foram identificadas ${completas.length} ${completas.length === 1 ? rotulo.singular : rotulo.plural} completa(s): com menos de ${MIN_REPETICOES_COM_VALOR}, a variação, a tendência e a comparação entre os lados não são calculadas.`);
   }
 
+  if (quadros.length) avisos.push(...avisosDeAchadosSemTaxa(p, fps));
+  if (quadros.length && completas.length > 0) {
+    const aviso = avisoDeIntervaloSemUtilidade(p, medidas, resumos, fps);
+    if (aviso) avisos.push(aviso);
+  }
+
   const criterios = opcoes.criterios ?? [];
   const achados = detectarAchados({
-    protocolo: p, repeticoes, medidas, resumos, refsPx, criterios,
+    protocolo: p, repeticoes, medidas, resumos, refsPx, criterios, taxaEfetivaFps: fps,
     escalaCmPorPixel: finito(opcoes.escalaCmPorPixel) && opcoes.escalaCmPorPixel > 0 ? opcoes.escalaCmPorPixel : null,
   });
 

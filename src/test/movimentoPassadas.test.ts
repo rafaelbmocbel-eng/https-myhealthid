@@ -80,9 +80,9 @@ const medida = (a: AnaliseMovimento, id: string) => {
 };
 
 describe('ehProtocoloDePassadas', () => {
-  it('a marcha é um protocolo de passadas; os dois agachamentos não são', () => {
+  it('a marcha e a corrida de lado são protocolos de passadas; os dois agachamentos não são', () => {
     expect(PROTOCOLOS.map((p) => [p.id, ehProtocoloDePassadas(p)])).toEqual([
-      ['agachamento_lateral', false], ['agachamento_frontal', false], ['marcha_lateral', true],
+      ['agachamento_lateral', false], ['agachamento_frontal', false], ['marcha_lateral', true], ['corrida_lateral', true],
     ]);
   });
 

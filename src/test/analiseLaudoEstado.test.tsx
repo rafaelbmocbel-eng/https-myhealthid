@@ -30,9 +30,15 @@ describe('estado da aba Laudo (protocolo e critérios)', () => {
   });
 
   it('gesto sem protocolo não tem protocolo em uso', () => {
-    const { result } = montar('corrida', 'lateral');
+    const { result } = montar('ombro', 'lateral');
     expect(result.current.protocolos).toEqual([]);
     expect(result.current.protocoloId).toBeNull();
+  });
+
+  it('a corrida tem o protocolo lateral; com a vista frontal declarada o padrão segue sendo o lateral, o único do gesto', () => {
+    expect(montar('corrida', 'lateral').result.current.protocoloId).toBe('corrida_lateral');
+    expect(montar('corrida', 'frontal').result.current.protocoloId).toBe('corrida_lateral');
+    expect(montar('corrida', 'frontal').result.current.protocolos.map((p) => p.id)).toEqual(['corrida_lateral']);
   });
 
   it('a escolha explícita vira protocolo em uso e é a que vai para o arquivo salvo', () => {

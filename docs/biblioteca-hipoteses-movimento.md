@@ -56,8 +56,14 @@ Informações de artigos recuperadas do PubMed (conferência em 18/10/2026). Cad
 | `assimetria_flexao_joelho_marcha` | 3 | 3 | 0 | 2 de 4 |
 | `assimetria_amplitude_quadril` | 2 | 2 | 0 | 2 de 4 |
 | `inclinacao_tronco_marcha` | 3 | 3 | 0 | 3 de 4 |
+| `assimetria_tempo_contato_corrida` | 3 | 0 | 3 | 0 de 3 |
+| `assimetria_flexao_joelho_apoio_corrida` | 3 | 0 | 3 | 0 de 4 |
+| `assimetria_extensao_quadril_corrida` | 3 | 0 | 3 | 0 de 4 |
+| `padrao_contato_pe_corrida` | 3 | 0 | 3 | 0 de 3 |
+| `posicao_pe_contato_corrida` | 3 | 0 | 3 | 0 de 3 |
+| `inclinacao_tronco_corrida` | 2 | 0 | 2 | 0 de 3 |
 
-Total: 35 fatores (31 com fonte e 4 a confirmar) e 47 itens a conferir (25 com fonte e 22 marcados como sem referência verificada). Fontes distintas: 37. Todas as 13 chaves do catálogo têm entrada; nenhuma ficou sem fator com fonte.
+Total: 52 fatores (31 com fonte e 21 a confirmar) e 67 itens a conferir (25 com fonte e 42 marcados como sem referência verificada). Fontes distintas: 37. Todas as 19 chaves do catálogo têm entrada. As 13 chaves do agachamento e da marcha têm fator com fonte; as 6 da corrida de lado (fatia 3 da avaliação de corrida) têm só a entrada mínima: 17 fatores a confirmar e 20 itens a conferir, todos sem fonte.
 
 Antes da re-curadoria: 39 fatores (36 com fonte e 3 a confirmar), 47 itens a conferir (25 com fonte) e 51 fontes.
 
@@ -380,6 +386,165 @@ Inclinação do tronco durante a passada (marcha).
 - Medir a extensão passiva do joelho e do quadril de cada lado. (fonte: PMID 18585042, Harato 2008)
 - Observar a coluna no exame presencial: o vídeo mede a reta quadril–ombro e não a curvatura da coluna. (sem referência verificada; sugestão ao profissional)
 
+### `assimetria_tempo_contato_corrida`
+
+Diferença entre os lados no tempo de contato (corrida).
+
+**Possíveis fatores contribuintes (hipóteses para o profissional confirmar)**
+
+1. O erro do detector de pose na perna mais distante da câmera e o erro na marcação do contato e da saída do pé podem contribuir para uma diferença entre os pés que não existe no corredor.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: decorre do método (os eventos são sugeridos com erro maior que um quadro, o pé mais distante é menos confiável e as passadas de cada pé são de instantes diferentes). É erro de medida, não condição do corredor, e deve ser conferido quadro a quadro.
+   - Fontes: nenhuma (sem referência verificada).
+2. A velocidade e a cadência, que mudam entre as passadas e entre os vídeos, podem estar relacionadas ao valor medido.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: nenhuma fonte sobre cadência passou pela avaliação metodológica desta biblioteca. Compare avaliações com a mesma velocidade e o mesmo calçado.
+   - Fontes: nenhuma (sem referência verificada).
+3. Força, mobilidade, comprimento dos membros, velocidade, fadiga e dominância de um dos pés podem estar relacionados a uma diferença entre os pés no tempo de contato.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: nenhuma fonte avaliada descreve fator contribuinte para esta medida em corrida. A lista é uma pergunta para a avaliação presencial, não uma explicação do valor medido.
+   - Fontes: nenhuma (sem referência verificada).
+
+**O que conferir na avaliação presencial**
+
+- Conferir quadro a quadro os eventos de contato e de saída do pé usados nas passadas de cada pé. (sem referência verificada; sugestão ao profissional)
+- Regravar do outro lado, se a comparação entre os pés depender da perna mais distante da câmera. (sem referência verificada; sugestão ao profissional)
+- Repetir a gravação com outra velocidade ou cadência e conferir o calçado usado. (sem referência verificada; sugestão ao profissional)
+
+### `assimetria_flexao_joelho_apoio_corrida`
+
+Diferença entre os lados no pico de flexão do joelho no apoio (corrida).
+
+**Possíveis fatores contribuintes (hipóteses para o profissional confirmar)**
+
+1. O erro do detector de pose na perna mais distante da câmera e o erro na marcação do contato e da saída do pé podem contribuir para uma diferença entre os pés que não existe no corredor.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: decorre do método (os eventos são sugeridos com erro maior que um quadro, o pé mais distante é menos confiável e as passadas de cada pé são de instantes diferentes). É erro de medida, não condição do corredor, e deve ser conferido quadro a quadro.
+   - Fontes: nenhuma (sem referência verificada).
+2. A velocidade e a cadência, que mudam entre as passadas e entre os vídeos, podem estar relacionadas ao valor medido.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: nenhuma fonte sobre cadência passou pela avaliação metodológica desta biblioteca. Compare avaliações com a mesma velocidade e o mesmo calçado.
+   - Fontes: nenhuma (sem referência verificada).
+3. Força, mobilidade, comprimento dos membros, velocidade, fadiga e dominância de um dos pés podem estar relacionados a uma diferença entre os pés no pico de flexão do joelho no apoio.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: nenhuma fonte avaliada descreve fator contribuinte para esta medida em corrida. A lista é uma pergunta para a avaliação presencial, não uma explicação do valor medido.
+   - Fontes: nenhuma (sem referência verificada).
+
+**O que conferir na avaliação presencial**
+
+- Conferir quadro a quadro os eventos de contato e de saída do pé usados nas passadas de cada pé. (sem referência verificada; sugestão ao profissional)
+- Perguntar sobre dor, derrame, cirurgia ou entorse no joelho e no tornozelo, e de qual lado. (sem referência verificada; sugestão ao profissional)
+- Comparar a força e a mobilidade dos dois lados (quadríceps, glúteos e tornozelo). (sem referência verificada; sugestão ao profissional)
+- Regravar do outro lado, se a comparação entre os pés depender da perna mais distante da câmera. (sem referência verificada; sugestão ao profissional)
+
+### `assimetria_extensao_quadril_corrida`
+
+Diferença entre os lados na extensão do quadril no apoio (corrida).
+
+**Possíveis fatores contribuintes (hipóteses para o profissional confirmar)**
+
+1. O erro do detector de pose na perna mais distante da câmera e o erro na marcação do contato e da saída do pé podem contribuir para uma diferença entre os pés que não existe no corredor.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: decorre do método (os eventos são sugeridos com erro maior que um quadro, o pé mais distante é menos confiável e as passadas de cada pé são de instantes diferentes). É erro de medida, não condição do corredor, e deve ser conferido quadro a quadro.
+   - Fontes: nenhuma (sem referência verificada).
+2. Força, mobilidade, comprimento dos membros, velocidade, fadiga e dominância de um dos pés podem estar relacionados a uma diferença entre os pés na extensão do quadril no apoio.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: nenhuma fonte avaliada descreve fator contribuinte para esta medida em corrida. A lista é uma pergunta para a avaliação presencial, não uma explicação do valor medido.
+   - Fontes: nenhuma (sem referência verificada).
+3. O ângulo do quadril medido aqui é o do tronco com a coxa, então a inclinação do tronco e o movimento da pelve podem estar relacionados à diferença entre os pés.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: decorre da definição da medida, que soma o tronco, a pelve e o quadril e não foi validada por nenhum estudo verificado. Interprete com a inclinação do tronco medida no mesmo vídeo.
+   - Fontes: nenhuma (sem referência verificada).
+
+**O que conferir na avaliação presencial**
+
+- Testar a mobilidade do quadril em extensão de cada lado. (sem referência verificada; sugestão ao profissional)
+- Medir o comprimento dos membros inferiores nos dois lados. (sem referência verificada; sugestão ao profissional)
+- Conferir quadro a quadro os eventos de contato e de saída do pé usados nas passadas de cada pé. (sem referência verificada; sugestão ao profissional)
+- Regravar do outro lado, se a comparação entre os pés depender da perna mais distante da câmera. (sem referência verificada; sugestão ao profissional)
+
+### `padrao_contato_pe_corrida`
+
+Medidas do contato inicial do pé: ângulo do pé, da tíbia e flexão do joelho (corrida).
+
+**Possíveis fatores contribuintes (hipóteses para o profissional confirmar)**
+
+1. O erro do detector de pose na perna mais distante da câmera e o erro na marcação do contato e da saída do pé podem contribuir para uma diferença entre os pés que não existe no corredor.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: decorre do método (os eventos são sugeridos com erro maior que um quadro, o pé mais distante é menos confiável e as passadas de cada pé são de instantes diferentes). É erro de medida, não condição do corredor, e deve ser conferido quadro a quadro.
+   - Fontes: nenhuma (sem referência verificada).
+2. A velocidade e a cadência, que mudam entre as passadas e entre os vídeos, podem estar relacionadas ao valor medido.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: nenhuma fonte sobre cadência passou pela avaliação metodológica desta biblioteca. Compare avaliações com a mesma velocidade e o mesmo calçado.
+   - Fontes: nenhuma (sem referência verificada).
+3. O calçado e o tipo de pisada podem estar relacionados ao ângulo do pé, ao da tíbia e à flexão do joelho no contato.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: o aplicativo não classifica o tipo de pisada, e o ângulo do pé não tem referência em pé (inclui o desvio fixo entre os pontos do modelo e a sola do calçado). Compare um pé com o outro e uma passada com outra.
+   - Fontes: nenhuma (sem referência verificada).
+
+**O que conferir na avaliação presencial**
+
+- Conferir quadro a quadro o contato, o calcanhar e a ponta do pé de cada pé. (sem referência verificada; sugestão ao profissional)
+- Confirmar o tipo de pisada no quadro a quadro, porque o aplicativo não o classifica. (sem referência verificada; sugestão ao profissional)
+- Repetir a gravação com outra velocidade ou cadência e conferir o calçado usado. (sem referência verificada; sugestão ao profissional)
+
+### `posicao_pe_contato_corrida`
+
+Posição do tornozelo em relação ao quadril no contato (observação do sobrepasso).
+
+**Possíveis fatores contribuintes (hipóteses para o profissional confirmar)**
+
+1. O erro do detector de pose na perna mais distante da câmera e o erro na marcação do contato e da saída do pé podem contribuir para uma diferença entre os pés que não existe no corredor.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: decorre do método (os eventos são sugeridos com erro maior que um quadro, o pé mais distante é menos confiável e as passadas de cada pé são de instantes diferentes). É erro de medida, não condição do corredor, e deve ser conferido quadro a quadro.
+   - Fontes: nenhuma (sem referência verificada).
+2. Uma cadência baixa pode estar relacionada a um passo mais longo e a um tornozelo mais à frente do quadril no contato.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: nenhuma fonte sobre cadência e comprimento do passo passou pela avaliação metodológica desta biblioteca. A medida do aplicativo é a posição do tornozelo, não o comprimento do passo.
+   - Fontes: nenhuma (sem referência verificada).
+3. A medida usa o quadril no lugar do centro de massa, e essa escolha pode divergir do que a avaliação visual do sobrepasso mostra.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: o centro de massa não é medido em vídeo, e a regra visual da literatura (a linha vertical do maléolo cair à frente da pelve) não é um limite numa medida contínua. Nenhum critério vem ativado.
+   - Fontes: nenhuma (sem referência verificada).
+
+**O que conferir na avaliação presencial**
+
+- Repetir com outra cadência ou velocidade e conferir o calçado usado. (sem referência verificada; sugestão ao profissional)
+- Conferir quadro a quadro o contato e a posição do tornozelo e do quadril. (sem referência verificada; sugestão ao profissional)
+- Observar a posição do pé em relação ao corpo no quadro do contato, sem tomar o número do aplicativo como limite. (sem referência verificada; sugestão ao profissional)
+
+### `inclinacao_tronco_corrida`
+
+Inclinação do tronco no apoio e no contato (corrida).
+
+**Possíveis fatores contribuintes (hipóteses para o profissional confirmar)**
+
+1. Uma câmera fora de nível e a postura do tronco do corredor naquele dia podem estar relacionadas ao valor medido.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: a inclinação da imagem soma um valor fixo à inclinação do tronco, e nenhuma fonte avaliada trata da inclinação do tronco em corrida. A medida é a reta quadril–ombro, não a curvatura da coluna.
+   - Fontes: nenhuma (sem referência verificada).
+2. A velocidade e a cadência, que mudam entre as passadas e entre os vídeos, podem estar relacionadas ao valor medido.
+   - Tipo de estudo: a confirmar.
+   - Ressalva: Sem referência verificada nesta biblioteca para a corrida: nenhuma fonte sobre cadência passou pela avaliação metodológica desta biblioteca. Compare avaliações com a mesma velocidade e o mesmo calçado.
+   - Fontes: nenhuma (sem referência verificada).
+
+**O que conferir na avaliação presencial**
+
+- Conferir se a câmera estava nivelada e parada durante a gravação. (sem referência verificada; sugestão ao profissional)
+- Repetir a gravação com a mesma velocidade, e comparar o tronco com a postura em pé do corredor. (sem referência verificada; sugestão ao profissional)
+- Conferir os pontos dos ombros e dos quadris no quadro do contato. (sem referência verificada; sugestão ao profissional)
+
+### Corrida de lado: o que a entrada mínima não tem
+
+As seis chaves abaixo pertencem ao protocolo `corrida_lateral` (documentado em `docs/avaliacao-movimento-v3.md`). **A biblioteca ainda não tem nenhuma fonte de corrida avaliada**: nenhum fator tem fonte, e o laudo escreve "a confirmar" e "sem referência verificada" em todos. Os textos dizem só o que decorre do método (erro dos eventos, perna distante da câmera, definição da medida) ou perguntam ao profissional (força, mobilidade, comprimento dos membros, velocidade, fadiga, dominância). Fonte de marcha não vale para corrida sem conferência: a diferença de comprimento dos membros, que a marcha cita com fonte, entra aqui sem ela.
+
+A avaliação metodológica das fontes candidatas é a fatia 8 da especificação e **ainda não foi feita**; nenhuma delas pode ser citada antes de abrir o resumo, copiar o trecho literal e avaliar o estudo. As candidatas já abertas no PubMed, com os cuidados que a revisão independente da especificação apontou (todas pendentes):
+
+- Queda da pelve e adução do quadril (achados frontais, fatia 6): Becker 2018 (PMID 29787473; os dois achados, maior queda e abdutores mais fracos, aparecem no mesmo grupo, sem ligação testada); Willy e Davis 2011 (PMID 21765220; ensaio em corrida: a força dos abdutores subiu e a mecânica da corrida não mudou); Kendall 2013 (PMID 22797529; 9 homens, teste de Trendelenburg, não corrida: redução de 52% da força sem mudança da queda da pelve); Lashien 2024 (PMID 39468623; ensaio em pacientes com dor, em que a "queda da pelve" foi medida como ângulo frontal do quadril). O conjunto não sustenta o elo entre força, queda da pelve e corrida.
+- Cadência e passo (`posicao_pe_contato_corrida`, `assimetria_flexao_joelho_apoio_corrida`, `assimetria_tempo_contato_corrida`, `padrao_contato_pe_corrida`): Anderson 2022 (PMID 36057913; revisão com metanálise) e Heiderscheit 2011 (PMID 20581720; experimento). Descrevem o efeito de mudar a cadência, não o de a pessoa ter uma cadência baixa, e a própria revisão conclui que há evidência insuficiente sobre lesão e desempenho.
+- Pisada e calçado (`padrao_contato_pe_corrida`): Almeida 2015 (PMID 26304644; revisão com metanálise), Wang 2020 (PMID 30136909; corrida em solo, 2D) e Van Hooren 2020 (PMID 31802395; esteira contra solo).
+- Erro do detector (todos os achados de diferença entre os lados): Young 2023 (PMID 36679494) e Menychtas 2023 (PMID 37744429); é erro de medida, não condição do corredor.
+
 ## O que ficou sem referência verificada
 
 Fatores marcados **a confirmar** e itens a conferir sem fonte. São sugestões de método ou de exame, não afirmações da literatura:
@@ -411,7 +576,7 @@ Fatores marcados **a confirmar** e itens a conferir sem fonte. São sugestões d
 - `assimetria_amplitude_quadril`, a conferir: Lembrar que o ângulo medido inclui a inclinação do tronco: conferir se a amplitude muda junto com a inclinação do tronco.
 - `inclinacao_tronco_marcha`, a conferir: Observar a coluna no exame presencial: o vídeo mede a reta quadril–ombro e não a curvatura da coluna.
 
-Fatores a confirmar: **4** (`restricao_do_avanco_do_joelho`, `referencia_de_profundidade_e_ritmo`, `familiarizacao_e_ritmo` e `velocidade_e_eventos`).
+Fatores a confirmar: **21**. Quatro vêm da re-curadoria (`restricao_do_avanco_do_joelho`, `referencia_de_profundidade_e_ritmo`, `familiarizacao_e_ritmo` e `velocidade_e_eventos`) e **17 são da corrida de lado**, todos sem fonte (`erro_do_detector_e_dos_eventos`, `velocidade_e_cadencia`, `outros_fatores_do_corredor`, `inclinacao_do_tronco_e_da_pelve`, `calcado_e_tipo_de_pisada`, `cadencia_baixa_e_passo_longo`, `substituto_do_sobrepasso` e `camera_inclinada_e_postura`, repetidos em mais de uma chave); os itens a conferir da corrida estão em cada chave, marcados "sem referência verificada".
 
 Lacunas da busca e pontos de evidência fraca ou mista, para o time científico decidir:
 

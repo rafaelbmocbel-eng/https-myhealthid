@@ -76,10 +76,21 @@ describe('aba Laudo (beta): estrutura e avisos', () => {
   });
 
   it('gesto sem protocolo explica quais gestos têm laudo e não mostra seletor', () => {
-    render(<Tela gesto="corrida" trilha={null} />);
-    expect(screen.getByTestId('sem-protocolo')).toHaveTextContent(/agachamento .* e a marcha/);
+    render(<Tela gesto="ombro" trilha={null} />);
+    expect(screen.getByTestId('sem-protocolo')).toHaveTextContent(/agachamento .* a marcha .* e a corrida \(vista lateral\)/);
     expect(screen.queryByTestId('seletor-protocolo')).toBeNull();
     expect(screen.getByTestId('aviso-beta-laudo')).toBeInTheDocument();
+  });
+
+  it('a corrida tem protocolo de laudo (vista lateral), e o texto não diz que a vista frontal existe', () => {
+    render(<Tela gesto="corrida" trilha={null} />);
+    expect(screen.queryByTestId('sem-protocolo')).toBeNull();
+    expect(screen.getByTestId('protocolo-corrida_lateral')).toBeChecked();
+    expect(screen.queryByTestId('protocolo-corrida_frontal')).toBeNull();
+    render(<Tela gesto="salto" trilha={null} />);
+    const texto = screen.getByTestId('sem-protocolo').textContent ?? '';
+    expect(texto).toMatch(/corrida \(vista lateral\)/);
+    expect(texto).not.toMatch(/corrida \(vista lateral e vista frontal\)/);
   });
 
   it('passar de sem rastreio para com rastreio não quebra a ordem dos hooks', () => {

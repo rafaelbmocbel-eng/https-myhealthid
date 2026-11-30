@@ -26,7 +26,7 @@ export interface PropsAbaLaudo {
   /** Trilha atual, com as correções do profissional; null enquanto o corpo não foi rastreado. */
   trilha: TrilhaPose | null;
   escalaCmPorPixel: number | null;
-  /** Marcha: eventos conferidos na aba Eventos; null deixa o motor detectar. */
+  /** Passadas (marcha e corrida): eventos conferidos na aba Eventos; null deixa o motor detectar. */
   eventos: EventoPasso[] | null;
   direcao: 1 | -1;
   video: { nome: string; duracaoS?: number; largura?: number; altura?: number };
@@ -187,7 +187,7 @@ export default function AbaLaudo({ estado, vistaDeclarada, trilha, ...resto }: P
         <span>{AVISO_BETA_LAUDO}</span>
       </p>
       {!protocolo ? (
-        <Aviso testid="sem-protocolo">Este gesto ainda não tem protocolo de laudo. A primeira versão cobre o agachamento (vista lateral e vista frontal) e a marcha (vista lateral). Use “Trocar” para escolher um desses gestos.</Aviso>
+        <Aviso testid="sem-protocolo">Este gesto ainda não tem protocolo de laudo. A primeira versão cobre o agachamento (vista lateral e vista frontal), a marcha (vista lateral) e a corrida (vista lateral). Use “Trocar” para escolher um desses gestos.</Aviso>
       ) : (
         <>
           <SeletorProtocolo protocolos={estado.protocolos} protocoloId={estado.protocoloId} vistaDeclarada={vistaDeclarada} aoEscolher={estado.escolherProtocolo} />
