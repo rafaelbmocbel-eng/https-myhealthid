@@ -68,7 +68,7 @@ describe('ComparadorFotos', () => {
     render(<ComparadorFotos vista="frente" atual={POS} />);
     const ombros = within(screen.getByTestId('diferenca-ombros'));
     expect(ombros.getByText('Falta marcar na foto Pré.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Escolher a foto Pré')).toBeInTheDocument();
+    expect(screen.getByLabelText('Escolher da galeria: Pré')).toBeInTheDocument();
   });
 
   it('esconde e mostra uma medida pelo botão da medida', () => {

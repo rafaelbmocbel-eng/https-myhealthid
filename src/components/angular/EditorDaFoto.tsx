@@ -42,8 +42,6 @@ interface Props {
   aoBaixar: () => void;
   /** Antes dos botões de desfazer e zoom (o "Automático" da postura). */
   inicioDaBarra?: ReactNode;
-  /** No fim da barra, à direita (tirar outra foto, trocar a foto). */
-  fimDaBarra?: ReactNode;
   /** Entre a barra e o painel de estilo (avisos da marcação, ações da página). */
   aposABarra?: ReactNode;
 }
@@ -53,7 +51,7 @@ interface Props {
  * (desfazer, limpar, zoom, grade, estilo, ver só o desenho, baixar imagem) e o painel de estilo. A postura e a análise livre usam o mesmo editor.
  */
 export function EditorDaFoto({
-  posicao, foto, item, resumo, disponiveis, medidaAtiva, acoes, estilo, aoMudarEstilo, visao, baixando, aoBaixar, inicioDaBarra, fimDaBarra, aposABarra,
+  posicao, foto, item, resumo, disponiveis, medidaAtiva, acoes, estilo, aoMudarEstilo, visao, baixando, aoBaixar, inicioDaBarra, aposABarra,
 }: Props) {
   const { grade, setGrade, semAlcas, setSemAlcas, painelEstilo, setPainelEstilo } = visao;
   const { analise, giro, temMarcacao: temPontosMarcados } = resumo;
@@ -224,7 +222,6 @@ export function EditorDaFoto({
         <Button size="icon" variant={painelEstilo ? 'default' : 'ghost'} className="h-10 w-10" aria-pressed={painelEstilo} aria-label="Estilo das linhas" title="Estilo das linhas (espessura, cor, arco e rótulo)" onClick={() => setPainelEstilo((v) => !v)}><Palette className="h-4 w-4" /></Button>
         <Button size="icon" variant={semAlcas ? 'default' : 'ghost'} className="h-10 w-10" aria-pressed={semAlcas} aria-label="Ver só o desenho" title="Ver só o desenho, sem as alças dos pontos" onClick={() => setSemAlcas((v) => !v)}>{semAlcas ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</Button>
         <Button size="icon" variant="ghost" className="h-10 w-10" aria-label="Baixar imagem" title="Baixar a foto com as marcações (PNG)" onClick={aoBaixar} disabled={!temPontosMarcados || baixando}>{baixando ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageDown className="h-4 w-4" />}</Button>
-        <span className="ml-auto flex items-center gap-1">{fimDaBarra}</span>
       </div>
 
       {aposABarra}

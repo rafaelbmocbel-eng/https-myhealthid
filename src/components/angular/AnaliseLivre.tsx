@@ -1,13 +1,14 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Camera, ClipboardCheck, Copy, FileDown, ImageDown, Instagram, Loader2, Plus, Smartphone } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { ClipboardCheck, Copy, FileDown, ImageDown, Instagram, Loader2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import CameraNivel from '@/components/angular/CameraNivel';
+import { BotoesDeFoto } from '@/components/angular/EntradaDeFoto';
 import { CartaoDasMedidas } from '@/components/angular/CartaoDasMedidas';
 import { EditorDaFoto } from '@/components/angular/EditorDaFoto';
 import { TextoDaMedida } from '@/components/angular/ResumoSessao';
-import { INSTRUCAO_DA_POSICAO } from '@/components/angular/textosSessao';
+import { AVISO_FOTO_DA_GALERIA, INSTRUCAO_DA_POSICAO } from '@/components/angular/textosSessao';
 import type { EstadoDaAnaliseLivre } from '@/hooks/useAnaliseLivre';
 import type { VisaoDaFoto } from '@/hooks/useVisaoDaFoto';
 import {
@@ -49,7 +50,6 @@ export default function AnaliseLivre({ livre, visao, paciente, estilo, aoMudarEs
   const salva = item.salva && !!item.notaId;
 
   const abrirCamera = () => livre.pedirCamera(() => setCameraAberta(true));
-  const entradaDeFoto = (e: ChangeEvent<HTMLInputElement>) => { livre.escolherFoto(e.target.files?.[0]); e.target.value = ''; };
 
   const baixarImagem = async () => {
     if (!foto) return;
@@ -104,32 +104,28 @@ export default function AnaliseLivre({ livre, visao, paciente, estilo, aoMudarEs
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-3">
           {!foto ? (
-            <label className="flex min-h-[260px] cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-border bg-card p-6 text-center">
-              <Camera className="h-8 w-8 text-muted-foreground" />
-              <span className="text-sm font-semibold">Tirar ou escolher a foto da análise</span>
+            <div className="flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-border bg-card p-6 text-center" data-testid="caixa-da-foto">
+              <p className="text-sm font-semibold">Tirar ou escolher a foto da análise</p>
+              <BotoesDeFoto nome="análise livre" aoEscolherArquivo={(arquivo) => void livre.escolherFoto(arquivo)} aoLer={livre.lerFoto} aoTirarFoto={abrirCamera} preparando={livre.preparando} />
               <span className="max-w-sm text-sm font-medium" data-testid="instrucao-livre">{INSTRUCAO_DA_POSICAO.livre}</span>
-              <span className="max-w-sm text-xs text-muted-foreground">Uma foto só. Se puder, deixe a câmera parada e a imagem reta. A foto fica só neste aparelho.</span>
-              <input type="file" accept="image/*" className="sr-only" aria-label="Escolher a foto da análise livre" onChange={entradaDeFoto} />
-              <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={(e) => { e.preventDefault(); abrirCamera(); }}><Smartphone className="h-3.5 w-3.5" /> Tirar a foto no app</Button>
-            </label>
+              <span className="max-w-sm text-xs text-foreground/80">Uma foto só. Se puder, deixe a câmera parada e a imagem reta. A foto fica só neste aparelho.</span>
+              <span className="max-w-sm text-xs text-foreground/80" data-testid="aviso-galeria">{AVISO_FOTO_DA_GALERIA}</span>
+            </div>
           ) : (
             <EditorDaFoto
               posicao="livre" foto={foto} item={item} resumo={resumo} disponiveis={disponiveis} medidaAtiva={medidaAtiva} acoes={acoes}
               estilo={estilo} aoMudarEstilo={aoMudarEstilo} visao={visao} baixando={baixando} aoBaixar={() => void baixarImagem()}
-              fimDaBarra={(
-                <>
-                  <Button size="icon" variant="ghost" className="h-10 w-10" aria-label="Tirar a foto no app" title="Tirar a foto no app" onClick={abrirCamera}><Smartphone className="h-4 w-4" /></Button>
-                  <label className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-md hover:bg-accent" title="Trocar a foto" aria-label="Trocar a foto">
-                    <Camera className="h-4 w-4" />
-                    <input type="file" accept="image/*" className="sr-only" onChange={entradaDeFoto} />
-                  </label>
-                </>
-              )}
               aposABarra={(
-                <Button className="h-auto min-h-11 w-full gap-1.5 whitespace-normal px-2 text-[13px] leading-tight" onClick={abrirArte} disabled={!temPontosMarcados} data-testid="baixar-instagram-livre"
-                  title={temPontosMarcados ? 'Arte pronta para Stories, Reels ou Feed' : 'Marque uma medida para montar a arte'}>
-                  <Instagram className="h-4 w-4 shrink-0" /> Baixar para Instagram
-                </Button>
+                <>
+                  <div className="space-y-1.5 rounded-2xl border border-border/60 bg-card p-2" data-testid="trocar-a-foto">
+                    <p className="px-1 text-xs font-medium text-foreground/80">Trocar a foto da análise</p>
+                    <BotoesDeFoto nome="análise livre" className="max-w-none" aoEscolherArquivo={(arquivo) => void livre.escolherFoto(arquivo)} aoLer={livre.lerFoto} aoTirarFoto={abrirCamera} preparando={livre.preparando} />
+                  </div>
+                  <Button className="h-auto min-h-11 w-full gap-1.5 whitespace-normal px-2 text-[13px] leading-tight" onClick={abrirArte} disabled={!temPontosMarcados} data-testid="baixar-instagram-livre"
+                    title={temPontosMarcados ? 'Arte pronta para Stories, Reels ou Feed' : 'Marque uma medida para montar a arte'}>
+                    <Instagram className="h-4 w-4 shrink-0" /> Baixar para Instagram
+                  </Button>
+                </>
               )} />
           )}
         </div>

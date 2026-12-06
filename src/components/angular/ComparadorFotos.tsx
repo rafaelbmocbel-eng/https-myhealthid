@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, Camera, Check, Hand, Link2, Loader2, Maximize2, MousePointer2, Palette, Ruler, Share2, Smartphone, Sparkles, Trash2, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, Camera, Check, Hand, ImagePlus, Link2, Loader2, Maximize2, MousePointer2, Palette, Ruler, Share2, Sparkles, Trash2, Undo2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import CameraNivel from '@/components/angular/CameraNivel';
+import { BotoesDeFoto, EscolherDaGaleria } from '@/components/angular/EntradaDeFoto';
+import { useConfirmacao } from '@/components/angular/ConfirmarAcao';
 import PainelEstilo from '@/components/angular/PainelEstilo';
 import PainelComparacao, { SUFIXO_ALCA, type FotoPainel } from '@/components/angular/PainelComparacao';
 import { COR_REFERENCIA, ICONE_MEDIDA, LADO_MEDIDA } from '@/components/angular/iconesMedida';
@@ -23,6 +25,7 @@ import {
   TEXTO_NAO_CLASSIFICA, grau, medidasParaComparar, medidasParaExportar, motivoTexto, parearMedidas, variacaoTexto, type LinhaPareada,
 } from '@/lib/angular/comparar';
 import { analiseDoPainel, pontosSemOcultas, pontosSemReferencias } from '@/lib/angular/compararPaineis';
+import { perguntarTrocaDaFoto, usePreparoDeFotos } from '@/hooks/usePreparoDeFotos';
 import { dataBR, fracaoDeRolagem, posicaoDeRolagem, razaoDaCaixa } from '@/lib/angular/compararLayout';
 import { lerEstilo, salvarEstilo, type EstiloMarcacao } from '@/lib/angular/estilo';
 
@@ -192,6 +195,8 @@ export default function ComparadorFotos({ vista: vistaDaTela, lado: ladoDaTela, 
   const [detectando, setDetectando] = useState<Indice | null>(null);
   const [camera, setCamera] = useState<Indice | null>(null);
   const estilo = estiloProp ?? estiloLocal;
+  const { pedir: confirmar, dialogo: dialogoConfirmar } = useConfirmacao();
+  const preparo = usePreparoDeFotos();
 
   const rolagemEsq = useRef<HTMLDivElement>(null);
   const rolagemDir = useRef<HTMLDivElement>(null);
@@ -328,18 +333,31 @@ export default function ComparadorFotos({ vista: vistaDaTela, lado: ladoDaTela, 
     }
   };
 
-  const escolherFoto = (i: Indice, arquivo: File | undefined, inclinacao: number | null = null) => {
-    if (!arquivo) return;
-    if (!arquivo.type.startsWith('image/')) { toast.error('Escolha um arquivo de imagem.'); return; }
-    const url = URL.createObjectURL(arquivo);
-    const img = new Image();
-    img.onload = () => {
-      const foto: FotoDoPainel = { url, w: img.naturalWidth, h: img.naturalHeight, img, propria: true };
-      trocarFoto(i, foto, inclinacao);
-      void marcarAutomatico(i, foto, true);
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); toast.error('Não consegui abrir essa imagem.'); };
-    img.src = url;
+  const comPontos = (i: Indice) => Object.values(paineisRef.current[i].pontos).some((p) => p.length > 0);
+
+  // A foto é aberta e reduzida como nas posições da sessão (2000 px no maior lado) antes de entrar. Trocar a foto de um painel com pontos pergunta antes,
+  // menos quando veio da câmera (`perguntar: false`), que já perguntou antes de abrir. `comCamera`: a tela tem o botão "Tirar a foto" (só os painéis vazios).
+  const escolherFoto = async (i: Indice, arquivo: Blob, { inclinacao = null, perguntar = true, comCamera = false }: { inclinacao?: number | null; perguntar?: boolean; comCamera?: boolean } = {}) => {
+    const pronta = await preparo.preparar(`painel-${i}`, arquivo, { comCamera });
+    if (!pronta) return;
+    const foto: FotoDoPainel = { url: pronta.nova.url, w: pronta.nova.w, h: pronta.nova.h, img: pronta.nova.img, propria: true };
+    const colocar = () => { trocarFoto(i, foto, inclinacao); void marcarAutomatico(i, foto, true); };
+    if (!perguntar || !comPontos(i)) { colocar(); return; }
+    perguntarTrocaDaFoto(confirmar, pronta, {
+      titulo: `Trocar a foto ${rotulo(i)}?`,
+      texto: 'Os pontos marcados nesta foto serão apagados. A outra foto não muda.',
+    }, colocar);
+  };
+
+  // Abrir a câmera num painel com pontos pergunta antes de tirar a foto, como na sessão: a foto nova apaga os pontos.
+  const abrirCamera = (i: Indice) => {
+    if (!comPontos(i)) { setCamera(i); return; }
+    confirmar({
+      titulo: `Trocar a foto ${rotulo(i)}?`,
+      texto: 'Os pontos marcados nesta foto serão apagados quando a nova foto for tirada. A outra foto não muda.',
+      confirmar: 'Tirar outra foto',
+      aoConfirmar: () => setCamera(i),
+    });
   };
 
   // Outra posição muda as medidas e o "para onde o paciente olha" de cada foto; os pontos já marcados de medidas que a nova posição não tem ficam guardados e escondidos.
@@ -373,14 +391,8 @@ export default function ComparadorFotos({ vista: vistaDaTela, lado: ladoDaTela, 
 
   // ---- blocos de interface ----
   const vazio = (i: Indice) => (
-    <div className="flex w-full flex-col items-center gap-2 text-center text-white">
-      <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-white/50 px-3 py-2 text-sm font-semibold">
-        <Camera className="h-4 w-4" aria-hidden /> Escolher a foto
-        <input type="file" accept="image/*" className="sr-only" aria-label={`Escolher a foto ${rotulo(i)}`} onChange={(e) => { escolherFoto(i, e.target.files?.[0]); e.target.value = ''; }} />
-      </label>
-      <button type="button" onClick={() => setCamera(i)} className="flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-white/80 underline-offset-2 hover:underline">
-        <Smartphone className="h-3.5 w-3.5" aria-hidden /> Tirar a foto no app
-      </button>
+    <div className="flex w-full flex-col items-center gap-2 px-1 text-center text-white">
+      <BotoesDeFoto escuro nome={rotulo(i)} aoEscolherArquivo={(arquivo) => void escolherFoto(i, arquivo, { comCamera: true })} aoLer={(lendo) => preparo.lendo(`painel-${i}`, lendo)} aoTirarFoto={() => abrirCamera(i)} preparando={preparo.preparando(`painel-${i}`)} />
     </div>
   );
 
@@ -432,14 +444,13 @@ export default function ComparadorFotos({ vista: vistaDaTela, lado: ladoDaTela, 
               vazio={vazio(i)} descricao={`Foto ${rotulo(i)} com as medidas marcadas`}
             />
             <div className="flex gap-1.5">
-              <Button variant="outline" className="h-10 flex-1 gap-1.5 px-2 text-xs" onClick={() => { setEditando(i); setModo('marcar'); }}>
-                <Ruler className="h-4 w-4" /> {paineis[i].foto ? 'Marcar' : 'Escolher'}
+              <Button variant="outline" className="h-auto min-h-11 flex-1 gap-1.5 px-2 text-xs" onClick={() => { setEditando(i); setModo('marcar'); }}>
+                <Ruler className="h-4 w-4" /> Marcar
               </Button>
               {paineis[i].foto && (
-                <label className="inline-flex h-10 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-background hover:bg-muted/60" title="Trocar a foto" aria-label={`Trocar a foto ${rotulo(i)}`}>
-                  <Camera className="h-4 w-4" />
-                  <input type="file" accept="image/*" className="sr-only" onChange={(e) => { escolherFoto(i, e.target.files?.[0]); e.target.value = ''; }} />
-                </label>
+                <EscolherDaGaleria rotuloAria={`Trocar a foto ${rotulo(i)}: escolher da galeria`} title="Trocar a foto" aoEscolher={(arquivo) => void escolherFoto(i, arquivo)} aoLer={(lendo) => preparo.lendo(`painel-${i}`, lendo)} desabilitado={preparo.preparando(`painel-${i}`)} className="w-11 shrink-0 px-0">
+                  <ImagePlus className="h-4 w-4" aria-hidden />
+                </EscolherDaGaleria>
               )}
             </div>
           </div>
@@ -556,11 +567,10 @@ export default function ComparadorFotos({ vista: vistaDaTela, lado: ladoDaTela, 
           {mover ? <Hand className="h-4 w-4" /> : <MousePointer2 className="h-4 w-4" />}
         </Button>
         <span className="ml-auto flex items-center gap-0.5">
-          <Button size="icon" variant="ghost" aria-label="Tirar a foto no app" title="Tirar a foto no app" onClick={() => setCamera(editando)}><Smartphone className="h-4 w-4" /></Button>
-          <label className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-md hover:bg-accent" title="Trocar a foto" aria-label="Trocar a foto">
-            <Camera className="h-4 w-4" />
-            <input type="file" accept="image/*" className="sr-only" onChange={(e) => { escolherFoto(editando, e.target.files?.[0]); e.target.value = ''; }} />
-          </label>
+          <Button size="icon" variant="ghost" className="min-h-11 min-w-11" aria-label="Tirar a foto no app" title="Tirar a foto no app" onClick={() => abrirCamera(editando)} disabled={preparo.preparando(`painel-${editando}`)}><Camera className="h-4 w-4" /></Button>
+          <EscolherDaGaleria rotuloAria="Trocar a foto: escolher da galeria" title="Trocar a foto" aoEscolher={(arquivo) => void escolherFoto(editando, arquivo)} aoLer={(lendo) => preparo.lendo(`painel-${editando}`, lendo)} desabilitado={preparo.preparando(`painel-${editando}`)} variant="ghost" className="w-11 px-0">
+            <ImagePlus className="h-4 w-4" aria-hidden />
+          </EscolherDaGaleria>
         </span>
       </div>
 
@@ -670,8 +680,9 @@ export default function ComparadorFotos({ vista: vistaDaTela, lado: ladoDaTela, 
       {modo === 'comparar' ? comparar : marcar}
 
       {camera !== null && (
-        <CameraNivel onFechar={() => setCamera(null)} onCapturar={(f, incl) => { const i = camera; setCamera(null); escolherFoto(i, f, incl); }} />
+        <CameraNivel onFechar={() => setCamera(null)} onCapturar={(f, incl) => { const i = camera; setCamera(null); void escolherFoto(i, f, { inclinacao: incl, perguntar: false }); }} />
       )}
+      {dialogoConfirmar}
     </section>
   );
 }

@@ -32,6 +32,7 @@ import {
 import { notaMedidasForaDoTrecho, remapearCapturas, textoDoValor, type CapturaManual } from '@/lib/angular/analiseVideo/medidaManual';
 import { AVISO_ESTIMATIVA_VIDEO, type AlcaUi, type MarcacaoAnguloUi, type PontosDoQuadro, type TipoEvento } from '@/lib/angular/analiseVideo/tiposUi';
 import type { AnaliseParaExportar } from '@/lib/angular/analise';
+import { pareceVideo } from '@/lib/angular/arquivoDeImagem';
 import type { Landmark } from '@/lib/angular/pose';
 import { detectorDeTeste } from './ganchoTeste';
 import { carregarExportarVideoDialog, exportarVideoDisponivel, type PropsExportarVideoDialog } from './exportarVideoLigacao';
@@ -228,7 +229,7 @@ export default function AnaliseVideo({ paciente, entrada, modeloInicial = 'march
   };
 
   const escolherVideo = async (f: File) => {
-    if (!f.type.startsWith('video/')) { toast.error('Escolha um arquivo de vídeo.'); return; }
+    if (!pareceVideo(f)) { toast.error('Escolha um arquivo de vídeo.'); return; }
     setAbrindo(true);
     try {
       const v = await lerMetadadosDoVideo(f);

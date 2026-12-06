@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { criarBancoFalso, type BancoFalso } from './helpers/bancoFalso';
 import type { Landmark } from '@/lib/angular/pose';
+import { OPCOES_DO_AVISO, mensagemDaRecusa } from '@/lib/angular/arquivoDeImagem';
 
 const h = vi.hoisted(() => ({
   banco: null as unknown as BancoFalso,
@@ -193,12 +194,12 @@ const operacoes = (tipo: string) => h.banco.operacoes.filter((o) => o.tabela ===
 async function carregarFoto(corpo: Landmark[] | null = corpoFrente()) {
   h.corpo = corpo;
   const antes = h.preparar.mock.calls.length;
-  fireEvent.change(screen.getByLabelText(/Escolher a foto:/), { target: { files: [arquivo()] } });
+  fireEvent.change(screen.getByLabelText(/Escolher da galeria:/), { target: { files: [arquivo()] } });
   await waitFor(() => expect(h.preparar.mock.calls.length).toBe(antes + 1));
   await waitFor(() => expect(screen.getByTestId('avisos-marcacao')).toBeInTheDocument());
 }
 
-const entradaTrocarFoto = () => document.querySelector('label[aria-label="Trocar a foto"] input') as HTMLInputElement;
+const entradaTrocarFoto = () => screen.getByLabelText(/Escolher da galeria:/) as HTMLInputElement;
 const textoDaLista = () => screen.getByText('Resultado', { selector: 'p' }).closest('div')!.textContent ?? '';
 
 // Gestos: o jsdom não tem PointerEvent, DOMPoint nem a matriz do SVG. A conta é a identidade: o clique cai no ponto da foto de mesmo (x, y).
@@ -273,7 +274,7 @@ const novaAnaliseLivre = () => screen.getByTestId('nova-analise-livre');
 /** Escolhe a foto da análise livre e espera o editor aparecer. Nenhuma marcação automática roda. */
 async function carregarFotoLivre() {
   const antes = h.preparar.mock.calls.length;
-  fireEvent.change(screen.getByLabelText('Escolher a foto da análise livre'), { target: { files: [arquivo()] } });
+  fireEvent.change(screen.getByLabelText('Escolher da galeria: análise livre'), { target: { files: [arquivo()] } });
   await waitFor(() => expect(h.preparar.mock.calls.length).toBe(antes + 1));
   await waitFor(() => expect(svgDaFoto()).not.toBeNull());
 }
@@ -353,7 +354,7 @@ describe('o terceiro botão do seletor: Análise livre', () => {
 describe('a tela da análise livre não tem nada da sessão da postura', () => {
   it('sem foto: pede uma foto só, com a instrução da livre e a câmera do app; sem abas de posição, pular, resumo nem comparação', () => {
     renderizar('p1');
-    expect(screen.getByLabelText('Escolher a foto da análise livre')).toBeInTheDocument();
+    expect(screen.getByLabelText('Escolher da galeria: análise livre')).toBeInTheDocument();
     expect(screen.getByTestId('instrucao-livre')).toHaveTextContent('Escolha uma foto do movimento ou da postura que quer medir');
     expect(screen.getByRole('button', { name: /Tirar a foto no app/ })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Frente|Perfil direito|Perfil esquerdo|Costas/ })).toBeNull();
@@ -398,10 +399,15 @@ describe('a tela da análise livre não tem nada da sessão da postura', () => {
     renderizar('p1');
     await carregarFotoLivre();
     const barra = within(screen.getByRole('toolbar', { name: 'Ações da foto' }));
-    for (const nome of ['Desfazer o último ponto', 'Limpar a medida', 'Diminuir zoom', 'Aumentar zoom', 'Ajustar à tela', 'Mover a foto com um dedo', 'Grade', 'Estilo das linhas', 'Ver só o desenho', 'Baixar imagem', 'Tirar a foto no app']) {
+    for (const nome of ['Desfazer o último ponto', 'Limpar a medida', 'Diminuir zoom', 'Aumentar zoom', 'Ajustar à tela', 'Mover a foto com um dedo', 'Grade', 'Estilo das linhas', 'Ver só o desenho', 'Baixar imagem']) {
       expect(barra.getByRole('button', { name: nome })).toBeInTheDocument();
     }
-    expect(barra.getByLabelText('Trocar a foto')).toBeInTheDocument();
+    // Trocar a foto saiu da barra de ícones: ganhou duas ações com texto, logo abaixo dela.
+    const trocar = within(screen.getByTestId('trocar-a-foto'));
+    expect(trocar.getByLabelText('Escolher da galeria: análise livre')).toBeInTheDocument();
+    expect(trocar.getByRole('button', { name: 'Tirar a foto no app' })).toBeInTheDocument();
+    expect(trocar.getByText('Escolher da galeria')).toBeInTheDocument();
+    expect(trocar.getByText('Tirar a foto')).toBeInTheDocument();
     expect(screen.getByText('100%')).toBeInTheDocument();
     fireEvent.click(barra.getByRole('button', { name: 'Aumentar zoom' }));
     expect(screen.getByText('150%')).toBeInTheDocument();
@@ -501,7 +507,7 @@ describe('zoom, copiar e baixar na análise livre', () => {
     expect(screen.getByText('150%')).toBeInTheDocument();
     fireEvent.change(entradaTrocarFoto(), { target: { files: [arquivo()] } });
     await waitFor(() => expect(document.querySelector('image')?.getAttribute('href')).toBe('blob:foto-2'));
-    expect(screen.getByText('100%')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('100%')).not.toBeNull());
   });
 
   it('Copiar leva o título da análise com o nome e as medidas', async () => {
@@ -715,7 +721,7 @@ describe('salvar a análise livre no prontuário', () => {
     await waitFor(() => expect(escrita.estaPreso()).toBe(true));
     fireEvent.click(novaAnaliseLivre());
     await confirmarDialogo('Começar nova análise');
-    expect(screen.getByLabelText('Escolher a foto da análise livre')).toBeInTheDocument();
+    expect(screen.getByLabelText('Escolher da galeria: análise livre')).toBeInTheDocument();
     escrita.liberar();
     await waitFor(() => expect(notasGravadas()).toHaveLength(1));
     await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith('Análise salva no prontuário de Mateus.'));
@@ -774,7 +780,7 @@ describe('nova análise livre', () => {
     await confirmarDialogo('Começar nova análise');
     expect(svgDaFoto()).toBeNull();
     expect(campoNome().value).toBe('');
-    expect(screen.getByLabelText('Escolher a foto da análise livre')).toBeInTheDocument();
+    expect(screen.getByLabelText('Escolher da galeria: análise livre')).toBeInTheDocument();
   });
 
   it('depois de começar outra, o foco vai para o campo do nome (o botão some e o foco não pode cair no vazio)', async () => {
@@ -838,15 +844,21 @@ describe('foto da análise livre', () => {
     fireEvent.change(entradaTrocarFoto(), { target: { files: [arquivo()] } });
     const pergunta = await screen.findByRole('alertdialog');
     expect(within(pergunta).getByText('Trocar a foto desta análise?')).toBeInTheDocument();
-    expect(h.preparar).toHaveBeenCalledTimes(1);
+    // A foto nova é aberta antes da pergunta; ao cancelar, o endereço dela é solto e a foto antiga fica.
+    expect(h.preparar).toHaveBeenCalledTimes(2);
+    const revogar = vi.spyOn(URL, 'revokeObjectURL');
+    expect(revogar).not.toHaveBeenCalledWith('blob:foto-2');
     fireEvent.click(within(pergunta).getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(h.preparar).toHaveBeenCalledTimes(1);
+    expect(h.preparar).toHaveBeenCalledTimes(2);
+    expect(revogar).toHaveBeenCalledWith('blob:foto-2');
+    expect(revogar).not.toHaveBeenCalledWith('blob:foto-1');
+    expect(document.querySelector('image')?.getAttribute('href')).toBe('blob:foto-1');
 
     fireEvent.change(entradaTrocarFoto(), { target: { files: [arquivo()] } });
     await confirmarDialogo('Trocar a foto');
-    await waitFor(() => expect(h.preparar).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(document.querySelector('image')?.getAttribute('href')).toBe('blob:foto-2'));
+    await waitFor(() => expect(h.preparar).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(document.querySelector('image')?.getAttribute('href')).toBe('blob:foto-3'));
     expect(resultadoLivre()).toContain('Complete uma medida para ver o resultado.');
     marcarCobb();
     expect(salvarLivre()).toHaveTextContent('Atualizar análise');
@@ -856,18 +868,27 @@ describe('foto da análise livre', () => {
     expect(operacoes('update')).toHaveLength(1);
   });
 
-  it('arquivo que não é imagem é recusado com aviso', () => {
+  it('arquivo que não é imagem é recusado com aviso que diz a causa', async () => {
     renderizar('p1');
-    fireEvent.change(screen.getByLabelText('Escolher a foto da análise livre'), { target: { files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] } });
-    expect(h.erro).toHaveBeenCalledWith('Escolha um arquivo de imagem.');
+    fireEvent.change(screen.getByLabelText('Escolher da galeria: análise livre'), { target: { files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] } });
+    await waitFor(() => expect(h.erro).toHaveBeenCalledWith(mensagemDaRecusa('nao_e_imagem'), OPCOES_DO_AVISO));
     expect(h.preparar).not.toHaveBeenCalled();
+  });
+
+  it('JPEG sem tipo e sem extensão (como vem de alguns gerenciadores de arquivos) é aceito pelo conteúdo', async () => {
+    renderizar('p1');
+    const jpeg = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0])], 'IMG_0001', { type: '' });
+    fireEvent.change(screen.getByLabelText('Escolher da galeria: análise livre'), { target: { files: [jpeg] } });
+    await waitFor(() => expect(svgDaFoto()).not.toBeNull());
+    expect(h.erro).not.toHaveBeenCalled();
+    expect((h.preparar.mock.calls[0][0] as File).type).toBe('image/jpeg');
   });
 
   it('imagem que não abre mostra o aviso e não cria foto', async () => {
     h.preparar.mockReset().mockRejectedValue(new Error('corrompida'));
     renderizar('p1');
-    fireEvent.change(screen.getByLabelText('Escolher a foto da análise livre'), { target: { files: [arquivo()] } });
-    await waitFor(() => expect(h.erro).toHaveBeenCalledWith('Não consegui abrir essa imagem.'));
+    fireEvent.change(screen.getByLabelText('Escolher da galeria: análise livre'), { target: { files: [arquivo()] } });
+    await waitFor(() => expect(h.erro).toHaveBeenCalledWith(mensagemDaRecusa('ilegivel', { comCamera: true }), OPCOES_DO_AVISO));
     expect(svgDaFoto()).toBeNull();
   });
 
@@ -877,7 +898,8 @@ describe('foto da análise livre', () => {
     escreverNome('algo');
     let concluir: (f: { url: string; w: number; h: number; img: HTMLImageElement }) => void = () => {};
     h.preparar.mockImplementationOnce(() => new Promise((ok) => { concluir = ok; }));
-    fireEvent.change(screen.getByLabelText('Escolher a foto da análise livre'), { target: { files: [arquivo()] } });
+    fireEvent.change(screen.getByLabelText('Escolher da galeria: análise livre'), { target: { files: [arquivo()] } });
+    await waitFor(() => expect(h.preparar).toHaveBeenCalledTimes(1));
     fireEvent.click(novaAnaliseLivre());
     await act(async () => { concluir({ url: 'blob:antiga', w: 1000, h: 1500, img: document.createElement('img') }); });
     expect(svgDaFoto()).toBeNull();
@@ -889,7 +911,8 @@ describe('foto da análise livre', () => {
     const { unmount } = renderizar('p1');
     let concluir: (f: { url: string; w: number; h: number; img: HTMLImageElement }) => void = () => {};
     h.preparar.mockImplementationOnce(() => new Promise((ok) => { concluir = ok; }));
-    fireEvent.change(screen.getByLabelText('Escolher a foto da análise livre'), { target: { files: [arquivo()] } });
+    fireEvent.change(screen.getByLabelText('Escolher da galeria: análise livre'), { target: { files: [arquivo()] } });
+    await waitFor(() => expect(h.preparar).toHaveBeenCalledTimes(1));
     unmount();
     await act(async () => { concluir({ url: 'blob:antiga', w: 1000, h: 1500, img: document.createElement('img') }); });
     expect(revogar).toHaveBeenCalledWith('blob:antiga');
@@ -904,12 +927,12 @@ describe('foto da análise livre', () => {
     await waitFor(() => expect(svgDaFoto()).not.toBeNull());
     expect(screen.queryByRole('dialog', { name: 'Câmera falsa' })).toBeNull();
     ferramenta('Nível (corrigir foto torta)');
-    expect(screen.getByText(/Corrigido automaticamente pelo sensor do celular/)).toBeInTheDocument();
+    expect(screen.queryByText(/Corrigido automaticamente pelo sensor do celular/)).not.toBeNull();
   });
 
   it('trocar a foto pela câmera com pontos marcados pergunta antes de abrir a câmera', async () => {
     await prepararAnaliseLivre();
-    fireEvent.click(within(screen.getByRole('toolbar', { name: 'Ações da foto' })).getByRole('button', { name: 'Tirar a foto no app' }));
+    fireEvent.click(within(screen.getByTestId('trocar-a-foto')).getByRole('button', { name: 'Tirar a foto no app' }));
     expect(screen.queryByRole('dialog', { name: 'Câmera falsa' })).toBeNull();
     await confirmarDialogo('Tirar outra foto');
     expect(screen.getByRole('dialog', { name: 'Câmera falsa' })).toBeInTheDocument();
@@ -1077,7 +1100,7 @@ describe('trocar o paciente com a análise livre em andamento', () => {
     fireEvent.change(screen.getByLabelText('Paciente'), { target: { value: 'p2' } });
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Trocar e reiniciar' }));
     await waitFor(() => expect(screen.getByLabelText('Paciente')).toHaveValue('p2'));
-    expect(screen.getByLabelText('Escolher a foto da análise livre')).toBeInTheDocument();
+    expect(screen.getByLabelText('Escolher da galeria: análise livre')).toBeInTheDocument();
     expect(campoNome().value).toBe('');
     fireEvent.click(aba(/Postura em foto/));
     expect(estadoDaAba(/Frente/)).toBe('sem_foto');
@@ -1176,5 +1199,103 @@ describe('baixar para Instagram e imagem na análise livre', () => {
     marcarCobb();
     expect(screen.getByTestId('baixar-instagram-livre')).toBeEnabled();
     for (const b of baixarImagem()) expect(b).toBeEnabled();
+  });
+});
+
+describe('escolha de foto da análise livre: duas ações, mensagens e preparo', () => {
+  const campoLivre = () => screen.getByLabelText('Escolher da galeria: análise livre') as HTMLInputElement;
+
+  it('a caixa tem "Escolher da galeria" e "Tirar a foto" escritos e separados; a caixa em si não é um rótulo', () => {
+    renderizar('p1');
+    const caixa = screen.getByTestId('caixa-da-foto');
+    expect(caixa.tagName).not.toBe('LABEL');
+    expect(caixa.closest('label')).toBeNull();
+    const botoes = within(caixa);
+    expect(botoes.getByText('Escolher da galeria')).toBeInTheDocument();
+    expect(botoes.getByText('Tirar a foto')).toBeInTheDocument();
+    expect(botoes.getByRole('button', { name: 'Tirar a foto no app' })).toBeInTheDocument();
+    expect(campoLivre().getAttribute('accept')).toBe('image/*');
+    expect(campoLivre().hasAttribute('capture')).toBe(false);
+    expect(campoLivre().closest('label')!.className).toContain('min-h-11');
+    expect(screen.getByTestId('aviso-galeria')).toHaveTextContent('Foto da galeria não traz a inclinação do celular.');
+    const cliques = vi.fn();
+    campoLivre().addEventListener('click', cliques);
+    fireEvent.click(screen.getByTestId('instrucao-livre'));
+    expect(cliques).not.toHaveBeenCalled();
+  });
+
+  it('HEIC que não abre: a frase diz o formato e o que fazer, e nenhuma foto entra', async () => {
+    h.preparar.mockReset().mockRejectedValue(new Error('imagem ilegível'));
+    renderizar('p1');
+    fireEvent.change(campoLivre(), { target: { files: [new File([new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112, 104, 101, 105, 99, 0, 0, 0, 0])], 'IMG_0001.HEIC', { type: '' })] } });
+    await waitFor(() => expect(h.erro).toHaveBeenCalledWith(mensagemDaRecusa('heic', { comCamera: true }), OPCOES_DO_AVISO));
+    expect(svgDaFoto()).toBeNull();
+  });
+
+  it('enquanto a foto é preparada: "Preparando a foto…" e as duas ações desligadas; ao terminar, a foto entra', async () => {
+    let concluir: (f: { url: string; w: number; h: number; img: HTMLImageElement }) => void = () => {};
+    h.preparar.mockReset().mockImplementationOnce(() => new Promise((ok) => { concluir = ok; }));
+    renderizar('p1');
+    fireEvent.change(campoLivre(), { target: { files: [arquivo()] } });
+    await waitFor(() => expect(h.preparar).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByText('Preparando a foto…')).not.toBeNull());
+    expect(screen.getByRole('status')).toHaveTextContent('Preparando a foto…');
+    expect(campoLivre()).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Tirar a foto no app' })).toBeDisabled();
+    await act(async () => { concluir({ url: 'blob:grande', w: 1000, h: 1500, img: document.createElement('img') }); });
+    await waitFor(() => expect(svgDaFoto()).not.toBeNull());
+    expect(screen.queryByText('Preparando a foto…')).toBeNull();
+  });
+
+  it('enquanto o arquivo escolhido é lido (foto de nuvem), já aparece "Preparando a foto…" e as ações ficam desligadas', async () => {
+    const f = arquivo();
+    let liberar: (b: ArrayBuffer) => void = () => {};
+    Object.defineProperty(f, 'arrayBuffer', { value: () => new Promise<ArrayBuffer>((ok) => { liberar = ok; }) });
+    renderizar('p1');
+    fireEvent.change(campoLivre(), { target: { files: [f] } });
+    await waitFor(() => expect(screen.queryByText('Preparando a foto…')).not.toBeNull());
+    expect(h.preparar).not.toHaveBeenCalled();
+    expect(campoLivre()).toBeDisabled();
+    await act(async () => { liberar(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0]).buffer); });
+    await waitFor(() => expect(svgDaFoto()).not.toBeNull());
+    expect(screen.queryByText('Preparando a foto…')).toBeNull();
+  });
+
+  it('duas escolhas seguidas: vale a última, mesmo que a primeira (lenta) termine depois, e o endereço da antiga é solto', async () => {
+    const revogar = vi.spyOn(URL, 'revokeObjectURL');
+    const pendentes: ((f: unknown) => void)[] = [];
+    h.preparar.mockReset().mockImplementation(() => new Promise((ok) => { pendentes.push(ok); }));
+    renderizar('p1');
+    const campo = campoLivre();
+    fireEvent.change(campo, { target: { files: [arquivo()] } });
+    await waitFor(() => expect(pendentes).toHaveLength(1));
+    fireEvent.change(campo, { target: { files: [arquivo()] } });
+    await waitFor(() => expect(pendentes).toHaveLength(2));
+    await act(async () => { pendentes[1]({ url: 'blob:nova', w: 1000, h: 1500, img: document.createElement('img') }); });
+    await waitFor(() => expect(document.querySelector('image')?.getAttribute('href')).toBe('blob:nova'));
+    await act(async () => { pendentes[0]({ url: 'blob:antiga', w: 1000, h: 1500, img: document.createElement('img') }); });
+    expect(document.querySelector('image')?.getAttribute('href')).toBe('blob:nova');
+    expect(revogar).toHaveBeenCalledWith('blob:antiga');
+  });
+
+  it('a mesma foto escolhida duas vezes funciona: o campo é zerado depois de cada leitura', async () => {
+    renderizar('p1');
+    const zerou = vi.fn();
+    Object.defineProperty(campoLivre(), 'value', { configurable: true, get: () => '', set: (v: string) => zerou(v) });
+    fireEvent.change(campoLivre(), { target: { files: [arquivo()] } });
+    await waitFor(() => expect(svgDaFoto()).not.toBeNull());
+    expect(zerou).toHaveBeenCalledWith('');
+    expect(zerou).toHaveBeenCalledTimes(1);
+  });
+
+  it('trocar por uma foto que não abre, com pontos marcados, não pergunta nada e mantém a foto e os pontos', async () => {
+    await prepararAnaliseLivre();
+    const antes = document.querySelector('image')?.getAttribute('href');
+    h.preparar.mockRejectedValueOnce(new Error('imagem ilegível'));
+    fireEvent.change(entradaTrocarFoto(), { target: { files: [arquivo()] } });
+    await waitFor(() => expect(h.erro).toHaveBeenCalledWith(mensagemDaRecusa('ilegivel', { comCamera: true }), OPCOES_DO_AVISO));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(document.querySelector('image')?.getAttribute('href')).toBe(antes);
+    expect(resultadoLivre()).not.toContain('Complete uma medida para ver o resultado.');
   });
 });

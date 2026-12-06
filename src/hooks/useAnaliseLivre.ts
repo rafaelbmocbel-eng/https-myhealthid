@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { useState } from 'react';
 import type { PedidoDeConfirmacao } from '@/components/angular/ConfirmarAcao';
 import { useGravarPosicao, useRelatoriosDaSessao } from '@/hooks/useSessaoDoPaciente';
-import { algoPreenchido, pacienteDaSessao, temMarcacao, useSessaoPostural, type FotoDaPosicao } from '@/hooks/useSessaoPostural';
+import { perguntarTrocaDaFoto, usePreparoDeFotos } from '@/hooks/usePreparoDeFotos';
+import { algoPreenchido, pacienteDaSessao, temMarcacao, useSessaoPostural } from '@/hooks/useSessaoPostural';
 import type { EstiloMarcacao } from '@/lib/angular/estilo';
-import { prepararFoto } from '@/lib/angular/fotoSessao';
 
 interface PacienteDaAnalise { id: string; nome: string; sobrenome?: string | null }
 
@@ -29,44 +28,25 @@ export function useAnaliseLivre(o: {
     estadoRef, posicao: 'livre', resumo, temFoto: !!item.foto, paciente, profile, estilo, comFoto, anteriorDaPosicao: null, anteriorDoResumo: null,
   });
 
-  const montada = useRef(true);
-  useEffect(() => {
-    montada.current = true;
-    return () => { montada.current = false; };
-  }, []);
+  const preparo = usePreparoDeFotos(() => estadoRef.current.id);
 
+  // A foto da câmera já foi decidida (a pergunta de trocar vem antes de abrir a câmera): abre, reduz e coloca.
+  // Vem do diálogo da câmera, que não tem o botão "Tirar a foto" para as frases de recusa sugerirem.
   const aplicarFoto = async (arquivo: Blob, inclinacao: number | null) => {
-    // O preparo da foto demora: se a análise recomeçou ou a página saiu nesse meio-tempo, a foto não vale mais.
-    const analiseId = estadoRef.current.id;
-    const aindaVale = () => montada.current && estadoRef.current.id === analiseId;
-    let nova: FotoDaPosicao;
-    try {
-      nova = await prepararFoto(arquivo);
-    } catch {
-      if (aindaVale()) toast.error('Não consegui abrir essa imagem.');
-      return;
-    }
-    if (!aindaVale()) {
-      URL.revokeObjectURL(nova.url);
-      return;
-    }
-    acoes.definirFoto('livre', nova, inclinacao);
+    const pronta = await preparo.preparar('livre', arquivo);
+    if (pronta) acoes.definirFoto('livre', pronta.nova, inclinacao);
   };
 
   // Trocar a foto de uma análise que já tem pontos pede confirmação: os pontos dela são apagados.
-  const escolherFoto = (arquivo: File | undefined) => {
-    if (!arquivo) return;
-    if (!arquivo.type.startsWith('image/')) { toast.error('Escolha um arquivo de imagem.'); return; }
-    if (temMarcacao(estadoRef.current.itens.livre)) {
-      confirmar({
-        titulo: 'Trocar a foto desta análise?',
-        texto: 'Os pontos marcados serão apagados.',
-        confirmar: 'Trocar a foto',
-        aoConfirmar: () => void aplicarFoto(arquivo, null),
-      });
+  // A foto é aberta ANTES de perguntar: uma foto que não abre não apaga nada e nem faz a pergunta à toa.
+  const escolherFoto = async (arquivo: File) => {
+    const pronta = await preparo.preparar('livre', arquivo, { comCamera: true });
+    if (!pronta) return;
+    if (!temMarcacao(estadoRef.current.itens.livre)) {
+      acoes.definirFoto('livre', pronta.nova, null);
       return;
     }
-    void aplicarFoto(arquivo, null);
+    perguntarTrocaDaFoto(confirmar, pronta, { titulo: 'Trocar a foto desta análise?', texto: 'Os pontos marcados serão apagados.' }, () => acoes.definirFoto('livre', pronta.nova, null));
   };
 
   /** Abre a câmera do app (`abrir`); com pontos marcados, antes pergunta, porque a foto nova apaga os pontos. */
@@ -104,6 +84,9 @@ export function useAnaliseLivre(o: {
     salvar: () => salvar('livre'),
     comFoto, setComFoto, gerando, gerarPdf,
     aplicarFoto, escolherFoto, pedirCamera, novaAnalise,
+    preparando: preparo.preparando('livre'),
+    /** A cópia do arquivo escolhido começou (`true`) ou terminou (`false`). */
+    lerFoto: (lendo: boolean) => preparo.lendo('livre', lendo),
     /** Há foto: trocar o paciente ou recomeçar descartaria trabalho. */
     preenchida: algoPreenchido(estado),
     donoDaNota,

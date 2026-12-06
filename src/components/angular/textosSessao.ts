@@ -9,6 +9,9 @@ export const INSTRUCAO_DA_POSICAO: Record<VistaSessao, string> = {
   livre: 'Escolha uma foto do movimento ou da postura que quer medir: de qualquer ângulo, do corpo todo ou só de uma parte.',
 };
 
+/** Só a câmera do app grava a inclinação do celular; foto da galeria entra sem ela (useSessaoPostural, inclinacao nula). */
+export const AVISO_FOTO_DA_GALERIA = 'Foto da galeria não traz a inclinação do celular. Se a câmera estava torta, marque a referência de nível depois.';
+
 export const DICA_COMPARAR = 'Estimativa por foto: para comparar entre avaliações, repita na mesma distância, altura da câmera e roupa.';
 
 export { ehMedidaParaConfirmar, ROTULO_CONFIRMAR } from '@/lib/angular/sessao';

@@ -8,6 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import PreviaArteSocial, { type FerramentaPrevia } from '@/components/angular/PreviaArteSocial';
+import { EscolherDaGaleria } from '@/components/angular/EntradaDeFoto';
+import { OPCOES_DO_AVISO, mensagemDaFalhaDeAbertura } from '@/lib/angular/arquivoDeImagem';
 import { cn } from '@/lib/utils';
 import type { AnaliseParaExportar } from '@/lib/angular/analise';
 import type { Landmark } from '@/lib/angular/pose';
@@ -392,14 +394,13 @@ export default function ExportarSocialDialog({ aberto, aoFechar, arte, landmarks
     }));
   };
 
-  const escolherAvatar = async (arquivo: File | undefined) => {
-    if (!arquivo) return;
+  const escolherAvatar = async (arquivo: File) => {
     try {
       const dataUrl = await miniaturaDoAvatar(arquivo);
       setAvatarUrl(dataUrl);
       salvarAvatar(dataUrl);
-    } catch {
-      toast.error('Não consegui abrir essa imagem para o avatar.');
+    } catch (e) {
+      toast.error(mensagemDaFalhaDeAbertura(e, arquivo), OPCOES_DO_AVISO);
     }
   };
 
@@ -555,10 +556,9 @@ export default function ExportarSocialDialog({ aberto, aoFechar, arte, landmarks
               <Grupo titulo="Legenda e avatar">
                 <Input value={legenda} onChange={(e) => setLegenda(e.target.value)} maxLength={60} placeholder="Ex.: 3ª semana de PO" aria-label="Legenda da pílula" className="h-11 text-base" />
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border/60 px-3 text-sm font-semibold hover:bg-muted/50">
+                  <EscolherDaGaleria rotuloAria={`${avatarUrl ? 'Trocar avatar' : 'Escolher avatar'}: escolher a foto do avatar`} aoEscolher={(arquivo) => void escolherAvatar(arquivo)} className="gap-2 rounded-xl px-3 font-semibold">
                     <Upload className="h-4 w-4" aria-hidden /> {avatarUrl ? 'Trocar avatar' : 'Escolher avatar'}
-                    <input type="file" accept="image/*" className="sr-only" aria-label="Escolher a foto do avatar" onChange={(e) => { void escolherAvatar(e.target.files?.[0]); e.target.value = ''; }} />
-                  </label>
+                  </EscolherDaGaleria>
                   {avatarUrl && (
                     <button type="button" onClick={removerAvatar} className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm text-muted-foreground hover:bg-muted/50"><Trash2 className="h-4 w-4" aria-hidden /> Remover avatar</button>
                   )}

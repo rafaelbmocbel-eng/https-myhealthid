@@ -1,4 +1,4 @@
-import { useState, type MutableRefObject } from 'react';
+import { useRef, useState, type MutableRefObject } from 'react';
 import type { PedidoDeConfirmacao } from '@/components/angular/ConfirmarAcao';
 import { ROTULO_VISTA_SESSAO, type VistaSessao } from '@/lib/angular/tiposSessao';
 import { proximaPosicao, temMarcacao, type AcoesDaSessao, type EstadoSessao } from '@/hooks/useSessaoPostural';
@@ -22,11 +22,15 @@ export function useCameraDaSessao(o: {
   estadoRef: MutableRefObject<EstadoSessao>;
   acoes: AcoesDaSessao;
   confirmar: (p: PedidoDeConfirmacao) => void;
-  /** Guarda a foto na posição (o preparo é assíncrono). */
-  guardarFoto: (alvo: VistaSessao, arquivo: Blob, inclinacao: number | null) => void;
+  /** Abre, prepara e guarda a foto na posição. Devolve se a foto entrou: a câmera só segue (e só diz "guardada") quando entrou. */
+  guardarFoto: (alvo: VistaSessao, arquivo: Blob, inclinacao: number | null) => Promise<boolean>;
 }) {
   const { estadoRef, acoes, confirmar, guardarFoto } = o;
   const [camera, setCamera] = useState<EstadoDaCamera | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const guardandoRef = useRef(false);
+  const cameraRef = useRef(camera);
+  cameraRef.current = camera;
 
   // Trocar a foto de uma posição com pontos pede confirmação antes de abrir a câmera: os pontos dela seriam apagados.
   const abrir = (alvo: VistaSessao, sequencia: boolean) => {
@@ -54,10 +58,21 @@ export function useCameraDaSessao(o: {
     setCamera({ posicao: proxima, feitas, fotografadas, ultima, sequencia: true });
   };
 
-  const aoCapturar = (arquivo: File, inclinacao: number | null) => {
-    if (!camera) return;
-    guardarFoto(camera.posicao, arquivo, inclinacao);
-    seguir(camera, [...camera.feitas, camera.posicao], [...camera.fotografadas, camera.posicao], `${ROTULO_VISTA_SESSAO[camera.posicao]} guardada.`);
+  const aoCapturar = async (arquivo: File, inclinacao: number | null) => {
+    const c = cameraRef.current;
+    if (!c || guardandoRef.current) return;
+    guardandoRef.current = true;
+    setGuardando(true);
+    let entrou = false;
+    try {
+      entrou = await guardarFoto(c.posicao, arquivo, inclinacao);
+    } finally {
+      guardandoRef.current = false;
+      setGuardando(false);
+    }
+    // Se a pessoa fechou a câmera durante a espera, a foto já entrou na posição e não há para onde seguir.
+    if (!entrou || cameraRef.current !== c) return;
+    seguir(c, [...c.feitas, c.posicao], [...c.fotografadas, c.posicao], `${ROTULO_VISTA_SESSAO[c.posicao]} guardada.`);
   };
   const aoPular = () => {
     if (!camera) return;
@@ -65,5 +80,5 @@ export function useCameraDaSessao(o: {
     seguir(camera, [...camera.feitas, camera.posicao], camera.fotografadas, `${ROTULO_VISTA_SESSAO[camera.posicao]} pulada.`);
   };
 
-  return { camera, abrir, fechar: () => setCamera(null), aoCapturar, aoPular };
+  return { camera, guardando, abrir, fechar: () => setCamera(null), aoCapturar, aoPular };
 }

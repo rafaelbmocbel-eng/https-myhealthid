@@ -183,12 +183,12 @@ const operacoes = (tipo: string) => h.banco.operacoes.filter((o) => o.tabela ===
 async function carregarFoto(corpo: Landmark[] | null = corpoFrente()) {
   h.corpo = corpo;
   const antes = h.preparar.mock.calls.length;
-  fireEvent.change(screen.getByLabelText(/Escolher a foto:/), { target: { files: [arquivo()] } });
+  fireEvent.change(screen.getByLabelText(/Escolher da galeria:/), { target: { files: [arquivo()] } });
   await waitFor(() => expect(h.preparar.mock.calls.length).toBe(antes + 1));
   await waitFor(() => expect(screen.getByTestId('avisos-marcacao')).toBeInTheDocument());
 }
 
-const entradaTrocarFoto = () => document.querySelector('label[aria-label="Trocar a foto"] input') as HTMLInputElement;
+const entradaTrocarFoto = () => screen.getByLabelText(/Escolher da galeria:/) as HTMLInputElement;
 const textoDaLista = () => screen.getByText('Resultado', { selector: 'p' }).closest('div')!.textContent ?? '';
 
 // Gestos: o jsdom não tem PointerEvent, DOMPoint nem a matriz do SVG. A conta é a identidade: o clique cai no ponto da foto de mesmo (x, y).
@@ -308,26 +308,43 @@ describe('sessão com várias posições', () => {
   });
 
   it('trocar a foto de uma posição com pontos pede confirmação: cancelar mantém tudo, confirmar troca só essa posição', async () => {
+    const revogar = vi.spyOn(URL, 'revokeObjectURL');
     renderizar();
     await carregarFoto();
     fireEvent.click(aba(/Perfil direito/));
     await carregarFoto(corpoPerfil('D'));
     fireEvent.click(aba(/Frente/));
 
+    // A foto nova é aberta ANTES da pergunta: foto que não abre não apaga nada nem pergunta à toa.
     fireEvent.change(entradaTrocarFoto(), { target: { files: [arquivo()] } });
     const pergunta = await screen.findByRole('alertdialog');
     expect(within(pergunta).getByText('Trocar a foto desta posição?')).toBeInTheDocument();
-    expect(h.preparar).toHaveBeenCalledTimes(2);
+    expect(h.preparar).toHaveBeenCalledTimes(3);
+    expect(document.querySelector('image')?.getAttribute('href')).toBe('blob:foto-1');
     fireEvent.click(within(pergunta).getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(h.preparar).toHaveBeenCalledTimes(2);
+    expect(h.preparar).toHaveBeenCalledTimes(3);
+    expect(revogar).toHaveBeenCalledWith('blob:foto-3');
+    expect(document.querySelector('image')?.getAttribute('href')).toBe('blob:foto-1');
     expect(textoDaLista()).toContain('Linha dos ombros');
 
     fireEvent.change(entradaTrocarFoto(), { target: { files: [arquivo()] } });
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Trocar a foto' }));
-    await waitFor(() => expect(h.preparar).toHaveBeenCalledTimes(3));
-    await waitFor(() => expect(document.querySelector('image')?.getAttribute('href')).toBe('blob:foto-3'));
+    await waitFor(() => expect(h.preparar).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(document.querySelector('image')?.getAttribute('href')).toBe('blob:foto-4'));
+    expect(revogar).not.toHaveBeenCalledWith('blob:foto-4');
     expect(estadoDaAba(/Perfil direito/)).toBe('marcando');
+  });
+
+  it('trocar por uma foto que não abre, numa posição com pontos, avisa a causa, não pergunta nada e mantém foto e pontos', async () => {
+    renderizar();
+    await carregarFoto();
+    h.preparar.mockRejectedValueOnce(new Error('imagem ilegível'));
+    fireEvent.change(entradaTrocarFoto(), { target: { files: [arquivo()] } });
+    await waitFor(() => expect(h.erro).toHaveBeenCalledWith(expect.stringContaining('Não consegui abrir essa imagem.'), expect.anything()));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(textoDaLista()).toContain('Linha dos ombros');
+    expect(document.querySelector('image')?.getAttribute('href')).toBe('blob:foto-1');
   });
 
   it('trocar a foto de uma posição sem pontos não pergunta nada', async () => {
@@ -431,7 +448,7 @@ describe('marcação automática', () => {
     renderizar();
     let liberar: (lm: Landmark[]) => void = () => {};
     h.detectar.mockImplementation(() => new Promise<Landmark[]>((ok) => { liberar = ok; }));
-    fireEvent.change(screen.getByLabelText(/Escolher a foto:/), { target: { files: [arquivo()] } });
+    fireEvent.change(screen.getByLabelText(/Escolher da galeria:/), { target: { files: [arquivo()] } });
     await waitFor(() => expect(h.detectar).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(svgDaFoto()).not.toBeNull());
     tocar(100, 100);
@@ -618,7 +635,7 @@ describe('salvar no prontuário', () => {
     renderizar('p1');
     let liberar: (lm: Landmark[]) => void = () => {};
     h.detectar.mockImplementation(() => new Promise<Landmark[]>((ok) => { liberar = ok; }));
-    fireEvent.change(screen.getByLabelText(/Escolher a foto:/), { target: { files: [arquivo()] } });
+    fireEvent.change(screen.getByLabelText(/Escolher da galeria:/), { target: { files: [arquivo()] } });
     await waitFor(() => expect(h.detectar).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(svgDaFoto()).not.toBeNull());
     tocar(100, 100);
@@ -853,18 +870,18 @@ describe('salvar sem enganar: nota sumida, resposta perdida e edição durante a
 
 describe('foto ainda em preparo', () => {
   const fotoAntiga = () => ({ url: 'blob:antiga', w: 1000, h: 1500, img: document.createElement('img') });
-  function iniciarPreparoLento() {
+  async function iniciarPreparoLento() {
     let concluir: (f: ReturnType<typeof fotoAntiga>) => void = () => {};
     h.preparar.mockImplementationOnce(() => new Promise((ok) => { concluir = ok; }));
-    fireEvent.change(screen.getByLabelText(/Escolher a foto:/), { target: { files: [arquivo()] } });
-    expect(h.preparar).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByLabelText(/Escolher da galeria:/), { target: { files: [arquivo()] } });
+    await waitFor(() => expect(h.preparar).toHaveBeenCalledTimes(1));
     return () => act(async () => { concluir(fotoAntiga()); });
   }
 
   it('sessão recomeçada antes de a foto ficar pronta: a foto é descartada (não aparece na sessão nova) e a URL é revogada', async () => {
     const revogar = vi.spyOn(URL, 'revokeObjectURL');
     renderizar('p1');
-    const terminar = iniciarPreparoLento();
+    const terminar = await iniciarPreparoLento();
     await comecarNovaSessao();
     await terminar();
     expect(estadoDaAba(/Frente/)).toBe('sem_foto');
@@ -876,7 +893,7 @@ describe('foto ainda em preparo', () => {
   it('página fechada antes de a foto ficar pronta: a URL é revogada e o modelo não roda', async () => {
     const revogar = vi.spyOn(URL, 'revokeObjectURL');
     const { unmount } = renderizar('p1');
-    const terminar = iniciarPreparoLento();
+    const terminar = await iniciarPreparoLento();
     unmount();
     await terminar();
     expect(revogar).toHaveBeenCalledWith('blob:antiga');
@@ -886,7 +903,7 @@ describe('foto ainda em preparo', () => {
   it('com a sessão a mesma, a foto que ficou pronta entra na posição e a URL não é revogada', async () => {
     const revogar = vi.spyOn(URL, 'revokeObjectURL');
     renderizar('p1');
-    const terminar = iniciarPreparoLento();
+    const terminar = await iniciarPreparoLento();
     await terminar();
     await waitFor(() => expect(estadoDaAba(/Frente/)).toBe('marcando'));
     expect(document.querySelector('image')?.getAttribute('href')).toBe('blob:antiga');

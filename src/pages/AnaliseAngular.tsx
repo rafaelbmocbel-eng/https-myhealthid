@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Camera, ClipboardCheck, Columns2, Copy, FileDown, Film, ImageDown, Instagram, Loader2, Ruler, SkipForward, Smartphone, Sparkles, X } from 'lucide-react';
+import { Camera, ClipboardCheck, Columns2, Copy, FileDown, Film, ImageDown, Instagram, Loader2, Ruler, SkipForward, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '@/components/AppLayout';
 import { PageHeader } from '@/components/ui/page-header';
@@ -11,6 +11,7 @@ import MarchaVideo from '@/components/angular/MarchaVideo';
 import PontoAPontoVideo from '@/components/angular/PontoAPontoVideo';
 import CorridaVideo from '@/components/angular/CorridaVideo';
 import CameraNivel from '@/components/angular/CameraNivel';
+import { BotoesDeFoto } from '@/components/angular/EntradaDeFoto';
 import ComparadorFotos, { type ExtrasDaArte } from '@/components/angular/ComparadorFotos';
 import ExportarSocialDialog from '@/components/angular/ExportarSocialDialog';
 import { CartaoDasMedidas } from '@/components/angular/CartaoDasMedidas';
@@ -19,19 +20,19 @@ import { EditorDaFoto } from '@/components/angular/EditorDaFoto';
 import ResumoSessao, { SeletorDeAnterior, TabelaComparacao, TextoDaMedida } from '@/components/angular/ResumoSessao';
 import { AvisosDaMarcacao, SentidoDoOlhar, SessaoVistas, type AbaDaSessao } from '@/components/angular/SessaoVistas';
 import { useConfirmacao } from '@/components/angular/ConfirmarAcao';
-import { DICA_COMPARAR, INSTRUCAO_DA_POSICAO } from '@/components/angular/textosSessao';
+import { AVISO_FOTO_DA_GALERIA, DICA_COMPARAR, INSTRUCAO_DA_POSICAO } from '@/components/angular/textosSessao';
 import {
   algoPreenchido, estadoDaAba, ordemNaSessao, pacienteDaSessao, previstasEfetivas, proximaPosicao, temMarcacao, useSessaoPostural, type FotoDaPosicao,
 } from '@/hooks/useSessaoPostural';
 import { useMarcacaoAutomatica } from '@/hooks/useMarcacaoAutomatica';
 import { useCameraDaSessao } from '@/hooks/useCameraDaSessao';
+import { perguntarTrocaDaFoto, usePreparoDeFotos } from '@/hooks/usePreparoDeFotos';
 import { useAnaliseLivre } from '@/hooks/useAnaliseLivre';
 import { useGravarPosicao, useHistoricoDeSessoes, useRelatoriosDaSessao } from '@/hooks/useSessaoDoPaciente';
 import { useVisaoDaFoto } from '@/hooks/useVisaoDaFoto';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 import { medidasDaVista, type Medida, type UnidadePrumo } from '@/lib/angular/medidas';
-import { prepararFoto } from '@/lib/angular/fotoSessao';
 import { paresMembrosSuperiores } from '@/lib/angular/relatorioSessao';
 import { compararSessoes, type SessaoParaComparar } from '@/lib/angular/comparar';
 import { sessoesComPosicao } from '@/lib/angular/sessao';
@@ -81,6 +82,7 @@ export default function AnaliseAngular() {
   const pontos = item.pontos;
   const { pedir: confirmar, dialogo: dialogoConfirmar } = useConfirmacao();
   const marcacao = useMarcacaoAutomatica({ estadoRef, acoes }, confirmar);
+  const preparo = usePreparoDeFotos(() => estadoRef.current.id);
   const { sessoes: historico } = useHistoricoDeSessoes(pacienteId);
   const { salvando, salvar } = useGravarPosicao({ estadoRef, acoes, paciente, userId: user?.id });
 
@@ -96,11 +98,6 @@ export default function AnaliseAngular() {
   // A arte e os pontos de pose andam juntos: o diálogo recomeça do zero quando a referência da arte muda.
   const [arteSocial, setArteSocial] = useState<{ arte: AnaliseParaExportar; landmarks: (Landmark[] | null)[] } | null>(null);
   const comparadorRef = useRef<HTMLDivElement>(null);
-  const montada = useRef(true);
-  useEffect(() => {
-    montada.current = true;
-    return () => { montada.current = false; };
-  }, []);
 
   // A comparação padrão é a avaliação anterior mais recente: ao trocar de paciente, a escolha do anterior é refeita.
   useEffect(() => { setAnteriorId(''); }, [pacienteId]);
@@ -121,42 +118,36 @@ export default function AnaliseAngular() {
   const faltaPrumo = faltaReferenciaDoPrumo(analise);
 
   // ---- foto de cada posição ----
-  const aplicarFoto = async (alvo: VistaSessao, arquivo: Blob, inclinacao: number | null) => {
-    // O preparo da foto demora: se a sessão recomeçou ou a página saiu nesse meio-tempo, a foto não vale mais.
-    const sessaoId = estadoRef.current.id;
-    const aindaVale = () => montada.current && estadoRef.current.id === sessaoId;
-    let nova: FotoDaPosicao;
-    try {
-      nova = await prepararFoto(arquivo);
-    } catch {
-      if (aindaVale()) toast.error('Não consegui abrir essa imagem.');
-      return;
-    }
-    if (!aindaVale()) {
-      URL.revokeObjectURL(nova.url);
-      return;
-    }
+  const colocarFoto = (alvo: VistaSessao, nova: FotoDaPosicao, inclinacao: number | null) => {
     acoes.definirFoto(alvo, nova, inclinacao);
     void marcacao.aoCarregarFoto(alvo, nova);
   };
 
-  // Trocar a foto de uma posição que já tem pontos pede confirmação: os pontos dela são apagados (as outras posições não mudam).
-  const escolherFoto = (alvo: VistaSessao, arquivo: File | undefined) => {
-    if (!arquivo) return;
-    if (!arquivo.type.startsWith('image/')) { toast.error('Escolha um arquivo de imagem.'); return; }
-    if (temMarcacao(estadoRef.current.itens[alvo])) {
-      confirmar({
-        titulo: 'Trocar a foto desta posição?',
-        texto: `Os pontos marcados em ${ROTULO_VISTA_SESSAO[alvo].toLowerCase()} serão apagados. As outras posições não mudam.`,
-        confirmar: 'Trocar a foto',
-        aoConfirmar: () => void aplicarFoto(alvo, arquivo, null),
-      });
-      return;
-    }
-    void aplicarFoto(alvo, arquivo, null);
+  // A foto da câmera já foi decidida (a pergunta de trocar vem antes de abrir a câmera): abre, reduz e coloca. Devolve se entrou.
+  // Vem do diálogo da câmera, que não tem o botão "Tirar a foto" para as frases de recusa sugerirem.
+  const aplicarFoto = async (alvo: VistaSessao, arquivo: Blob, inclinacao: number | null) => {
+    const pronta = await preparo.preparar(alvo, arquivo);
+    if (!pronta) return false;
+    colocarFoto(alvo, pronta.nova, inclinacao);
+    return true;
   };
 
-  const cam = useCameraDaSessao({ estadoRef, acoes, confirmar, guardarFoto: (alvo, arquivo, inclinacao) => void aplicarFoto(alvo, arquivo, inclinacao) });
+  // Trocar a foto de uma posição que já tem pontos pede confirmação: os pontos dela são apagados (as outras posições não mudam).
+  // A foto é aberta ANTES de perguntar: uma foto que não abre não apaga nada e nem faz a pergunta à toa.
+  const escolherFoto = async (alvo: VistaSessao, arquivo: File) => {
+    const pronta = await preparo.preparar(alvo, arquivo, { comCamera: true });
+    if (!pronta) return;
+    if (!temMarcacao(estadoRef.current.itens[alvo])) {
+      colocarFoto(alvo, pronta.nova, null);
+      return;
+    }
+    perguntarTrocaDaFoto(confirmar, pronta, {
+      titulo: 'Trocar a foto desta posição?',
+      texto: `Os pontos marcados em ${ROTULO_VISTA_SESSAO[alvo].toLowerCase()} serão apagados. As outras posições não mudam.`,
+    }, () => colocarFoto(alvo, pronta.nova, null));
+  };
+
+  const cam = useCameraDaSessao({ estadoRef, acoes, confirmar, guardarFoto: aplicarFoto });
   const abrirCamera = cam.abrir;
 
   const irParaProxima = (depoisDe: VistaSessao) => {
@@ -279,8 +270,6 @@ export default function AnaliseAngular() {
   const camera = cam.camera;
   const ordemDaCamera = camera ? ordemNaSessao(estado, camera.posicao) : null;
 
-  const entradaDeFoto = (alvo: VistaSessao) => (e: ChangeEvent<HTMLInputElement>) => { escolherFoto(alvo, e.target.files?.[0]); e.target.value = ''; };
-
   return (
     <AppLayout>
       <div className="container max-w-6xl space-y-5 px-0 py-6 sm:px-8">
@@ -340,15 +329,14 @@ export default function AnaliseAngular() {
                 <div className="space-y-3">
                   {!foto ? (
                     <>
-                      <label className="flex min-h-[260px] cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-border bg-card p-6 text-center">
-                        <Camera className="h-8 w-8 text-muted-foreground" />
-                        <span className="text-sm font-semibold">Tirar ou escolher a foto ({ROTULO_VISTA_SESSAO[posicao].toLowerCase()})</span>
+                      <div className="flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-border bg-card p-6 text-center" data-testid="caixa-da-foto">
+                        <p className="text-sm font-semibold">Tirar ou escolher a foto ({ROTULO_VISTA_SESSAO[posicao].toLowerCase()})</p>
+                        <BotoesDeFoto nome={ROTULO_VISTA_SESSAO[posicao]} aoEscolherArquivo={(arquivo) => void escolherFoto(posicao, arquivo)} aoLer={(lendo) => preparo.lendo(posicao, lendo)} aoTirarFoto={() => abrirCamera(posicao, true)} preparando={preparo.preparando(posicao)} />
                         <span className="max-w-sm text-sm font-medium" data-testid="instrucao-posicao">{INSTRUCAO_DA_POSICAO[posicao]}</span>
-                        <span className="max-w-sm text-xs text-muted-foreground">Câmera parada na altura do meio do corpo, paciente inteiro no quadro, boa luz e roupa justa. A foto fica só neste aparelho.</span>
+                        <span className="max-w-sm text-xs text-foreground/80">Câmera parada na altura do meio do corpo, paciente inteiro no quadro, boa luz e roupa justa. A foto fica só neste aparelho.</span>
+                        <span className="max-w-sm text-xs text-foreground/80" data-testid="aviso-galeria">{AVISO_FOTO_DA_GALERIA}</span>
                         {item.pulada && <span className="text-xs font-medium text-muted-foreground">Esta posição foi pulada. Se quiser, fotografe agora.</span>}
-                        <input type="file" accept="image/*" className="sr-only" aria-label={`Escolher a foto: ${ROTULO_VISTA_SESSAO[posicao]}`} onChange={entradaDeFoto(posicao)} />
-                        <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={(e) => { e.preventDefault(); abrirCamera(posicao, true); }}><Smartphone className="h-3.5 w-3.5" /> Tirar a foto no app</Button>
-                      </label>
+                      </div>
                       <div className="grid grid-cols-2 gap-2">
                         {!item.pulada && (
                           <Button variant="outline" className="h-11 gap-2" onClick={pularPosicao} data-testid="pular-posicao">
@@ -370,17 +358,13 @@ export default function AnaliseAngular() {
                           {marcacao.detectando === posicao ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} <span className="hidden sm:inline">Automático</span>
                         </Button>
                       )}
-                      fimDaBarra={(
-                        <>
-                          <Button size="icon" variant="ghost" className="h-10 w-10" aria-label="Tirar a foto no app" title="Tirar a foto no app" onClick={() => abrirCamera(posicao, false)}><Smartphone className="h-4 w-4" /></Button>
-                          <label className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-md hover:bg-accent" title="Trocar a foto" aria-label="Trocar a foto">
-                            <Camera className="h-4 w-4" />
-                            <input type="file" accept="image/*" className="sr-only" onChange={entradaDeFoto(posicao)} />
-                          </label>
-                        </>
-                      )}
                       aposABarra={(
                         <>
+                          <div className="space-y-1.5 rounded-2xl border border-border/60 bg-card p-2" data-testid="trocar-a-foto">
+                            <p className="px-1 text-xs font-medium text-foreground/80">Trocar a foto desta posição</p>
+                            <BotoesDeFoto nome={ROTULO_VISTA_SESSAO[posicao]} className="max-w-none" aoEscolherArquivo={(arquivo) => void escolherFoto(posicao, arquivo)} aoLer={(lendo) => preparo.lendo(posicao, lendo)} aoTirarFoto={() => abrirCamera(posicao, false)} preparando={preparo.preparando(posicao)} />
+                          </div>
+
                           <AvisosDaMarcacao sugestao={item.sugestao} inverterDE={item.inverterDE} temPontosDoModelo={!!item.landmarks}
                             aoInverter={() => void marcacao.alternarDireitaEsquerda(posicao)} ocupado={marcacao.detectando !== null} />
 
@@ -489,7 +473,7 @@ export default function AnaliseAngular() {
       <ExportarSocialDialog aberto={!!arteSocial} aoFechar={() => setArteSocial(null)} arte={arteSocial?.arte ?? null} landmarks={arteSocial?.landmarks} terapeutaId={user?.id} />
       {camera && ordemDaCamera && (
         <CameraNivel
-          onFechar={cam.fechar} onCapturar={cam.aoCapturar}
+          onFechar={cam.fechar} onCapturar={(arquivo, inclinacao) => void cam.aoCapturar(arquivo, inclinacao)} ocupado={cam.guardando}
           posicao={ROTULO_VISTA_SESSAO[camera.posicao]} instrucao={INSTRUCAO_DA_POSICAO[camera.posicao]} ultima={camera.ultima || undefined}
           progresso={camera.sequencia ? `Posição ${ordemDaCamera.ordem} de ${ordemDaCamera.total}` : undefined}
           onPular={camera.sequencia ? cam.aoPular : undefined} />

@@ -2,6 +2,7 @@ import { useCallback, useState, type MutableRefObject } from 'react';
 import { toast } from 'sonner';
 import type { PedidoDeConfirmacao } from '@/components/angular/ConfirmarAcao';
 import { detectarPose } from '@/lib/angular/detector';
+import { mensagemDaFalhaDaPose } from '@/lib/angular/falhaDaPose';
 import { nomeDoResultado, type Ponto } from '@/lib/angular/medidas';
 import { pontosDoPrumo, sugerirPontos, trocarDireitaEsquerda } from '@/lib/angular/pose';
 import { vistaBaseDaSessao, type VistaSessao } from '@/lib/angular/tiposSessao';
@@ -11,7 +12,6 @@ import {
 
 const MSG_SEM_CORPO = 'Não achei o corpo na foto. Marque os pontos à mão.';
 const MSG_CORTADO = 'O corpo apareceu cortado ou pouco nítido. Marque os pontos à mão.';
-const MSG_SEM_MODELO = 'Não consegui carregar a marcação automática agora (talvez sem internet). Marque os pontos à mão ou toque em Automático para tentar de novo.';
 
 const nomes = (ids: string[]) => ids.map((id) => nomeDoResultado(id) ?? id).join(', ');
 const so = (pontos: Record<string, Ponto[]>, ids: string[]) => Object.fromEntries(ids.map((id) => [id, pontos[id]]));
@@ -37,8 +37,8 @@ export function useMarcacaoAutomatica(
   const [detectando, setDetectando] = useState<VistaSessao | null>(null);
   const { estadoRef, acoes } = sessao;
 
-  const semMarcacao = useCallback((posicao: VistaSessao, foto: FotoDaPosicao, mensagem: string) => {
-    const vazio: SugestaoGuardada = { avisos: [mensagem], descartados: [], origens: {}, marcadas: 0 };
+  const semMarcacao = useCallback((posicao: VistaSessao, foto: FotoDaPosicao, mensagem: string, falhou = false) => {
+    const vazio: SugestaoGuardada = { avisos: [mensagem], descartados: [], origens: {}, marcadas: 0, ...(falhou ? { falhou: true } : {}) };
     acoes.aplicarSugestao({ posicao, img: foto.img, pontos: {}, modo: 'vazias', sugestao: vazio });
   }, [acoes]);
 
@@ -85,10 +85,11 @@ export function useMarcacaoAutomatica(
           aoConfirmar: () => acoes.aplicarSugestao({ posicao, img: foto.img, pontos: so(s.sugeridos, comPontos), modo: 'todas', ativar: comPontos[0] }),
         });
       }
-    } catch {
-      // Sem internet para baixar o modelo, ou navegador sem suporte: segue a marcação manual, com o aviso na tela.
-      semMarcacao(posicao, foto, MSG_SEM_MODELO);
-      if (!silencioso) toast.error(MSG_SEM_MODELO);
+    } catch (e) {
+      // Sem internet para baixar o modelo, demorou demais ou navegador sem suporte: a foto fica, segue a marcação manual, com o aviso na tela.
+      const mensagem = mensagemDaFalhaDaPose(e);
+      semMarcacao(posicao, foto, mensagem, true);
+      if (!silencioso) toast.error(mensagem);
     } finally {
       setDetectando((d) => (d === posicao ? null : d));
     }
@@ -124,9 +125,9 @@ export function useMarcacaoAutomatica(
         sugestao: { avisos, descartados: anterior?.descartados ?? [], origens: anterior?.origens ?? {}, marcadas: 0 },
       });
       toast.success('Sugeri o apoio e os pontos do fio. Confira cada ponto e arraste o que estiver fora do lugar.');
-    } catch {
-      // Sem internet para baixar o modelo, ou navegador sem suporte: segue a marcação manual.
-      toast.error(MSG_SEM_MODELO);
+    } catch (e) {
+      // Sem internet para baixar o modelo, demorou demais ou navegador sem suporte: segue a marcação manual.
+      toast.error(mensagemDaFalhaDaPose(e));
     } finally {
       setDetectando((d) => (d === posicao ? null : d));
     }

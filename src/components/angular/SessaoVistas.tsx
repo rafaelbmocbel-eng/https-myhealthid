@@ -73,15 +73,18 @@ export function AvisosDaMarcacao({ sugestao, inverterDE, temPontosDoModelo, aoIn
   ocupado: boolean;
 }) {
   if (!sugestao) return null;
-  const { avisos, descartados, marcadas } = sugestao;
+  const { avisos, descartados, marcadas, falhou } = sugestao;
   const mostrarInverter = temPontosDoModelo && (inverterDE || avisos.some((a) => TROCA_DE_LADOS.test(a)));
   return (
     <div className="space-y-1.5 rounded-xl border border-border/60 bg-card p-2.5 text-xs" role="status" data-testid="avisos-marcacao">
-      <p className="text-muted-foreground">
-        {marcadas > 0
-          ? <>Marquei <strong className="text-foreground">{marcadas} medida(s)</strong> com o modelo de pose. Confira cada ponto e arraste o que estiver fora do lugar: o modelo marca o centro da articulação, não o ponto ósseo.</>
-          : 'O modelo não marcou nenhuma medida nesta foto. Marque os pontos à mão.'}
-      </p>
+      {/* Com o modelo fora do ar, o aviso abaixo já diz o que houve: dizer que ele "não marcou nada" sugeriria que rodou. */}
+      {!falhou && (
+        <p className="text-muted-foreground">
+          {marcadas > 0
+            ? <>Marquei <strong className="text-foreground">{marcadas} medida(s)</strong> com o modelo de pose. Confira cada ponto e arraste o que estiver fora do lugar: o modelo marca o centro da articulação, não o ponto ósseo.</>
+            : 'O modelo não marcou nenhuma medida nesta foto. Marque os pontos à mão.'}
+        </p>
+      )}
       {avisos.map((a) => (
         <p key={a} className="flex items-start gap-1.5 rounded-lg bg-amber-500/10 p-2 text-amber-800 dark:text-amber-300">
           <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden /> <span>{a}</span>

@@ -32,6 +32,8 @@ export interface SugestaoGuardada {
   origens: Record<string, string>;
   /** Quantas medidas ficaram marcadas por esta sugestão (acumulado na posição). */
   marcadas: number;
+  /** O modelo nem chegou a rodar (sem internet, demorou demais): a tela não deve dizer que ele "não marcou nada". */
+  falhou?: boolean;
 }
 
 export interface ItemPosicao {

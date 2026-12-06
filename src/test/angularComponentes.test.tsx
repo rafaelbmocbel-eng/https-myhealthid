@@ -213,6 +213,8 @@ describe('comparador de fotos com o lado do perfil e o seletor de posição', ()
   beforeEach(() => {
     camera.lm = null;
     avisosDaTela.warning.mockReset(); avisosDaTela.error.mockReset(); avisosDaTela.success.mockReset();
+    // O jsdom não desenha: sem contexto, a amostra da foto escolhida não opina (e o jsdom não escreve "Not implemented" no console).
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -280,7 +282,7 @@ describe('comparador de fotos com o lado do perfil e o seletor de posição', ()
     lm[7] = ponto(0.5, 0.1, 0.95); lm[0] = ponto(0.46, 0.12, 0.95);
     camera.lm = lm;
     render(<ComparadorFotos vista="perfil" lado="D" />);
-    fireEvent.change(screen.getByLabelText('Escolher a foto Pré'), { target: { files: [new File(['x'], 'f.jpg', { type: 'image/jpeg' })] } });
+    fireEvent.change(screen.getByLabelText('Escolher da galeria: Pré'), { target: { files: [new File(['x'], 'f.jpg', { type: 'image/jpeg' })] } });
     await waitFor(() => expect(avisosDaTela.warning).toHaveBeenCalled());
     const textos = avisosDaTela.warning.mock.calls.map((c) => String(c[0]));
     expect(textos.some((t) => t.startsWith('Confira o lado: nesta foto de perfil direito o modelo enxergou melhor o lado esquerdo do corpo.'))).toBe(true);
@@ -296,7 +298,7 @@ describe('comparador de fotos com o lado do perfil e o seletor de posição', ()
     Object.assign(URL, { createObjectURL: () => `blob:d${++n}`, revokeObjectURL: () => {} });
     camera.lm = null;
     render(<ComparadorFotos vista="perfil" lado="E" />);
-    fireEvent.change(screen.getByLabelText('Escolher a foto Pré'), { target: { files: [new File(['x'], 'f.jpg', { type: 'image/jpeg' })] } });
+    fireEvent.change(screen.getByLabelText('Escolher da galeria: Pré'), { target: { files: [new File(['x'], 'f.jpg', { type: 'image/jpeg' })] } });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Fio de prumo (perfil)' })).toBeInTheDocument());
     abrirPrumoDePerfil();
     expect(olhaPara('Esquerda')).toHaveAttribute('aria-pressed', 'true');

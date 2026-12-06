@@ -1,5 +1,6 @@
 import type { PoseLandmarker } from '@mediapipe/tasks-vision';
 import type { Landmark } from './pose';
+import { comLimiteDeTempo } from './falhaDaPose';
 
 const VERSAO = '1.0.1';
 const WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VERSAO}/wasm`;
@@ -24,9 +25,13 @@ function carregar(): Promise<PoseLandmarker> {
   return carregando;
 }
 
-/** Detecta a pose em uma imagem já carregada. Devolve null se não achar uma pessoa. */
+/**
+ * Detecta a pose em uma imagem já carregada. Devolve null se não achar uma pessoa.
+ * O carregamento do modelo tem limite de tempo (`TempoEsgotadoDaPose`): sem ele, rede pendurada deixaria o botão Automático girando para sempre.
+ * O carregamento continua por baixo, então uma nova tentativa aproveita o que já foi baixado.
+ */
 export async function detectarPose(imagem: HTMLImageElement | HTMLVideoElement): Promise<Landmark[] | null> {
-  const det = await carregar();
+  const det = await comLimiteDeTempo(carregar());
   const r = det.detect(imagem);
   return r.landmarks[0] ?? null;
 }
