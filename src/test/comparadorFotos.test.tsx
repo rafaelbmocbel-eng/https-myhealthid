@@ -195,27 +195,38 @@ describe('ComparadorFotos: correções de revisão', () => {
 
   const alcas = (container: HTMLElement) => Array.from(container.querySelectorAll('svg circle[fill="transparent"]')).map((c) => Number(c.getAttribute('r')));
 
-  it('marcando pontos novos o alvo de toque da medida ativa é pequeno; completa, volta ao grande', () => {
+  it('o alvo de toque dos pontos é o mesmo marcando ou não: ativa 24 px, as outras 16 px (nunca 5)', () => {
     const umPonto = foto({ ombros: [{ x: 100, y: 100 }] });
     const { container, unmount } = render(<ComparadorFotos vista="frente" atual={umPonto} outra={umPonto} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Marcar' }));
-    expect(alcas(container)).toEqual([5]);
+    expect(alcas(container)).toEqual([24]);
     unmount();
 
     const completo = render(<ComparadorFotos vista="frente" atual={POS} outra={PRE} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Marcar' }));
     const raios = alcas(completo.container);
     expect(raios).toContain(24);
-    expect(raios).toContain(12);
+    expect(raios).toContain(16);
     expect(raios).not.toContain(5);
+    expect(raios).not.toContain(12);
   });
 
-  it('a alça do fio de prumo também não rouba o toque enquanto ainda faltam pontos', () => {
+  it('enquanto faltam pontos da ferramenta ativa, as alças das outras medidas continuam na tela e tocáveis', () => {
+    const { container } = render(<ComparadorFotos vista="frente" atual={POS} outra={PRE} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Marcar' }));
+    const antes = container.querySelectorAll('[data-ponto]').length;
+    expect(antes).toBeGreaterThan(0);
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Ferramentas de medida' })).getByRole('button', { name: 'Desnível da pelve' }));
+    expect(screen.getByTestId('aviso-marcando')).toHaveTextContent('Marcando o ponto 1 de 2');
+    expect(container.querySelectorAll('[data-ponto]').length).toBe(antes);
+  });
+
+  it('a alça do fio de prumo mantém o alvo grande também enquanto faltam pontos', () => {
     const incompleto = fotoPerfil('direita', prumoPerfil(false).slice(0, 2));
     const { container } = render(<ComparadorFotos vista="perfil" atual={incompleto} outra={incompleto} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Marcar' }));
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Ferramentas de medida' })).getByRole('button', { name: 'Fio de prumo (perfil)' }));
     const transparente = container.querySelector('[data-testid="alca-prumo"] circle[fill="transparent"]')!;
-    expect(Number(transparente.getAttribute('r'))).toBe(5);
+    expect(Number(transparente.getAttribute('r'))).toBe(24);
   });
 });

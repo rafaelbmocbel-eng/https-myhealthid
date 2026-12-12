@@ -6,10 +6,12 @@ import LupaFoto from '@/components/angular/LupaFoto';
 import PainelEstilo from '@/components/angular/PainelEstilo';
 import { ItensSvg } from '@/components/angular/MarcacaoSvg';
 import { ColunaDeFerramentas } from '@/components/angular/ColunaDeFerramentas';
+import { AvisoDeMarcacao } from '@/components/angular/AvisoDeMarcacao';
 import { useGestosFoto } from '@/hooks/useGestosFoto';
 import type { VisaoDaFoto } from '@/hooks/useVisaoDaFoto';
 import type { AcoesDaSessao, FotoDaPosicao, ItemPosicao, ResumoDoItem } from '@/hooks/useSessaoPostural';
 import { alcaDoPrumo, apoioPelaAlca, itensDaAnalise } from '@/lib/angular/analise';
+import { copiasDoPonto, devePassarAAtiva, type RefPonto } from '@/lib/angular/edicaoDePontos';
 import { escalaDoEstilo, escalaNaTela, type EstiloMarcacao } from '@/lib/angular/estilo';
 import { segmentosDaMedida, type Medida, type Ponto } from '@/lib/angular/medidas';
 import type { VistaSessao } from '@/lib/angular/tiposSessao';
@@ -17,10 +19,8 @@ import type { VistaSessao } from '@/lib/angular/tiposSessao';
 const CORES = ['#ef4444', '#3b82f6', '#10b981', '#a855f7'];
 const ZOOM_MAX = 5;
 // Alvo de toque mínimo (px de tela) das alças, para o dedo acertar mesmo com a foto pequena.
-const TOQUE_ATIVA = 16;
-const TOQUE_OUTRAS = 10;
-// Marcando pontos novos o alvo é menor, para um ponto próximo do anterior não ser tomado por arrasto.
-const TOQUE_MARCANDO = 5;
+const TOQUE_ATIVA = 20;
+const TOQUE_OUTRAS = 16;
 const TOQUE_ALCA = 18;
 // A prévia pequena nunca afina as retas abaixo de ~1/3 de pixel de tela por unidade de espessura do estilo.
 const ESP_MIN_TELA_PX = 0.33;
@@ -62,6 +62,8 @@ export function EditorDaFoto({
   const svgRef = useRef<SVGSVGElement>(null);
   const caixaRef = useRef<HTMLDivElement>(null);
   const rolagemRef = useRef<HTMLDivElement>(null);
+  // Pontos de outras medidas que estavam no mesmo lugar quando o arrasto começou: andam junto com o ponto arrastado.
+  const copiasEmArrasto = useRef<RefPonto[]>([]);
 
   // Outra posição ou outra foto: o zoom volta ao normal.
   useEffect(() => { setZoom(1); setMover(false); }, [posicao, foto]);
@@ -129,7 +131,7 @@ export function EditorDaFoto({
 
   // Um dedo marca e arrasta pontos (com a lupa); dois dedos fazem zoom e movem a foto.
   const gestos = useGestosFoto({
-    svgRef, rolagemRef, caixaRef, zoom, setZoom, zoomMax: ZOOM_MAX, mover, noPonto: doEvento, podeMarcar: !!proximo,
+    svgRef, rolagemRef, caixaRef, zoom, setZoom, zoomMax: ZOOM_MAX, mover, noPonto: doEvento, podeMarcar: !!proximo, marcarPeloGesto: true,
     aoMarcar: (p) => acoes.marcar(posicao, medidaAtiva.id, p),
     aoArrastar: (medida, indice, p) => {
       if (medida.endsWith(SUFIXO_ALCA)) {
@@ -140,8 +142,14 @@ export function EditorDaFoto({
         return;
       }
       acoes.arrastar(posicao, medida, indice, p);
+      for (const c of copiasEmArrasto.current) acoes.arrastar(posicao, c.medida, c.indice, p);
     },
-    aoIniciarArrasto: (medida) => acoes.ativar(posicao, medida.endsWith(SUFIXO_ALCA) ? medida.slice(0, -SUFIXO_ALCA.length) : medida),
+    aoIniciarArrasto: (medida, indice) => {
+      const alca = medida.endsWith(SUFIXO_ALCA);
+      const id = alca ? medida.slice(0, -SUFIXO_ALCA.length) : medida;
+      copiasEmArrasto.current = alca ? [] : copiasDoPonto(pontos, id, indice);
+      if (devePassarAAtiva(disponiveis.find((m) => m.id === id), medidaAtiva, pontos)) acoes.ativar(posicao, id);
+    },
   });
 
   const desfazer = () => acoes.desfazer(posicao, medidaAtiva.id);
@@ -175,8 +183,8 @@ export function EditorDaFoto({
                 return (
                   <g key={m.id} opacity={destaque ? 1 : 0.6}>
                     {p.map((q, i) => (
-                      <g key={i} onPointerDown={(e) => gestos.aoPressionarPonto(e, m.id, i)} style={{ cursor: mover ? 'grab' : 'move', pointerEvents: proximo && !destaque ? 'none' : undefined }}>
-                        <circle cx={q.x} cy={q.y} r={Math.max(raio, toquePx(proximo ? TOQUE_MARCANDO : destaque ? TOQUE_ATIVA : TOQUE_OUTRAS))} fill="transparent" />
+                      <g key={i} data-ponto={`${m.id}:${i}`} onPointerDown={(e) => gestos.aoPressionarPonto(e, m.id, i)} style={{ cursor: mover ? 'grab' : 'move' }}>
+                        <circle cx={q.x} cy={q.y} r={Math.max(raio, toquePx(destaque ? TOQUE_ATIVA : TOQUE_OUTRAS))} fill="transparent" />
                         <circle cx={q.x} cy={q.y} r={raio} fill={CORES[i % CORES.length]} stroke="#fff" strokeWidth={raio / 5} />
                         <text x={q.x} y={q.y} textAnchor="middle" dominantBaseline="central" fontSize={raio * 1.1} fill="#fff" fontWeight="700" pointerEvents="none">{i + 1}</text>
                       </g>
@@ -194,6 +202,8 @@ export function EditorDaFoto({
               })}
             </svg>
           </div>
+
+          {proximo && !mover && <AvisoDeMarcacao numero={ptsAtiva.length + 1} total={medidaAtiva.pontos.length} nome={medidaAtiva.nome} />}
 
           {gestos.lupa && (
             <LupaFoto lupa={gestos.lupa} href={foto.url} w={foto.w} h={foto.h} svgRef={svgRef} caixaRef={caixaRef}

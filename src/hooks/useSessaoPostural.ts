@@ -98,7 +98,9 @@ export type AcaoSessao =
   | { tipo: 'limpar'; posicao: VistaSessao; medida: string }
   | {
     tipo: 'sugestao'; posicao: VistaSessao; img: HTMLImageElement; pontos: Record<string, Ponto[]>; modo: ModoDeAplicar;
-    landmarks?: Landmark[] | null; sugestao?: SugestaoGuardada; inverterDE?: boolean; olhaPara?: OlharPara; ativar?: string;
+    landmarks?: Landmark[] | null; sugestao?: SugestaoGuardada; inverterDE?: boolean; olhaPara?: OlharPara;
+    /** Medida a deixar ativa; `null` mantém a que já está (nenhuma das sugeridas está completa); sem o campo, a primeira aplicada. */
+    ativar?: string | null;
   }
   | { tipo: 'editar'; posicao: VistaSessao; mudanca: Partial<Pick<ItemPosicao, 'nivelTipo' | 'escalaCm' | 'inclinacaoCaptura' | 'inverterSensor' | 'olhaPara'>> }
   /** `sessaoId` e `item` são os da hora em que a nota foi montada: a gravação termina depois, e a tela pode ter mudado nesse meio-tempo. */
@@ -222,6 +224,11 @@ export function idsAplicaveis(item: ItemPosicao, ids: readonly string[], modo: M
 const mudar = (e: EstadoSessao, posicao: VistaSessao, p: Partial<ItemPosicao>): EstadoSessao =>
   ({ ...e, itens: { ...e.itens, [posicao]: { ...e.itens[posicao], ...p } } });
 
+function ativaDepoisDaSugestao(item: ItemPosicao, aplicadas: string[], ativar: string | null | undefined): string {
+  if (!aplicadas.length || ativar === null) return item.ativa;
+  return ativar && aplicadas.includes(ativar) ? ativar : aplicadas[0];
+}
+
 const comAjustada = (item: ItemPosicao, medida: string) =>
   (item.sugeridas.includes(medida) && !item.ajustadas.includes(medida) ? [...item.ajustadas, medida] : item.ajustadas);
 
@@ -280,7 +287,7 @@ export function reducerSessao(e: EstadoSessao, a: AcaoSessao): EstadoSessao {
         inverterDE: a.inverterDE ?? item.inverterDE,
         olhaPara: a.olhaPara ?? item.olhaPara,
         sugestao,
-        ativa: aplicar.length ? (a.ativar && aplicar.includes(a.ativar) ? a.ativar : aplicar[0]) : item.ativa,
+        ativa: ativaDepoisDaSugestao(item, aplicar, a.ativar),
         salva: aplicar.length ? false : item.salva,
       });
     }

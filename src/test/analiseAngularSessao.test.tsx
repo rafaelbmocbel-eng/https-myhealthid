@@ -276,6 +276,19 @@ describe('sessão com várias posições', () => {
     expect(screen.getByTestId('instrucao-posicao')).toHaveTextContent('Peça para ficar de costas para a câmera');
   });
 
+  it('Automático no perfil sem cotovelo e punho visíveis: o ângulo craniovertebral (só a orelha) NÃO fica como ferramenta ativa e nada entra em modo de marcar', async () => {
+    renderizar();
+    fireEvent.click(aba(/Perfil direito/));
+    const corpo = corpoPerfil('D');
+    corpo[14] = { ...corpo[14], visibility: 0.1 };
+    corpo[16] = { ...corpo[16], visibility: 0.1 };
+    await carregarFoto(corpo);
+    const coluna = within(screen.getByRole('navigation', { name: 'Ferramentas de medida' }));
+    expect(coluna.getByRole('button', { name: 'Ângulo craniovertebral' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByTestId('aviso-marcando')).toBeNull();
+    expect(coluna.getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+  });
+
   it('duas posições preenchidas: trocar de aba não perde nada e não roda a marcação automática de novo', async () => {
     renderizar();
     await carregarFoto(corpoFrente());
@@ -611,8 +624,9 @@ describe('salvar no prontuário', () => {
     fireEvent.click(screen.getByTestId('salvar-posicao'));
     await waitFor(() => expect(notasGravadas()).toHaveLength(1));
     const nota = notasGravadas()[0];
-    expect(nota.dados_extras.pontos_ajustados).toHaveLength(1);
-    expect(nota.descricao).toContain('Pontos sugeridos por detecção automática (confirmar na foto) em 11 medidas, 1 ajustada à mão.');
+    // O cotovelo da linha dos cotovelos e o do braço são o mesmo ponto do corpo (o Automático os põe no mesmo lugar): andam juntos.
+    expect(nota.dados_extras.pontos_ajustados).toEqual(['cotovelos', 'braco-d']);
+    expect(nota.descricao).toContain('Pontos sugeridos por detecção automática (confirmar na foto) em 11 medidas, 2 ajustadas à mão.');
   });
 
   it('um ponto marcado à mão (sem sugestão) grava "marcados manualmente" e nenhum ponto ajustado', async () => {
@@ -803,7 +817,7 @@ describe('salvar sem enganar: nota sumida, resposta perdida e edição durante a
     await waitFor(() => expect(estadoDaAba(/Frente/)).toBe('salva'));
     expect(operacoes('update')).toHaveLength(1);
     expect(operacoes('insert')).toHaveLength(1);
-    expect(notasGravadas()[0].dados_extras.pontos_ajustados).toHaveLength(1);
+    expect(notasGravadas()[0].dados_extras.pontos_ajustados).toEqual(['cotovelos', 'braco-d']);
     expect(fecharAPagina()).toBe(false);
   });
 

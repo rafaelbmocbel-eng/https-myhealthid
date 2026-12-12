@@ -16,10 +16,18 @@ interface Opcoes {
   noPonto: (e: { clientX: number; clientY: number }) => Ponto | null;
   /** Há um próximo ponto da medida ativa a marcar. */
   podeMarcar: boolean;
+  /**
+   * Enquanto se marca, encostar num ponto que já existe ainda pode ser um toque para marcar ali: só vira arrasto se o dedo andar
+   * mais que `FOLGA_DE_ARRASTO`. Sem isto, os pontos existentes sempre começam um arrasto (o vídeo ponto a ponto continua assim).
+   */
+  marcarPeloGesto?: boolean;
   aoMarcar: (p: Ponto) => void;
   aoArrastar: (medida: string, indice: number, p: Ponto) => void;
-  aoIniciarArrasto?: (medida: string) => void;
+  aoIniciarArrasto?: (medida: string, indice: number) => void;
 }
+
+/** Quanto o dedo precisa andar (px de tela) para um toque sobre um ponto, enquanto se marca, virar arrasto. */
+export const FOLGA_DE_ARRASTO = 8;
 
 const limitar = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
 
@@ -33,6 +41,7 @@ export function useGestosFoto(o: Opcoes) {
   const ancora = useRef<{ fx: number; fy: number; ox: number; oy: number } | null>(null);
   const novoPonto = useRef<number | null>(null);
   const arrastando = useRef<{ medida: string; indice: number } | null>(null);
+  const candidato = useRef<{ medida: string; indice: number; x: number; y: number } | null>(null);
   const [lupa, setLupa] = useState<LupaEstado | null>(null);
   const [novoAtivo, setNovoAtivo] = useState(false);
   const op = useRef(o);
@@ -55,7 +64,7 @@ export function useGestosFoto(o: Opcoes) {
   const anotar = (e: PE) => { ponteiros.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); };
 
   const iniciarGesto = () => {
-    novoPonto.current = null; arrastando.current = null; fecharLupa();
+    novoPonto.current = null; arrastando.current = null; candidato.current = null; fecharLupa();
     const c = op.current.rolagemRef.current;
     const [a, b] = dedos();
     if (!c || !a || !b) return;
@@ -93,15 +102,28 @@ export function useGestosFoto(o: Opcoes) {
     anotar(e);
     if (ponteiros.current.size > 1) { iniciarGesto(); return; }
     op.current.svgRef.current?.setPointerCapture(e.pointerId);
-    arrastando.current = { medida, indice };
-    op.current.aoIniciarArrasto?.(medida);
     const p = op.current.noPonto(e);
+    if (op.current.marcarPeloGesto && op.current.podeMarcar) {
+      candidato.current = { medida, indice, x: e.clientX, y: e.clientY };
+      novoPonto.current = e.pointerId;
+      setNovoAtivo(true);
+      if (p) mostrarLupa(e, p);
+      return;
+    }
+    arrastando.current = { medida, indice };
+    op.current.aoIniciarArrasto?.(medida, indice);
     if (p) mostrarLupa(e, p);
   };
 
   const onPointerMove = (e: PE<SVGSVGElement>) => {
     if (ponteiros.current.has(e.pointerId)) ponteiros.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (ponteiros.current.size >= 2) { atualizarGesto(); return; }
+    const c = candidato.current;
+    if (c && novoPonto.current === e.pointerId && Math.hypot(e.clientX - c.x, e.clientY - c.y) > FOLGA_DE_ARRASTO) {
+      candidato.current = null; novoPonto.current = null; setNovoAtivo(false);
+      arrastando.current = { medida: c.medida, indice: c.indice };
+      op.current.aoIniciarArrasto?.(c.medida, c.indice);
+    }
     const p = op.current.noPonto(e);
     if (!p) return;
     const alvo = arrastando.current;
@@ -116,17 +138,17 @@ export function useGestosFoto(o: Opcoes) {
   const onPointerUp = (e: PE<SVGSVGElement>) => {
     const eraGesto = ponteiros.current.size >= 2;
     ponteiros.current.delete(e.pointerId);
-    if (eraGesto) { gesto.current = null; ancora.current = null; novoPonto.current = null; arrastando.current = null; fecharLupa(); return; }
+    if (eraGesto) { gesto.current = null; ancora.current = null; novoPonto.current = null; arrastando.current = null; candidato.current = null; fecharLupa(); return; }
     if (novoPonto.current === e.pointerId && op.current.podeMarcar) {
       const p = op.current.noPonto(e);
       if (p) op.current.aoMarcar(p);
     }
-    novoPonto.current = null; arrastando.current = null; fecharLupa();
+    novoPonto.current = null; arrastando.current = null; candidato.current = null; fecharLupa();
   };
 
   const onPointerCancel = (e: PE<SVGSVGElement>) => {
     ponteiros.current.delete(e.pointerId);
-    novoPonto.current = null; arrastando.current = null; fecharLupa();
+    novoPonto.current = null; arrastando.current = null; candidato.current = null; fecharLupa();
     if (ponteiros.current.size < 2) { gesto.current = null; ancora.current = null; }
   };
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import LupaFoto from '@/components/angular/LupaFoto';
 import { ItensSvg } from '@/components/angular/MarcacaoSvg';
+import { AvisoDeMarcacao } from '@/components/angular/AvisoDeMarcacao';
 import { useGestosFoto } from '@/hooks/useGestosFoto';
 import { cn } from '@/lib/utils';
 import { alcaDoPrumo, itensDaAnalise, type AnaliseFoto } from '@/lib/angular/analise';
@@ -15,9 +16,7 @@ export const SUFIXO_ALCA = ':alca';
 
 // Raio de toque dos pontos arrastáveis, em pixels de tela: maior na medida ativa, para as outras não roubarem o toque de quem marca perto.
 const TOQUE_ATIVA = 24;
-const TOQUE_OUTRAS = 12;
-// Marcando pontos novos o alvo é pequeno, para um ponto próximo do anterior (os dois do calcanhar) não ser tomado por arrasto.
-const TOQUE_MARCANDO = 5;
+const TOQUE_OUTRAS = 16;
 // A prévia pequena nunca afina as retas abaixo de ~1/3 de pixel de tela por unidade de espessura do estilo.
 const ESP_MIN_TELA_PX = 0.33;
 
@@ -43,9 +42,11 @@ interface Props {
   pontosAtiva?: Ponto[];
   segmentosAtiva?: [number, number][];
   podeMarcar?: boolean;
+  /** Para o aviso sobre a foto: qual ponto da ferramenta ativa o próximo toque marca. */
+  avisoDeMarcacao?: { numero: number; total: number; nome: string };
   aoMarcar?: (p: Ponto) => void;
   aoArrastar?: (medida: string, indice: number, p: Ponto) => void;
-  aoIniciarArrasto?: (medida: string) => void;
+  aoIniciarArrasto?: (medida: string, indice: number) => void;
   rolagemRef: RefObject<HTMLDivElement>;
   aoRolar?: () => void;
   /** Mostrado no lugar da foto enquanto não há foto. */
@@ -57,7 +58,7 @@ interface Props {
 // os pontos com a lupa, como na tela principal da análise.
 export default function PainelComparacao({
   foto, analise, medidas, estilo, zoom, setZoom, zoomMax, razao, alturaMax = '75dvh', editavel = false, mover = false, medidaAtiva,
-  pontosAtiva = [], segmentosAtiva = [], podeMarcar = false, aoMarcar, aoArrastar, aoIniciarArrasto, rolagemRef, aoRolar, vazio, descricao,
+  pontosAtiva = [], segmentosAtiva = [], podeMarcar = false, avisoDeMarcacao, aoMarcar, aoArrastar, aoIniciarArrasto, rolagemRef, aoRolar, vazio, descricao,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
   const caixaRef = useRef<HTMLDivElement>(null);
@@ -85,7 +86,7 @@ export default function PainelComparacao({
 
   const gestos = useGestosFoto({
     svgRef, rolagemRef, caixaRef, zoom, setZoom, zoomMax, mover: editavel ? mover : true, noPonto,
-    podeMarcar: editavel && podeMarcar,
+    podeMarcar: editavel && podeMarcar, marcarPeloGesto: editavel,
     aoMarcar: (p) => aoMarcar?.(p),
     aoArrastar: (medida, indice, p) => aoArrastar?.(medida, indice, p),
     aoIniciarArrasto,
@@ -110,10 +111,8 @@ export default function PainelComparacao({
 
   // Unidades da foto por pixel de tela: alças, anel e número ficam do mesmo tamanho em qualquer zoom.
   const un = pxPorUnidade > 0 ? 1 / pxPorUnidade : 1;
+  // Todas as alças ficam ativas, também enquanto se marca: só vira arrasto se o dedo andar (useGestosFoto); a ativa fica por cima.
   const alcas = !editavel ? [] : medidas
-    // Enquanto a medida ativa ainda recebe pontos, só os dela são arrastáveis: o quadril da medida do joelho
-    // cai em cima do ponto da pelve, e a alça da pelve roubaria o toque de quem está marcando.
-    .filter((m) => !podeMarcar || m.id === medidaAtiva)
     .flatMap((m) => (analise.pontos[m.id] ?? []).map((q, i) => ({ m, q, i })))
     .sort((a, b) => Number(a.m.id === medidaAtiva) - Number(b.m.id === medidaAtiva));
   const prumo = editavel ? medidas.find((m) => m.id === medidaAtiva && m.desenho === 'prumo') : undefined;
@@ -143,20 +142,20 @@ export default function PainelComparacao({
             {alcas.map(({ m, q, i }) => {
               const ativa = m.id === medidaAtiva;
               return (
-                <g key={`${m.id}-${i}`} onPointerDown={(e) => gestos.aoPressionarPonto(e, m.id, i)} style={{ cursor: mover ? 'grab' : 'move' }}>
+                <g key={`${m.id}-${i}`} data-ponto={`${m.id}:${i}`} onPointerDown={(e) => gestos.aoPressionarPonto(e, m.id, i)} style={{ cursor: mover ? 'grab' : 'move' }}>
                   {ativa && (
                     <>
                       <circle cx={q.x} cy={q.y} r={15 * un} fill="none" stroke="#ffffff" strokeOpacity={0.9} strokeWidth={1.6 * un} pointerEvents="none" />
                       <text x={q.x + 19 * un} y={q.y - 19 * un} fontSize={13 * un} fontWeight={700} fill="#ffffff" stroke="#000000" strokeWidth={3 * un} paintOrder="stroke" textAnchor="middle" pointerEvents="none">{i + 1}</text>
                     </>
                   )}
-                  <circle cx={q.x} cy={q.y} r={(podeMarcar ? TOQUE_MARCANDO : ativa ? TOQUE_ATIVA : TOQUE_OUTRAS) * un} fill="transparent" />
+                  <circle cx={q.x} cy={q.y} r={(ativa ? TOQUE_ATIVA : TOQUE_OUTRAS) * un} fill="transparent" />
                 </g>
               );
             })}
             {prumo && alcaPrumo && (
               <g onPointerDown={(e) => gestos.aoPressionarPonto(e, `${prumo.id}${SUFIXO_ALCA}`, 0)} style={{ cursor: mover ? 'grab' : 'ew-resize' }} data-testid="alca-prumo">
-                <circle cx={alcaPrumo.x} cy={alcaPrumo.y} r={(podeMarcar ? TOQUE_MARCANDO : TOQUE_ATIVA) * un} fill="transparent" />
+                <circle cx={alcaPrumo.x} cy={alcaPrumo.y} r={TOQUE_ATIVA * un} fill="transparent" />
                 <circle cx={alcaPrumo.x} cy={alcaPrumo.y} r={12 * un} fill={estilo.cor} stroke="#fff" strokeWidth={2 * un} />
                 <path d={`M ${alcaPrumo.x - 6.5 * un} ${alcaPrumo.y} H ${alcaPrumo.x + 6.5 * un}`} stroke="#111" strokeWidth={2 * un} strokeLinecap="round" fill="none" pointerEvents="none" />
               </g>
@@ -164,6 +163,7 @@ export default function PainelComparacao({
           </svg>
         </div>
       )}
+      {foto && editavel && podeMarcar && !mover && avisoDeMarcacao && <AvisoDeMarcacao {...avisoDeMarcacao} />}
       {foto && editavel && gestos.lupa && (
         <LupaFoto lupa={gestos.lupa} href={foto.url} w={foto.w} h={foto.h} svgRef={svgRef} caixaRef={caixaRef} pontos={pontosAtiva} segmentos={segmentosAtiva} comNovo={gestos.novoAtivo} />
       )}

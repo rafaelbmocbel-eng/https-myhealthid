@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import type { PedidoDeConfirmacao } from '@/components/angular/ConfirmarAcao';
 import { detectarPose } from '@/lib/angular/detector';
 import { mensagemDaFalhaDaPose } from '@/lib/angular/falhaDaPose';
+import { primeiraCompleta } from '@/lib/angular/edicaoDePontos';
 import { nomeDoResultado, type Ponto } from '@/lib/angular/medidas';
 import { pontosDoPrumo, sugerirPontos, trocarDireitaEsquerda } from '@/lib/angular/pose';
 import { vistaBaseDaSessao, type VistaSessao } from '@/lib/angular/tiposSessao';
@@ -63,7 +64,7 @@ export function useMarcacaoAutomatica(
       const ids = Object.keys(s.sugeridos);
       const modo = o.modo ?? 'vazias';
       const sugestao: SugestaoGuardada = { avisos: s.avisos, descartados: s.descartados, origens: s.origens, marcadas: 0 };
-      acoes.aplicarSugestao({ posicao, img: foto.img, pontos: s.sugeridos, modo, landmarks: lm, sugestao, inverterDE, ativar: ids[0] });
+      acoes.aplicarSugestao({ posicao, img: foto.img, pontos: s.sugeridos, modo, landmarks: lm, sugestao, inverterDE, ativar: primeiraCompleta(s.sugeridos) });
       if (silencioso) return;
 
       if (!ids.length) { toast.warning(MSG_CORTADO); return; }
@@ -82,7 +83,10 @@ export function useMarcacaoAutomatica(
           texto: `Já há pontos em: ${nomes(comPontos)}. O Automático só preencheu o que estava vazio. Quer trocar também esses pelos pontos sugeridos? O que você ajustou neles será perdido.`,
           confirmar: 'Trocar pelos sugeridos',
           cancelar: 'Manter os meus pontos',
-          aoConfirmar: () => acoes.aplicarSugestao({ posicao, img: foto.img, pontos: so(s.sugeridos, comPontos), modo: 'todas', ativar: comPontos[0] }),
+          aoConfirmar: () => {
+            const trocados = so(s.sugeridos, comPontos);
+            acoes.aplicarSugestao({ posicao, img: foto.img, pontos: trocados, modo: 'todas', ativar: primeiraCompleta(trocados) });
+          },
         });
       }
     } catch (e) {

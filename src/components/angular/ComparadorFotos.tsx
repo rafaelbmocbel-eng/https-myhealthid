@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import {
   REFS_COMPASSO, medidasDaVista, segmentosDaMedida, type GrupoMedida, type Medida, type OlharPara, type Ponto, type RefCompasso, type UnidadePrumo, type Vista,
 } from '@/lib/angular/medidas';
+import { copiasDoPonto, devePassarAAtiva, primeiraCompleta, type RefPonto } from '@/lib/angular/edicaoDePontos';
 import { giroDaFoto } from '@/lib/angular/sensor';
 import { detectarPose } from '@/lib/angular/detector';
 import { pontosDoPrumo, sugerirPontos, type Landmark } from '@/lib/angular/pose';
@@ -189,6 +190,8 @@ export default function ComparadorFotos({ vista: vistaDaTela, lado: ladoDaTela, 
     return ini[0].foto && !ini[1].foto ? 1 : 0;
   });
   const [ativa, setAtiva] = useState('');
+  // Pontos de outras medidas que estavam no mesmo lugar quando o arrasto começou: andam junto com o ponto arrastado.
+  const copiasEmArrasto = useRef<RefPonto[]>([]);
   const [ocultas, setOcultas] = useState<ReadonlySet<string>>(() => new Set());
   const [estiloLocal, setEstiloLocal] = useState<EstiloMarcacao>(() => estiloProp ?? lerEstilo());
   const [painelEstilo, setPainelEstilo] = useState(false);
@@ -301,7 +304,7 @@ export default function ComparadorFotos({ vista: vistaDaTela, lado: ladoDaTela, 
       if (!ids.length) { if (!silencioso) toast.warning('O corpo apareceu cortado ou pouco nítido. Marque os pontos à mão.'); return; }
       if (paineisRef.current[i].foto?.img !== f.img) return;
       atualizar(i, (p) => ({ pontos: { ...p.pontos, ...sugeridos } }));
-      setAtiva((a) => a || ids[0]);
+      setAtiva((a) => a || primeiraCompleta(sugeridos) || '');
       toast.success(`Marquei ${ids.length} medida(s) em ${paineisRef.current[i].rotulo.trim() || ROTULOS_PADRAO[i]}. Confira cada ponto.`);
     } catch {
       // Sem internet para baixar o modelo, ou navegador sem suporte: segue a marcação manual.
@@ -514,6 +517,14 @@ export default function ComparadorFotos({ vista: vistaDaTela, lado: ladoDaTela, 
       return;
     }
     alterarPontos(editando, medida, (s) => s.map((q, k) => (k === indice ? p : q)));
+    for (const c of copiasEmArrasto.current) alterarPontos(editando, c.medida, (s) => s.map((q, k) => (k === c.indice ? p : q)));
+  };
+
+  const iniciarArrasto = (medida: string, indice: number) => {
+    const alca = medida.endsWith(SUFIXO_ALCA);
+    const id = alca ? medida.slice(0, -SUFIXO_ALCA.length) : medida;
+    copiasEmArrasto.current = alca ? [] : copiasDoPonto(pEd.pontos, id, indice);
+    if (devePassarAAtiva(disponiveis.find((m) => m.id === id), medidaAtiva, pEd.pontos)) setAtiva(id);
   };
 
   const marcar = (
@@ -526,7 +537,8 @@ export default function ComparadorFotos({ vista: vistaDaTela, lado: ladoDaTela, 
         razao={razaoDaCaixa([pEd.foto ? pEd.foto.w / pEd.foto.h : null])} alturaMax="72dvh" editavel mover={mover}
         medidaAtiva={medidaAtiva.id} pontosAtiva={ptsAtiva} segmentosAtiva={segmentosDaMedida(medidaAtiva).filter(([i, j]) => i < ptsAtiva.length && j < ptsAtiva.length)}
         podeMarcar={!!proximo} aoMarcar={(p) => alterarPontos(editando, medidaAtiva.id, (s) => [...s, p])}
-        aoArrastar={arrastar} aoIniciarArrasto={(m) => setAtiva(m.endsWith(SUFIXO_ALCA) ? m.slice(0, -SUFIXO_ALCA.length) : m)}
+        avisoDeMarcacao={{ numero: ptsAtiva.length + 1, total: medidaAtiva.pontos.length, nome: medidaAtiva.nome }}
+        aoArrastar={arrastar} aoIniciarArrasto={iniciarArrasto}
         rolagemRef={editando === 0 ? rolagemEsq : rolagemDir} vazio={vazio(editando)} descricao={`Foto ${rotulo(editando)}: toque para marcar os pontos`}
       />
 
