@@ -2,7 +2,7 @@
 -- A versão antiga gravava colunas que não existem (termos_consentimento.aceito_em, notificacoes.mensagem/paciente_id) e
 -- por isso falhava SEMPRE, desfazendo também a atualização do cadastro. Aqui o fluxo roda de ponta a ponta com o esquema real.
 begin;
-select plan(32);
+select plan(34);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'profissional@teste.invalid'),
@@ -47,10 +47,13 @@ select is((select cadastro_status from public.pacientes where id = '11111111-111
   'o cadastro fica marcado como completo');
 select is((select telefone from public.pacientes where id = '11111111-1111-4111-8111-111111111111'), '11999990000',
   'os dados informados são gravados');
-select ok((select lgpd_aceite_em is not null and lgpd_versao = '1.0' from public.pacientes where id = '11111111-1111-4111-8111-111111111111'),
-  'o aceite LGPD fica registrado no cadastro');
+select ok((select lgpd_aceite_em is not null and lgpd_versao = '1.1' from public.pacientes where id = '11111111-1111-4111-8111-111111111111'),
+  'o aceite LGPD fica registrado no cadastro, na versão 1.1');
 select is((select count(*)::int from public.termos_consentimento where paciente_id = '11111111-1111-4111-8111-111111111111' and tipo = 'lgpd' and aceito), 1,
   'o termo LGPD é registrado uma vez');
+select ok((select versao = '1.1' and texto_termo like '%profissionais de outras áreas%' and texto_termo not like '%fins clínicos e administrativos%'
+  from public.termos_consentimento where paciente_id = '11111111-1111-4111-8111-111111111111' and tipo = 'lgpd'),
+  'o termo gravado é o da versão 1.1, que fala do cuidado com profissionais de outras áreas');
 select is((select count(*)::int from public.notificacoes where terapeuta_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and tipo = 'paciente_completou_cadastro'
   and rota = '/pacientes/11111111-1111-4111-8111-111111111111'), 1,
   'o profissional recebe o aviso, com o caminho para o perfil do cliente');
@@ -79,6 +82,8 @@ select lives_ok($$ select public.salvar_cadastro_paciente_autenticado('{"lgpd_ac
 reset role;
 select is((select cadastro_status from public.pacientes where id = '33333333-3333-4333-8333-333333333333'), 'completo',
   'o cadastro do cliente sem profissional fica completo');
+select is((select lgpd_versao from public.pacientes where id = '33333333-3333-4333-8333-333333333333'), '1.1',
+  'o cliente sem profissional também fica com o aceite na versão 1.1');
 select is((select count(*)::int from public.termos_consentimento where paciente_id = '33333333-3333-4333-8333-333333333333'), 0,
   'sem profissional não há termo a registrar (a coluna exige profissional)');
 select is((select count(*)::int from public.notificacoes where metadata->>'paciente_id' = '33333333-3333-4333-8333-333333333333'), 0,

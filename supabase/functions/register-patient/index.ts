@@ -161,7 +161,7 @@ Deno.serve(async (req) => {
         origem: "link_cadastro",
         origem_utm: origem_utm || null,
         lgpd_aceite_em: nowIso,
-        lgpd_versao: "1.0",
+        lgpd_versao: "1.1",
       })
       .select("id")
       .single();
@@ -184,8 +184,8 @@ Deno.serve(async (req) => {
         paciente_id: newPaciente.id,
         terapeuta_id: terapeutaId,
         tipo: "lgpd",
-        versao: "1.0",
-        texto_termo: "Autorizo o tratamento dos meus dados pessoais e de saúde para fins clínicos e administrativos, conforme a LGPD.",
+        versao: "1.1",
+        texto_termo: "Autorizo o tratamento dos meus dados pessoais e de saúde para o meu cuidado em saúde, inclusive por profissionais de outras áreas que participem do meu atendimento, conforme a LGPD.",
         aceito: true,
         data_aceite: nowIso,
       });
