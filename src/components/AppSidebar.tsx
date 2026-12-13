@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   CalendarDays, Users,
   Settings, LogOut, User, MessageCircle,
-  Sun, DollarSign, Store, Dumbbell, ClipboardList, TrendingUp, LayoutGrid, ShieldCheck, type LucideIcon,
+  Sun, DollarSign, Store, Dumbbell, ClipboardList, TrendingUp, LayoutGrid, ShoppingCart, ShieldCheck, type LucideIcon,
 } from 'lucide-react';
 import LogoIcon from '@/components/LogoIcon';
 import { useAuth } from '@/contexts/AuthContext';
@@ -33,6 +33,7 @@ const NAV_ITEMS: { label: string; href: string; icon: LucideIcon; hasBadge?: boo
   // Zap navega pra /crm/inbox (redireciona pra /crm?tab=inbox → pathname /crm).
   { label: 'Zap', href: '/crm/inbox', icon: MessageCircle, separatorAfter: true, modulo: 'crm', match: '/crm' },
   { label: 'Financeiro', href: '/pacientes?tab=financeiro', icon: DollarSign, modulo: 'financeiro_avancado', match: '/pacientes', queryFlag: 'tab=financeiro' },
+  { label: 'Minhas vendas', href: '/minhas-vendas', icon: ShoppingCart },
   { label: 'Controle CASSI', href: '/controle-cassi', icon: ClipboardList },
   { label: 'Vitrine', href: '/vitrine', icon: Store, vitrineBadge: true, separatorAfter: true, modulo: 'funil_vendas' },
   { label: 'Configurações', href: '/configuracoes', icon: Settings },

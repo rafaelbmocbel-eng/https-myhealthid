@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { mensagemDeErro } from '@/lib/clinica/agendaClinica';
+import { useMinhaClinica } from '@/hooks/useMinhaClinica';
 import { formatBRL } from '@/lib/formatBRL';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -74,6 +75,9 @@ const SERVICOS_SUGERIDOS = [
 
 export default function VendasManager() {
   const { user } = useAuth();
+  const { data: minhaClinica } = useMinhaClinica();
+  // Venda da clínica só o administrador altera ou apaga (a Recepção pelo caixa do dia).
+  const podeMexer = (v: { clinica_id?: string | null }) => !v.clinica_id || !!minhaClinica?.clinica.sou_dono;
   const { toast } = useToast();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -264,6 +268,7 @@ export default function VendasManager() {
               {vendas.map((v: any) => (
                 <div key={v.id} className="flex items-start gap-3 p-3 rounded-lg border hover:bg-accent/30 transition-colors">
                   <button
+                    disabled={!podeMexer(v)}
                     onClick={() => toggleStatus(v.id, v.status)}
                     className={cn(
                       'h-9 w-9 rounded-lg flex items-center justify-center shrink-0 border transition-colors',
@@ -315,12 +320,15 @@ export default function VendasManager() {
                     >
                       {v.status === 'confirmado' ? 'Pago' : v.status === 'pendente' ? 'Pendente' : 'Recusado'}
                     </Badge>
-                    <Button
-                      variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:bg-destructive/10"
-                      onClick={() => deleteVenda(v.id)}
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
+                    {podeMexer(v) && (
+                      <Button
+                        variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:bg-destructive/10"
+                        aria-label="Excluir venda"
+                        onClick={() => deleteVenda(v.id)}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               ))}
