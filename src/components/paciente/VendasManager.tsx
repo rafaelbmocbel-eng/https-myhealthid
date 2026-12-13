@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { mensagemDeErro } from '@/lib/clinica/agendaClinica';
 import { formatBRL } from '@/lib/formatBRL';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -165,7 +166,7 @@ export default function VendasManager() {
       setOpen(false);
       qc.invalidateQueries({ queryKey: ['vendas', user?.id] });
     } catch (e: any) {
-      toast({ title: 'Erro ao registrar venda', description: e.message, variant: 'destructive' });
+      toast({ title: 'Erro ao registrar venda', description: mensagemDeErro(e), variant: 'destructive' });
     } finally {
       setSubmitting(false);
     }
@@ -179,7 +180,7 @@ export default function VendasManager() {
       toast({ title: next === 'confirmado' ? 'Venda confirmada ✅' : 'Marcada como pendente' });
       qc.invalidateQueries({ queryKey: ['vendas', user?.id] });
     } catch (e: any) {
-      toast({ title: 'Erro', description: e.message, variant: 'destructive' });
+      toast({ title: 'Erro', description: mensagemDeErro(e), variant: 'destructive' });
     }
   };
 
@@ -191,7 +192,7 @@ export default function VendasManager() {
       toast({ title: 'Venda excluída' });
       qc.invalidateQueries({ queryKey: ['vendas', user?.id] });
     } catch (e: any) {
-      toast({ title: 'Erro', description: e.message, variant: 'destructive' });
+      toast({ title: 'Erro', description: mensagemDeErro(e), variant: 'destructive' });
     }
   };
 

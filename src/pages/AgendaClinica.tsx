@@ -23,9 +23,12 @@ import { useClinicaContext } from '@/hooks/useClinicaContext';
 import { rotuloPerfil } from '@/lib/chancela';
 import { cn } from '@/lib/utils';
 import {
-  conflitos, mensagemDeErro, montarHorario, nomeDoCliente, profissionaisQueAtendem,
-  ROTULO_STATUS, TIPOS_ATENDIMENTO, type ItemAgendaClinica,
+  conflitos, FORMAS_PAGAMENTO, lerValor, mensagemDeErro, montarHorario, nomeDoCliente, profissionaisQueAtendem, reais,
+  ROTULO_STATUS, TIPOS_ATENDIMENTO, type FormaPagamento, type ItemAgendaClinica,
 } from '@/lib/clinica/agendaClinica';
+import VendaRapidaDialog, { type AlvoDaVenda } from '@/components/clinica/VendaRapidaDialog';
+import CaixaDoDia from '@/components/clinica/CaixaDoDia';
+import AtendidosSemVenda from '@/components/clinica/AtendidosSemVenda';
 
 type Rpc = (nome: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 const rpc: Rpc = (nome, args) => (supabase as unknown as { rpc: Rpc }).rpc(nome, args);
@@ -42,6 +45,9 @@ interface Formulario {
   duracao: number;
   tipo: string;
   observacoes: string;
+  cobranca: 'nenhuma' | 'na_chegada' | 'pago';
+  valor: string;
+  forma: FormaPagamento;
 }
 
 const DURACOES = [30, 40, 45, 50, 60, 90];
@@ -76,6 +82,8 @@ export default function AgendaClinica() {
   const [form, setForm] = useState<Formulario | null>(null);
   const [busca, setBusca] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const [aba, setAba] = useState<'agenda' | 'caixa' | 'sem_venda'>('agenda');
+  const [receber, setReceber] = useState<AlvoDaVenda | null>(null);
 
   const chave = ['clinica-agenda', dia.toISOString()];
   const { data: itens = [], isLoading, error } = useQuery({
@@ -108,6 +116,9 @@ export default function AgendaClinica() {
       duracao: 50,
       tipo: 'retorno',
       observacoes: '',
+      cobranca: 'nenhuma',
+      valor: '',
+      forma: 'pix',
     });
   };
 
@@ -124,6 +135,9 @@ export default function AgendaClinica() {
       duracao: Math.max(10, Math.round((new Date(a.data_fim).getTime() - ini.getTime()) / 60_000)),
       tipo: a.tipo_atendimento || 'retorno',
       observacoes: a.observacoes || '',
+      cobranca: 'nenhuma',
+      valor: '',
+      forma: 'pix',
     });
   };
 
@@ -133,8 +147,11 @@ export default function AgendaClinica() {
     ? [form.cliente.nome, form.cliente.sobrenome].filter(Boolean).join(' ')
     : form?.nomeAvulso.trim() || '';
 
+  const valorCobranca = form && form.cobranca !== 'nenhuma' ? lerValor(form.valor) : null;
+  const cobrancaIncompleta = !!form && form.cobranca !== 'nenhuma' && valorCobranca === null;
+
   const salvar = async () => {
-    if (!form || !horario || !form.terapeutaId || !nomeCliente) return;
+    if (!form || !horario || !form.terapeutaId || !nomeCliente || cobrancaIncompleta) return;
     setSalvando(true);
     try {
       const dados = {
@@ -146,10 +163,34 @@ export default function AgendaClinica() {
         tipo_atendimento: form.tipo,
         observacoes: form.observacoes.trim() || null,
       };
-      const { error: e } = form.id
-        ? await supabase.from('agendamentos').update(dados).eq('id', form.id)
-        : await supabase.from('agendamentos').insert({ ...dados, status: 'confirmado' });
-      if (e) throw e;
+      let agendamentoId = form.id;
+      if (form.id) {
+        const { error: e } = await supabase.from('agendamentos').update(dados).eq('id', form.id);
+        if (e) throw e;
+      } else {
+        const { data: criado, error: e } = await supabase.from('agendamentos').insert({ ...dados, status: 'confirmado' }).select('id').single();
+        if (e) throw e;
+        agendamentoId = criado?.id ?? null;
+      }
+      if (form.cobranca !== 'nenhuma' && valorCobranca !== null && agendamentoId) {
+        const tipoRotulo = TIPOS_ATENDIMENTO.find((t) => t.id === form.tipo)?.rotulo ?? 'Atendimento';
+        const { error: ev } = await supabase.from('vendas').insert({
+          terapeuta_id: form.terapeutaId,
+          paciente_id: form.cliente?.id ?? null,
+          cliente_nome: nomeCliente,
+          agendamento_id: agendamentoId,
+          servico: tipoRotulo,
+          quantidade: 1,
+          valor_unitario: valorCobranca,
+          valor_total: valorCobranca,
+          forma_pagamento: form.forma,
+          status: form.cobranca === 'pago' ? 'confirmado' : 'pendente',
+        });
+        if (ev) {
+          toast({ title: 'Marcado, mas a cobrança não foi registrada', description: mensagemDeErro(ev), variant: 'destructive' });
+        }
+        qc.invalidateQueries({ queryKey: ['caixa-do-dia'] });
+      }
       toast({ title: form.id ? 'Remarcado ✅' : 'Marcado ✅', description: `${nomeCliente} — ${format(new Date(horario.inicio), "dd/MM 'às' HH:mm")}` });
       setForm(null);
       qc.invalidateQueries({ queryKey: ['clinica-agenda'] });
@@ -200,6 +241,19 @@ export default function AgendaClinica() {
         </Button>
       </div>
 
+      <div className="flex gap-1 rounded-xl bg-muted/50 p-0.5 text-xs w-fit" role="tablist" aria-label="Seção">
+        {([['agenda', 'Agenda'], ['caixa', 'Caixa do dia'], ...(papel === 'dono' ? [['sem_venda', 'Atendidos sem venda']] : [])] as Array<[typeof aba, string]>).map(([id, rotulo]) => (
+          <button key={id} role="tab" aria-selected={aba === id} onClick={() => setAba(id)}
+            className={cn('px-3 py-1.5 rounded-lg font-medium', aba === id ? 'bg-background shadow-sm ring-1 ring-border/40' : 'text-muted-foreground')}>
+            {rotulo}
+          </button>
+        ))}
+      </div>
+
+      {aba === 'caixa' && <CaixaDoDia />}
+      {aba === 'sem_venda' && <AtendidosSemVenda onReceber={setReceber} />}
+
+      {aba === 'agenda' && (<>
       <div className="flex items-center gap-2 flex-wrap">
         <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setDia((d) => addDays(d, -1))} aria-label="Dia anterior"><ChevronLeft className="h-4 w-4" /></Button>
         <Button variant="outline" size="sm" className="h-8" onClick={() => setDia(startOfDay(new Date()))}>Hoje</Button>
@@ -272,8 +326,31 @@ export default function AgendaClinica() {
                       {a.cliente_telefone && (
                         <a href={`tel:${a.cliente_telefone}`} className="flex items-center gap-1 text-muted-foreground"><Phone className="h-3 w-3" />{a.cliente_telefone}</a>
                       )}
+                      {!cancelado && a.status !== 'bloqueado' && (
+                        <p className="text-[10px]">
+                          {a.venda_total != null ? (
+                            <span className={a.venda_pendente ? 'text-amber-700 dark:text-amber-300 font-semibold' : 'text-emerald-700 dark:text-emerald-300 font-semibold'}>
+                              {a.venda_pendente ? 'A receber' : 'Pago'} {reais(Number(a.venda_total))}
+                            </span>
+                          ) : a.tem_pacote ? (
+                            <span className="text-muted-foreground">Pacote ativo</span>
+                          ) : (
+                            <span className="text-muted-foreground">Sem venda</span>
+                          )}
+                        </p>
+                      )}
                       {a.status !== 'bloqueado' && (
-                        <div className="flex gap-1 pt-1">
+                        <div className="flex gap-1 pt-1 flex-wrap">
+                          {!cancelado && a.venda_total == null && (
+                            <Button size="sm" className="h-6 px-2 text-[10px]" onClick={() => setReceber({
+                              terapeutaId: a.terapeuta_id,
+                              profissionalNome: p.nome,
+                              pacienteId: a.paciente_id,
+                              clienteNome: nomeDoCliente(a),
+                              agendamentoId: a.id,
+                              servicoSugerido: TIPOS_ATENDIMENTO.find((t) => t.id === a.tipo_atendimento)?.rotulo ?? 'Atendimento',
+                            })}>Receber</Button>
+                          )}
                           <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => remarcar(a)}>Remarcar</Button>
                           {cancelado ? (
                             <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => mudarStatus(a, 'confirmado')}>Reativar</Button>
@@ -290,6 +367,18 @@ export default function AgendaClinica() {
           })}
         </div>
       )}
+
+      </>)}
+
+      <VendaRapidaDialog
+        alvo={receber}
+        onClose={() => setReceber(null)}
+        onSalvo={() => {
+          qc.invalidateQueries({ queryKey: ['clinica-agenda'] });
+          qc.invalidateQueries({ queryKey: ['caixa-do-dia'] });
+          qc.invalidateQueries({ queryKey: ['clinica-atendidos-sem-venda'] });
+        }}
+      />
 
       <Dialog open={!!form} onOpenChange={(o) => { if (!o) setForm(null); }}>
         <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
@@ -376,6 +465,30 @@ export default function AgendaClinica() {
                 <p className="text-[10px] text-muted-foreground">Só informação de agenda. Nada clínico aqui.</p>
               </div>
 
+              {!form.id && (
+                <div className="space-y-2 rounded-xl border p-2.5">
+                  <Label>Cobrança</Label>
+                  <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="Cobrança">
+                    {([['nenhuma', 'Depois'], ['na_chegada', 'Na chegada'], ['pago', 'Já pago']] as const).map(([id, rotulo]) => (
+                      <Button key={id} type="button" size="sm" role="radio" aria-checked={form.cobranca === id}
+                        variant={form.cobranca === id ? 'default' : 'outline'} className="h-7 text-[11px]"
+                        onClick={() => setForm({ ...form, cobranca: id })}>{rotulo}</Button>
+                    ))}
+                  </div>
+                  {form.cobranca !== 'nenhuma' && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <Input inputMode="decimal" placeholder="Valor (R$)" value={form.valor} onChange={(e) => setForm({ ...form, valor: e.target.value })} aria-label="Valor da cobrança" />
+                      <Select value={form.forma} onValueChange={(v) => setForm({ ...form, forma: v as FormaPagamento })}>
+                        <SelectTrigger aria-label="Forma de pagamento"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {FORMAS_PAGAMENTO.map((f) => <SelectItem key={f.id} value={f.id}>{f.rotulo}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {choques.length > 0 && (
                 <p className="flex items-start gap-1.5 text-xs rounded-lg bg-amber-500/10 text-amber-800 dark:text-amber-200 px-2 py-1.5">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
@@ -386,7 +499,7 @@ export default function AgendaClinica() {
           )}
           <DialogFooter className="gap-2">
             <Button variant="ghost" onClick={() => setForm(null)}>Fechar</Button>
-            <Button onClick={salvar} disabled={salvando || !form?.terapeutaId || !nomeCliente || !horario}>
+            <Button onClick={salvar} disabled={salvando || !form?.terapeutaId || !nomeCliente || !horario || cobrancaIncompleta}>
               {salvando && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
               {form?.id ? 'Salvar remarcação' : choques.length ? 'Marcar mesmo assim' : 'Marcar'}
             </Button>

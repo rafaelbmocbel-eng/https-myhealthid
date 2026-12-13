@@ -14,6 +14,9 @@ export interface ItemAgendaClinica {
   tipo_atendimento: string | null;
   observacoes: string | null;
   local_id: string | null;
+  venda_total?: number | null;
+  venda_pendente?: boolean | null;
+  tem_pacote?: boolean | null;
 }
 
 export interface ProfissionalDaClinica { user_id: string; nome: string; perfil: string | null }
@@ -76,12 +79,42 @@ export const TIPOS_ATENDIMENTO: Array<{ id: string; rotulo: string }> = [
   { id: 'outro', rotulo: 'Outro' },
 ];
 
+export type FormaPagamento = 'pix' | 'cartao' | 'dinheiro' | 'transferencia' | 'boleto' | 'link';
+
+export const FORMAS_PAGAMENTO: Array<{ id: FormaPagamento; rotulo: string }> = [
+  { id: 'pix', rotulo: 'Pix' },
+  { id: 'cartao', rotulo: 'Cartão' },
+  { id: 'dinheiro', rotulo: 'Dinheiro' },
+  { id: 'transferencia', rotulo: 'Transferência' },
+  { id: 'boleto', rotulo: 'Boleto' },
+  { id: 'link', rotulo: 'Link de pagamento' },
+];
+
+/** "150", "150,50", "1.250,00" → número; vazio, negativo ou inválido → null. */
+export function lerValor(texto: string): number | null {
+  const limpo = texto.trim().replace(/\s|R\$/g, '');
+  if (!limpo) return null;
+  const normal = limpo.includes(',') ? limpo.replace(/\./g, '').replace(',', '.') : limpo;
+  if (!/^\d+(\.\d{1,2})?$/.test(normal)) return null;
+  const n = Number(normal);
+  return n > 0 ? n : null;
+}
+
+export function reais(n: number): string {
+  return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
 /** Erros do servidor em português para a tela. */
 export function mensagemDeErro(err: unknown): string {
   const msg = err instanceof Error ? err.message : typeof err === 'object' && err && 'message' in err ? String((err as { message: unknown }).message) : String(err);
   if (/row-level security|violates row-level|42501|so_administrador/i.test(msg)) {
-    return 'Sem permissão para essa marcação. Confira se o profissional atende na clínica e se o cliente é da clínica.';
+    return 'Sem permissão para isso. Confira se o profissional atende na clínica e se o cliente é da clínica.';
   }
   if (/local_invalido|local_inativo/i.test(msg)) return 'O local escolhido não vale para esse profissional.';
+  if (/venda_confirmada_nao_muda/.test(msg)) return 'Venda confirmada não muda de valor, serviço ou forma de pagamento. Cancele com motivo e registre de novo.';
+  if (/cancelar_exige_motivo/.test(msg)) return 'Para cancelar, escreva o motivo (pelo menos 5 letras).';
+  if (/venda_cancelada_nao_muda/.test(msg)) return 'Venda cancelada não pode ser alterada.';
+  if (/venda_da_clinica_so_cancela/.test(msg)) return 'Venda da clínica não se apaga: cancele com motivo.';
+  if (/agendamento_de_outro_profissional/.test(msg)) return 'Esse atendimento é de outro profissional.';
   return msg || 'Tente de novo.';
 }

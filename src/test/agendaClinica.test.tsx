@@ -7,6 +7,8 @@ const h = vi.hoisted(() => ({
   papel: 'recepcao' as string | null,
   rpcs: [] as Array<{ nome: string; args?: Record<string, unknown> }>,
   inseridos: [] as Array<Record<string, unknown>>,
+  vendas: [] as Array<Record<string, unknown>>,
+  caixa: [] as unknown[],
   atualizados: [] as Array<{ valor: Record<string, unknown>; id: unknown }>,
   agenda: [] as unknown[],
 }));
@@ -36,17 +38,28 @@ vi.mock('@/integrations/supabase/client', () => ({
       if (nome === 'clinica_clientes') return Promise.resolve({ data: [{ id: 'pac-1', nome: 'Maria', sobrenome: 'Silva', telefone: '61999990000' }], error: null });
       return Promise.resolve({ data: null, error: null });
     },
-    from: () => ({
-      insert: (row: Record<string, unknown>) => { h.inseridos.push(row); return Promise.resolve({ error: null }); },
-      update: (valor: Record<string, unknown>) => ({
-        eq: (_c: string, id: unknown) => { h.atualizados.push({ valor, id }); return Promise.resolve({ error: null }); },
-      }),
-    }),
+    from: (tabela: string) => {
+      const consulta: Record<string, unknown> = {};
+      for (const m of ['select', 'not', 'gte', 'order']) consulta[m] = () => consulta;
+      consulta.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: h.caixa, error: null }).then(ok);
+      return {
+        ...consulta,
+        insert: (row: Record<string, unknown>) => {
+          if (tabela === 'vendas') { h.vendas.push(row); return Promise.resolve({ error: null }); }
+          h.inseridos.push(row);
+          const r = Promise.resolve({ error: null });
+          return Object.assign(r, { select: () => ({ single: () => Promise.resolve({ data: { id: 'novo-ag' }, error: null }) }) });
+        },
+        update: (valor: Record<string, unknown>) => ({
+          eq: (_c: string, id: unknown) => { h.atualizados.push({ valor, id }); return Promise.resolve({ error: null }); },
+        }),
+      };
+    },
   },
 }));
 
 import AgendaClinica from '@/pages/AgendaClinica';
-import { conflitos, montarHorario, profissionaisQueAtendem, type ItemAgendaClinica } from '@/lib/clinica/agendaClinica';
+import { conflitos, lerValor, montarHorario, profissionaisQueAtendem, type ItemAgendaClinica } from '@/lib/clinica/agendaClinica';
 
 const hoje = new Date();
 const as = (h: number, m = 0) => new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate(), h, m).toISOString();
@@ -66,6 +79,8 @@ beforeEach(() => {
   h.rpcs = [];
   h.inseridos = [];
   h.atualizados = [];
+  h.vendas = [];
+  h.caixa = [];
   h.agenda = [item('a1', 'fisio', as(9), as(10), { cliente_nome: 'João Souza', paciente_id: 'p9', cliente_telefone: '6188887777' })];
 });
 afterEach(cleanup);
@@ -102,6 +117,14 @@ describe('regras da agenda da clínica', () => {
     expect(conflitos(itens, 'fisio', as(9, 30), as(10, 30)).map((c) => c.id)).toEqual(['x']);
     expect(conflitos(itens, 'fisio', as(9, 30), as(10, 30), 'x')).toEqual([]);
     expect(conflitos(itens, 'fisio', as(10), as(11))).toEqual([]);
+  });
+
+  it('lê valores em reais', () => {
+    expect(lerValor('150')).toBe(150);
+    expect(lerValor('1.250,50')).toBe(1250.5);
+    expect(lerValor('R$ 80,00')).toBe(80);
+    expect(lerValor('0')).toBeNull();
+    expect(lerValor('abc')).toBeNull();
   });
 
   it('monta o horário pela duração e recusa dado inválido', () => {
@@ -159,6 +182,74 @@ describe('tela Agenda da clínica', () => {
     const fisio = await screen.findByRole('region', { name: 'Agenda de Bruno Fisio' });
     fireEvent.click(within(fisio).getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(h.atualizados).toEqual([{ valor: { status: 'cancelado' }, id: 'a1' }]));
+  });
+
+  it('Receber registra a venda ligada ao atendimento e ao profissional', async () => {
+    renderizar();
+    const fisio = await screen.findByRole('region', { name: 'Agenda de Bruno Fisio' });
+    expect(within(fisio).getByText('Sem venda')).toBeInTheDocument();
+    fireEvent.click(within(fisio).getByRole('button', { name: 'Receber' }));
+    fireEvent.change(screen.getByLabelText('Valor (R$)'), { target: { value: '150,00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar' }));
+    await waitFor(() => expect(h.vendas).toHaveLength(1));
+    expect(h.vendas[0]).toMatchObject({
+      terapeuta_id: 'fisio', paciente_id: 'p9', agendamento_id: 'a1', valor_total: 150, status: 'confirmado', forma_pagamento: 'pix',
+    });
+  });
+
+  it('atendimento já pago mostra o valor e não oferece Receber', async () => {
+    h.agenda = [item('a2', 'fisio', as(9), as(10), { venda_total: 200, venda_pendente: false })];
+    renderizar();
+    const fisio = await screen.findByRole('region', { name: 'Agenda de Bruno Fisio' });
+    expect(within(fisio).getByText(/Pago R\$\s?200,00/)).toBeInTheDocument();
+    expect(within(fisio).queryByRole('button', { name: 'Receber' })).toBeNull();
+  });
+
+  it('marcar com cobrança na chegada cria a venda pendente ligada à marcação nova', async () => {
+    renderizar();
+    await screen.findByRole('region', { name: 'Agenda de Ana Nutri' });
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar para Ana Nutri' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nome do cliente sem cadastro' }), { target: { value: 'Pedro' } });
+    fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '16:00' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Na chegada' }));
+    expect(screen.getByRole('button', { name: 'Marcar' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Valor da cobrança' }), { target: { value: '120' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar' }));
+    await waitFor(() => expect(h.vendas).toHaveLength(1));
+    expect(h.vendas[0]).toMatchObject({ terapeuta_id: 'nutri', agendamento_id: 'novo-ag', valor_total: 120, status: 'pendente', cliente_nome: 'Pedro' });
+  });
+
+  it('caixa do dia soma o recebido e o pendente, sem contar cancelada', async () => {
+    h.caixa = [
+      { id: 'v1', numero: 7, cliente_nome: 'A', servico: 'Retorno', valor_total: 100, forma_pagamento: 'pix', status: 'confirmado', created_at: as(9), motivo_cancelamento: null },
+      { id: 'v2', numero: 8, cliente_nome: 'B', servico: 'Retorno', valor_total: 50, forma_pagamento: 'dinheiro', status: 'pendente', created_at: as(10), motivo_cancelamento: null },
+      { id: 'v3', numero: 9, cliente_nome: 'C', servico: 'Retorno', valor_total: 999, forma_pagamento: 'pix', status: 'cancelado', created_at: as(11), motivo_cancelamento: 'duplicada' },
+    ];
+    renderizar();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Caixa do dia' }));
+    const caixa = await screen.findByRole('region', { name: 'Caixa do dia' });
+    expect(within(caixa).getByText('Recebido hoje').nextSibling?.textContent).toMatch(/100,00/);
+    expect(within(caixa).getByText('A receber').nextSibling?.textContent).toMatch(/50,00/);
+    expect(within(caixa).getByText('Motivo: duplicada')).toBeInTheDocument();
+  });
+
+  it('cancelar venda exige motivo', async () => {
+    h.caixa = [{ id: 'v1', numero: 7, cliente_nome: 'A', servico: 'Retorno', valor_total: 100, forma_pagamento: 'pix', status: 'confirmado', created_at: as(9), motivo_cancelamento: null }];
+    renderizar();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Caixa do dia' }));
+    const caixa = await screen.findByRole('region', { name: 'Caixa do dia' });
+    fireEvent.click(within(caixa).getByRole('button', { name: 'Cancelar' }));
+    const confirmar = screen.getByRole('button', { name: 'Cancelar venda' });
+    expect(confirmar).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Motivo do cancelamento' }), { target: { value: 'lançada em duplicidade' } });
+    fireEvent.click(confirmar);
+    await waitFor(() => expect(h.atualizados).toEqual([{ valor: { status: 'cancelado', motivo_cancelamento: 'lançada em duplicidade' }, id: 'v1' }]));
+  });
+
+  it('a aba de atendidos sem venda é só do administrador', async () => {
+    renderizar();
+    await screen.findByRole('tab', { name: 'Caixa do dia' });
+    expect(screen.queryByRole('tab', { name: 'Atendidos sem venda' })).toBeNull();
   });
 
   it('profissional comum não usa esta tela', () => {
