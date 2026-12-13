@@ -58,8 +58,9 @@ export function useNotasProntuario(pacienteId?: string) {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ['notas-prontuario'] });
+      qc.invalidateQueries({ queryKey: ['timeline_completa', vars.pacienteId] });
     },
   });
 

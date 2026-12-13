@@ -295,6 +295,9 @@ export default function ProntuarioReviewDialog({
 
       qc.invalidateQueries({ queryKey: ['notas-prontuario'] });
       qc.invalidateQueries({ queryKey: ['prontuario'] });
+      // A linha do tempo do paciente também lê notas_prontuario: sem isso a nota só aparecia depois de recarregar.
+      qc.invalidateQueries({ queryKey: ['timeline_completa', pacienteId] });
+      qc.invalidateQueries({ queryKey: ['evolucao-paciente'] });
 
       toast({ title: '✅ Enviado ao prontuário', description: 'Nota registrada com as seleções escolhidas.' });
       onSaved?.(savedId || '');
