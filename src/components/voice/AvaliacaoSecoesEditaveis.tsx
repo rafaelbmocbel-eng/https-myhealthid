@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ComparacaoAnteriorCard } from './EscolhaReavaliacao';
 import { ChevronDown } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -1342,6 +1343,9 @@ export default function AvaliacaoSecoesEditaveis({ pacienteId, avaliacaoId, resu
 
   return (
     <div className="space-y-5">
+      {resultado?.comparacao_avaliacao_anterior && (
+        <ComparacaoAnteriorCard comparacao={resultado.comparacao_avaliacao_anterior} desde={resultado?._meta?.reavaliacao?.anterior_em} />
+      )}
       {mostrarAtualizarTratamento && (
         <div ref={bannerTratamentoRef} className="sticky top-2 z-20 scroll-mt-4 rounded-xl bg-background shadow-md">
           <AtualizarTratamentoBanner

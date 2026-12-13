@@ -29,6 +29,9 @@ import { usePodeChancelar } from '@/hooks/usePodeChancelar';
 import { buildSoapFromVoice } from '@/components/prontuario/SoapNoteForm';
 import DiretrizIAReviewDialog from './DiretrizIAReviewDialog';
 import ProntuarioReviewDialog from './ProntuarioReviewDialog';
+import EscolhaReavaliacao, { ComparacaoAnteriorCard, resumoDaAvaliacaoAnterior, useAvaliacaoAnteriorDaArea, type ModoReavaliacao } from './EscolhaReavaliacao';
+import { useLenteAtiva } from '@/hooks/useLenteAtiva';
+import { rotuloPerfil } from '@/lib/chancela';
 import { createDiretrizSnapshotFromVoz } from '@/lib/protocoloSnapshot';
 import { REGIONS as BODY_REGIONS, STRUCTURES as BODY_STRUCTURES } from '@/components/presencial/Body3DAvatar';
 import { regioesAtivasNoAvatar } from '@/utils/voiceAssessment/reprocessarComplemento';
@@ -201,6 +204,13 @@ export default function VoiceAssessment({ serviceType, pacienteId, patientName, 
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const hasRestoredDraftRef = useRef(false);
   const savedAssessmentIdRef = useRef<string | null>(null);
+  // Sem o perfil explícito, vale a profissão de quem está logado: é ela que separa a reavaliação do fisio da da nutri.
+  const { data: lenteAtiva } = useLenteAtiva();
+  const perfilEfetivo = perfilProfissional || lenteAtiva?.id || null;
+  const [modoReavaliacao, setModoReavaliacao] = useState<ModoReavaliacao>('atualizar');
+  const { data: avaliacaoAnterior } = useAvaliacaoAnteriorDaArea(appendMode ? undefined : pacienteId, perfilEfetivo, initialRecord?.id);
+  // O que foi escolhido ao gerar esta avaliação (gravado no _meta ao salvar).
+  const reavaliacaoRef = useRef<{ modo: ModoReavaliacao; anterior_id: string; anterior_em: string } | null>(null);
   const savedNoteIdRef = useRef<string | null>(null);
   const uploadedAudioPathRef = useRef<string | null>(null);
   const activeJobIdRef = useRef<string | null>(null);
@@ -808,6 +818,7 @@ export default function VoiceAssessment({ serviceType, pacienteId, patientName, 
           savedAt: new Date().toISOString(),
           mapa_dor: effectivePainMap ?? prevMeta.mapa_dor ?? metaDoRegistro.mapa_dor ?? null,
           myid_contexto: myidContext || prevMeta.myid_contexto || metaDoRegistro.myid_contexto || null,
+          ...(reavaliacaoRef.current ? { reavaliacao: reavaliacaoRef.current } : {}),
         },
         // O plano foi gerado já com as condutas — nasce sincronizado com elas.
         ...(condutas.trim() ? {
@@ -829,7 +840,7 @@ export default function VoiceAssessment({ serviceType, pacienteId, patientName, 
         classificacao_severidade: assessmentToSave.classificacao_severidade || null,
         queixa_principal: assessmentToSave.queixa_principal || null,
       };
-      if (perfilProfissional) payload.perfil_profissional = perfilProfissional;
+      if (perfilEfetivo) payload.perfil_profissional = perfilEfetivo;
 
       let avaliacaoId = savedAssessmentIdRef.current;
 
@@ -932,6 +943,16 @@ export default function VoiceAssessment({ serviceType, pacienteId, patientName, 
     try {
       const body: any = { serviceType, patientName, patientAge, patientSex, perfilProfissional };
       if (condutas.trim()) body.condutasProfissional = condutas.trim();
+      reavaliacaoRef.current = avaliacaoAnterior
+        ? { modo: modoReavaliacao, anterior_id: avaliacaoAnterior.id, anterior_em: avaliacaoAnterior.created_at }
+        : null;
+      if (avaliacaoAnterior && modoReavaliacao === 'atualizar') {
+        body.avaliacaoAnterior = {
+          data: avaliacaoAnterior.created_at,
+          profissao: rotuloPerfil(perfilEfetivo) || null,
+          resumo: resumoDaAvaliacaoAnterior(avaliacaoAnterior),
+        };
+      }
 
       // Injeta contexto do paciente: últimas 3 avaliações + MyID score
       if (pacienteId) {
@@ -1831,6 +1852,13 @@ ${assessment.insights_baseados_evidencia?.map((i: any) => `- ${i.insight} (${i.r
           </SectionCard>
         )}
 
+        {assessment.comparacao_avaliacao_anterior && (
+          <ComparacaoAnteriorCard
+            comparacao={assessment.comparacao_avaliacao_anterior}
+            desde={assessment._meta?.reavaliacao?.anterior_em ?? reavaliacaoRef.current?.anterior_em}
+          />
+        )}
+
         <SectionCard icon={FileText} title="Resumo Clínico" sectionKey="resumo" expanded={expandedSections} toggle={toggleSection} onRemove={removeSection} hidden={hiddenSections}>
           <div className="text-sm text-muted-foreground leading-relaxed">
             {renderEditable("resumo_clinico", assessment.resumo_clinico || 'N/I', true)}
@@ -2241,6 +2269,10 @@ ${assessment.insights_baseados_evidencia?.map((i: any) => `- ${i.insight} (${i.r
             />
             {editedTranscript && <p className="text-xs text-muted-foreground mt-1">{editedTranscript.split(/\s+/).filter(Boolean).length} palavras</p>}
 
+            {avaliacaoAnterior && perfilEfetivo && (
+              <EscolhaReavaliacao anterior={avaliacaoAnterior} perfil={perfilEfetivo} modo={modoReavaliacao} onModo={setModoReavaliacao} />
+            )}
+
             <div className="flex gap-2 mt-4">
               <Button variant="outline" onClick={() => { setIgnorarAudio(false); setStep('record'); }}>
                 <RotateCcw className="h-4 w-4 mr-2" />Voltar
@@ -2308,6 +2340,10 @@ ${assessment.insights_baseados_evidencia?.map((i: any) => `- ${i.insight} (${i.r
             <p className="text-xs text-muted-foreground mt-1">
               {wordCount} palavras {wordCount < 20 && '— mínimo 20 palavras para gerar.'}
             </p>
+
+            {avaliacaoAnterior && perfilEfetivo && (
+              <EscolhaReavaliacao anterior={avaliacaoAnterior} perfil={perfilEfetivo} modo={modoReavaliacao} onModo={setModoReavaliacao} />
+            )}
 
             <div className="flex gap-2 mt-4">
               <Button

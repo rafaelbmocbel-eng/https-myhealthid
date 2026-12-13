@@ -336,6 +336,18 @@ const TOOL_SCHEMA = {
           type: "string",
           enum: ["Favorável", "Atenção", "Moderado", "Severo", "Risco de Cronificação"],
         },
+        comparacao_avaliacao_anterior: {
+          type: "object",
+          description: "SÓ em REAVALIAÇÃO (quando a mensagem traz a AVALIAÇÃO ANTERIOR): o que mudou desde ela. Cada item cita o dado concreto (ex: 'EVA 7 → 4', 'flexão do ombro 90° → 140°'). Omitir quando não houver avaliação anterior.",
+          properties: {
+            resumo: { type: "string", description: "1 a 3 frases sobre a evolução desde a avaliação anterior." },
+            melhorou: { type: "array", items: { type: "string" } },
+            piorou: { type: "array", items: { type: "string" } },
+            novos: { type: "array", items: { type: "string" }, description: "Queixas, achados ou red flags que não existiam na anterior." },
+            sem_mudanca: { type: "array", items: { type: "string" } },
+          },
+          required: ["resumo"],
+        },
       },
       required: [
         "transcricao", "soap", "resumo_clinico", "queixa_principal", "dor",
@@ -468,7 +480,7 @@ Deno.serve(async (req) => {
     if (!isHealthcheck) {
       try { await requireUser(req); } catch (r) { return r as Response; }
     }
-    const { transcript, audioBase64, audioMimeType, serviceType, patientName, patientAge, patientSex, signedUrl, perfilProfissional, patientContext, jobId, appendAudio, condutasProfissional } = await req.json();
+    const { transcript, audioBase64, audioMimeType, serviceType, patientName, patientAge, patientSex, signedUrl, perfilProfissional, patientContext, jobId, appendAudio, condutasProfissional, avaliacaoAnterior } = await req.json();
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
     if (!GEMINI_API_KEY) throw new Error("GEMINI_API_KEY is not configured");
 
@@ -770,6 +782,16 @@ Deno.serve(async (req) => {
       ? `\n\nCONDUTAS DO PROFISSIONAL (decisão clínica de quem atende — EIXO OBRIGATÓRIO do plano "diretriz_tratamento"; cada item entra com os mesmos termos, EVOLUI pelas 3 fases e é marcado com conduta_profissional=true; depois a literatura complementa):\n${condutasTxt}`
       : "";
 
+    // Reavaliação "atualizar a partir da anterior": a avaliação anterior da mesma área entra como base. O texto vem
+    // do app já cortado; o corte aqui só protege contra um cliente antigo ou adulterado.
+    const anteriorResumo = typeof avaliacaoAnterior?.resumo === "string" ? avaliacaoAnterior.resumo.slice(0, 10_000) : "";
+    const anteriorData = typeof avaliacaoAnterior?.data === "string" && !Number.isNaN(Date.parse(avaliacaoAnterior.data))
+      ? new Date(avaliacaoAnterior.data).toLocaleDateString("pt-BR")
+      : "data não informada";
+    const blocoAnterior = anteriorResumo
+      ? `\n\nREAVALIAÇÃO — AVALIAÇÃO ANTERIOR DA MESMA ÁREA${typeof avaliacaoAnterior?.profissao === "string" ? ` (${avaliacaoAnterior.profissao.slice(0, 60)})` : ""} EM ${anteriorData} (JSON):\n${anteriorResumo}\n\nUse a avaliação anterior como BASE e ATUALIZE-A com a consulta de hoje: o que a consulta de hoje traz prevalece; achados da anterior que não foram reexaminados hoje continuam valendo e são marcados "(mantido da avaliação de ${anteriorData})"; nunca invente melhora ou piora que a consulta não mostre. Preencha "comparacao_avaliacao_anterior" com o que melhorou, piorou, é novo e não mudou.`
+      : "";
+
     if (attachAudioToPass2) {
       userContent.push({
         type: "input_audio",
@@ -780,12 +802,12 @@ Deno.serve(async (req) => {
     if (faithfulTranscript) {
       userContent.push({
         type: "text",
-        text: `${contextInfo}\n\nTRANSCRIÇÃO LITERAL DA CONSULTA (preservar integralmente no campo "transcricao", SEM resumir, SEM reescrever):\n\n${faithfulTranscript}${evidenciaContext}${blocoCondutas}\n\nGere a avaliação multidisciplinar estruturada (SOAP + raciocínio por especialidade + CIF + diretriz em 3 fases). IMPORTANTE: o campo "transcricao" deve conter EXATAMENTE o texto acima. TODOS os demais campos de texto DEVEM estar em Português Brasileiro (PT-BR) — diagnósticos, técnicas, hipóteses, resumos, queixa principal, tudo em PT-BR.`,
+        text: `${contextInfo}\n\nTRANSCRIÇÃO LITERAL DA CONSULTA (preservar integralmente no campo "transcricao", SEM resumir, SEM reescrever):\n\n${faithfulTranscript}${evidenciaContext}${blocoCondutas}${blocoAnterior}\n\nGere a avaliação multidisciplinar estruturada (SOAP + raciocínio por especialidade + CIF + diretriz em 3 fases). IMPORTANTE: o campo "transcricao" deve conter EXATAMENTE o texto acima. TODOS os demais campos de texto DEVEM estar em Português Brasileiro (PT-BR) — diagnósticos, técnicas, hipóteses, resumos, queixa principal, tudo em PT-BR.`,
       });
     } else {
       userContent.push({
         type: "text",
-        text: `${contextInfo}${blocoCondutas}\n\nAnalise o áudio da consulta clínica. Transcreva fielmente em PT-BR no campo "transcricao" (íntegra, sem resumir) e gere a avaliação multidisciplinar estruturada (SOAP + raciocínio por especialidade + CIF + diretriz em 3 fases).`,
+        text: `${contextInfo}${blocoCondutas}${blocoAnterior}\n\nAnalise o áudio da consulta clínica. Transcreva fielmente em PT-BR no campo "transcricao" (íntegra, sem resumir) e gere a avaliação multidisciplinar estruturada (SOAP + raciocínio por especialidade + CIF + diretriz em 3 fases).`,
       });
     }
 

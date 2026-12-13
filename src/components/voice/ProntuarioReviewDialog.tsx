@@ -186,6 +186,16 @@ export default function ProntuarioReviewDialog({
       const partes: string[] = [];
       partes.push(`📅 AVALIAÇÃO PRESENCIAL — ${dataAtual}`);
       if (resumoMyID) partes.push(`\n🧬 CONTEXTO MyID\n${resumoMyID}`);
+      const comp = assessment?.comparacao_avaliacao_anterior;
+      if (comp) {
+        const bloco = [
+          comp.resumo,
+          ...([['Melhorou', comp.melhorou], ['Piorou', comp.piorou], ['Novo', comp.novos], ['Sem mudança', comp.sem_mudanca]] as const)
+            .filter(([, itens]) => Array.isArray(itens) && itens.length)
+            .map(([rotulo, itens]) => `${rotulo}: ${(itens as string[]).join('; ')}`),
+        ].filter(Boolean).join('\n');
+        if (bloco) partes.push(`\n🔁 O QUE MUDOU DESDE A AVALIAÇÃO ANTERIOR\n${bloco}`);
+      }
       if (resumoClinico) partes.push(`\n📋 RESUMO CLÍNICO\n${resumoClinico}`);
       if (analiseDor) partes.push(`\n🩹 ANÁLISE DA DOR\n${analiseDor}`);
       if (funcionalidade) partes.push(`\n🏃 FUNCIONALIDADE\n${funcionalidade}`);
