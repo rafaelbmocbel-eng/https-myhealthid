@@ -20,7 +20,8 @@ import {
 import type { NotaProntuario } from '@/hooks/useNotasProntuario';
 import { cn } from '@/lib/utils';
 
-const AVALIACAO_TIPOS = ['myid_resposta', 'avaliacao_profissional', 'avaliacao_voz'];
+// avaliacao_presencial é o que o "Revisar e enviar ao prontuário" da avaliação por voz grava; soap_note, a nota SOAP dela.
+const AVALIACAO_TIPOS = ['myid_resposta', 'avaliacao_profissional', 'avaliacao_presencial', 'avaliacao_voz', 'soap_note'];
 const DIRETRIZ_TIPOS = ['conduta_diretriz'];
 const SESSAO_TIPOS = ['evolucao', 'sessao_confirmada', 'fechamento_sessao', 'sessao_falta'];
 // Autorrelato do cliente (check-in semanal): fica à parte da evolução e não é editado pelo profissional.
@@ -29,6 +30,8 @@ const AUTORRELATO_TIPOS = ['checkin_semanal', 'checkin_alerta'];
 const TIPO_META: Record<string, { label: string; icon: React.ReactNode; cls: string }> = {
   myid_resposta:         { label: 'MyID', icon: <Activity className="h-3.5 w-3.5" />, cls: 'text-primary' },
   avaliacao_profissional:{ label: 'Avaliação Presencial', icon: <Stethoscope className="h-3.5 w-3.5" />, cls: 'text-blue-600' },
+  avaliacao_presencial:  { label: 'Avaliação Presencial', icon: <Stethoscope className="h-3.5 w-3.5" />, cls: 'text-blue-600' },
+  soap_note:             { label: 'Nota SOAP', icon: <Stethoscope className="h-3.5 w-3.5" />, cls: 'text-blue-600' },
   avaliacao_voz:         { label: 'Avaliação por Voz', icon: <Mic className="h-3.5 w-3.5" />, cls: 'text-indigo-600' },
   conduta_diretriz:      { label: 'Diretriz', icon: <Brain className="h-3.5 w-3.5" />, cls: 'text-violet-600' },
   evolucao:              { label: 'Evolução', icon: <TrendingUp className="h-3.5 w-3.5" />, cls: 'text-cyan-600' },

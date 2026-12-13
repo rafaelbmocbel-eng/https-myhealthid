@@ -99,6 +99,13 @@ describe('ProntuarioEstruturado: autorrelato do check-in semanal', () => {
     expect(recente).toBeLessThan(antigo);
   });
 
+  it('a avaliação enviada ao prontuário pela avaliação por voz (avaliacao_presencial) vira a avaliação atual', () => {
+    const presencial = nota('n-pres', 'avaliacao_presencial', 'Avaliação Presencial — 13/12/2026', 'texto da presencial', '2026-12-13T12:00:00Z');
+    comProvider(<ProntuarioEstruturado notas={[EVOLUCAO, AVALIACAO, presencial]} />);
+    expect(screen.queryByText('Nenhuma avaliação registrada ainda.')).toBeNull();
+    expect(screen.getByText('Avaliação Presencial — 13/12/2026')).toBeInTheDocument();
+  });
+
   it('sem notas de check-in, a seção não aparece', () => {
     comProvider(<ProntuarioEstruturado notas={[EVOLUCAO, AVALIACAO]} />);
     expect(screen.queryByRole('region', { name: 'Autorrelato do cliente' })).toBeNull();
