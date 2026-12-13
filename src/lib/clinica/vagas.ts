@@ -5,6 +5,10 @@ export interface RetratoDeVagas {
   vagas_em_uso?: number;
   vagas_reservadas?: number;
   plano_ativo?: boolean | null;
+  /** Só o administrador recebe: quantas vagas o plano incluía quando a clínica foi criada. */
+  vagas_incluidas?: number | null;
+  /** Só o administrador recebe: valor mensal de cada profissional além das vagas incluídas. */
+  preco_vaga_extra?: number | null;
 }
 
 export interface ResumoDeVagas {
@@ -13,6 +17,9 @@ export interface ResumoDeVagas {
   reservadas: number;
   livres: number;
   cheias: boolean;
+  incluidas: number | null;
+  extras: number | null;
+  precoExtra: number | null;
 }
 
 /**
@@ -24,7 +31,45 @@ export function resumoDeVagas(clinica: RetratoDeVagas, membros: { papel: string 
   const emUso = clinica.vagas_em_uso ?? membros.filter((m) => m.papel === 'dono' || m.papel === 'profissional').length;
   const reservadas = clinica.vagas_reservadas ?? 0;
   const livres = Math.max(0, contratadas - emUso - reservadas);
-  return { contratadas, emUso, reservadas, livres, cheias: livres === 0 };
+  const incluidas = clinica.vagas_incluidas ?? null;
+  return {
+    contratadas, emUso, reservadas, livres, cheias: livres === 0,
+    incluidas,
+    extras: incluidas === null ? null : Math.max(0, contratadas - incluidas),
+    precoExtra: clinica.preco_vaga_extra ?? null,
+  };
+}
+
+/** Valor em reais; some com os centavos quando são zero (R$ 450) e mostra quando existem (R$ 99,50). */
+export function formatarReais(valor: number): string {
+  const casas = Number.isInteger(valor) ? 0 : 2;
+  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: casas, maximumFractionDigits: casas });
+}
+
+/** De onde vêm as vagas: as que o plano inclui e as extras pagas à parte. Vazio quando o servidor não informa. */
+export function textoDeComposicao(r: ResumoDeVagas): string {
+  if (r.incluidas === null) return '';
+  const extras = r.extras ?? 0;
+  const base = `O plano inclui ${r.incluidas} ${r.incluidas === 1 ? 'profissional' : 'profissionais'}`;
+  return extras > 0 ? `${base} + ${extras} ${extras === 1 ? 'vaga extra' : 'vagas extras'}` : base;
+}
+
+/** Aviso do administrador quando as vagas acabam; cita o valor do profissional extra quando o plano define. */
+export function avisoSemVagas(r: ResumoDeVagas): string {
+  const base = `Todas as ${r.contratadas} ${r.contratadas === 1 ? 'vaga' : 'vagas'} de profissional contratadas estão em uso.`;
+  return r.precoExtra !== null
+    ? `${base} Cada profissional a mais custa ${formatarReais(r.precoExtra)} por mês.`
+    : `${base} Para adicionar mais profissionais, contrate vagas adicionais.`;
+}
+
+/** Quanto cobrar da clínica por mês: valor fixo do plano mais as vagas extras. Nulo quando o plano da clínica não é conhecido. */
+export function cobrancaMensal(c: { plano_preco: number | null; extras: number; preco_extra: number | null }): string | null {
+  if (c.plano_preco === null) return null;
+  if (c.extras === 0) return `Cobrança mensal: ${formatarReais(c.plano_preco)}`;
+  const extras = `${c.extras} ${c.extras === 1 ? 'vaga extra' : 'vagas extras'}`;
+  if (c.preco_extra === null) return `Cobrança mensal: ${formatarReais(c.plano_preco)} + ${extras} (defina o valor do extra no plano)`;
+  const total = Math.round((c.plano_preco + c.extras * c.preco_extra) * 100) / 100;
+  return `Cobrança mensal: ${formatarReais(c.plano_preco)} + ${c.extras} × ${formatarReais(c.preco_extra)} = ${formatarReais(total)}`;
 }
 
 export function textoDeVagas(r: ResumoDeVagas): string {
@@ -79,8 +124,22 @@ export function mensagemErroVagas(mensagem: string): string {
   return m || 'Não foi possível salvar.';
 }
 
-/** Resposta da página de preços sobre o plano Clínica. O valor vem do plano cadastrado, nunca escrito à mão. */
-export function respostaFaqPlanoClinica(precoFormatado: string | null): string {
-  const valor = precoFormatado ? `${precoFormatado} por profissional ativo` : 'O valor é por profissional ativo';
-  return `Sim. ${valor}, com mínimo de 2. O administrador também conta como um profissional. Para ter mais profissionais, é só contratar vagas adicionais. Ele recebe painel consolidado e gestão de comissões.`;
+/** Resposta da página de preços sobre como o plano Clínica é cobrado. Os valores vêm do plano cadastrado, nunca escritos à mão. */
+export function respostaFaqPlanoClinica(plano: { preco: number | null; inclusos: number | null; extra: number | null }): string {
+  const fixo = plano.preco !== null ? `um valor fixo de ${formatarReais(plano.preco)} por mês` : 'um valor fixo por mês';
+  const inclusos = plano.inclusos !== null ? `até ${plano.inclusos} profissionais` : 'um número de profissionais';
+  const extra = plano.extra !== null
+    ? `Cada profissional a mais custa ${formatarReais(plano.extra)} por mês.`
+    : 'Cada profissional a mais é cobrado à parte.';
+  return `A clínica paga ${fixo}, que inclui ${inclusos}. ${extra} O administrador também conta como um profissional e recebe painel consolidado e gestão de comissões.`;
+}
+
+/** Erros da tela do administrador do sistema ao definir a regra do plano Clínica. */
+export function mensagemErroRegra(mensagem: string): string {
+  const m = mensagem || '';
+  if (/inclusos_invalidos/.test(m)) return 'Informe de 1 a 500 profissionais incluídos.';
+  if (/valor_invalido/.test(m)) return 'Informe o valor do profissional extra, de R$ 0 a R$ 100.000.';
+  if (/plano_invalido/.test(m)) return 'Esse plano não inclui clínica.';
+  if (/so_o_administrador_do_sistema/.test(m)) return 'Só o administrador do sistema define a regra do plano.';
+  return m || 'Não foi possível salvar.';
 }

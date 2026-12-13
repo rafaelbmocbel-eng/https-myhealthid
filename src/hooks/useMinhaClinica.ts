@@ -13,6 +13,9 @@ export interface EquipeClinica {
     vagas_reservadas?: number;
     /** Só o administrador recebe; falso quando o plano Clínica não está em dia. */
     plano_ativo?: boolean | null;
+    /** Só o administrador recebe: vagas que o plano incluía na criação e valor mensal de cada profissional extra. */
+    vagas_incluidas?: number | null;
+    preco_vaga_extra?: number | null;
   };
   membros: MembroClinica[];
   convites: ConviteClinica[];

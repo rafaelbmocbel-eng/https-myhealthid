@@ -15,7 +15,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getBaseUrl } from '@/utils/linkUrls';
 import { Link } from 'react-router-dom';
 import { Building2, UserPlus, Copy, Trash2, Loader2, LogOut, Crown, Link2, AlertTriangle } from 'lucide-react';
-import { linkPedirVagas, mensagemErroClinica, resumoDeVagas, textoDeVagas } from '@/lib/clinica/vagas';
+import { avisoSemVagas, linkPedirVagas, mensagemErroClinica, resumoDeVagas, textoDeComposicao, textoDeVagas } from '@/lib/clinica/vagas';
 import { PageHeader } from '@/components/ui/page-header';
 
 const PERFIL_LABEL: Record<string, string> = {
@@ -127,6 +127,9 @@ export default function MinhaClinica() {
                   <div className="text-xs text-muted-foreground">
                     {vagas && textoDeVagas(vagas)} · {equipe.clinica.sou_dono ? 'Você é o administrador' : 'Você é membro'}
                   </div>
+                  {equipe.clinica.sou_dono && vagas && textoDeComposicao(vagas) && (
+                    <div className="text-[11px] text-muted-foreground" data-testid="composicao-das-vagas">{textoDeComposicao(vagas)}</div>
+                  )}
                 </div>
                 {equipe.clinica.sou_dono && <Badge className="gap-1"><Crown className="h-3 w-3" /> Administrador</Badge>}
               </Card>
@@ -192,7 +195,7 @@ export default function MinhaClinica() {
                     <div role="status" data-testid="aviso-sem-vagas" className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
                       <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
                       <p>
-                        Todas as {vagas.contratadas} {vagas.contratadas === 1 ? 'vaga' : 'vagas'} de profissional contratadas estão em uso. Para adicionar mais profissionais, contrate vagas adicionais.{' '}
+                        {avisoSemVagas(vagas)}{' '}
                         <a href={linkPedirVagas(equipe.clinica.nome, vagas.contratadas)} className="font-semibold underline">Pedir mais vagas</a>
                       </p>
                     </div>

@@ -6,10 +6,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MODULOS_CATALOGO as FEATURES_LABEL } from "@/lib/modulosPlano";
-import { respostaFaqPlanoClinica } from "@/lib/clinica/vagas";
+import { formatarReais, respostaFaqPlanoClinica } from "@/lib/clinica/vagas";
 
-const brl = (v: number) =>
-  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const brl = formatarReais;
+const ehPlanoClinica = (p: { modulos: string[] }) => p.modulos.includes("multi_profissional");
 
 interface PlanoPublico {
   id: string;
@@ -20,6 +20,8 @@ interface PlanoPublico {
   limite_ia_mensal: number;
   destaque: boolean;
   ordem: number;
+  profissionais_inclusos: number | null;
+  preco_profissional_extra: number | null;
 }
 
 export default function Precos() {
@@ -42,7 +44,7 @@ export default function Precos() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("planos")
-        .select("id,nome,descricao,modulos,preco_mensal,limite_ia_mensal,destaque,ordem")
+        .select("id,nome,descricao,modulos,preco_mensal,limite_ia_mensal,destaque,ordem,profissionais_inclusos,preco_profissional_extra")
         .eq("ativo", true)
         .order("ordem", { ascending: true });
       if (error) throw error;
@@ -50,7 +52,7 @@ export default function Precos() {
     },
   });
 
-  const planoClinica = planos?.find((p) => p.nome === "Clínica");
+  const planoClinica = planos?.find(ehPlanoClinica);
 
   return (
     <div className="min-h-[100dvh] bg-background">
@@ -126,8 +128,12 @@ export default function Precos() {
             a="Nada bloqueia. As análises extras continuam funcionando e são cobradas a R$ 1,00 cada na próxima fatura."
           />
           <FAQ
-            q="O plano Clínica cobra por profissional?"
-            a={respostaFaqPlanoClinica(planoClinica ? brl(planoClinica.preco_mensal) : null)}
+            q="Como é cobrado o plano Clínica?"
+            a={respostaFaqPlanoClinica({
+              preco: planoClinica?.preco_mensal ?? null,
+              inclusos: planoClinica?.profissionais_inclusos ?? null,
+              extra: planoClinica?.preco_profissional_extra ?? null,
+            })}
           />
           <FAQ
             q="Tem plano anual?"
@@ -144,7 +150,7 @@ export default function Precos() {
 }
 
 function PlanoCard({ plano }: { plano: PlanoPublico }) {
-  const isClinica = plano.nome === "Clínica";
+  const isClinica = ehPlanoClinica(plano);
   return (
     <article
       className={`relative flex flex-col rounded-2xl border p-6 transition-all ${
@@ -165,12 +171,17 @@ function PlanoCard({ plano }: { plano: PlanoPublico }) {
       <div className="mb-5">
         <div className="flex items-baseline gap-1">
           <span className="text-3xl font-bold">{brl(plano.preco_mensal)}</span>
-          <span className="text-caption">/mês{isClinica ? " por profissional" : ""}</span>
+          <span className="text-caption">/mês{isClinica ? " pela clínica" : ""}</span>
         </div>
         <p className="text-micro mt-1">
-          ou <strong className="text-foreground">{brl(plano.preco_mensal * 10)}/ano</strong>{isClinica ? " por profissional" : ""} — 2 meses grátis
+          ou <strong className="text-foreground">{brl(plano.preco_mensal * 10)}/ano</strong> — 2 meses grátis
         </p>
-        {isClinica && <p className="text-micro mt-1">Mínimo de 2 profissionais</p>}
+        {isClinica && plano.profissionais_inclusos !== null && (
+          <p className="text-micro mt-1" data-testid="inclusos-do-plano">
+            Inclui até <strong className="text-foreground">{plano.profissionais_inclusos} profissionais</strong>
+            {plano.preco_profissional_extra !== null && <> · cada profissional a mais: <strong className="text-foreground">{brl(plano.preco_profissional_extra)}/mês</strong></>}
+          </p>
+        )}
       </div>
 
       <ul className="mb-6 space-y-2.5 flex-1">

@@ -76,6 +76,26 @@ describe('Minha Clínica: vagas de profissional contratadas', () => {
     expect(h.banco.escritas().filter((o) => o.tabela === 'convidar_clinica')).toHaveLength(0);
   });
 
+  it('o administrador vê o que o plano inclui e as vagas extras', async () => {
+    h.equipe = equipe({ limite: 18, vagas_em_uso: 3, vagas_incluidas: 15, preco_vaga_extra: 40 });
+    abrir();
+    expect(await screen.findByTestId('composicao-das-vagas')).toHaveTextContent('O plano inclui 15 profissionais + 3 vagas extras');
+  });
+
+  it('com as vagas cheias e o valor do extra definido, o aviso diz quanto custa cada profissional a mais', async () => {
+    h.equipe = equipe({ limite: 2, vagas_em_uso: 2, vagas_incluidas: 2, preco_vaga_extra: 40 });
+    abrir();
+    expect((await screen.findByTestId('aviso-sem-vagas')).textContent?.replace(/\s/g, ' ')).toContain('Cada profissional a mais custa R$ 40 por mês.');
+  });
+
+  it('o membro não vê o que o plano inclui', async () => {
+    h.userId = 'u-b';
+    h.equipe = equipe({ sou_dono: false, plano_ativo: null, vagas_incluidas: 15, preco_vaga_extra: 40 });
+    abrir();
+    await screen.findByText(/Você é membro/);
+    expect(screen.queryByTestId('composicao-das-vagas')).toBeNull();
+  });
+
   it('recepção não ocupa vaga: com as vagas cheias ainda dá para convidar a recepção', async () => {
     abrir();
     await screen.findByTestId('aviso-sem-vagas');
