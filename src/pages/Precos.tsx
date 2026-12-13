@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MODULOS_CATALOGO as FEATURES_LABEL } from "@/lib/modulosPlano";
+import { respostaFaqPlanoClinica } from "@/lib/clinica/vagas";
 
 const brl = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
@@ -48,6 +49,8 @@ export default function Precos() {
       return (data ?? []) as unknown as PlanoPublico[];
     },
   });
+
+  const planoClinica = planos?.find((p) => p.nome === "Clínica");
 
   return (
     <div className="min-h-[100dvh] bg-background">
@@ -124,7 +127,7 @@ export default function Precos() {
           />
           <FAQ
             q="O plano Clínica cobra por profissional?"
-            a="Sim. R$ 397 por profissional ativo, com mínimo de 2. O dono recebe painel consolidado e gestão de comissões."
+            a={respostaFaqPlanoClinica(planoClinica ? brl(planoClinica.preco_mensal) : null)}
           />
           <FAQ
             q="Tem plano anual?"

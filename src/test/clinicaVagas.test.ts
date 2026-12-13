@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
 
-import { linkPedirVagas, mensagemErroClinica, mensagemErroVagas, resumoDeVagas, textoDeVagas } from '@/lib/clinica/vagas';
+import { linkPedirVagas, mensagemErroClinica, mensagemErroVagas, resumoDeVagas, respostaFaqPlanoClinica, textoDeVagas } from '@/lib/clinica/vagas';
 
 describe('resumoDeVagas', () => {
   it('usa a contagem do servidor', () => {
@@ -89,5 +89,19 @@ describe('linkPedirVagas', () => {
     const params = new URLSearchParams(link.split('?')[1]);
     expect(params.get('subject')).toBe('Mais vagas de profissional — Clínica Sol & Mar');
     expect(params.get('body')).toContain('"Clínica Sol & Mar" tem 2 vagas de profissional');
+  });
+});
+
+describe('respostaFaqPlanoClinica', () => {
+  it('usa o valor do plano quando ele existe', () => {
+    const r = respostaFaqPlanoClinica('R$ 450');
+    expect(r).toContain('R$ 450 por profissional ativo, com mínimo de 2');
+    expect(r).toContain('vagas adicionais');
+  });
+
+  it('sem o plano carregado, não inventa valor', () => {
+    const r = respostaFaqPlanoClinica(null);
+    expect(r).toContain('O valor é por profissional ativo, com mínimo de 2');
+    expect(r).not.toMatch(/R\$/);
   });
 });

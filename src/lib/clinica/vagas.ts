@@ -78,3 +78,9 @@ export function mensagemErroVagas(mensagem: string): string {
   if (/so_o_administrador_do_sistema/.test(m)) return 'Só o administrador do sistema define as vagas.';
   return m || 'Não foi possível salvar.';
 }
+
+/** Resposta da página de preços sobre o plano Clínica. O valor vem do plano cadastrado, nunca escrito à mão. */
+export function respostaFaqPlanoClinica(precoFormatado: string | null): string {
+  const valor = precoFormatado ? `${precoFormatado} por profissional ativo` : 'O valor é por profissional ativo';
+  return `Sim. ${valor}, com mínimo de 2. O administrador também conta como um profissional. Para ter mais profissionais, é só contratar vagas adicionais. Ele recebe painel consolidado e gestão de comissões.`;
+}
