@@ -6,7 +6,14 @@ type Operacao = { tabela: string; op: 'update' | 'delete'; valor?: Record<string
 
 const h = vi.hoisted(() => ({
   operacoes: [] as Operacao[],
+  membros: [] as Array<{ id: string; user_id: string; papel: string; status: string; perfil: string | null; nome: string | null; email: string | null }>,
 }));
+
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'ter-1' }, authReady: true }) }));
+vi.mock('@/hooks/useMinhaClinica', () => ({
+  useMinhaClinica: () => ({ data: h.membros.length ? { clinica: {}, membros: h.membros, convites: [] } : null }),
+}));
+vi.mock('@/hooks/useLenteAtiva', () => ({ useLenteAtiva: () => ({ data: { id: 'fisioterapeuta' } }) }));
 
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
@@ -49,6 +56,7 @@ const secaoSessoes = () => screen.getByRole('heading', { name: 'Sessões' }).clo
 
 beforeEach(() => {
   h.operacoes = [];
+  h.membros = [];
 });
 afterEach(cleanup);
 
@@ -104,6 +112,24 @@ describe('ProntuarioEstruturado: autorrelato do check-in semanal', () => {
     comProvider(<ProntuarioEstruturado notas={[EVOLUCAO, AVALIACAO, presencial]} />);
     expect(screen.queryByText('Nenhuma avaliação registrada ainda.')).toBeNull();
     expect(screen.getByText('Avaliação Presencial — 13/12/2026')).toBeInTheDocument();
+  });
+
+  it('cada área tem a sua avaliação atual: a reavaliação do fisio não esconde a da nutri, e a antiga do fisio vai para o histórico', () => {
+    h.membros = [
+      { id: 'm1', user_id: 'ter-1', papel: 'dono', status: 'ativo', perfil: 'fisioterapeuta', nome: 'Rafa', email: null },
+      { id: 'm2', user_id: 'ter-2', papel: 'membro', status: 'ativo', perfil: 'nutricionista', nome: 'Ana Nutri', email: null },
+    ];
+    const fisioAntiga = nota('f-1', 'avaliacao_presencial', 'Fisio — avaliação inicial', 'fisio antiga', '2026-09-01T12:00:00Z');
+    const fisioNova = nota('f-2', 'avaliacao_presencial', 'Fisio — reavaliação', 'fisio nova', '2026-11-01T12:00:00Z');
+    const nutri = { ...nota('n-1', 'avaliacao_profissional', 'Nutri — avaliação', 'nutri', '2026-10-01T12:00:00Z'), terapeuta_id: 'ter-2' };
+    comProvider(<ProntuarioEstruturado notas={[fisioAntiga, fisioNova, nutri]} />);
+    expect(screen.getByRole('heading', { name: 'Avaliações atuais por área' })).toBeInTheDocument();
+    expect(screen.getByText('Fisio — reavaliação')).toBeInTheDocument();
+    expect(screen.getByText('Nutri — avaliação')).toBeInTheDocument();
+    expect(screen.getByText('por Ana Nutri')).toBeInTheDocument();
+    expect(screen.queryByText('Fisio — avaliação inicial')).toBeNull();
+    fireEvent.click(screen.getByText('Histórico de avaliações'));
+    expect(screen.getByText('Fisio — avaliação inicial')).toBeInTheDocument();
   });
 
   it('sem notas de check-in, a seção não aparece', () => {

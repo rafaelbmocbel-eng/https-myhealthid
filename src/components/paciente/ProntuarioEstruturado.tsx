@@ -18,6 +18,10 @@ import {
   HeartPulse, AlertTriangle,
 } from 'lucide-react';
 import type { NotaProntuario } from '@/hooks/useNotasProntuario';
+import { useAuth } from '@/contexts/AuthContext';
+import { useMinhaClinica } from '@/hooks/useMinhaClinica';
+import { useLenteAtiva } from '@/hooks/useLenteAtiva';
+import { rotuloPerfil } from '@/lib/chancela';
 import { cn } from '@/lib/utils';
 
 // avaliacao_presencial é o que o "Revisar e enviar ao prontuário" da avaliação por voz grava; soap_note, a nota SOAP dela.
@@ -55,25 +59,54 @@ export default function ProntuarioEstruturado({ notas, isLoading }: Props) {
   const [savingEdit, setSavingEdit] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [avaliacaoAtualAberta, setAvaliacaoAtualAberta] = useState(true);
+  // Só a avaliação atual mais recente começa aberta; as das outras áreas começam recolhidas.
+  const [aberturaManual, setAberturaManual] = useState<Record<string, boolean>>({});
+  const { user } = useAuth();
+  const { data: equipe } = useMinhaClinica();
+  const { data: minhaLente } = useLenteAtiva();
   const [historicoAberto, setHistoricoAberto] = useState(false);
 
-  const { avaliacaoAtual, historicoAvaliacoes, diretrizVigente, sessoes, autorrelato } = useMemo(() => {
+  // Cada área (profissão de quem avaliou) tem a sua avaliação atual: a reavaliação do fisio substitui a do fisio,
+  // não a da nutri. Tudo o que fica para trás continua no histórico.
+  const autorDe = useMemo(() => {
+    const membros = new Map((equipe?.membros ?? []).map(m => [m.user_id, m]));
+    return (nota: NotaProntuario): { area: string; rotulo: string; nome: string | null } => {
+      if (nota.tipo === 'myid_resposta') return { area: 'myid', rotulo: 'MyID do cliente', nome: null };
+      const membro = membros.get(nota.terapeuta_id);
+      const perfil = membro?.perfil || (nota.terapeuta_id === user?.id ? minhaLente?.id : null) || null;
+      const sou = nota.terapeuta_id === user?.id;
+      return {
+        area: perfil || `profissional:${nota.terapeuta_id}`,
+        rotulo: rotuloPerfil(perfil) || 'Profissional',
+        nome: sou ? 'você' : membro?.nome || null,
+      };
+    };
+  }, [equipe, minhaLente, user?.id]);
+
+  const { avaliacoesAtuais, historicoAvaliacoes, diretrizVigente, sessoes, autorrelato } = useMemo(() => {
     const porData = [...notas].sort(
       (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
     );
     const avals = porData.filter(n => AVALIACAO_TIPOS.includes(n.tipo));
+    const areasVistas = new Set<string>();
+    const atuais: NotaProntuario[] = [];
+    const antigas: NotaProntuario[] = [];
+    for (const n of avals) {
+      const area = autorDe(n).area;
+      if (areasVistas.has(area)) antigas.push(n);
+      else { areasVistas.add(area); atuais.push(n); }
+    }
     const diretrizes = porData.filter(n => DIRETRIZ_TIPOS.includes(n.tipo));
     const sess = porData.filter(n => SESSAO_TIPOS.includes(n.tipo));
     const auto = porData.filter(n => AUTORRELATO_TIPOS.includes(n.tipo));
     return {
-      avaliacaoAtual: avals[0] || null,
-      historicoAvaliacoes: avals.slice(1),
+      avaliacoesAtuais: atuais,
+      historicoAvaliacoes: antigas,
       diretrizVigente: diretrizes[0] || null,
       sessoes: sess,
       autorrelato: auto,
     };
-  }, [notas]);
+  }, [notas, autorDe]);
 
   const salvarEdicao = async (id: string) => {
     setSavingEdit(true);
@@ -121,7 +154,7 @@ export default function ProntuarioEstruturado({ notas, isLoading }: Props) {
     </div>
   );
 
-  const corpoNota = (nota: NotaProntuario, colapsavel = false) =>
+  const corpoNota = (nota: NotaProntuario, recolhida = false) =>
     editingId === nota.id ? (
       <div className="space-y-2">
         <Textarea value={editText} onChange={e => setEditText(e.target.value)}
@@ -136,7 +169,7 @@ export default function ProntuarioEstruturado({ notas, isLoading }: Props) {
     ) : (
       <pre className={cn(
         'whitespace-pre-wrap break-words text-[11px] text-foreground/75 leading-relaxed font-sans',
-        colapsavel && !avaliacaoAtualAberta && 'line-clamp-2',
+        recolhida && 'line-clamp-2',
       )}>
         {nota.descricao}
       </pre>
@@ -166,33 +199,45 @@ export default function ProntuarioEstruturado({ notas, isLoading }: Props) {
       <section>
         <div className="flex items-center gap-2 mb-2">
           <Stethoscope className="h-4 w-4 text-primary" />
-          <h3 className="text-sm font-black">Avaliação atual</h3>
+          <h3 className="text-sm font-black">{avaliacoesAtuais.length > 1 ? 'Avaliações atuais por área' : 'Avaliação atual'}</h3>
         </div>
-        {avaliacaoAtual ? (
-          <div className="rounded-2xl border border-primary/20 bg-primary/[0.03] p-3.5">
-            <div className="flex items-start justify-between gap-2 mb-1.5">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className={cn('flex items-center gap-1', TIPO_META[avaliacaoAtual.tipo]?.cls)}>
-                  {TIPO_META[avaliacaoAtual.tipo]?.icon}
-                </span>
-                <div className="min-w-0">
-                  <p className="text-[13px] font-bold leading-tight truncate">{avaliacaoAtual.titulo}</p>
-                  <p className="text-[10px] text-muted-foreground">
-                    {format(parseISO(avaliacaoAtual.created_at), "dd 'de' MMMM, yyyy 'às' HH:mm", { locale: ptBR })}
-                  </p>
+        {avaliacoesAtuais.length > 0 ? (
+          <div className="space-y-2">
+            {avaliacoesAtuais.map((nota, idx) => {
+              const autor = autorDe(nota);
+              const aberta = aberturaManual[nota.id] ?? idx === 0;
+              return (
+                <div key={nota.id} className="rounded-2xl border border-primary/20 bg-primary/[0.03] p-3.5">
+                  <div className="flex items-start justify-between gap-2 mb-1.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={cn('flex items-center gap-1', TIPO_META[nota.tipo]?.cls)}>
+                        {TIPO_META[nota.tipo]?.icon}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
+                          <Badge variant="secondary" className="text-[10px] h-4">{autor.rotulo}</Badge>
+                          {autor.nome && <span className="text-[10px] text-muted-foreground truncate">por {autor.nome}</span>}
+                        </div>
+                        <p className="text-[13px] font-bold leading-tight truncate">{nota.titulo}</p>
+                        <p className="text-[10px] text-muted-foreground">
+                          {format(parseISO(nota.created_at), "dd 'de' MMMM, yyyy 'às' HH:mm", { locale: ptBR })}
+                        </p>
+                      </div>
+                    </div>
+                    {acoesNota(nota)}
+                  </div>
+                  {corpoNota(nota, !aberta)}
+                  {editingId !== nota.id && nota.descricao.length > 140 && (
+                    <button
+                      className="mt-2 text-[11px] font-semibold text-primary flex items-center gap-1 hover:underline"
+                      onClick={() => setAberturaManual(m => ({ ...m, [nota.id]: !aberta }))}
+                    >
+                      {aberta ? <><ChevronUp className="h-3 w-3" /> Ver menos</> : <><ChevronDown className="h-3 w-3" /> Ver mais</>}
+                    </button>
+                  )}
                 </div>
-              </div>
-              {acoesNota(avaliacaoAtual)}
-            </div>
-            {corpoNota(avaliacaoAtual, true)}
-            {editingId !== avaliacaoAtual.id && avaliacaoAtual.descricao.length > 140 && (
-              <button
-                className="mt-2 text-[11px] font-semibold text-primary flex items-center gap-1 hover:underline"
-                onClick={() => setAvaliacaoAtualAberta(v => !v)}
-              >
-                {avaliacaoAtualAberta ? <><ChevronUp className="h-3 w-3" /> Ver menos</> : <><ChevronDown className="h-3 w-3" /> Ver mais</>}
-              </button>
-            )}
+              );
+            })}
           </div>
         ) : (
           <p className="text-xs text-muted-foreground italic px-1">Nenhuma avaliação registrada ainda.</p>
