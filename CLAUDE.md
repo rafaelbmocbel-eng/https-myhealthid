@@ -33,6 +33,12 @@ git push origin main
 O site `www.myhealthid.com.br` faz deploy automático a partir da branch `main`.
 Push na `main` = mudanças visíveis no site em ~1-3 minutos.
 
+## LGPD — texto sobre acesso da equipe
+Regra do Rafael: no LGPD **não** se diz que os dados são "para a clínica". O
+serviço é interdisciplinar e é isso que trata melhor a individualidade do
+cliente. Antes de escrever ou mudar termo, política ou tela de privacidade, leia
+`docs/lgpd-cuidado-interdisciplinar.md`. Não publique texto jurídico sem o OK do Rafael.
+
 ## Produto — fluxo do cliente e tiers
 A especificação do fluxo de entrada do cliente e das regras free vs premium
 está em `docs/fluxo-cliente-e-tiers.md` — **leia antes de mexer no portal do
