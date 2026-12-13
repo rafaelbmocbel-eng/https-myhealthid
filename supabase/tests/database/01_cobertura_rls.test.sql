@@ -74,7 +74,7 @@ select is(
     where p.pronamespace = 'public'::regnamespace and p.prosecdef and p.prorettype <> 'trigger'::regtype
       and has_function_privilege('anon', p.oid, 'execute')),
   array[
-    'aceitar_convite_clinica', 'aceitar_solicitacao_conexao', 'cancelar_convite_clinica', 'convidar_clinica', 'count_evento_inscricoes', 'criar_minha_clinica', 'criar_paciente_wellness',
+    'aceitar_convite_clinica', 'aceitar_solicitacao_conexao', 'cancelar_convite_clinica', 'convidar_clinica', 'count_evento_inscricoes', 'criar_paciente_wellness',
     'excluir_paciente_completo', 'ganhar_xp', 'get_active_inscricao_ids', 'get_agenda_disponibilidade',
     'get_agenda_link_by_token', 'get_ausencias_by_token', 'get_config_agenda_by_funil_slug', 'get_config_agenda_by_token',
     'get_evento_pagamento', 'get_funil_pagamento', 'get_funil_publico', 'get_myid_concluido_publico',
