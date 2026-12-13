@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { TERMO_LGPD_CURTO } from '@/lib/lgpd/termo';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -328,7 +329,7 @@ export default function CompletarCadastro() {
               onCheckedChange={c => setForm(f => ({ ...f, lgpd_aceite: !!c }))}
             />
             <Label htmlFor="lgpd" className="text-[11px] leading-snug cursor-pointer text-foreground">
-              Autorizo o tratamento dos meus dados pessoais e de saúde para fins clínicos e administrativos, conforme a LGPD.
+              {TERMO_LGPD_CURTO}
             </Label>
           </div>
 

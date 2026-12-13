@@ -4,7 +4,7 @@ import LegalShell from '@/components/legal/LegalShell';
 // e preencha os campos marcados como [ ... ] com os dados reais do controlador.
 export default function Privacidade() {
   return (
-    <LegalShell titulo="Política de Privacidade" atualizadoEm="20 de agosto de 2026">
+    <LegalShell titulo="Política de Privacidade" atualizadoEm="13 de dezembro de 2026">
       <p>
         Esta Política de Privacidade descreve como o <strong>My Health ID</strong> coleta, usa,
         armazena e protege os dados pessoais de seus usuários, em conformidade com a
@@ -29,7 +29,7 @@ export default function Privacidade() {
       <ul>
         <li>Nome, e-mail, telefone e data de nascimento;</li>
         <li>Credenciais de acesso (ou identificação via login do Google, quando escolhido);</li>
-        <li>Vínculo com o profissional de saúde responsável, quando aplicável.</li>
+        <li>Vínculo com os profissionais de saúde que cuidam de você, quando aplicável.</li>
       </ul>
       <h3>2.2. Dados de saúde (dados pessoais sensíveis)</h3>
       <ul>
@@ -48,6 +48,10 @@ export default function Privacidade() {
         <li>Permitir o cadastro, o login e o acesso ao portal do cliente;</li>
         <li>Gerar sua avaliação MyID e conteúdos personalizados de apoio;</li>
         <li>Possibilitar o acompanhamento pelo profissional de saúde vinculado a você;</li>
+        <li>
+          Permitir o cuidado interdisciplinar, para que os profissionais que atendem você
+          considerem a sua individualidade como um todo;
+        </li>
         <li>Garantir a segurança, prevenir fraudes e cumprir obrigações legais;</li>
         <li>Melhorar a plataforma e a experiência de uso.</li>
       </ul>
@@ -64,8 +68,10 @@ export default function Privacidade() {
       <h2>5. Com quem compartilhamos</h2>
       <ul>
         <li>
-          <strong>Profissional de saúde vinculado a você:</strong> tem acesso aos dados
-          necessários para o seu acompanhamento;
+          <strong>Profissionais de saúde que cuidam de você:</strong> quando o seu atendimento é
+          interdisciplinar, os profissionais da equipe têm acesso ao seu histórico clínico, cada
+          um dentro da sua área, para o seu cuidado. Quem atua apenas na recepção ou na
+          administração não tem acesso ao histórico clínico;
         </li>
         <li>
           <strong>Provedores de infraestrutura</strong> (por exemplo, serviços de hospedagem e

@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
+import { TERMO_LGPD_CURTO, TERMO_LGPD_VERSAO } from '@/lib/lgpd/termo';
 import { PlanoGate } from '@/components/planos/PlanoGate';
 import { PacienteSchema } from '@/lib/validations';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
@@ -561,7 +562,7 @@ export default function Pacientes() {
         portal_token: token,
         origem: 'cadastro_rapido',
         lgpd_aceite_em: new Date().toISOString(),
-        lgpd_versao: '1.0',
+        lgpd_versao: TERMO_LGPD_VERSAO,
         tipo_pagamento: 'particular',
       };
       const { data, error } = await supabase.from('pacientes').insert(payload).select('id, portal_token, nome, telefone').single();
@@ -569,8 +570,8 @@ export default function Pacientes() {
       pinRecent(data.id);
       try {
         await supabase.from('termos_consentimento').insert({
-          paciente_id: data.id, terapeuta_id: user!.id, tipo: 'lgpd', versao: '1.0',
-          texto_termo: 'Autorizo o tratamento dos meus dados pessoais e de saúde para fins clínicos e administrativos, conforme a LGPD.',
+          paciente_id: data.id, terapeuta_id: user!.id, tipo: 'lgpd', versao: TERMO_LGPD_VERSAO,
+          texto_termo: TERMO_LGPD_CURTO,
           aceito: true, data_aceite: new Date().toISOString(),
         });
       } catch {/* nb */}
@@ -686,7 +687,7 @@ export default function Pacientes() {
       }
       if (!modal.paciente && form.lgpd_aceite) {
         payload.lgpd_aceite_em = new Date().toISOString();
-        payload.lgpd_versao = '1.0';
+        payload.lgpd_versao = TERMO_LGPD_VERSAO;
       }
       if (pacienteId) {
         const { error } = await supabase.from('pacientes').update(payload).eq('id', pacienteId);
@@ -702,8 +703,8 @@ export default function Pacientes() {
             paciente_id: pacienteId,
             terapeuta_id: user!.id,
             tipo: 'lgpd',
-            versao: '1.0',
-            texto_termo: 'Autorizo o tratamento dos meus dados pessoais e de saúde para fins clínicos e administrativos, conforme a Lei Geral de Proteção de Dados (LGPD).',
+            versao: TERMO_LGPD_VERSAO,
+            texto_termo: TERMO_LGPD_CURTO,
             aceito: true,
             data_aceite: new Date().toISOString(),
           });
@@ -1629,7 +1630,7 @@ export default function Pacientes() {
                   onCheckedChange={c => setForm(f => ({ ...f, lgpd_aceite: !!c }))}
                 />
                 <Label htmlFor="lgpd-aceite" className="text-[11px] leading-snug cursor-pointer text-foreground">
-                  <strong>Aceite LGPD (obrigatório):</strong> O paciente autorizou o tratamento dos seus dados pessoais e de saúde para fins clínicos e administrativos, conforme a Lei Geral de Proteção de Dados.
+                  <strong>Aceite LGPD (obrigatório):</strong> O paciente autorizou o tratamento dos seus dados pessoais e de saúde para o cuidado dele em saúde, inclusive por profissionais de outras áreas que participem do atendimento, conforme a Lei Geral de Proteção de Dados.
                 </Label>
               </div>
             )}

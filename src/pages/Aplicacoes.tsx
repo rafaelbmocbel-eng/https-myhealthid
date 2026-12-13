@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { TERMO_LGPD_CURTO, TERMO_LGPD_VERSAO } from '@/lib/lgpd/termo';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { LayoutGrid, Dumbbell, Search, Loader2, ChevronRight, ArrowLeft, UserPlus, UserRound, Zap, Ruler, Activity } from 'lucide-react';
@@ -107,14 +108,14 @@ export default function Aplicacoes() {
         portal_token: token,
         origem: 'cadastro_rapido',
         lgpd_aceite_em: new Date().toISOString(),
-        lgpd_versao: '1.0',
+        lgpd_versao: TERMO_LGPD_VERSAO,
         tipo_pagamento: 'particular',
       }).select('id').single();
       if (error) throw error;
       try {
         await (supabase as any).from('termos_consentimento').insert({
-          paciente_id: data.id, terapeuta_id: user.id, tipo: 'lgpd', versao: '1.0',
-          texto_termo: 'Autorizo o tratamento dos meus dados pessoais e de saúde para fins clínicos e administrativos, conforme a LGPD.',
+          paciente_id: data.id, terapeuta_id: user.id, tipo: 'lgpd', versao: TERMO_LGPD_VERSAO,
+          texto_termo: TERMO_LGPD_CURTO,
           aceito: true, data_aceite: new Date().toISOString(),
         });
       } catch { /* o termo é complementar; o aceite já fica registrado no paciente */ }
@@ -205,7 +206,7 @@ export default function Aplicacoes() {
                 </div>
                 <label htmlFor="ap-lgpd" className="flex items-start gap-2 text-sm cursor-pointer">
                   <Checkbox id="ap-lgpd" checked={novo.lgpd} onCheckedChange={v => setNovo(n => n && { ...n, lgpd: v === true })} className="mt-0.5" />
-                  <span>O cliente autorizou o uso dos dados pessoais e de saúde para fins clínicos e administrativos (LGPD).</span>
+                  <span>O cliente autorizou o tratamento dos dados pessoais e de saúde para o cuidado dele em saúde, inclusive por profissionais de outras áreas que participem do atendimento (LGPD).</span>
                 </label>
                 <div className="flex gap-2">
                   <Button onClick={cadastrar} disabled={salvando}>{salvando ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <UserPlus className="h-4 w-4 mr-1" />}Cadastrar e abrir a avaliação</Button>

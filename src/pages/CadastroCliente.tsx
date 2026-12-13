@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { TERMO_LGPD_CURTO } from '@/lib/lgpd/termo';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -224,7 +225,7 @@ export default function CadastroCliente() {
                 className="mt-0.5 h-4 w-4 rounded border-border accent-primary"
               />
               <span className="text-[11px] text-muted-foreground leading-snug">
-                Autorizo o tratamento dos meus dados pessoais e de saúde para fins clínicos e administrativos, conforme a LGPD.
+                {TERMO_LGPD_CURTO}
               </span>
             </label>
 

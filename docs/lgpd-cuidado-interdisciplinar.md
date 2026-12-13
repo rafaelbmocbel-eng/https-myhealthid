@@ -19,21 +19,21 @@ privacidade, telas e mensagens que falem de LGPD:
   descreve "a equipe que cuida de você", e **não** "somente o profissional que
   te atende em cada consulta".
 - Recepção e administrador só administrativo **não** leem o histórico clínico;
-  o texto pode (e deve) dizer isso.
+  o texto diz isso como "quem atua apenas na recepção ou na administração", porque
+  o administrador que também atende lê o histórico como profissional.
 
-## O que está no ar hoje e não cobre isso
+## Situação: aplicado em 13/12/2026 (termo versão 1.1)
 
-Nenhum texto atual menciona atendimento em equipe. Dois pontos dizem o contrário
-do que o prontuário compartilhado faz:
+Antes, nenhum texto falava de atendimento em equipe, e dois diziam o contrário do
+que o prontuário compartilhado faz ("NÃO serão compartilhados com terceiros" e só o
+"profissional vinculado a você" tem acesso). O Rafael aprovou a redação abaixo e ela
+está no ar. A fonte única do texto e da versão é `src/lib/lgpd/termo.ts`.
 
-- Termo (longo) — "Seus dados pessoais NÃO serão compartilhados com terceiros, exceto…"
-  e "Os dados serão utilizados **exclusivamente** para…".
-- Política de Privacidade §5 — só o "profissional de saúde vinculado a você" tem acesso.
+Quem mudar o termo precisa mudar **juntos**: esse arquivo, a edge function
+`register-patient` e a função do banco `salvar_cadastro_paciente_autenticado`
+(nova migração). `src/test/lgpdTermo.test.ts` barra qualquer diferença entre eles.
 
-Por isso os textos precisam mudar **antes** de convidar profissionais reais para
-uma clínica. Hoje não há clínica em produção.
-
-## Redação proposta (ainda NÃO aplicada)
+## Redação aplicada
 
 ### Termo de consentimento — troca do item 3
 
@@ -43,7 +43,7 @@ Seu atendimento é interdisciplinar: profissionais de saúde de diferentes área
 trabalham em conjunto no seu cuidado. Para que cada um enxergue você como uma
 pessoa única, e não apenas a sua queixa, os profissionais da equipe que cuida de
 você consultam o seu histórico clínico, cada um dentro da sua área de atuação.
-A recepção e a administração não têm acesso ao seu histórico clínico.
+Quem atua apenas na recepção ou na administração não tem acesso ao seu histórico clínico.
 Seus dados pessoais NÃO serão compartilhados com ninguém fora do seu cuidado, exceto:
 • Quando necessário para cumprimento de obrigação legal ou regulatória
 • Mediante nova autorização específica do titular
@@ -61,24 +61,26 @@ a sua individualidade em todas as áreas que participam do seu atendimento".
 - §5: trocar o primeiro item por "**Profissionais de saúde que cuidam de você:**
   quando o seu atendimento é interdisciplinar, os profissionais da equipe têm
   acesso ao seu histórico clínico, cada um dentro da sua área, para o seu
-  cuidado. A recepção e a administração não têm acesso ao histórico clínico;".
+  cuidado. Quem atua apenas na recepção ou na administração não tem acesso ao
+  histórico clínico;".
 - Atualizar a data de "Última atualização".
 
-### Termos curtos de uma linha (cadastro rápido)
+### Termo curto de uma linha (cadastro, portal e cadastro rápido)
 
 "Autorizo o tratamento dos meus dados pessoais e de saúde para o meu cuidado em
 saúde, inclusive por profissionais de outras áreas que participem do meu
 atendimento, conforme a LGPD."
 
-## Onde aplicar quando o Rafael aprovar
+## Onde está aplicado
 
-- `src/components/prontuario/TermoConsentimentoLGPD.tsx` e
-  `src/components/paciente/PacienteConsentimentoLGPD.tsx` — as duas têm o mesmo
-  texto duplicado; ideal é uma constante única. Subir a versão do termo para `1.1`.
-- `src/pages/Aplicacoes.tsx` (termo curto e `lgpd_versao`) e
-  `src/pages/Pacientes.tsx` (dois termos curtos e `lgpd_versao`).
-- `src/pages/Privacidade.tsx` (e a data em `Termos.tsx`, se mudar).
+- Front: `src/lib/lgpd/termo.ts` (texto e versão) usado por `TermoConsentimentoLGPD`,
+  `PacienteConsentimentoLGPD`, `Aplicacoes`, `Pacientes`, `CadastroCliente`,
+  `CompletarCadastro` e `CompletarCadastroPortal`; `src/pages/Privacidade.tsx`.
+- Servidor: `supabase/functions/register-patient/index.ts` e a migração
+  `20261213240000_lgpd_termo_cuidado_interdisciplinar.sql`.
 - O texto já assinado de cada cliente fica como foi assinado (versão 1.0).
+- Não há tela de novo aceite: quem já tem termo aceito não é chamado de novo
+  (ver pergunta 2 abaixo).
 
 ## Para o advogado / DPO decidir
 
