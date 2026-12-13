@@ -57,7 +57,7 @@ describe('Preços: plano Clínica com valor fixo e profissionais extras', () => 
   it('a resposta sobre cobrança usa os mesmos valores do cartão, sem número escrito à mão', async () => {
     abrir();
     const resposta = await screen.findByText(/A clínica paga um valor fixo de/);
-    expect(limpo(resposta.textContent)).toBe('A clínica paga um valor fixo de R$ 900 por mês, que inclui até 15 profissionais. Cada profissional a mais custa R$ 40 por mês. O administrador também conta como um profissional e recebe painel consolidado e gestão de comissões.');
+    expect(limpo(resposta.textContent)).toBe('A clínica paga um valor fixo de R$ 900 por mês, que inclui até 15 profissionais. Cada profissional a mais custa R$ 40 por mês. O administrador só conta como um profissional quando também atende; a conta apenas administrativa não ocupa vaga. Ele recebe painel consolidado e gestão de comissões.');
     expect(screen.queryByText(/397/)).toBeNull();
   });
 

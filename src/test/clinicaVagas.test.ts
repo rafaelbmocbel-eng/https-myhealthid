@@ -4,7 +4,7 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
 
 import {
   avisoSemVagas, cobrancaMensal, formatarReais, linkPedirVagas, mensagemErroClinica, mensagemErroRegra, mensagemErroVagas,
-  respostaFaqPlanoClinica, resumoDeVagas, textoDeComposicao, textoDeVagas, type ResumoDeVagas,
+  mensagemErroAtende, respostaFaqPlanoClinica, resumoDeVagas, textoDeComposicao, textoDeVagas, textoDoAtendimentoDoAdministrador, type ResumoDeVagas,
 } from '@/lib/clinica/vagas';
 
 describe('resumoDeVagas', () => {
@@ -181,7 +181,7 @@ describe('respostaFaqPlanoClinica', () => {
     const r = respostaFaqPlanoClinica({ preco: 900, inclusos: 15, extra: 40 }).replace(/\s/g, ' ');
     expect(r).toContain('um valor fixo de R$ 900 por mês, que inclui até 15 profissionais');
     expect(r).toContain('Cada profissional a mais custa R$ 40 por mês.');
-    expect(r).toContain('O administrador também conta como um profissional');
+    expect(r).toContain('O administrador só conta como um profissional quando também atende; a conta apenas administrativa não ocupa vaga.');
   });
 
   it('sem os valores, não inventa nenhum', () => {
@@ -189,5 +189,36 @@ describe('respostaFaqPlanoClinica', () => {
     expect(r).toContain('um valor fixo por mês, que inclui um número de profissionais');
     expect(r).toContain('Cada profissional a mais é cobrado à parte.');
     expect(r).not.toMatch(/R\$/);
+  });
+});
+
+describe('administrador que não atende', () => {
+  const membros = [{ papel: 'dono' }, { papel: 'profissional' }, { papel: 'recepcao' }];
+
+  it('sem a contagem do servidor, o administrador só conta como vaga quando atende', () => {
+    expect(resumoDeVagas({ limite: 20, dono_atende: true }, membros).emUso).toBe(2);
+    expect(resumoDeVagas({ limite: 20, dono_atende: false }, membros).emUso).toBe(1);
+  });
+
+  it('servidor antigo, que não manda o marcador, vale como atende', () => {
+    expect(resumoDeVagas({ limite: 20 }, membros).emUso).toBe(2);
+  });
+
+  it('a contagem do servidor tem prioridade sobre o marcador', () => {
+    expect(resumoDeVagas({ limite: 20, vagas_em_uso: 7, dono_atende: false }, membros).emUso).toBe(7);
+  });
+
+  it('textoDoAtendimentoDoAdministrador explica cada caso', () => {
+    expect(textoDoAtendimentoDoAdministrador(true)).toBe('Você também atende como profissional: ocupa uma vaga e vê o histórico clínico dos clientes da clínica.');
+    expect(textoDoAtendimentoDoAdministrador(false)).toBe('Conta administrativa: você cuida do financeiro, da agenda e da equipe, mas não vê o histórico clínico dos clientes e não ocupa vaga.');
+  });
+
+  it('mensagemErroAtende traduz os erros do banco', () => {
+    expect(mensagemErroAtende('administrador_tem_clientes')).toBe('Você ainda é responsável por clientes. Passe os clientes a outro profissional da clínica antes de deixar de atender.');
+    expect(mensagemErroAtende('administrador_tem_agenda')).toBe('Você tem consultas futuras marcadas. Cancele ou passe as consultas a outro profissional antes de deixar de atender.');
+    expect(mensagemErroAtende('limite_atingido')).toBe('Todas as vagas de profissional estão em uso. Libere uma vaga ou contrate vagas adicionais para voltar a atender.');
+    expect(mensagemErroAtende('sem_clinica')).toBe('Só o administrador da clínica muda isso.');
+    expect(mensagemErroAtende('algo novo')).toBe('algo novo');
+    expect(mensagemErroAtende('')).toBe('Não foi possível salvar.');
   });
 });

@@ -9,6 +9,8 @@ export interface RetratoDeVagas {
   vagas_incluidas?: number | null;
   /** Só o administrador recebe: valor mensal de cada profissional além das vagas incluídas. */
   preco_vaga_extra?: number | null;
+  /** Falso quando o administrador tem conta só administrativa (não atende e não ocupa vaga). Ausente = atende. */
+  dono_atende?: boolean;
 }
 
 export interface ResumoDeVagas {
@@ -23,12 +25,13 @@ export interface ResumoDeVagas {
 }
 
 /**
- * Vagas de profissional da clínica. Ocupam vaga o administrador e os profissionais (ativos ou com convite pendente);
- * a recepção não. Quando o servidor ainda não manda a contagem, conta pelos membros da equipe.
+ * Vagas de profissional da clínica. Ocupam vaga os profissionais (ativos ou com convite pendente) e o administrador quando
+ * também atende; a recepção e a conta só administrativa não. Quando o servidor ainda não manda a contagem, conta pelos membros da equipe.
  */
 export function resumoDeVagas(clinica: RetratoDeVagas, membros: { papel: string }[]): ResumoDeVagas {
   const contratadas = clinica.limite;
-  const emUso = clinica.vagas_em_uso ?? membros.filter((m) => m.papel === 'dono' || m.papel === 'profissional').length;
+  const donoOcupaVaga = clinica.dono_atende !== false;
+  const emUso = clinica.vagas_em_uso ?? membros.filter((m) => m.papel === 'profissional' || (m.papel === 'dono' && donoOcupaVaga)).length;
   const reservadas = clinica.vagas_reservadas ?? 0;
   const livres = Math.max(0, contratadas - emUso - reservadas);
   const incluidas = clinica.vagas_incluidas ?? null;
@@ -131,7 +134,7 @@ export function respostaFaqPlanoClinica(plano: { preco: number | null; inclusos:
   const extra = plano.extra !== null
     ? `Cada profissional a mais custa ${formatarReais(plano.extra)} por mês.`
     : 'Cada profissional a mais é cobrado à parte.';
-  return `A clínica paga ${fixo}, que inclui ${inclusos}. ${extra} O administrador também conta como um profissional e recebe painel consolidado e gestão de comissões.`;
+  return `A clínica paga ${fixo}, que inclui ${inclusos}. ${extra} O administrador só conta como um profissional quando também atende; a conta apenas administrativa não ocupa vaga. Ele recebe painel consolidado e gestão de comissões.`;
 }
 
 /** Erros da tela do administrador do sistema ao definir a regra do plano Clínica. */
@@ -142,4 +145,21 @@ export function mensagemErroRegra(mensagem: string): string {
   if (/plano_invalido/.test(m)) return 'Esse plano não inclui clínica.';
   if (/so_o_administrador_do_sistema/.test(m)) return 'Só o administrador do sistema define a regra do plano.';
   return m || 'Não foi possível salvar.';
+}
+
+/** Erros da tela do administrador ao ligar ou desligar o próprio atendimento. */
+export function mensagemErroAtende(mensagem: string): string {
+  const m = mensagem || '';
+  if (/administrador_tem_clientes/.test(m)) return 'Você ainda é responsável por clientes. Passe os clientes a outro profissional da clínica antes de deixar de atender.';
+  if (/administrador_tem_agenda/.test(m)) return 'Você tem consultas futuras marcadas. Cancele ou passe as consultas a outro profissional antes de deixar de atender.';
+  if (/limite_atingido/.test(m)) return 'Todas as vagas de profissional estão em uso. Libere uma vaga ou contrate vagas adicionais para voltar a atender.';
+  if (/sem_clinica/.test(m)) return 'Só o administrador da clínica muda isso.';
+  return m || 'Não foi possível salvar.';
+}
+
+/** Linha que diz, para o administrador, se a conta dele atende ou é só administrativa. */
+export function textoDoAtendimentoDoAdministrador(atende: boolean): string {
+  return atende
+    ? 'Você também atende como profissional: ocupa uma vaga e vê o histórico clínico dos clientes da clínica.'
+    : 'Conta administrativa: você cuida do financeiro, da agenda e da equipe, mas não vê o histórico clínico dos clientes e não ocupa vaga.';
 }

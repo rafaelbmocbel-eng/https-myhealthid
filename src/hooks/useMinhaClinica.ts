@@ -16,6 +16,8 @@ export interface EquipeClinica {
     /** Só o administrador recebe: vagas que o plano incluía na criação e valor mensal de cada profissional extra. */
     vagas_incluidas?: number | null;
     preco_vaga_extra?: number | null;
+    /** Falso quando o administrador tem conta só administrativa. Ausente (servidor antigo) = atende. */
+    dono_atende?: boolean;
   };
   membros: MembroClinica[];
   convites: ConviteClinica[];
