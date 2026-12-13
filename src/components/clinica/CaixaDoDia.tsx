@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import BotaoEnviarCobranca from '@/components/clinica/BotaoEnviarCobranca';
+import BotaoNotaFiscal from '@/components/clinica/BotaoNotaFiscal';
+import { useNotasDasVendas } from '@/lib/notaFiscal';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, startOfDay } from 'date-fns';
 import { Loader2, Wallet } from 'lucide-react';
@@ -56,6 +58,7 @@ export default function CaixaDoDia() {
   const validas = vendas.filter((v) => v.status !== 'cancelado');
   const recebido = validas.filter((v) => v.status === 'confirmado');
   const pendente = validas.filter((v) => v.status === 'pendente');
+  const { data: notas } = useNotasDasVendas(recebido.map((v) => v.id));
   const soma = (l: VendaDoCaixa[]) => l.reduce((t, v) => t + Number(v.valor_total || 0), 0);
   const porForma = FORMAS_PAGAMENTO
     .map((f) => ({ ...f, total: soma(recebido.filter((v) => v.forma_pagamento === f.id)) }))
@@ -130,6 +133,7 @@ export default function CaixaDoDia() {
                       </Button>
                     )}
                     {v.status === 'pendente' && <BotaoEnviarCobranca vendaId={v.id} />}
+                    {v.status === 'confirmado' && <BotaoNotaFiscal vendaId={v.id} nota={notas?.get(v.id)} clienteNome={v.cliente_nome} />}
                     <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-destructive" disabled={salvando}
                       onClick={() => { setMotivo(''); setCancelando(v); }}>
                       Cancelar

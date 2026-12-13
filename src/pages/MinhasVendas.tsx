@@ -15,6 +15,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import BotaoEnviarCobranca from '@/components/clinica/BotaoEnviarCobranca';
+import BotaoNotaFiscal from '@/components/clinica/BotaoNotaFiscal';
+import ConfigNotaFiscal from '@/components/clinica/ConfigNotaFiscal';
+import { useNotasDasVendas } from '@/lib/notaFiscal';
 import VendaRapidaDialog, { type AlvoDaVenda } from '@/components/clinica/VendaRapidaDialog';
 import { FORMAS_PAGAMENTO, mensagemDeErro, reais } from '@/lib/clinica/agendaClinica';
 import {
@@ -79,6 +82,7 @@ export default function MinhasVendas() {
 
   const doMes = useMemo(() => vendas.filter((v) => new Date(v.data_venda) >= inicio), [vendas, inicio]);
   const resumo = useMemo(() => resumirVendas(doMes), [doMes]);
+  const { data: notas } = useNotasDasVendas(useMemo(() => doMes.filter((v) => v.status === 'confirmado').map((v) => v.id), [doMes]));
 
   // No mês corrente, compara com o mês anterior até o mesmo dia; nos meses fechados, mês inteiro contra mês inteiro.
   const resumoAnterior = useMemo(() => {
@@ -140,6 +144,8 @@ export default function MinhasVendas() {
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
+
+        <ConfigNotaFiscal />
 
         <Button className="w-full gap-2" onClick={() => setEscolhendoCliente(true)}>
           <Plus className="h-4 w-4" />Nova venda
@@ -219,6 +225,7 @@ export default function MinhasVendas() {
                         {ROTULO_STATUS[v.status] ?? v.status}
                       </Badge>
                       {v.status === 'pendente' && <BotaoEnviarCobranca vendaId={v.id} />}
+                      {v.status === 'confirmado' && <BotaoNotaFiscal vendaId={v.id} nota={notas?.get(v.id)} clienteNome={v.cliente_nome} />}
                       {v.status === 'pendente' && !daClinica && (
                         <Button variant="ghost" size="sm" className="h-6 px-2 text-[11px]" onClick={() => confirmarPagamento(v)}>
                           Confirmar pagamento

@@ -123,6 +123,9 @@ export function reais(n: number): string {
 /** Erros do servidor em português para a tela. */
 export function mensagemDeErro(err: unknown): string {
   const msg = err instanceof Error ? err.message : typeof err === 'object' && err && 'message' in err ? String((err as { message: unknown }).message) : String(err);
+  if (/cnpj_invalido/.test(msg)) return 'CNPJ inválido: confira os 14 números.';
+  if (/cadastro_fiscal_incompleto/.test(msg)) return 'Para ligar a emissão, preencha CNPJ e inscrição municipal.';
+  if (/so_o_administrador/.test(msg)) return 'Só o administrador pode fazer isso.';
   if (/sem_dados_cobranca/.test(msg)) return 'Cadastre a chave Pix ou o link de cartão da clínica em Minha Clínica.';
   if (/venda_nao_pendente/.test(msg)) return 'Esta venda não está mais a receber.';
   if (/sessoes_invalidas/.test(msg)) return 'Informe de 1 a 200 sessões.';
