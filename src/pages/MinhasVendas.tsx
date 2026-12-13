@@ -14,6 +14,7 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import BotaoEnviarCobranca from '@/components/clinica/BotaoEnviarCobranca';
 import VendaRapidaDialog, { type AlvoDaVenda } from '@/components/clinica/VendaRapidaDialog';
 import { FORMAS_PAGAMENTO, mensagemDeErro, reais } from '@/lib/clinica/agendaClinica';
 import {
@@ -217,6 +218,7 @@ export default function MinhasVendas() {
                       )}>
                         {ROTULO_STATUS[v.status] ?? v.status}
                       </Badge>
+                      {v.status === 'pendente' && <BotaoEnviarCobranca vendaId={v.id} />}
                       {v.status === 'pendente' && !daClinica && (
                         <Button variant="ghost" size="sm" className="h-6 px-2 text-[11px]" onClick={() => confirmarPagamento(v)}>
                           Confirmar pagamento

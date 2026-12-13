@@ -24,10 +24,11 @@ import { rotuloPerfil } from '@/lib/chancela';
 import { cn } from '@/lib/utils';
 import {
   conflitos, FORMAS_PAGAMENTO, lerValor, mensagemDeErro, montarHorario, nomeDoCliente, profissionaisQueAtendem, reais,
-  ROTULO_STATUS, TIPOS_ATENDIMENTO, type FormaPagamento, type ItemAgendaClinica,
+  ROTULO_STATUS, situacaoDaConfirmacao, TIPOS_ATENDIMENTO, type FormaPagamento, type ItemAgendaClinica,
 } from '@/lib/clinica/agendaClinica';
 import VendaRapidaDialog, { type AlvoDaVenda } from '@/components/clinica/VendaRapidaDialog';
 import CaixaDoDia from '@/components/clinica/CaixaDoDia';
+import VenderPacoteDialog, { type AlvoDoPacote } from '@/components/clinica/VenderPacoteDialog';
 import AtendidosSemVenda from '@/components/clinica/AtendidosSemVenda';
 
 type Rpc = (nome: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
@@ -84,6 +85,7 @@ export default function AgendaClinica() {
   const [salvando, setSalvando] = useState(false);
   const [aba, setAba] = useState<'agenda' | 'caixa' | 'sem_venda'>('agenda');
   const [receber, setReceber] = useState<AlvoDaVenda | null>(null);
+  const [pacote, setPacote] = useState<AlvoDoPacote | null>(null);
 
   const chave = ['clinica-agenda', dia.toISOString()];
   const { data: itens = [], isLoading, error } = useQuery({
@@ -323,6 +325,15 @@ export default function AgendaClinica() {
                         <Badge variant="secondary" className="text-[9px] h-4">{ROTULO_STATUS[a.status] ?? a.status}</Badge>
                       </div>
                       <p className={cn('font-semibold truncate', cancelado && 'line-through')}>{nomeDoCliente(a)}</p>
+                      {(() => {
+                        const conf = situacaoDaConfirmacao(a);
+                        if (!conf || cancelado) return null;
+                        return (
+                          <p className={cn('text-[10px]', conf.tom === 'ok' ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300')}>
+                            {conf.rotulo}
+                          </p>
+                        );
+                      })()}
                       {a.cliente_telefone && (
                         <a href={`tel:${a.cliente_telefone}`} className="flex items-center gap-1 text-muted-foreground"><Phone className="h-3 w-3" />{a.cliente_telefone}</a>
                       )}
@@ -351,6 +362,14 @@ export default function AgendaClinica() {
                               servicoSugerido: TIPOS_ATENDIMENTO.find((t) => t.id === a.tipo_atendimento)?.rotulo ?? 'Atendimento',
                             })}>Receber</Button>
                           )}
+                          {!cancelado && a.paciente_id && !a.tem_pacote && (
+                            <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => setPacote({
+                              terapeutaId: a.terapeuta_id,
+                              profissionalNome: p.nome,
+                              pacienteId: a.paciente_id!,
+                              clienteNome: nomeDoCliente(a),
+                            })}>Pacote</Button>
+                          )}
                           <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => remarcar(a)}>Remarcar</Button>
                           {cancelado ? (
                             <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => mudarStatus(a, 'confirmado')}>Reativar</Button>
@@ -370,6 +389,14 @@ export default function AgendaClinica() {
 
       </>)}
 
+      <VenderPacoteDialog
+        alvo={pacote}
+        onClose={() => setPacote(null)}
+        onSalvo={() => {
+          qc.invalidateQueries({ queryKey: ['clinica-agenda'] });
+          qc.invalidateQueries({ queryKey: ['caixa-do-dia'] });
+        }}
+      />
       <VendaRapidaDialog
         alvo={receber}
         onClose={() => setReceber(null)}

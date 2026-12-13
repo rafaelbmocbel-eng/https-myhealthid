@@ -50,6 +50,34 @@ async function getConfig(admin: AdminClient, terapeuta_id: string): Promise<WaCo
   return (data as WaConfig | null) ?? null;
 }
 
+function temCredenciais(cfg: WaConfig | null): cfg is WaConfig {
+  if (!cfg) return false;
+  if (isMeta(cfg)) return !!(cfg.meta_phone_number_id && cfg.meta_access_token);
+  if (isEvolution(cfg)) return !!(cfg.evolution_base_url && cfg.evolution_instance && cfg.evolution_api_key);
+  return !!(cfg.zapi_instance_id && cfg.zapi_token);
+}
+
+/**
+ * De qual número sai a mensagem do profissional: o WhatsApp dele, ou — quando ele atende numa clínica e não ligou
+ * um número próprio — o WhatsApp do administrador da clínica. Assim a confirmação automática e a cobrança das
+ * marcações feitas pela Recepção saem pelo número da clínica.
+ */
+export async function remetenteWhatsapp(admin: AdminClient, terapeuta_id: string): Promise<{ id: string; cfg: WaConfig } | null> {
+  const proprio = await getConfig(admin, terapeuta_id);
+  if (temCredenciais(proprio)) return { id: terapeuta_id, cfg: proprio };
+  const { data: membro } = await admin
+    .from("clinica_membros").select("clinica_id")
+    .eq("user_id", terapeuta_id).eq("status", "ativo").limit(1).maybeSingle();
+  const clinicaId = (membro as { clinica_id?: string } | null)?.clinica_id;
+  if (!clinicaId) return null;
+  const { data: clinica } = await admin
+    .from("clinicas").select("dono_user_id, ativa").eq("id", clinicaId).maybeSingle();
+  const dono = clinica as { dono_user_id?: string; ativa?: boolean } | null;
+  if (!dono?.dono_user_id || dono.ativa === false || dono.dono_user_id === terapeuta_id) return null;
+  const daClinica = await getConfig(admin, dono.dono_user_id);
+  return temCredenciais(daClinica) ? { id: dono.dono_user_id, cfg: daClinica } : null;
+}
+
 function isEvolution(cfg: WaConfig): boolean {
   return (cfg.whatsapp_provider || "zapi").toLowerCase() === "evolution";
 }
@@ -174,13 +202,14 @@ export async function enviarWhatsapp(
   opts?: { manual?: boolean; template?: WaTemplate; modelo?: ModeloMeta },
 ): Promise<boolean> {
   if (!opts?.manual && await automacoesPausadas(admin, terapeuta_id)) return false;
-  const cfg = await getConfig(admin, terapeuta_id);
-  if (!cfg) return false;
+  const remetente = await remetenteWhatsapp(admin, terapeuta_id);
+  if (!remetente) return false;
+  const cfg = remetente.cfg;
   const num = String(phone || "").replace(/\D/g, "");
   if (!num || !message) return false;
 
   if (isMeta(cfg)) {
-    return await enviarMeta(admin, cfg, terapeuta_id, num, message, opts?.template, opts?.modelo);
+    return await enviarMeta(admin, cfg, remetente.id, num, message, opts?.template, opts?.modelo);
   }
 
   if (isEvolution(cfg)) {

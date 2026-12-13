@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import BotaoEnviarCobranca from '@/components/clinica/BotaoEnviarCobranca';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, startOfDay } from 'date-fns';
 import { Loader2, Wallet } from 'lucide-react';
@@ -121,13 +122,14 @@ export default function CaixaDoDia() {
                 </div>
                 {cancelada && v.motivo_cancelamento && <p className="text-muted-foreground italic">Motivo: {v.motivo_cancelamento}</p>}
                 {!cancelada && (
-                  <div className="flex gap-1 pt-1">
+                  <div className="flex gap-1 pt-1 flex-wrap">
                     {v.status === 'pendente' && (
                       <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" disabled={salvando}
                         onClick={() => atualizar(v, { status: 'confirmado' }, 'Pagamento confirmado ✅')}>
                         Confirmar pagamento
                       </Button>
                     )}
+                    {v.status === 'pendente' && <BotaoEnviarCobranca vendaId={v.id} />}
                     <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-destructive" disabled={salvando}
                       onClick={() => { setMotivo(''); setCancelando(v); }}>
                       Cancelar

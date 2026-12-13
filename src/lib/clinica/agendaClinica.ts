@@ -17,6 +17,22 @@ export interface ItemAgendaClinica {
   venda_total?: number | null;
   venda_pendente?: boolean | null;
   tem_pacote?: boolean | null;
+  confirmacao_enviada_em?: string | null;
+  confirmado_pelo_paciente_em?: string | null;
+}
+
+/** Situação da confirmação automática do horário, para a Recepção saber quem ainda precisa de ligação. */
+export function situacaoDaConfirmacao(a: ItemAgendaClinica): { rotulo: string; tom: 'ok' | 'espera' } | null {
+  if (a.confirmado_pelo_paciente_em) return { rotulo: 'Cliente confirmou', tom: 'ok' };
+  if (a.confirmacao_enviada_em) return { rotulo: 'Confirmação enviada, sem resposta', tom: 'espera' };
+  return null;
+}
+
+/** Link do WhatsApp com a mensagem pronta (quando a clínica ainda não ligou um número ao app). */
+export function linkWhatsapp(telefone: string | null | undefined, mensagem: string): string {
+  let num = String(telefone || '').replace(/\D/g, '');
+  if (num && num.length <= 11) num = `55${num}`;
+  return `https://wa.me/${num}?text=${encodeURIComponent(mensagem)}`;
 }
 
 export interface ProfissionalDaClinica { user_id: string; nome: string; perfil: string | null }
@@ -107,6 +123,11 @@ export function reais(n: number): string {
 /** Erros do servidor em português para a tela. */
 export function mensagemDeErro(err: unknown): string {
   const msg = err instanceof Error ? err.message : typeof err === 'object' && err && 'message' in err ? String((err as { message: unknown }).message) : String(err);
+  if (/sem_dados_cobranca/.test(msg)) return 'Cadastre a chave Pix ou o link de cartão da clínica em Minha Clínica.';
+  if (/venda_nao_pendente/.test(msg)) return 'Esta venda não está mais a receber.';
+  if (/sessoes_invalidas/.test(msg)) return 'Informe de 1 a 200 sessões.';
+  if (/valor_invalido/.test(msg)) return 'Informe um valor maior que zero.';
+  if (/link_invalido/.test(msg)) return 'O link de cartão precisa começar com https://';
   if (/row-level security|violates row-level|42501|so_administrador/i.test(msg)) {
     return 'Sem permissão para isso. Confira se o profissional atende na clínica e se o cliente é da clínica.';
   }

@@ -21,6 +21,7 @@ import { Building2, UserPlus, Copy, Trash2, Loader2, LogOut, Crown, Link2, Alert
 import { avisoSemVagas, linkPedirVagas, mensagemErroAtende, mensagemErroClinica, resumoDeVagas, textoDeComposicao, textoDeVagas, textoDoAtendimentoDoAdministrador } from '@/lib/clinica/vagas';
 import { PageHeader } from '@/components/ui/page-header';
 import { AtalhoAgendaClinica } from '@/components/agenda/AtalhoAgendaClinica';
+import CobrancaDaClinica from '@/components/clinica/CobrancaDaClinica';
 import { mensagemErroRemover, textoDaCarga } from '@/lib/clinica/passarClientes';
 
 const PERFIL_LABEL: Record<string, string> = {
@@ -229,6 +230,7 @@ export default function MinhaClinica() {
               </Card>
 
               {equipe.clinica.sou_dono && <PassarClientes equipe={equipe} meuUserId={user?.id} />}
+              {equipe.clinica.sou_dono && <CobrancaDaClinica />}
 
               <LocaisDaClinica equipe={equipe} meuUserId={user?.id} />
 

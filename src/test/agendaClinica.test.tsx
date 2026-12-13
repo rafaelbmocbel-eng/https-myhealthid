@@ -59,7 +59,7 @@ vi.mock('@/integrations/supabase/client', () => ({
 }));
 
 import AgendaClinica from '@/pages/AgendaClinica';
-import { conflitos, lerValor, montarHorario, profissionaisQueAtendem, type ItemAgendaClinica } from '@/lib/clinica/agendaClinica';
+import { conflitos, lerValor, linkWhatsapp, montarHorario, profissionaisQueAtendem, situacaoDaConfirmacao, type ItemAgendaClinica } from '@/lib/clinica/agendaClinica';
 
 const hoje = new Date();
 const as = (h: number, m = 0) => new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate(), h, m).toISOString();
@@ -257,5 +257,42 @@ describe('tela Agenda da clínica', () => {
     renderizar();
     expect(screen.getByText(/Esta tela é do administrador e da recepção/)).toBeInTheDocument();
     expect(h.rpcs).toHaveLength(0);
+  });
+});
+
+describe('fase 2: pacote, confirmação e cobrança', () => {
+  it('a recepção vende um pacote pelo profissional numa chamada só ao banco', async () => {
+    renderizar();
+    const coluna = await screen.findByRole('region', { name: 'Agenda de Bruno Fisio' });
+    fireEvent.click(within(coluna).getByRole('button', { name: 'Pacote' }));
+    fireEvent.change(screen.getByLabelText('Sessões'), { target: { value: '8' } });
+    fireEvent.change(screen.getByLabelText('Valor total (R$)'), { target: { value: '800,00' } });
+    expect(screen.getByText(/R\$\s?100,00 por sessão/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Cobrar depois' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Vender pacote' }));
+    await waitFor(() => expect(h.rpcs.some((r) => r.nome === 'clinica_vender_pacote')).toBe(true));
+    const chamada = h.rpcs.find((r) => r.nome === 'clinica_vender_pacote')!;
+    expect(chamada.args).toMatchObject({ p_terapeuta: 'fisio', p_paciente: 'p9', p_sessoes: 8, p_valor: 800, p_pago: false });
+    expect(h.vendas).toHaveLength(0);
+  });
+
+  it('cliente com pacote ativo não recebe a oferta de outro pacote', async () => {
+    h.agenda = [item('a1', 'fisio', as(9), as(10), { paciente_id: 'p9', tem_pacote: true })];
+    renderizar();
+    const coluna = await screen.findByRole('region', { name: 'Agenda de Bruno Fisio' });
+    expect(within(coluna).queryByRole('button', { name: 'Pacote' })).toBeNull();
+  });
+
+  it('mostra se o cliente confirmou pelo WhatsApp', async () => {
+    h.agenda = [item('a1', 'fisio', as(9), as(10), { confirmacao_enviada_em: as(8), confirmado_pelo_paciente_em: null })];
+    renderizar();
+    expect(await screen.findByText('Confirmação enviada, sem resposta')).toBeInTheDocument();
+    expect(situacaoDaConfirmacao(item('b', 'f', as(9), as(10), { confirmado_pelo_paciente_em: as(8) }))?.rotulo).toBe('Cliente confirmou');
+    expect(situacaoDaConfirmacao(item('c', 'f', as(9), as(10)))).toBeNull();
+  });
+
+  it('link do WhatsApp põe o código do Brasil e a mensagem', () => {
+    expect(linkWhatsapp('(61) 99999-0000', 'Olá & tchau')).toBe('https://wa.me/5561999990000?text=Ol%C3%A1%20%26%20tchau');
+    expect(linkWhatsapp(null, 'x')).toBe('https://wa.me/?text=x');
   });
 });

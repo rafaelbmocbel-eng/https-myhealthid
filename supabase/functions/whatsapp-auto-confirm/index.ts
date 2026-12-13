@@ -76,7 +76,23 @@ Deno.serve(async (req) => {
       const { data } = await admin.from("whatsapp_automacoes")
         .select("auto_confirmacao_24h, mensagem_confirmacao, mensagem_lembrete_2h, mensagem_pos_sessao, mensagem_no_show, gatilhos_ativos, no_show_perdoar_primeira, no_show_so_com_pacote")
         .eq("terapeuta_id", tid).maybeSingle();
-      const cfg = data as WhatsappAutomacaoConfig | null;
+      let cfg = data as WhatsappAutomacaoConfig | null;
+      // Profissional de clínica sem automação própria segue a configuração do administrador da clínica.
+      if (!cfg) {
+        const { data: membro } = await admin.from("clinica_membros").select("clinica_id")
+          .eq("user_id", tid).eq("status", "ativo").limit(1).maybeSingle();
+        const clinicaId = (membro as { clinica_id?: string } | null)?.clinica_id;
+        if (clinicaId) {
+          const { data: clinica } = await admin.from("clinicas").select("dono_user_id").eq("id", clinicaId).maybeSingle();
+          const dono = (clinica as { dono_user_id?: string } | null)?.dono_user_id;
+          if (dono && dono !== tid) {
+            const { data: doDono } = await admin.from("whatsapp_automacoes")
+              .select("auto_confirmacao_24h, mensagem_confirmacao, mensagem_lembrete_2h, mensagem_pos_sessao, mensagem_no_show, gatilhos_ativos, no_show_perdoar_primeira, no_show_so_com_pacote")
+              .eq("terapeuta_id", dono).maybeSingle();
+            cfg = doDono as WhatsappAutomacaoConfig | null;
+          }
+        }
+      }
       cfgCache.set(tid, cfg);
       return cfg;
     }
@@ -114,7 +130,7 @@ Deno.serve(async (req) => {
         if (cfg?.gatilhos_ativos?.confirmacao_24h === false) continue;
         const info = await processarPaciente(ag);
         if (!info) continue;
-        const msg = aplicar(cfg.mensagem_confirmacao || "Olá {nome}! Confirmando sua sessão amanhã às {horario}. Responda SIM para confirmar ou diga se prefere reagendar.", info.nome, info.hora, info.data);
+        const msg = aplicar(cfg?.mensagem_confirmacao || "Olá {nome}! Confirmando sua sessão amanhã às {horario}. Responda SIM para confirmar ou diga se prefere reagendar.", info.nome, info.hora, info.data);
         const ok = await enviarWhatsapp(admin, ag.terapeuta_id, info.pac.telefone, msg,
           { modelo: { chave: "confirmacao_24h", params: [info.nome, info.data, info.hora] } });
         if (ok) {
@@ -143,7 +159,7 @@ Deno.serve(async (req) => {
         if (cfg?.gatilhos_ativos?.lembrete_2h === false) continue;
         const info = await processarPaciente(ag);
         if (!info) continue;
-        const msg = aplicar(cfg.mensagem_lembrete_2h || "Oi {nome}! Lembrete: sua sessão é hoje às {horario}. Te espero!", info.nome, info.hora, info.data);
+        const msg = aplicar(cfg?.mensagem_lembrete_2h || "Oi {nome}! Lembrete: sua sessão é hoje às {horario}. Te espero!", info.nome, info.hora, info.data);
         const ok = await enviarWhatsapp(admin, ag.terapeuta_id, info.pac.telefone, msg,
           { modelo: { chave: "lembrete_2h", params: [info.nome, info.hora] } });
         if (ok) {
@@ -168,7 +184,7 @@ Deno.serve(async (req) => {
         if (!(cfg?.gatilhos_ativos?.pos_sessao)) continue;
         const info = await processarPaciente({ ...ag, data_inicio: ag.data_fim });
         if (!info) continue;
-        const msg = aplicar(cfg.mensagem_pos_sessao || "Oi {nome}! Como você está se sentindo após nossa sessão?", info.nome, info.hora, info.data);
+        const msg = aplicar(cfg?.mensagem_pos_sessao || "Oi {nome}! Como você está se sentindo após nossa sessão?", info.nome, info.hora, info.data);
         const ok = await enviarWhatsapp(admin, ag.terapeuta_id, info.pac.telefone, msg);
         if (ok) {
           await admin.from("agendamentos").update({ pos_sessao_enviado_em: new Date().toISOString() }).eq("id", ag.id);
