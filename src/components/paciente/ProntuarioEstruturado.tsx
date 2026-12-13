@@ -22,6 +22,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useMinhaClinica } from '@/hooks/useMinhaClinica';
 import { useLenteAtiva } from '@/hooks/useLenteAtiva';
 import { rotuloPerfil } from '@/lib/chancela';
+import VisaoEquipeCard from './VisaoEquipeCard';
 import { cn } from '@/lib/utils';
 
 // avaliacao_presencial é o que o "Revisar e enviar ao prontuário" da avaliação por voz grava; soap_note, a nota SOAP dela.
@@ -83,7 +84,7 @@ export default function ProntuarioEstruturado({ notas, isLoading }: Props) {
     };
   }, [equipe, minhaLente, user?.id]);
 
-  const { avaliacoesAtuais, historicoAvaliacoes, diretrizVigente, sessoes, autorrelato } = useMemo(() => {
+  const { avaliacoesAtuais, historicoAvaliacoes, diretrizVigente, sessoes, autorrelato, ultimaVisaoEquipe } = useMemo(() => {
     const porData = [...notas].sort(
       (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
     );
@@ -101,12 +102,15 @@ export default function ProntuarioEstruturado({ notas, isLoading }: Props) {
     const auto = porData.filter(n => AUTORRELATO_TIPOS.includes(n.tipo));
     return {
       avaliacoesAtuais: atuais,
+      ultimaVisaoEquipe: porData.find(n => n.tipo === 'visao_equipe') ?? null,
       historicoAvaliacoes: antigas,
       diretrizVigente: diretrizes[0] || null,
       sessoes: sess,
       autorrelato: auto,
     };
   }, [notas, autorDe]);
+
+  const pacienteDasNotas = notas[0]?.paciente_id ?? null;
 
   const salvarEdicao = async (id: string) => {
     setSavingEdit(true);
@@ -195,6 +199,14 @@ export default function ProntuarioEstruturado({ notas, isLoading }: Props) {
 
   return (
     <div className="space-y-4">
+      {pacienteDasNotas && (
+        <VisaoEquipeCard
+          pacienteId={pacienteDasNotas}
+          fontes={avaliacoesAtuais.map(nota => ({ nota, area: autorDe(nota).rotulo }))}
+          ultima={ultimaVisaoEquipe}
+        />
+      )}
+
       {/* ═══ 1. AVALIAÇÃO ATUAL ═══ */}
       <section>
         <div className="flex items-center gap-2 mb-2">
