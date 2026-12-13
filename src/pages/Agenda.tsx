@@ -43,6 +43,9 @@ import { MyIDFreshnessDot } from '@/components/agenda/MyIDFreshnessDot';
 import { useMyIDFreshnessMap, getFreshnessInfo } from '@/hooks/useMyIDFreshness';
 import EncontrarVagas from '@/components/agenda/EncontrarVagas';
 import { useEquipe, MembroEquipe } from '@/hooks/useEquipe';
+import { useLocaisParaAgenda } from '@/hooks/useLocaisDaClinica';
+import { SeletorDeLocal } from '@/components/agenda/SeletorDeLocal';
+import { campoLocal, localInicial, precisaEscolherLocal } from '@/lib/clinica/locais';
 
 // Painéis auxiliares — lazy para manter o chunk principal da Agenda menor
 const FechaExpedienteDrawer = lazy(() => import('@/components/agenda/FechaExpedienteDrawer'));
@@ -101,6 +104,7 @@ interface FormData {
   recorrencia_semanas: number;
   recorrencia_dias: number[]; // 0=dom, 1=seg, ..., 6=sáb
   membro_equipe_id: string;
+  local_id: string;
 }
 
 // Mini calendar component
@@ -296,6 +300,7 @@ export default function Agenda() {
       tipo_atendimento?: string;
       observacoes?: string;
       membro_equipe_id?: string | null;
+      local_id?: string | null;
     };
     /** Callback executed for single-scope status changes (confirmar/recusar) */
     singleCallback?: () => Promise<void>;
@@ -585,6 +590,7 @@ export default function Agenda() {
   }, [dragging, viewMode, updateAgendamento]);
 
   const { membros: equipe } = useEquipe();
+  const { locais: todosLocais, disponiveis: locaisAgenda } = useLocaisParaAgenda();
 
   const [form, setForm] = useState<FormData>({
     paciente_id: '', titulo: '',
@@ -592,7 +598,15 @@ export default function Agenda() {
     status: 'confirmado', tipo_atendimento: 'retorno', observacoes: '',
     recorrencia: 'none', recorrencia_semanas: 4, recorrencia_dias: [],
     membro_equipe_id: '',
+    local_id: '',
   });
+
+  // Com um único local possível, um agendamento novo já nasce nele, mesmo que a lista de locais tenha chegado depois de abrir o formulário.
+  useEffect(() => {
+    if (!modal.open || modal.agendamento) return;
+    const unico = localInicial(locaisAgenda);
+    if (unico) setForm(f => (f.local_id ? f : { ...f, local_id: unico }));
+  }, [modal, locaisAgenda]);
 
   // ── Draft persistence for appointment form ─────────────────────
   const AGENDA_DRAFT_KEY = 'agenda:form';
@@ -611,6 +625,7 @@ export default function Agenda() {
       status: 'confirmado', tipo_atendimento: 'retorno', observacoes: '',
       recorrencia: 'none', recorrencia_semanas: 4, recorrencia_dias: [],
       membro_equipe_id: membroId || '',
+      local_id: localInicial(locaisAgenda),
     });
     setModal({ open: true });
   };
@@ -734,9 +749,12 @@ export default function Agenda() {
       recorrencia_semanas: 4,
       recorrencia_dias: [],
       membro_equipe_id: (ag as any).membro_equipe_id || '',
+      local_id: ag.local_id || '',
     });
     setModal({ open: true, agendamento: ag });
   };
+
+  const ehBloqueio = form.paciente_id === 'bloqueio' || form.tipo_atendimento === 'bloqueio';
 
   const handleSave = async () => {
     // Evita sessão com duração zero/negativa (some ou vira sliver de 28px na grade).
@@ -747,6 +765,10 @@ export default function Agenda() {
     const pacienteIdFinal = form.paciente_id === 'bloqueio' ? undefined : (form.paciente_id || undefined);
     if (!pacienteIdFinal && form.paciente_id !== 'bloqueio' && form.tipo_atendimento !== 'bloqueio' && !form.titulo.trim()) {
       toast({ title: 'Escolha o paciente', description: 'Sem paciente não dá para confirmar a sessão. Para reservar um horário, escolha "Bloqueio" ou escreva um título.', variant: 'destructive' });
+      return;
+    }
+    if (precisaEscolherLocal(locaisAgenda, ehBloqueio ? 'bloqueio' : form.tipo_atendimento, form.local_id)) {
+      toast({ title: 'Escolha o local', description: 'A clínica tem mais de um local: diga onde este atendimento acontece.', variant: 'destructive' });
       return;
     }
     setSubmitting(true);
@@ -760,6 +782,7 @@ export default function Agenda() {
       tipo_atendimento: form.tipo_atendimento,
       observacoes: form.observacoes,
       membro_equipe_id: form.membro_equipe_id || null,
+      ...campoLocal(form.local_id, modal.agendamento?.local_id),
     };
 
     if (modal.agendamento) {
@@ -966,6 +989,7 @@ export default function Agenda() {
           tipo_atendimento: payload.tipo_atendimento,
           observacoes: payload.observacoes,
           membro_equipe_id: payload.membro_equipe_id,
+          ...('local_id' in payload ? { local_id: payload.local_id } : {}),
         };
 
         await updateFutureAgendamentos(
@@ -2376,6 +2400,15 @@ export default function Agenda() {
                 </div>
               </div>
             )}
+
+            {/* Local (só clínica com locais cadastrados) */}
+            <SeletorDeLocal
+              disponiveis={locaisAgenda}
+              todos={todosLocais}
+              valor={form.local_id}
+              aoMudar={(id) => setForm(f => ({ ...f, local_id: id }))}
+              exigido={!ehBloqueio}
+            />
 
             {/* Horário + Duração rápida */}
             <div className="space-y-3">

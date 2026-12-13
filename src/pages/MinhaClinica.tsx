@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import AppLayout from '@/components/AppLayout';
 import { Card } from '@/components/ui/card';
@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PlanoGate } from '@/components/planos/PlanoGate';
+import { LocaisDaClinica } from '@/components/clinica/LocaisDaClinica';
+import { useMinhaClinica } from '@/hooks/useMinhaClinica';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getBaseUrl } from '@/utils/linkUrls';
@@ -19,11 +21,7 @@ const PERFIL_LABEL: Record<string, string> = {
   nutricionista: 'Nutricionista', educador_fisico: 'Educador Físico', terapeuta_ocupacional: 'T. Ocupacional',
   dentista: 'Dentista',
 };
-const PAPEL_LABEL: Record<string, string> = { dono: 'Dono', profissional: 'Profissional', recepcao: 'Recepção' };
-
-interface Membro { id: string; user_id: string; papel: string; status: string; perfil: string | null; nome: string | null; email: string | null; }
-interface Convite { id: string; email: string; papel: string; token: string; expira_em: string; }
-interface Equipe { clinica: { id: string; nome: string; ativa: boolean; limite: number; sou_dono: boolean }; membros: Membro[]; convites: Convite[]; }
+const PAPEL_LABEL: Record<string, string> = { dono: 'Administrador', profissional: 'Profissional', recepcao: 'Recepção' };
 
 const linkConvite = (token: string) => `${getBaseUrl()}/clinica/convite/${token}`;
 
@@ -35,14 +33,7 @@ export default function MinhaClinica() {
   const [conviteEmail, setConviteEmail] = useState('');
   const [convitePapel, setConvitePapel] = useState('profissional');
 
-  const { data: equipe, isLoading } = useQuery<Equipe | null>({
-    queryKey: ['minha-clinica'],
-    queryFn: async () => {
-      const { data, error } = await (supabase as any).rpc('minha_clinica_equipe');
-      if (error) throw error;
-      return (data as Equipe | null) || null;
-    },
-  });
+  const { data: equipe, isLoading } = useMinhaClinica();
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['minha-clinica'] });
 
@@ -106,7 +97,7 @@ export default function MinhaClinica() {
         <PlanoGate
           feature="multi_profissional"
           title="Plano Clínica"
-          description="Trabalhe com vários profissionais na mesma clínica — cada um com seu login, compartilhando pacientes e agenda. Disponível no plano Clínica."
+          description="Trabalhe com vários profissionais e vários locais na mesma clínica — cada um com seu login e sua agenda, e um único administrador cuidando da equipe. Disponível no plano Clínica."
         >
           {isLoading ? (
             <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
@@ -115,7 +106,7 @@ export default function MinhaClinica() {
             <Card className="p-5 space-y-3">
               <h2 className="font-semibold">Crie sua clínica</h2>
               <p className="text-sm text-muted-foreground">
-                Dê um nome à clínica. Depois você convida os outros profissionais (fisioterapeuta, educador físico, nutricionista, médico...) — cada um entra com o próprio login e passa a compartilhar os pacientes.
+                Dê um nome à clínica. Depois você cadastra os locais e convida os outros profissionais (fisioterapeuta, educador físico, nutricionista, médico...) — cada um entra com o próprio login e tem a própria agenda. Só você, que criou a clínica, é o administrador.
               </p>
               <div className="flex gap-2">
                 <Input placeholder="Nome da clínica" value={nomeNova} onChange={(e) => setNomeNova(e.target.value)} />
@@ -131,10 +122,10 @@ export default function MinhaClinica() {
                 <div className="min-w-0">
                   <div className="font-semibold truncate">{equipe.clinica.nome}</div>
                   <div className="text-xs text-muted-foreground">
-                    {equipe.membros.length} de {equipe.clinica.limite} profissionais · {equipe.clinica.sou_dono ? 'Você é o dono' : 'Você é membro'}
+                    {equipe.membros.length} de {equipe.clinica.limite} profissionais · {equipe.clinica.sou_dono ? 'Você é o administrador' : 'Você é membro'}
                   </div>
                 </div>
-                {equipe.clinica.sou_dono && <Badge className="gap-1"><Crown className="h-3 w-3" /> Dono</Badge>}
+                {equipe.clinica.sou_dono && <Badge className="gap-1"><Crown className="h-3 w-3" /> Administrador</Badge>}
               </Card>
 
               {/* ── Equipe ── */}
@@ -163,7 +154,9 @@ export default function MinhaClinica() {
                 })}
               </Card>
 
-              {/* ── Convidar (só dono) ── */}
+              <LocaisDaClinica equipe={equipe} meuUserId={user?.id} />
+
+              {/* ── Convidar (só o administrador) ── */}
               {equipe.clinica.sou_dono && (
                 <Card className="p-4 space-y-3">
                   <h2 className="text-sm font-bold uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">

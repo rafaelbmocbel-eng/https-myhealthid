@@ -88,6 +88,7 @@ export type Database = {
           data_inicio: string
           id: string
           lembrete_2h_enviado_em: string | null
+          local_id: string | null
           membro_equipe_id: string | null
           no_show_processado_em: string | null
           observacoes: string | null
@@ -111,6 +112,7 @@ export type Database = {
           data_inicio: string
           id?: string
           lembrete_2h_enviado_em?: string | null
+          local_id?: string | null
           membro_equipe_id?: string | null
           no_show_processado_em?: string | null
           observacoes?: string | null
@@ -134,6 +136,7 @@ export type Database = {
           data_inicio?: string
           id?: string
           lembrete_2h_enviado_em?: string | null
+          local_id?: string | null
           membro_equipe_id?: string | null
           no_show_processado_em?: string | null
           observacoes?: string | null
@@ -147,6 +150,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "agendamentos_local_id_fkey"
+            columns: ["local_id"]
+            isOneToOne: false
+            referencedRelation: "clinica_locais"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "agendamentos_membro_equipe_id_fkey"
             columns: ["membro_equipe_id"]
@@ -970,6 +980,87 @@ export type Database = {
             columns: ["clinica_id"]
             isOneToOne: false
             referencedRelation: "clinicas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clinica_locais: {
+        Row: {
+          ativo: boolean
+          clinica_id: string
+          created_at: string
+          endereco: string | null
+          id: string
+          nome: string
+          updated_at: string
+        }
+        Insert: {
+          ativo?: boolean
+          clinica_id: string
+          created_at?: string
+          endereco?: string | null
+          id?: string
+          nome: string
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          clinica_id?: string
+          created_at?: string
+          endereco?: string | null
+          id?: string
+          nome?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinica_locais_clinica_id_fkey"
+            columns: ["clinica_id"]
+            isOneToOne: false
+            referencedRelation: "clinicas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clinica_membro_locais: {
+        Row: {
+          clinica_id: string
+          created_at: string
+          local_id: string
+          membro_id: string
+        }
+        Insert: {
+          clinica_id: string
+          created_at?: string
+          local_id: string
+          membro_id: string
+        }
+        Update: {
+          clinica_id?: string
+          created_at?: string
+          local_id?: string
+          membro_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clinica_membro_locais_clinica_id_fkey"
+            columns: ["clinica_id"]
+            isOneToOne: false
+            referencedRelation: "clinicas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clinica_membro_locais_local_id_fkey"
+            columns: ["local_id"]
+            isOneToOne: false
+            referencedRelation: "clinica_locais"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clinica_membro_locais_membro_id_fkey"
+            columns: ["membro_id"]
+            isOneToOne: false
+            referencedRelation: "clinica_membros"
             referencedColumns: ["id"]
           },
         ]
