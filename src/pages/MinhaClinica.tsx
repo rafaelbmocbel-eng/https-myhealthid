@@ -10,7 +10,9 @@ import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PlanoGate } from '@/components/planos/PlanoGate';
 import { LocaisDaClinica } from '@/components/clinica/LocaisDaClinica';
+import { PassarClientes } from '@/components/clinica/PassarClientes';
 import { useMinhaClinica } from '@/hooks/useMinhaClinica';
+import { useCargaDaEquipe } from '@/hooks/useCargaDaEquipe';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getBaseUrl } from '@/utils/linkUrls';
@@ -18,6 +20,7 @@ import { Link } from 'react-router-dom';
 import { Building2, UserPlus, Copy, Trash2, Loader2, LogOut, Crown, Link2, AlertTriangle } from 'lucide-react';
 import { avisoSemVagas, linkPedirVagas, mensagemErroAtende, mensagemErroClinica, resumoDeVagas, textoDeComposicao, textoDeVagas, textoDoAtendimentoDoAdministrador } from '@/lib/clinica/vagas';
 import { PageHeader } from '@/components/ui/page-header';
+import { mensagemErroRemover, textoDaCarga } from '@/lib/clinica/passarClientes';
 
 const PERFIL_LABEL: Record<string, string> = {
   fisioterapeuta: 'Fisioterapeuta', medico: 'Médico(a)', psicologo: 'Psicólogo(a)',
@@ -41,8 +44,14 @@ export default function MinhaClinica() {
   const [convitePapel, setConvitePapel] = useState('profissional');
 
   const { data: equipe, isLoading } = useMinhaClinica();
+  const souDono = !!equipe?.clinica.sou_dono;
+  const { data: carga } = useCargaDaEquipe(equipe?.clinica.id, souDono);
+  const cargaDe = (userId: string) => carga?.find((c) => c.user_id === userId);
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['minha-clinica'] });
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['minha-clinica'] });
+    qc.invalidateQueries({ queryKey: ['clinica-carga'] });
+  };
 
   const criar = useMutation({
     mutationFn: async () => {
@@ -86,8 +95,12 @@ export default function MinhaClinica() {
       const { error } = await (supabase as any).rpc('remover_membro_clinica', { p_membro_id: membroId });
       if (error) throw error;
     },
-    onSuccess: () => { toast({ title: 'Membro removido' }); invalidate(); },
-    onError: (e: any) => toast({ title: 'Erro', description: e.message, variant: 'destructive' }),
+    onSuccess: () => { toast({ title: souDono ? 'Membro removido' : 'Você saiu da clínica' }); invalidate(); },
+    onError: (e: Error) => toast({
+      title: souDono ? 'Não foi possível remover' : 'Não foi possível sair da clínica',
+      description: mensagemErroRemover(e.message, souDono ? 'administrador' : 'membro'),
+      variant: 'destructive',
+    }),
   });
 
   const cancelarConvite = useMutation({
@@ -192,6 +205,11 @@ export default function MinhaClinica() {
                         <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                           {m.email && <span className="truncate">{m.email}</span>}
                         </div>
+                        {equipe.clinica.sou_dono && carga && m.papel !== 'recepcao' && (
+                          <div className="text-[11px] text-muted-foreground" data-testid={`carga-${m.user_id}`}>
+                            {textoDaCarga(cargaDe(m.user_id)?.clientes ?? 0, cargaDe(m.user_id)?.consultas_futuras ?? 0)}
+                          </div>
+                        )}
                       </div>
                       {ehOutroDono && equipe.clinica.dono_atende === false
                         ? <Badge variant="outline" className="text-[10px]">Só administração</Badge>
@@ -207,6 +225,8 @@ export default function MinhaClinica() {
                   );
                 })}
               </Card>
+
+              {equipe.clinica.sou_dono && <PassarClientes equipe={equipe} meuUserId={user?.id} />}
 
               <LocaisDaClinica equipe={equipe} meuUserId={user?.id} />
 

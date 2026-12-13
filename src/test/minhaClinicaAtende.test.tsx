@@ -150,7 +150,7 @@ describe('Minha Clínica: o administrador também atende?', () => {
       fireEvent.click(within(await screen.findByTestId('atendimento-do-administrador')).getByRole('switch'));
       await waitFor(() => expect(h.toast).toHaveBeenCalledWith({
         title: 'Não foi possível mudar',
-        description: 'Você ainda é responsável por clientes. Passe os clientes a outro profissional da clínica antes de deixar de atender.',
+        description: 'Você ainda é responsável por clientes. Passe os clientes a outro profissional (em "Passar clientes", nesta tela) antes de deixar de atender.',
         variant: 'destructive',
       }));
     });
@@ -160,7 +160,7 @@ describe('Minha Clínica: o administrador também atende?', () => {
       abrir();
       fireEvent.click(within(await screen.findByTestId('atendimento-do-administrador')).getByRole('switch'));
       await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({
-        description: 'Você tem consultas futuras marcadas. Cancele ou passe as consultas a outro profissional antes de deixar de atender.',
+        description: 'Você tem consultas futuras com clientes. Passe os clientes a outro profissional (as consultas vão junto) ou cancele as consultas antes de deixar de atender.',
       })));
     });
   });
