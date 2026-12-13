@@ -7,7 +7,7 @@
 -- clínica e cuida do financeiro dela; o profissional da clínica vende mas não lê/altera o financeiro; o histórico clínico é de
 -- toda a equipe clínica (regra da etapa 3a, provada no teste 13); quem atende sozinho não muda em nada.
 begin;
-select plan(142);
+select plan(144);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'dono.a@teste.invalid'),
@@ -308,7 +308,9 @@ reset role;
 -- ── Profissional que sai da clínica ──
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}', true);
 set local role authenticated;
-select lives_ok($$ select public.remover_membro_clinica('b0000000-0000-4000-8000-00000000000b') $$, 'o administrador remove o profissional');
+select throws_ok($$ select public.remover_membro_clinica('b0000000-0000-4000-8000-00000000000b') $$, 'P0001', 'profissional_tem_clientes', 'o administrador não remove o profissional enquanto ele tem clientes da clínica');
+select lives_ok($$ select public.clinica_passar_clientes('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') $$, 'o administrador passa os clientes e as consultas dele para si');
+select lives_ok($$ select public.remover_membro_clinica('b0000000-0000-4000-8000-00000000000b') $$, 'e então remove o profissional');
 select is(public._pgtap_contar('vendas', $$ id = 'a3000000-0000-4000-8000-0000000000b1' $$), 1, 'o financeiro que ele gerou na clínica continua com o administrador');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}', true);

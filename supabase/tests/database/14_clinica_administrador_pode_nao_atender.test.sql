@@ -133,15 +133,18 @@ reset role;
 delete from public.notas_prontuario where paciente_id = 'a1000000-0000-4000-8000-0000000000a1';
 delete from public.pacientes where id = 'a1000000-0000-4000-8000-0000000000a1';
 insert into public.agendamentos (id, terapeuta_id, titulo, data_inicio, data_fim) values
-  ('a2000000-0000-4000-8000-0000000000a1', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Reunião avulsa do A', now() + interval '2 days', now() + interval '2 days 1 hour');
+  ('a2000000-0000-4000-8000-0000000000a2', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Reunião avulsa do A', now() + interval '3 days', now() + interval '3 days 1 hour');
+insert into public.agendamentos (id, terapeuta_id, paciente_id, titulo, data_inicio, data_fim) values
+  ('a2000000-0000-4000-8000-0000000000a1', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'b1000000-0000-4000-8000-0000000000b1', 'Consulta do A com cliente do B', now() + interval '2 days', now() + interval '2 days 1 hour'),
+  ('a2000000-0000-4000-8000-0000000000a3', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'b1000000-0000-4000-8000-0000000000b1', 'Consulta passada do A com cliente do B', now() - interval '2 days', now() - interval '2 days' + interval '1 hour');
 select set_config('request.jwt.claims', '{"sub":"a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1","role":"authenticated"}', true);
 set local role authenticated;
-select throws_ok($$ select public.definir_administrador_atende(false) $$, 'P0001', 'administrador_tem_agenda', 'consulta futura também precisa passar a outro profissional antes');
+select throws_ok($$ select public.definir_administrador_atende(false) $$, 'P0001', 'administrador_tem_agenda', 'consulta futura com cliente também precisa passar a outro profissional antes (a reunião avulsa não conta)');
 reset role;
 update public.agendamentos set status = 'cancelado' where id = 'a2000000-0000-4000-8000-0000000000a1';
 select set_config('request.jwt.claims', '{"sub":"a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1","role":"authenticated"}', true);
 set local role authenticated;
-select is(public.definir_administrador_atende(false), false, 'sem clientes e com a consulta cancelada, o administrador passa a ser só administrativo');
+select is(public.definir_administrador_atende(false), false, 'sem clientes e com a consulta com cliente cancelada, o administrador passa a ser só administrativo, mesmo com a reunião avulsa e uma consulta passada na agenda');
 select is((public.minha_clinica_equipe() -> 'clinica' ->> 'dono_atende')::boolean, false, 'o marcador mudou');
 select is((public.minha_clinica_equipe() -> 'clinica' ->> 'vagas_em_uso')::int, 1, 'e a vaga dele foi liberada');
 select is(public.clinica_que_atendo(), null::uuid, 'ele deixa de ser profissional da clínica');
