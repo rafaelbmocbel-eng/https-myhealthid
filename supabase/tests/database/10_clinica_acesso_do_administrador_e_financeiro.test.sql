@@ -4,8 +4,8 @@
 --   G = outro profissional da clínica 1, só com linhas da clínica (serve para provar updates/deletes sem filtro);
 --   P = cliente de B com acesso ao portal.
 -- Conferimos, com RLS valendo: o carimbo clinica_id é decidido só pelo banco; o administrador lê e agenda pelos profissionais da
--- clínica e cuida do financeiro dela; o profissional da clínica vende mas não lê/altera o financeiro; o prontuário e os dados
--- clínicos continuam só do profissional; quem atende sozinho não muda em nada.
+-- clínica e cuida do financeiro dela; o profissional da clínica vende mas não lê/altera o financeiro; o histórico clínico é de
+-- toda a equipe clínica (regra da etapa 3a, provada no teste 13); quem atende sozinho não muda em nada.
 begin;
 select plan(142);
 
@@ -172,10 +172,10 @@ select throws_ok($$ update public.agendamentos set terapeuta_id = 'cccccccc-cccc
 select throws_ok($$ update public.agendamentos set terapeuta_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' $$, '42501', null, 'nem em massa, sem filtro: nenhum atendimento da clínica sai para fora');
 select is(public._pgtap_afetadas($$ update public.agendamentos set observacoes = 'invasão' where id = 'a2000000-0000-4000-8000-0000000000c1' $$), 0, 'não altera a agenda de quem atende sozinho');
 select is(public._pgtap_afetadas($$ delete from public.agendamentos where id = 'a2000000-0000-4000-8000-0000000000b1' $$), 0, 'o administrador não apaga atendimento do profissional (cancela mudando o status)');
--- dados clínicos continuam do profissional
-select is(public._pgtap_contar('pacientes', $$ id = 'b1000000-0000-4000-8000-0000000000b1' $$), 0, 'o administrador não lê a ficha do cliente do profissional (só o cadastro, pela função)');
-select is(public._pgtap_contar('notas_prontuario', 'true'), 0, 'o administrador não lê o prontuário do profissional');
-select is(public._pgtap_afetadas($$ update public.pacientes set nome = 'ALTERADO' where id = 'b1000000-0000-4000-8000-0000000000b1' $$), 0, 'nem altera a ficha');
+-- dados clínicos: leitura da equipe (etapa 3a), mas só o responsável edita
+select is(public._pgtap_contar('pacientes', $$ id = 'b1000000-0000-4000-8000-0000000000b1' $$), 1, 'o administrador, que também atende, lê a ficha do cliente do profissional (histórico clínico da equipe)');
+select is(public._pgtap_contar('notas_prontuario', 'true'), 1, 'e o prontuário dele');
+select is(public._pgtap_afetadas($$ update public.pacientes set nome = 'ALTERADO' where id = 'b1000000-0000-4000-8000-0000000000b1' $$), 0, 'mas não altera a ficha: só o responsável edita');
 select is((select count(*)::int from public.clinica_clientes()), 2, 'a lista de clientes da clínica traz os da clínica (do A e do B), sem o que é de fora ou antigo');
 select is((select count(*)::int from public.clinica_clientes('paciente do b')), 1, 'a busca acha por parte do nome, sem se enganar com maiúscula');
 select is((select telefone from public.clinica_clientes('PACIENTE DO B')), '(11) 98888-7777', 'o cadastro traz o contato');
@@ -225,7 +225,7 @@ select throws_ok($$ insert into public.cassi_financeiro_clientes (terapeuta_id, 
 select throws_ok($$ insert into public.repasse_config (terapeuta_id, membro_equipe_id, percentual) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'a9000000-0000-4000-8000-0000000000b1', 99) $$, '42501', null, 'não define repasse da clínica');
 -- o que é operacional continua dele
 select is(public._pgtap_contar('agendamentos', 'true'), 5, 'lê a própria agenda inteira (a da clínica e a de antes)');
-select is(public._pgtap_contar('pacientes', 'true'), 2, 'lê os próprios clientes');
+select is(public._pgtap_contar('pacientes', 'true'), 3, 'lê os próprios clientes (2) e o da clínica que é do administrador, não os de fora');
 select is(public._pgtap_contar('notas_prontuario', 'true'), 1, 'lê o próprio prontuário');
 select is(public._pgtap_contar('pacotes_sessoes', 'true'), 1, 'lê o saldo dos pacotes dos próprios clientes');
 select is(public._pgtap_contar('controle_sessoes', 'true'), 1, 'lê os próprios atendimentos');
