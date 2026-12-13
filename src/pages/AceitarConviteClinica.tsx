@@ -24,7 +24,8 @@ export default function AceitarConviteClinica() {
       const { data, error } = await (supabase as any).rpc('aceitar_convite_clinica', { p_token: token });
       if (error) {
         const m = error.message || '';
-        setMsg(/expirado/.test(m) ? 'Este convite expirou ou já foi usado.'
+        setMsg(/ja_em_outra_clinica/.test(m) ? 'Você já faz parte de outra clínica. Cada profissional atende em uma clínica só.'
+          : /expirado/.test(m) ? 'Este convite expirou ou já foi usado.'
           : /invalido/.test(m) ? 'Convite inválido.'
           : /limite/.test(m) ? 'A clínica atingiu o limite de profissionais.'
           : /indisponivel|inativa/.test(m) ? 'Esta clínica não está disponível.'
