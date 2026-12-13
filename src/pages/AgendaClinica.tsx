@@ -1,0 +1,399 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { addDays, format, startOfDay } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
+import { CalendarDays, ChevronLeft, ChevronRight, Loader2, Plus, Phone, AlertTriangle, ArrowLeft, Search, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select';
+import AppLayout from '@/components/AppLayout';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+import { useMinhaClinica } from '@/hooks/useMinhaClinica';
+import { useClinicaContext } from '@/hooks/useClinicaContext';
+import { rotuloPerfil } from '@/lib/chancela';
+import { cn } from '@/lib/utils';
+import {
+  conflitos, mensagemDeErro, montarHorario, nomeDoCliente, profissionaisQueAtendem,
+  ROTULO_STATUS, TIPOS_ATENDIMENTO, type ItemAgendaClinica,
+} from '@/lib/clinica/agendaClinica';
+
+type Rpc = (nome: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+const rpc: Rpc = (nome, args) => (supabase as unknown as { rpc: Rpc }).rpc(nome, args);
+
+interface ClienteDaClinica { id: string; nome: string | null; sobrenome: string | null; telefone: string | null }
+
+interface Formulario {
+  id: string | null;
+  terapeutaId: string;
+  cliente: ClienteDaClinica | null;
+  nomeAvulso: string;
+  data: string;
+  hora: string;
+  duracao: number;
+  tipo: string;
+  observacoes: string;
+}
+
+const DURACOES = [30, 40, 45, 50, 60, 90];
+
+function useClientesDaClinica(busca: string, ativo: boolean) {
+  const [termo, setTermo] = useState(busca);
+  useEffect(() => {
+    const t = setTimeout(() => setTermo(busca), 300);
+    return () => clearTimeout(t);
+  }, [busca]);
+  return useQuery({
+    queryKey: ['clinica-clientes-busca', termo],
+    enabled: ativo && termo.trim().length >= 2,
+    queryFn: async () => {
+      const { data, error } = await rpc('clinica_clientes', { p_busca: termo.trim(), p_limite: 20 });
+      if (error) throw new Error(error.message);
+      return (data as ClienteDaClinica[]) ?? [];
+    },
+  });
+}
+
+export default function AgendaClinica() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { papel, loading: carregandoPapel } = useClinicaContext();
+  const { data: equipe, isLoading: carregandoEquipe } = useMinhaClinica();
+  const profissionais = useMemo(() => profissionaisQueAtendem(equipe), [equipe]);
+  const podeAgendar = papel === 'dono' || papel === 'recepcao';
+
+  const [dia, setDia] = useState(() => startOfDay(new Date()));
+  const [filtro, setFiltro] = useState<string | null>(null);
+  const [form, setForm] = useState<Formulario | null>(null);
+  const [busca, setBusca] = useState('');
+  const [salvando, setSalvando] = useState(false);
+
+  const chave = ['clinica-agenda', dia.toISOString()];
+  const { data: itens = [], isLoading, error } = useQuery({
+    queryKey: chave,
+    enabled: podeAgendar,
+    queryFn: async () => {
+      const { data, error: e } = await rpc('clinica_agenda', {
+        p_inicio: dia.toISOString(),
+        p_fim: addDays(dia, 1).toISOString(),
+      });
+      if (e) throw new Error(e.message);
+      return (data as ItemAgendaClinica[]) ?? [];
+    },
+  });
+
+  const { data: clientes = [], isFetching: buscandoClientes } = useClientesDaClinica(busca, !!form && !form.cliente);
+
+  const colunas = filtro ? profissionais.filter((p) => p.user_id === filtro) : profissionais;
+  const doProfissional = (id: string) => itens.filter((a) => a.terapeuta_id === id);
+
+  const novo = (terapeutaId?: string) => {
+    setBusca('');
+    setForm({
+      id: null,
+      terapeutaId: terapeutaId || filtro || profissionais[0]?.user_id || '',
+      cliente: null,
+      nomeAvulso: '',
+      data: format(dia, 'yyyy-MM-dd'),
+      hora: '08:00',
+      duracao: 50,
+      tipo: 'retorno',
+      observacoes: '',
+    });
+  };
+
+  const remarcar = (a: ItemAgendaClinica) => {
+    const ini = new Date(a.data_inicio);
+    setBusca('');
+    setForm({
+      id: a.id,
+      terapeutaId: a.terapeuta_id,
+      cliente: a.paciente_id ? { id: a.paciente_id, nome: a.cliente_nome, sobrenome: null, telefone: a.cliente_telefone } : null,
+      nomeAvulso: a.paciente_id ? '' : a.titulo || '',
+      data: format(ini, 'yyyy-MM-dd'),
+      hora: format(ini, 'HH:mm'),
+      duracao: Math.max(10, Math.round((new Date(a.data_fim).getTime() - ini.getTime()) / 60_000)),
+      tipo: a.tipo_atendimento || 'retorno',
+      observacoes: a.observacoes || '',
+    });
+  };
+
+  const horario = form ? montarHorario(form.data, form.hora, form.duracao) : null;
+  const choques = form && horario ? conflitos(itens, form.terapeutaId, horario.inicio, horario.fim, form.id) : [];
+  const nomeCliente = form?.cliente
+    ? [form.cliente.nome, form.cliente.sobrenome].filter(Boolean).join(' ')
+    : form?.nomeAvulso.trim() || '';
+
+  const salvar = async () => {
+    if (!form || !horario || !form.terapeutaId || !nomeCliente) return;
+    setSalvando(true);
+    try {
+      const dados = {
+        terapeuta_id: form.terapeutaId,
+        paciente_id: form.cliente?.id ?? null,
+        titulo: nomeCliente,
+        data_inicio: horario.inicio,
+        data_fim: horario.fim,
+        tipo_atendimento: form.tipo,
+        observacoes: form.observacoes.trim() || null,
+      };
+      const { error: e } = form.id
+        ? await supabase.from('agendamentos').update(dados).eq('id', form.id)
+        : await supabase.from('agendamentos').insert({ ...dados, status: 'confirmado' });
+      if (e) throw e;
+      toast({ title: form.id ? 'Remarcado ✅' : 'Marcado ✅', description: `${nomeCliente} — ${format(new Date(horario.inicio), "dd/MM 'às' HH:mm")}` });
+      setForm(null);
+      qc.invalidateQueries({ queryKey: ['clinica-agenda'] });
+    } catch (err) {
+      toast({ title: 'Não foi possível salvar', description: mensagemDeErro(err), variant: 'destructive' });
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const mudarStatus = async (a: ItemAgendaClinica, status: 'cancelado' | 'confirmado') => {
+    const { error: e } = await supabase.from('agendamentos').update({ status }).eq('id', a.id);
+    if (e) {
+      toast({ title: 'Não foi possível atualizar', description: mensagemDeErro(e), variant: 'destructive' });
+      return;
+    }
+    toast({ title: status === 'cancelado' ? 'Marcação cancelada' : 'Marcação reativada' });
+    qc.invalidateQueries({ queryKey: ['clinica-agenda'] });
+  };
+
+  if (carregandoPapel || carregandoEquipe) {
+    return <AppLayout><div className="flex items-center justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div></AppLayout>;
+  }
+
+  if (!podeAgendar) {
+    return (
+      <AppLayout>
+      <div className="max-w-md mx-auto px-4 py-16 text-center space-y-3">
+        <CalendarDays className="h-10 w-10 text-primary/40 mx-auto" />
+        <p className="font-bold">Agenda da clínica</p>
+        <p className="text-sm text-muted-foreground">
+          Esta tela é do administrador e da recepção da clínica, para marcar pelos profissionais. Crie ou entre numa clínica em Minha Clínica.
+        </p>
+        <Button asChild variant="outline"><Link to="/clinica">Ir para Minha Clínica</Link></Button>
+      </div>
+      </AppLayout>
+    );
+  }
+
+  return (
+    <AppLayout>
+    <div className="px-4 py-4 space-y-4 max-w-full">
+      <div className="flex items-center gap-2 flex-wrap">
+        <Button asChild variant="ghost" size="icon" className="h-8 w-8"><Link to="/agenda" aria-label="Voltar para a agenda"><ArrowLeft className="h-4 w-4" /></Link></Button>
+        <h1 className="text-lg font-black">Agenda da clínica</h1>
+        <Button size="sm" className="ml-auto gap-1.5" onClick={() => novo()} disabled={profissionais.length === 0}>
+          <Plus className="h-4 w-4" /> Marcar
+        </Button>
+      </div>
+
+      <div className="flex items-center gap-2 flex-wrap">
+        <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setDia((d) => addDays(d, -1))} aria-label="Dia anterior"><ChevronLeft className="h-4 w-4" /></Button>
+        <Button variant="outline" size="sm" className="h-8" onClick={() => setDia(startOfDay(new Date()))}>Hoje</Button>
+        <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setDia((d) => addDays(d, 1))} aria-label="Próximo dia"><ChevronRight className="h-4 w-4" /></Button>
+        <Input
+          type="date"
+          className="h-8 w-auto"
+          value={format(dia, 'yyyy-MM-dd')}
+          onChange={(e) => { if (e.target.value) setDia(startOfDay(new Date(`${e.target.value}T00:00`))); }}
+          aria-label="Escolher dia"
+        />
+        <span className="text-sm font-semibold capitalize">{format(dia, "EEEE, d 'de' MMMM", { locale: ptBR })}</span>
+      </div>
+
+      {profissionais.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhum profissional atendendo na clínica ainda. Convide os profissionais em Minha Clínica.</p>
+      ) : (
+        <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Profissional">
+          <button
+            role="tab"
+            aria-selected={filtro === null}
+            onClick={() => setFiltro(null)}
+            className={cn('shrink-0 rounded-full border px-3 py-1 text-xs font-semibold', filtro === null ? 'bg-primary text-primary-foreground border-primary' : 'bg-card')}
+          >
+            Todos
+          </button>
+          {profissionais.map((p) => (
+            <button
+              key={p.user_id}
+              role="tab"
+              aria-selected={filtro === p.user_id}
+              onClick={() => setFiltro(p.user_id)}
+              className={cn('shrink-0 rounded-full border px-3 py-1 text-xs font-semibold', filtro === p.user_id ? 'bg-primary text-primary-foreground border-primary' : 'bg-card')}
+            >
+              {p.nome}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {error && <p className="text-sm text-destructive">{mensagemDeErro(error)}</p>}
+      {isLoading ? (
+        <div className="flex items-center justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+      ) : (
+        <div className="flex gap-3 overflow-x-auto pb-2">
+          {colunas.map((p) => {
+            const lista = doProfissional(p.user_id);
+            return (
+              <section key={p.user_id} aria-label={`Agenda de ${p.nome}`} className={cn('rounded-2xl border bg-card p-3 space-y-2', colunas.length > 1 ? 'min-w-[240px] w-[240px] shrink-0' : 'flex-1')}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold truncate">{p.nome}</p>
+                    {p.perfil && <p className="text-[10px] text-muted-foreground">{rotuloPerfil(p.perfil)}</p>}
+                  </div>
+                  <Button size="icon" variant="outline" className="h-7 w-7 shrink-0" onClick={() => novo(p.user_id)} aria-label={`Marcar para ${p.nome}`}>
+                    <Plus className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+                {lista.length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic">Livre o dia todo.</p>
+                ) : lista.map((a) => {
+                  const cancelado = a.status === 'cancelado' || a.status === 'faltou';
+                  return (
+                    <div key={a.id} className={cn('rounded-xl border p-2 text-xs space-y-1', cancelado && 'opacity-60')}>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-bold">{format(new Date(a.data_inicio), 'HH:mm')}–{format(new Date(a.data_fim), 'HH:mm')}</span>
+                        <Badge variant="secondary" className="text-[9px] h-4">{ROTULO_STATUS[a.status] ?? a.status}</Badge>
+                      </div>
+                      <p className={cn('font-semibold truncate', cancelado && 'line-through')}>{nomeDoCliente(a)}</p>
+                      {a.cliente_telefone && (
+                        <a href={`tel:${a.cliente_telefone}`} className="flex items-center gap-1 text-muted-foreground"><Phone className="h-3 w-3" />{a.cliente_telefone}</a>
+                      )}
+                      {a.status !== 'bloqueado' && (
+                        <div className="flex gap-1 pt-1">
+                          <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => remarcar(a)}>Remarcar</Button>
+                          {cancelado ? (
+                            <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => mudarStatus(a, 'confirmado')}>Reativar</Button>
+                          ) : (
+                            <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-destructive" onClick={() => mudarStatus(a, 'cancelado')}>Cancelar</Button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      <Dialog open={!!form} onOpenChange={(o) => { if (!o) setForm(null); }}>
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{form?.id ? 'Remarcar' : 'Marcar atendimento'}</DialogTitle>
+            <DialogDescription>A marcação vai para a agenda do profissional escolhido.</DialogDescription>
+          </DialogHeader>
+          {form && (
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <Label>Profissional</Label>
+                <Select value={form.terapeutaId} onValueChange={(v) => setForm({ ...form, terapeutaId: v })}>
+                  <SelectTrigger aria-label="Profissional"><SelectValue placeholder="Escolha" /></SelectTrigger>
+                  <SelectContent>
+                    {profissionais.map((p) => <SelectItem key={p.user_id} value={p.user_id}>{p.nome}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label>Cliente</Label>
+                {form.cliente ? (
+                  <div className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
+                    <span className="truncate">{nomeCliente}</span>
+                    <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setForm({ ...form, cliente: null })} aria-label="Trocar cliente"><X className="h-3.5 w-3.5" /></Button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="relative">
+                      <Search className="h-4 w-4 absolute left-2.5 top-2.5 text-muted-foreground" />
+                      <Input className="pl-8" placeholder="Buscar por nome ou telefone" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar cliente" />
+                    </div>
+                    {busca.trim().length >= 2 && (
+                      <div className="rounded-lg border max-h-40 overflow-y-auto">
+                        {buscandoClientes ? (
+                          <p className="text-xs text-muted-foreground p-2">Buscando...</p>
+                        ) : clientes.length === 0 ? (
+                          <p className="text-xs text-muted-foreground p-2">Nenhum cliente da clínica com esse nome.</p>
+                        ) : clientes.map((c) => (
+                          <button key={c.id} className="w-full text-left px-3 py-1.5 text-sm hover:bg-muted" onClick={() => setForm({ ...form, cliente: c, nomeAvulso: '' })}>
+                            {[c.nome, c.sobrenome].filter(Boolean).join(' ')}
+                            {c.telefone && <span className="text-xs text-muted-foreground"> · {c.telefone}</span>}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <Input placeholder="Ou só o nome (cliente sem cadastro)" value={form.nomeAvulso} onChange={(e) => setForm({ ...form, nomeAvulso: e.target.value })} aria-label="Nome do cliente sem cadastro" />
+                  </>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label>Dia</Label>
+                  <Input type="date" value={form.data} onChange={(e) => setForm({ ...form, data: e.target.value })} aria-label="Dia" />
+                </div>
+                <div className="space-y-1">
+                  <Label>Hora</Label>
+                  <Input type="time" step={300} value={form.hora} onChange={(e) => setForm({ ...form, hora: e.target.value })} aria-label="Hora" />
+                </div>
+                <div className="space-y-1">
+                  <Label>Duração</Label>
+                  <Select value={String(form.duracao)} onValueChange={(v) => setForm({ ...form, duracao: Number(v) })}>
+                    <SelectTrigger aria-label="Duração"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {[...new Set([...DURACOES, form.duracao])].sort((a, b) => a - b).map((d) => <SelectItem key={d} value={String(d)}>{d} min</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>Tipo</Label>
+                  <Select value={form.tipo} onValueChange={(v) => setForm({ ...form, tipo: v })}>
+                    <SelectTrigger aria-label="Tipo"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {TIPOS_ATENDIMENTO.map((t) => <SelectItem key={t.id} value={t.id}>{t.rotulo}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label>Observação (opcional)</Label>
+                <Textarea rows={2} value={form.observacoes} onChange={(e) => setForm({ ...form, observacoes: e.target.value })} placeholder="Ex.: convênio, primeira vez, trazer exames" />
+                <p className="text-[10px] text-muted-foreground">Só informação de agenda. Nada clínico aqui.</p>
+              </div>
+
+              {choques.length > 0 && (
+                <p className="flex items-start gap-1.5 text-xs rounded-lg bg-amber-500/10 text-amber-800 dark:text-amber-200 px-2 py-1.5">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                  Esse horário já tem {choques.map((c) => `${nomeDoCliente(c)} (${format(new Date(c.data_inicio), 'HH:mm')})`).join(', ')} com este profissional.
+                </p>
+              )}
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button variant="ghost" onClick={() => setForm(null)}>Fechar</Button>
+            <Button onClick={salvar} disabled={salvando || !form?.terapeutaId || !nomeCliente || !horario}>
+              {salvando && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
+              {form?.id ? 'Salvar remarcação' : choques.length ? 'Marcar mesmo assim' : 'Marcar'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+    </AppLayout>
+  );
+}

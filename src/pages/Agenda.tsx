@@ -45,6 +45,7 @@ import EncontrarVagas from '@/components/agenda/EncontrarVagas';
 import { useEquipe, MembroEquipe } from '@/hooks/useEquipe';
 import { useLocaisParaAgenda } from '@/hooks/useLocaisDaClinica';
 import { SeletorDeLocal } from '@/components/agenda/SeletorDeLocal';
+import { AtalhoAgendaClinica } from '@/components/agenda/AtalhoAgendaClinica';
 import { campoLocal, localInicial, precisaEscolherLocal } from '@/lib/clinica/locais';
 
 // Painéis auxiliares — lazy para manter o chunk principal da Agenda menor
@@ -1405,6 +1406,7 @@ export default function Agenda() {
             <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setCurrentDate(new Date())}>Hoje</Button>
             <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Próximo" title="Próximo" onClick={navNext}><ChevronRight className="h-4 w-4" /></Button>
             <span className="font-semibold text-sm ml-1 capitalize hidden sm:block">{headerLabel()}</span>
+            <AtalhoAgendaClinica className="h-8 text-xs" />
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2">
             <div className="flex gap-0.5 rounded-xl bg-muted/50 p-0.5 text-[10px] sm:text-xs">

@@ -20,6 +20,7 @@ import { Link } from 'react-router-dom';
 import { Building2, UserPlus, Copy, Trash2, Loader2, LogOut, Crown, Link2, AlertTriangle } from 'lucide-react';
 import { avisoSemVagas, linkPedirVagas, mensagemErroAtende, mensagemErroClinica, resumoDeVagas, textoDeComposicao, textoDeVagas, textoDoAtendimentoDoAdministrador } from '@/lib/clinica/vagas';
 import { PageHeader } from '@/components/ui/page-header';
+import { AtalhoAgendaClinica } from '@/components/agenda/AtalhoAgendaClinica';
 import { mensagemErroRemover, textoDaCarga } from '@/lib/clinica/passarClientes';
 
 const PERFIL_LABEL: Record<string, string> = {
@@ -127,6 +128,7 @@ export default function MinhaClinica() {
     <AppLayout>
       <div className="max-w-3xl mx-auto p-4 space-y-4">
         <PageHeader icon={<Building2 className="h-5 w-5" />} title="Minha Clínica" back />
+        <AtalhoAgendaClinica />
 
         <PlanoGate
           feature="multi_profissional"

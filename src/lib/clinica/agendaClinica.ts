@@ -1,0 +1,87 @@
+import type { EquipeClinica } from '@/hooks/useMinhaClinica';
+
+export interface ItemAgendaClinica {
+  id: string;
+  terapeuta_id: string;
+  profissional_nome: string | null;
+  paciente_id: string | null;
+  cliente_nome: string | null;
+  cliente_telefone: string | null;
+  titulo: string | null;
+  data_inicio: string;
+  data_fim: string;
+  status: string;
+  tipo_atendimento: string | null;
+  observacoes: string | null;
+  local_id: string | null;
+}
+
+export interface ProfissionalDaClinica { user_id: string; nome: string; perfil: string | null }
+
+/** Quem recebe marcação: os profissionais ativos e o administrador que também atende. A Recepção não. */
+export function profissionaisQueAtendem(equipe: EquipeClinica | null | undefined): ProfissionalDaClinica[] {
+  if (!equipe) return [];
+  const donoAtende = equipe.clinica.dono_atende !== false;
+  return equipe.membros
+    .filter((m) => m.status === 'ativo' && (m.papel === 'profissional' || (m.papel === 'dono' && donoAtende)))
+    .map((m) => ({ user_id: m.user_id, nome: m.nome || m.email || 'Profissional', perfil: m.perfil }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+/** Data (yyyy-mm-dd) + hora (hh:mm) no fuso do aparelho → início e fim em ISO. */
+export function montarHorario(data: string, hora: string, duracaoMin: number): { inicio: string; fim: string } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(data);
+  const h = /^(\d{2}):(\d{2})$/.exec(hora);
+  if (!m || !h || !(duracaoMin > 0)) return null;
+  const inicio = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(h[1]), Number(h[2]));
+  if (Number.isNaN(inicio.getTime())) return null;
+  const fim = new Date(inicio.getTime() + duracaoMin * 60_000);
+  return { inicio: inicio.toISOString(), fim: fim.toISOString() };
+}
+
+const STATUS_LIVRES = new Set(['cancelado', 'faltou']);
+
+/** Marcações do mesmo profissional que se sobrepõem ao horário (cancelados e faltas não ocupam a agenda). */
+export function conflitos(
+  itens: ItemAgendaClinica[], terapeutaId: string, inicio: string, fim: string, ignorarId?: string | null,
+): ItemAgendaClinica[] {
+  const ini = new Date(inicio).getTime();
+  const f = new Date(fim).getTime();
+  return itens.filter((a) =>
+    a.terapeuta_id === terapeutaId
+    && a.id !== ignorarId
+    && !STATUS_LIVRES.has(a.status)
+    && new Date(a.data_inicio).getTime() < f
+    && new Date(a.data_fim).getTime() > ini,
+  );
+}
+
+export function nomeDoCliente(a: ItemAgendaClinica): string {
+  return a.cliente_nome || a.titulo || 'Sem nome';
+}
+
+export const ROTULO_STATUS: Record<string, string> = {
+  confirmado: 'Confirmado',
+  pendente: 'Pendente',
+  bloqueado: 'Bloqueado',
+  concluido: 'Concluído',
+  cancelado: 'Cancelado',
+  faltou: 'Faltou',
+};
+
+export const TIPOS_ATENDIMENTO: Array<{ id: string; rotulo: string }> = [
+  { id: 'primeira_consulta', rotulo: 'Primeira consulta' },
+  { id: 'retorno', rotulo: 'Retorno' },
+  { id: 'reavaliacao', rotulo: 'Reavaliação' },
+  { id: 'outro', rotulo: 'Outro' },
+];
+
+/** Erros do servidor em português para a tela. */
+export function mensagemDeErro(err: unknown): string {
+  const msg = err instanceof Error ? err.message : typeof err === 'object' && err && 'message' in err ? String((err as { message: unknown }).message) : String(err);
+  if (/row-level security|violates row-level|42501|so_administrador/i.test(msg)) {
+    return 'Sem permissão para essa marcação. Confira se o profissional atende na clínica e se o cliente é da clínica.';
+  }
+  if (/local_invalido|local_inativo/i.test(msg)) return 'O local escolhido não vale para esse profissional.';
+  return msg || 'Tente de novo.';
+}
