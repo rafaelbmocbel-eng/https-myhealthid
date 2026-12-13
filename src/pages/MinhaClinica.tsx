@@ -13,7 +13,9 @@ import { useMinhaClinica } from '@/hooks/useMinhaClinica';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getBaseUrl } from '@/utils/linkUrls';
-import { Building2, UserPlus, Copy, Trash2, Loader2, LogOut, Crown, Link2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Building2, UserPlus, Copy, Trash2, Loader2, LogOut, Crown, Link2, AlertTriangle } from 'lucide-react';
+import { linkPedirVagas, mensagemErroClinica, resumoDeVagas, textoDeVagas } from '@/lib/clinica/vagas';
 import { PageHeader } from '@/components/ui/page-header';
 
 const PERFIL_LABEL: Record<string, string> = {
@@ -43,7 +45,7 @@ export default function MinhaClinica() {
       if (error) throw error;
     },
     onSuccess: () => { toast({ title: 'Clínica criada 🎉' }); setNomeNova(''); invalidate(); },
-    onError: (e: any) => toast({ title: 'Erro ao criar', description: e.message, variant: 'destructive' }),
+    onError: (e: any) => toast({ title: 'Não foi possível criar a clínica', description: mensagemErroClinica(e.message, 'administrador'), variant: 'destructive' }),
   });
 
   const convidar = useMutation({
@@ -58,10 +60,7 @@ export default function MinhaClinica() {
       toast({ title: 'Convite criado — link copiado', description: 'Envie o link ao profissional para ele entrar na clínica.' });
       invalidate();
     },
-    onError: (e: any) => {
-      const msg = /limite_atingido/.test(e.message) ? 'Limite de profissionais atingido para o plano.' : e.message;
-      toast({ title: 'Não foi possível convidar', description: msg, variant: 'destructive' });
-    },
+    onError: (e: any) => toast({ title: 'Não foi possível convidar', description: mensagemErroClinica(e.message, 'administrador'), variant: 'destructive' }),
   });
 
   const remover = useMutation({
@@ -81,6 +80,10 @@ export default function MinhaClinica() {
     onSuccess: () => { toast({ title: 'Convite cancelado' }); invalidate(); },
     onError: (e: any) => toast({ title: 'Erro', description: e.message, variant: 'destructive' }),
   });
+
+  const vagas = equipe ? resumoDeVagas(equipe.clinica, equipe.membros) : null;
+  const semVagaParaProfissional = !!vagas?.cheias && convitePapel === 'profissional';
+  const planoForaDoDia = equipe?.clinica.plano_ativo === false;
 
   const copiar = (txt: string) => {
     navigator.clipboard.writeText(txt).then(
@@ -122,7 +125,7 @@ export default function MinhaClinica() {
                 <div className="min-w-0">
                   <div className="font-semibold truncate">{equipe.clinica.nome}</div>
                   <div className="text-xs text-muted-foreground">
-                    {equipe.membros.length} de {equipe.clinica.limite} profissionais · {equipe.clinica.sou_dono ? 'Você é o administrador' : 'Você é membro'}
+                    {vagas && textoDeVagas(vagas)} · {equipe.clinica.sou_dono ? 'Você é o administrador' : 'Você é membro'}
                   </div>
                 </div>
                 {equipe.clinica.sou_dono && <Badge className="gap-1"><Crown className="h-3 w-3" /> Administrador</Badge>}
@@ -172,12 +175,30 @@ export default function MinhaClinica() {
                         <SelectItem value="recepcao">Recepção</SelectItem>
                       </SelectContent>
                     </Select>
-                    <Button onClick={() => convidar.mutate()} disabled={convidar.isPending || !conviteEmail.trim()}>
+                    <Button onClick={() => convidar.mutate()} disabled={convidar.isPending || !conviteEmail.trim() || planoForaDoDia || semVagaParaProfissional}>
                       {convidar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Gerar convite'}
                     </Button>
                   </div>
+                  {planoForaDoDia && (
+                    <div role="alert" data-testid="aviso-plano-fora-do-dia" className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                      <p>
+                        O plano Clínica não está em dia. A equipe e os dados continuam aqui, mas novos convites ficam bloqueados até a renovação.{' '}
+                        <Link to="/precos" className="font-semibold underline">Ver planos</Link>
+                      </p>
+                    </div>
+                  )}
+                  {!planoForaDoDia && semVagaParaProfissional && vagas && (
+                    <div role="status" data-testid="aviso-sem-vagas" className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                      <p>
+                        Todas as {vagas.contratadas} {vagas.contratadas === 1 ? 'vaga' : 'vagas'} de profissional contratadas estão em uso. Para adicionar mais profissionais, contrate vagas adicionais.{' '}
+                        <a href={linkPedirVagas(equipe.clinica.nome, vagas.contratadas)} className="font-semibold underline">Pedir mais vagas</a>
+                      </p>
+                    </div>
+                  )}
                   <p className="text-[11px] text-muted-foreground">
-                    O convite gera um link — envie ao profissional. Ele entra com o próprio login (ou cria uma conta) e passa a fazer parte da clínica. O perfil profissional dele define o que pode chancelar.
+                    O convite gera um link — envie ao profissional. Ele entra com o próprio login (ou cria uma conta) e passa a fazer parte da clínica. O perfil profissional dele define o que pode chancelar. Você e cada profissional ocupam uma vaga; a recepção não ocupa vaga.
                   </p>
 
                   {equipe.convites.length > 0 && (

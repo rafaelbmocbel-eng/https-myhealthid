@@ -15,6 +15,7 @@ import { useAdminMetrics, atualizarPlano, removerPlano, concederPlano, revogarCo
 import { MODULOS_CATALOGO, MODULOS_KEYS } from '@/lib/modulosPlano';
 import { PageHeader } from '@/components/ui/page-header';
 import PremiumClienteCard from '@/components/admin/PremiumClienteCard';
+import ClinicasVagasCard from '@/components/admin/ClinicasVagasCard';
 import {
   Loader2, RefreshCw, TrendingUp, Building2, Users, GraduationCap, AlertTriangle, CreditCard, DollarSign, Trash2, Layers, Check, Gift, X, Link2, Copy,
 } from 'lucide-react';
@@ -612,6 +613,8 @@ export default function Admin() {
       </Card>
 
       <PremiumClienteCard />
+
+      <ClinicasVagasCard />
 
       {/* Liberar plano por e-mail — cortesias / parceiros */}
       <Card>

@@ -5,7 +5,15 @@ import { useAuth } from '@/contexts/AuthContext';
 export interface MembroClinica { id: string; user_id: string; papel: string; status: string; perfil: string | null; nome: string | null; email: string | null }
 export interface ConviteClinica { id: string; email: string; papel: string; token: string; expira_em: string }
 export interface EquipeClinica {
-  clinica: { id: string; nome: string; ativa: boolean; limite: number; sou_dono: boolean };
+  clinica: {
+    id: string; nome: string; ativa: boolean; sou_dono: boolean;
+    /** Vagas de profissional contratadas. */
+    limite: number;
+    vagas_em_uso?: number;
+    vagas_reservadas?: number;
+    /** Só o administrador recebe; falso quando o plano Clínica não está em dia. */
+    plano_ativo?: boolean | null;
+  };
   membros: MembroClinica[];
   convites: ConviteClinica[];
 }

@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Loader2, Building2, CheckCircle2, XCircle } from 'lucide-react';
+import { mensagemErroClinica } from '@/lib/clinica/vagas';
 
 // Aceite de convite para a clínica. Precisa estar logado como profissional:
 // se não estiver, manda para o login guardando o destino para voltar aqui.
@@ -23,13 +24,7 @@ export default function AceitarConviteClinica() {
     (async () => {
       const { data, error } = await (supabase as any).rpc('aceitar_convite_clinica', { p_token: token });
       if (error) {
-        const m = error.message || '';
-        setMsg(/ja_em_outra_clinica/.test(m) ? 'Você já faz parte de outra clínica. Cada profissional atende em uma clínica só.'
-          : /expirado/.test(m) ? 'Este convite expirou ou já foi usado.'
-          : /invalido/.test(m) ? 'Convite inválido.'
-          : /limite/.test(m) ? 'A clínica atingiu o limite de profissionais.'
-          : /indisponivel|inativa/.test(m) ? 'Esta clínica não está disponível.'
-          : 'Não foi possível aceitar o convite.');
+        setMsg(mensagemErroClinica(error.message || '', 'convidado'));
         setEstado('erro');
         return;
       }
