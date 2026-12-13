@@ -214,8 +214,8 @@ describe('administrador que não atende', () => {
   });
 
   it('mensagemErroAtende traduz os erros do banco', () => {
-    expect(mensagemErroAtende('administrador_tem_clientes')).toBe('Você ainda é responsável por clientes. Passe os clientes a outro profissional da clínica antes de deixar de atender.');
-    expect(mensagemErroAtende('administrador_tem_agenda')).toBe('Você tem consultas futuras marcadas. Cancele ou passe as consultas a outro profissional antes de deixar de atender.');
+    expect(mensagemErroAtende('administrador_tem_clientes')).toBe('Você ainda é responsável por clientes. Passe os clientes a outro profissional (em "Passar clientes", nesta tela) antes de deixar de atender.');
+    expect(mensagemErroAtende('administrador_tem_agenda')).toBe('Você tem consultas futuras com clientes. Passe os clientes a outro profissional (as consultas vão junto) ou cancele as consultas antes de deixar de atender.');
     expect(mensagemErroAtende('limite_atingido')).toBe('Todas as vagas de profissional estão em uso. Libere uma vaga ou contrate vagas adicionais para voltar a atender.');
     expect(mensagemErroAtende('sem_clinica')).toBe('Só o administrador da clínica muda isso.');
     expect(mensagemErroAtende('algo novo')).toBe('algo novo');

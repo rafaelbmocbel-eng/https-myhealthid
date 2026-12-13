@@ -150,8 +150,8 @@ export function mensagemErroRegra(mensagem: string): string {
 /** Erros da tela do administrador ao ligar ou desligar o próprio atendimento. */
 export function mensagemErroAtende(mensagem: string): string {
   const m = mensagem || '';
-  if (/administrador_tem_clientes/.test(m)) return 'Você ainda é responsável por clientes. Passe os clientes a outro profissional da clínica antes de deixar de atender.';
-  if (/administrador_tem_agenda/.test(m)) return 'Você tem consultas futuras marcadas. Cancele ou passe as consultas a outro profissional antes de deixar de atender.';
+  if (/administrador_tem_clientes/.test(m)) return 'Você ainda é responsável por clientes. Passe os clientes a outro profissional (em "Passar clientes", nesta tela) antes de deixar de atender.';
+  if (/administrador_tem_agenda/.test(m)) return 'Você tem consultas futuras com clientes. Passe os clientes a outro profissional (as consultas vão junto) ou cancele as consultas antes de deixar de atender.';
   if (/limite_atingido/.test(m)) return 'Todas as vagas de profissional estão em uso. Libere uma vaga ou contrate vagas adicionais para voltar a atender.';
   if (/sem_clinica/.test(m)) return 'Só o administrador da clínica muda isso.';
   return m || 'Não foi possível salvar.';
