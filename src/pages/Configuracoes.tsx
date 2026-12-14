@@ -13,7 +13,12 @@ import {
   CalendarDays, Clock, Save, Loader2, CheckCircle2, Users, Link2, Copy,
   ExternalLink, RefreshCw, Plus, UserPlus, UserCog, Building2, Bell, Sparkles, Sun,
   Database, PartyPopper, ArrowRight, BookOpen, LayoutGrid, Brain, Gift, Download, Store,
+  Dumbbell, ShieldCheck, TrendingUp,
 } from 'lucide-react';
+import { useIsSuperAdmin } from '@/hooks/useIsSuperAdmin';
+import { useEquipeCientifica } from '@/hooks/useEquipeCientifica';
+import { useChancelaPendentes } from '@/hooks/useChancelaPendentes';
+import { ROTA_CHANCELA } from '@/lib/chancela';
 import { cn } from '@/lib/utils';
 import { getAgendaUrl, getBaseUrl } from '@/utils/linkUrls';
 import { supabase } from '@/integrations/supabase/client';
@@ -35,13 +40,14 @@ type TabId = 'clinica' | 'home' | 'agenda' | 'equipe' | 'links' | 'notif' | 'myi
 
 type TabItem =
   | { id: TabId; label: string; icon: React.ComponentType<any>; kind: 'panel' }
-  | { id: string; label: string; icon: React.ComponentType<any>; kind: 'link'; to: string };
+  | { id: string; label: string; icon: React.ComponentType<any>; kind: 'link'; to: string; badge?: number };
 
 const TABS: TabItem[] = [
   { id: 'clinica', label: 'Clínica', icon: Building2, kind: 'panel' },
   { id: 'home', label: 'Hoje', icon: Sun, kind: 'panel' },
   { id: 'agenda', label: 'Agenda', icon: CalendarDays, kind: 'panel' },
   { id: 'equipe', label: 'Equipe', icon: UserCog, kind: 'panel' },
+  { id: 'exercicios', label: 'Exercícios', icon: Dumbbell, kind: 'link', to: '/exercicios' },
   { id: 'base-cientifica', label: 'Base Científica', icon: BookOpen, kind: 'link', to: '/base-cientifica' },
   { id: 'eventos', label: 'Eventos', icon: PartyPopper, kind: 'link', to: '/eventos' },
   { id: 'links', label: 'Links', icon: Link2, kind: 'panel' },
@@ -62,6 +68,15 @@ export default function Configuracoes() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [tab, setTab] = useState<TabId>('clinica');
+  const isSuperAdmin = useIsSuperAdmin();
+  const { ehEquipe } = useEquipeCientifica();
+  const chancelaPendentes = useChancelaPendentes();
+  // Chancela só para a equipe científica e Admin só para o dono do produto (saíram do menu lateral).
+  const abas: TabItem[] = [
+    ...TABS,
+    ...(ehEquipe ? [{ id: 'chancela', label: 'Chancela', icon: ShieldCheck, kind: 'link', to: ROTA_CHANCELA, badge: chancelaPendentes } as const] : []),
+    ...(isSuperAdmin ? [{ id: 'admin', label: 'Admin', icon: TrendingUp, kind: 'link', to: '/admin' } as const] : []),
+  ];
 
   useEffect(() => { setForm(config); }, [config]);
 
@@ -99,7 +114,7 @@ export default function Configuracoes() {
         <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)} className="w-full">
           <div className="sticky top-0 z-20 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/60 py-2 mb-4 border-b border-border/40">
             <TabsList className="h-auto flex flex-wrap gap-1 bg-muted/40 p-1 rounded-lg w-full justify-start">
-              {TABS.map(t => {
+              {abas.map(t => {
                 const Icon = t.icon;
                 if (t.kind === 'link') {
                   return (
@@ -111,6 +126,15 @@ export default function Configuracoes() {
                     >
                       <Icon className="icon-xs" />
                       <span className="text-xs sm:text-sm">{t.label}</span>
+                      {!!t.badge && (
+                        <span
+                          className="flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
+                          style={{ background: 'hsl(32 90% 50%)' }}
+                          aria-label={`${t.badge} aguardando chancela`}
+                        >
+                          {t.badge > 9 ? '9+' : t.badge}
+                        </span>
+                      )}
                       <ArrowRight className="icon-xs opacity-50" />
                     </button>
                   );

@@ -4,14 +4,12 @@ import { useClinicaContext } from '@/hooks/useClinicaContext';
 import {
   CalendarDays, Users,
   Settings, LogOut, User, MessageCircle,
-  Sun, DollarSign, Store, Dumbbell, ClipboardList, TrendingUp, LayoutGrid, ShoppingCart, ShieldCheck, Building2, type LucideIcon,
+  Sun, DollarSign, Store, ClipboardList, LayoutGrid, ShoppingCart, Building2, type LucideIcon,
 } from 'lucide-react';
 import LogoIcon from '@/components/LogoIcon';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsSuperAdmin } from '@/hooks/useIsSuperAdmin';
-import { useEquipeCientifica } from '@/hooks/useEquipeCientifica';
 import { useChancelaPendentes } from '@/hooks/useChancelaPendentes';
-import { ROTA_CHANCELA } from '@/lib/chancela';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAgendamentoNotifications } from '@/hooks/useAgendamentoNotifications';
@@ -29,7 +27,6 @@ const NAV_ITEMS: { label: string; href: string; icon: LucideIcon; hasBadge?: boo
   // Pacientes só fica ativo quando NÃO está na sub-aba financeira (senão colidia
   // com o item "Financeiro", que abre /pacientes?tab=financeiro).
   { label: 'Pacientes', href: '/pacientes', icon: Users, modulo: 'pacientes', queryExclude: 'tab=financeiro' },
-  { label: 'Exercícios', href: '/exercicios', icon: Dumbbell },
   { label: 'Aplicações', href: '/aplicacoes', icon: LayoutGrid, modulo: 'aplicacoes' },
   // Zap navega pra /crm/inbox (redireciona pra /crm?tab=inbox → pathname /crm).
   { label: 'Zap', href: '/crm/inbox', icon: MessageCircle, separatorAfter: true, modulo: 'crm', match: '/crm' },
@@ -39,7 +36,8 @@ const NAV_ITEMS: { label: string; href: string; icon: LucideIcon; hasBadge?: boo
   { label: 'Minha clínica', href: '/clinica', icon: Building2, modulo: 'multi_profissional' },
   { label: 'Controle CASSI', href: '/controle-cassi', icon: ClipboardList },
   { label: 'Vitrine', href: '/vitrine', icon: Store, vitrineBadge: true, separatorAfter: true, modulo: 'funil_vendas' },
-  { label: 'Configurações', href: '/configuracoes', icon: Settings },
+  // Exercícios, Chancela e Admin ficam dentro de Configurações; o aviso de planos aguardando chancela fica neste item.
+  { label: 'Configurações', href: '/configuracoes', icon: Settings, chancelaBadge: true },
 ];
 
 interface AppSidebarProps {
@@ -57,28 +55,14 @@ const AppSidebar = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
   const { pendingCount: vitrinePending } = useVitrineNotifications();
 
   const isSuperAdmin = useIsSuperAdmin();
-  const { ehEquipe } = useEquipeCientifica();
   const chancelaPendentes = useChancelaPendentes();
   const { data: plano } = usePlanoAtivo();
   const { contexto: contextoClinica } = useClinicaContext();
-  const itensDoPlano = NAV_ITEMS.filter(item =>
+  const visibleItems = NAV_ITEMS.filter(item =>
     (!item.serviceKey || servicos[item.serviceKey]) &&
     // Esconde funcionalidades que o plano do usuário não libera (gating).
     (!item.modulo || isSuperAdmin || temAcessoModulo(plano, item.modulo) || (item.href === '/clinica' && !!contextoClinica))
   );
-  // Fila de chancela: só a equipe científica MyHealthID vê; entra antes de "Configurações".
-  const itemChancela: typeof NAV_ITEMS[number] = { label: 'Chancela', href: ROTA_CHANCELA, icon: ShieldCheck, chancelaBadge: true };
-  const idxConfig = itensDoPlano.findIndex(item => item.href === '/configuracoes');
-  const posicaoChancela = idxConfig < 0 ? itensDoPlano.length : idxConfig;
-  const comChancela = ehEquipe
-    ? [...itensDoPlano.slice(0, posicaoChancela), itemChancela, ...itensDoPlano.slice(posicaoChancela)]
-    : itensDoPlano;
-  const visibleItems = [
-    ...comChancela,
-    // Painel administrativo (vendas/uso) — só o dono do produto vê.
-    ...(isSuperAdmin ? [{ label: 'Admin', href: '/admin', icon: TrendingUp } as typeof NAV_ITEMS[number]] : []),
-  ];
-
   const isActive = (item: { href: string; match?: string; queryFlag?: string; queryExclude?: string }) => {
     const base = item.match ?? item.href;
     const pathOk = base === '/' ? location.pathname === '/' : location.pathname.startsWith(base);
