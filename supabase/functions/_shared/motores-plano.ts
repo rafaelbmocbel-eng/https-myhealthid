@@ -293,6 +293,7 @@ const SECAO_AVALIACAO_LABEL: Record<string, string> = {
   cif: "Mapeamento CIF",
   diretriz: "Plano de reabilitação (da avaliação)",
   insights: "Insights",
+  achados_exames: "Achados de exames trazidos pelo profissional",
 };
 
 // Texto da AVALIAÇÃO DE VOZ/PRESENCIAL, priorizando o que o profissional editou

@@ -4,6 +4,7 @@ import ProtectedPatientRoute from '@/components/paciente/ProtectedPatientRoute';
 import PortalSkeleton from '@/components/paciente/PortalSkeleton';
 import PortalErrorState from '@/components/paciente/PortalErrorState';
 import ExamesPresenciaisCard from '@/components/presencial/ExamesPresenciaisCard';
+import ExamesPosturaisCard from '@/components/presencial/ExamesPosturaisCard';
 import { usePacientePortal } from '@/hooks/usePacientePortal';
 
 // Portal do cliente — aba "Exames": mostra (só leitura) os exames presenciais
@@ -43,6 +44,7 @@ export default function PacienteExames() {
               <p className="text-[11px] text-muted-foreground">Resultados dos exames feitos com o seu profissional.</p>
             </div>
           </div>
+          {paciente && <ExamesPosturaisCard pacienteId={paciente.id} doCliente />}
           {paciente && <ExamesPresenciaisCard pacienteId={paciente.id} soLeitura defaultAberto />}
         </div>
       </PacienteLayout>

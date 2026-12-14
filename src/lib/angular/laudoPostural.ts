@@ -266,6 +266,8 @@ export interface RevisaoDoItem {
   conduta?: string;
   mostrarCliente: boolean;
   revisadoEm?: string;
+  /** Quando o achado foi levado para a avaliação presencial (evita levar duas vezes). */
+  naAvaliacao?: { avaliacaoId: string; em: string };
 }
 
 /** Revisão de uma sessão, por chave `posicao:id da medida`. */
@@ -395,6 +397,14 @@ export interface DadosDoLaudo {
   sessao_id: string;
   revisao: RevisaoDoLaudo;
   liberado: LaudoLiberado | null;
+  /** Caminho no bucket `exames-clientes` da foto com marcações de cada posição. */
+  fotos?: Partial<Record<PosicaoPostural, string>>;
+}
+
+export const BUCKET_EXAMES = 'exames-clientes';
+
+export function caminhoDaFotoPostural(pacienteId: string, sessaoId: string, posicao: PosicaoPostural): string {
+  return `${pacienteId}/postural/${sessaoId}/${posicao}.jpg`;
 }
 
 /** Lê o `dados_extras` de uma nota do laudo de qualquer jeito que venha; devolve null se não for um laudo. */
@@ -405,7 +415,8 @@ export function lerDadosDoLaudo(v: unknown): DadosDoLaudo | null {
   const revisao = o.revisao && typeof o.revisao === 'object' ? o.revisao : {};
   const lib = o.liberado;
   const liberado = lib && typeof lib === 'object' && Array.isArray(lib.itens) && typeof lib.liberadoEm === 'string' ? lib : null;
-  return { esquema: 1, sessao_id: o.sessao_id, revisao, liberado };
+  const fotos = o.fotos && typeof o.fotos === 'object' ? o.fotos : undefined;
+  return { esquema: 1, sessao_id: o.sessao_id, revisao, liberado, ...(fotos ? { fotos } : {}) };
 }
 
 /**
@@ -416,4 +427,42 @@ export function notaVisivelParaCliente(n: { tipo?: string | null; dados_extras?:
   if (n.tipo === 'analise_angular') return false;
   if (n.tipo === TIPO_NOTA_LAUDO) return !!lerDadosDoLaudo(n.dados_extras)?.liberado;
   return true;
+}
+
+/** Seção da avaliação presencial que recebe os achados de exames levados pelo profissional. */
+export const SECAO_ACHADOS_EXAMES = 'achados_exames';
+
+/** A linha que entra na avaliação presencial quando o profissional leva um achado confirmado. */
+export function linhaParaAvaliacao(item: ItemDoLaudo, dataDoExame: Date): string {
+  const r = item.revisao;
+  const valor = item.medida.unidade ? '' : ` ${f1(item.medida.graus)}°`;
+  const nivel = item.classificacao.nivel === 'sem_classificacao' ? '' : ` (${ROTULO_NIVEL[item.classificacao.nivel].toLowerCase()})`;
+  const partes = [
+    `• Avaliação postural por foto (${dataDoExame.toLocaleDateString('pt-BR')}) · ${item.regiao}${valor}${nivel}, confirmado no exame físico: ${r.achado?.trim() || item.sugestao.achado}`,
+    r.causa?.trim() && `Causa: ${r.causa.trim()}`,
+    `Conduta: ${r.conduta?.trim() || item.sugestao.conduta}`,
+  ];
+  return partes.filter(Boolean).join(' ');
+}
+
+/** Devolve o `resultado` da avaliação com a linha acrescentada à seção de achados de exames (sem repetir a mesma linha). */
+export function acrescentarNaAvaliacao(resultado: unknown, linha: string): Record<string, unknown> {
+  const r = resultado && typeof resultado === 'object' && !Array.isArray(resultado) ? { ...(resultado as Record<string, unknown>) } : {};
+  const secoes = r._secoes && typeof r._secoes === 'object' ? { ...(r._secoes as Record<string, unknown>) } : {};
+  const editadas = secoes.editadas && typeof secoes.editadas === 'object' ? { ...(secoes.editadas as Record<string, unknown>) } : {};
+  const atual = typeof editadas[SECAO_ACHADOS_EXAMES] === 'string' ? (editadas[SECAO_ACHADOS_EXAMES] as string).trim() : '';
+  if (!atual.split('\n').includes(linha)) editadas[SECAO_ACHADOS_EXAMES] = atual ? `${atual}\n${linha}` : linha;
+  secoes.editadas = editadas;
+  r._secoes = secoes;
+  return r;
+}
+
+/** Contagem da revisão guardada, para listar o exame no histórico sem remontar os itens. */
+export function resumoDaRevisaoSalva(revisao: RevisaoDoLaudo) {
+  const itens = Object.values(revisao);
+  return {
+    confirmados: itens.filter((i) => i.estado === 'confirmado').length,
+    descartados: itens.filter((i) => i.estado === 'descartado').length,
+    naAvaliacao: itens.filter((i) => !!i.naAvaliacao).length,
+  };
 }

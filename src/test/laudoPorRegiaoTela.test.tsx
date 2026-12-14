@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-const h = vi.hoisted(() => ({ mutate: vi.fn(), nota: null as unknown }));
+const h = vi.hoisted(() => ({ mutate: vi.fn(), nota: null as unknown, levar: vi.fn() }));
 vi.mock('@/hooks/useLaudoDaSessao', () => ({
   useLaudoDaSessao: () => ({ nota: h.nota, carregando: false, erroAoCarregar: false, salvar: { mutate: h.mutate, isPending: false } }),
+  useFotosDoLaudo: () => ({ data: undefined }),
+  levarParaAvaliacao: h.levar,
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -11,7 +13,7 @@ import LaudoPorRegiao from '@/components/angular/LaudoPorRegiao';
 
 const posicoes = [{ posicao: 'frente' as const, foto: 'data:image/png;base64,AAAA', medidas: [{ id: 'cabeca', graus: 3.4, texto: 'Cabeça a 3,4° da horizontal, lado direito mais baixo.' }] }];
 
-afterEach(() => { cleanup(); h.mutate.mockReset(); h.nota = null; });
+afterEach(() => { cleanup(); h.mutate.mockReset(); h.levar.mockReset(); h.nota = null; });
 
 describe('Laudo por região (tela do profissional)', () => {
   it('mostra a foto, a classificação e as hipóteses; começa pendente e sem liberar', () => {
@@ -51,5 +53,26 @@ describe('Laudo por região (tela do profissional)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Confirmado$/ }));
     expect(h.mutate).not.toHaveBeenCalled();
     expect(screen.getByText(/Escolha o paciente/)).toBeInTheDocument();
+  });
+
+  it('leva o achado confirmado para a avaliação presencial e marca para não repetir', async () => {
+    h.levar.mockResolvedValue({ avaliacaoId: 'av1' });
+    render(<LaudoPorRegiao posicoes={posicoes} idadeAnos={9} pacienteId="p1" sessaoId="s1" userId="u1" />);
+    expect(screen.queryByRole('button', { name: /Levar para a avaliação/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Confirmado$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Levar para a avaliação/ }));
+    await waitFor(() => expect(screen.getByText(/Na avaliação presencial/)).toBeInTheDocument());
+    expect(h.levar).toHaveBeenCalledWith('p1', 'u1', expect.stringContaining('Cabeça 3,4° (leve), confirmado no exame físico'));
+    expect(h.mutate.mock.calls.at(-1)?.[0].revisao['frente:cabeca'].naAvaliacao).toMatchObject({ avaliacaoId: 'av1' });
+  });
+
+  it('sem avaliação presencial avisa e não marca', async () => {
+    const { toast } = await import('sonner');
+    h.levar.mockResolvedValue({ erro: 'sem_avaliacao' });
+    render(<LaudoPorRegiao posicoes={posicoes} idadeAnos={9} pacienteId="p1" sessaoId="s1" userId="u1" />);
+    fireEvent.click(screen.getByRole('button', { name: /^Confirmado$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Levar para a avaliação/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/ainda não tem avaliação presencial/)));
+    expect(screen.queryByText(/Na avaliação presencial/)).toBeNull();
   });
 });

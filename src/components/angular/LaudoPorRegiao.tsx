@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Loader2, Send, X } from 'lucide-react';
+import { Check, ClipboardPlus, Loader2, Send, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -7,10 +7,16 @@ import { cn } from '@/lib/utils';
 import type { MedidaSalva } from '@/lib/angular/comparar';
 import { ROTULO_VISTA_SESSAO, type PosicaoPostural } from '@/lib/angular/tiposSessao';
 import {
-  ERRO_DO_METODO_GRAUS, ROTULO_CRITERIO, ROTULO_NIVEL, montarItens, montarLaudoLiberado, resumoDaRevisao,
+  ERRO_DO_METODO_GRAUS, ROTULO_CRITERIO, ROTULO_NIVEL, linhaParaAvaliacao, montarItens, montarLaudoLiberado, resumoDaRevisao,
   type ItemDoLaudo, type NivelDoLaudo, type RevisaoDoItem, type RevisaoDoLaudo,
 } from '@/lib/angular/laudoPostural';
-import { useLaudoDaSessao } from '@/hooks/useLaudoDaSessao';
+import { levarParaAvaliacao, useFotosDoLaudo, useLaudoDaSessao, type ErroAoLevar, type FotosDaSessao } from '@/hooks/useLaudoDaSessao';
+
+const MSG_AO_LEVAR: Record<ErroAoLevar, string> = {
+  sem_avaliacao: 'Este cliente ainda não tem avaliação presencial. Faça a avaliação e depois leve o achado.',
+  avaliacao_de_outro: 'A avaliação presencial mais recente é de outro profissional; só ele pode acrescentar nela.',
+  falhou: 'Não consegui levar para a avaliação. Tente de novo.',
+};
 
 export interface PosicaoDoLaudo {
   posicao: PosicaoPostural;
@@ -63,7 +69,10 @@ function Edicao({ item, aoSalvar, aoCancelar }: { item: ItemDoLaudo; aoSalvar: (
   );
 }
 
-function CartaoDaRegiao({ item, ocupado, aoMudar }: { item: ItemDoLaudo; ocupado: boolean; aoMudar: (r: Partial<RevisaoDoItem>) => void }) {
+function CartaoDaRegiao({ item, ocupado, aoMudar, aoLevar }: {
+  item: ItemDoLaudo; ocupado: boolean; aoMudar: (r: Partial<RevisaoDoItem>) => void; aoLevar?: () => Promise<void>;
+}) {
+  const [levando, setLevando] = useState(false);
   const [editando, setEditando] = useState(false);
   const { revisao: r, sugestao: s, classificacao: c } = item;
   const valor = valorDoItem(item);
@@ -119,6 +128,14 @@ function CartaoDaRegiao({ item, ocupado, aoMudar }: { item: ItemDoLaudo; ocupado
                 <input type="checkbox" className="h-5 w-5" checked={r.mostrarCliente} disabled={ocupado} onChange={(e) => aoMudar({ mostrarCliente: e.target.checked })} />
                 No laudo do cliente
               </label>
+              {r.naAvaliacao ? (
+                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">✓ Na avaliação presencial ({new Date(r.naAvaliacao.em).toLocaleDateString('pt-BR')})</p>
+              ) : aoLevar && (
+                <Button type="button" variant="outline" className="min-h-11 w-full gap-1.5" disabled={ocupado || levando}
+                  onClick={async () => { setLevando(true); try { await aoLevar(); } finally { setLevando(false); } }}>
+                  {levando ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardPlus className="h-4 w-4" />} Levar para a avaliação
+                </Button>
+              )}
             </>
           )}
           {r.estado === 'descartado' && (
@@ -148,7 +165,9 @@ export default function LaudoPorRegiao({ posicoes, idadeAnos, pacienteId, sessao
   sessaoId: string;
   userId: string | undefined;
 }) {
-  const { nota, carregando, erroAoCarregar, salvar } = useLaudoDaSessao({ pacienteId, sessaoId, userId });
+  const fotosLocais = useMemo<FotosDaSessao>(() => Object.fromEntries(posicoes.map((p) => [p.posicao, p.foto])), [posicoes]);
+  const { nota, carregando, erroAoCarregar, salvar } = useLaudoDaSessao({ pacienteId, sessaoId, userId, fotosLocais });
+  const { data: fotosGuardadas } = useFotosDoLaudo(nota?.dados.fotos);
   const [revisao, setRevisao] = useState<RevisaoDoLaudo>({});
   const [carregou, setCarregou] = useState(false);
 
@@ -171,6 +190,17 @@ export default function LaudoPorRegiao({ posicoes, idadeAnos, pacienteId, sessao
     setRevisao(nova);
     if (semPaciente) return;
     salvar.mutate({ revisao: nova }, { onError: () => toast.error('Não consegui salvar a revisão. Tente de novo.') });
+  };
+
+  const levar = async (item: ItemDoLaudo) => {
+    if (!pacienteId || !userId) return;
+    const res = await levarParaAvaliacao(pacienteId, userId, linhaParaAvaliacao(item, new Date(nota?.criadaEm ?? Date.now())));
+    if ('erro' in res) {
+      toast.error(MSG_AO_LEVAR[res.erro]);
+      return;
+    }
+    mudar(item, { naAvaliacao: { avaliacaoId: res.avaliacaoId, em: new Date().toISOString() } });
+    toast.success('Achado levado para a avaliação presencial (Achados de exames).');
   };
 
   const liberar = () => {
@@ -209,10 +239,10 @@ export default function LaudoPorRegiao({ posicoes, idadeAnos, pacienteId, sessao
         return (
           <section key={p.posicao} className="space-y-2">
             <h3 className="pt-1 text-base font-semibold">{ROTULO_VISTA_SESSAO[p.posicao]}</h3>
-            {p.foto
-              ? <img src={p.foto} alt={`Foto ${ROTULO_VISTA_SESSAO[p.posicao].toLowerCase()} com as marcações`} className="w-full rounded-2xl border border-border/60" />
+            {(p.foto ?? fotosGuardadas?.[p.posicao])
+              ? <img src={p.foto ?? fotosGuardadas?.[p.posicao]} alt={`Foto ${ROTULO_VISTA_SESSAO[p.posicao].toLowerCase()} com as marcações`} className="w-full rounded-2xl border border-border/60" />
               : <p className="rounded-xl bg-muted/50 p-2 text-[11px] text-muted-foreground">A foto desta posição não está mais na memória do aparelho; os valores continuam aqui.</p>}
-            {daPosicao.map((i) => <CartaoDaRegiao key={i.chave} item={i} ocupado={salvar.isPending} aoMudar={(x) => mudar(i, x)} />)}
+            {daPosicao.map((i) => <CartaoDaRegiao key={i.chave} item={i} ocupado={salvar.isPending} aoMudar={(x) => mudar(i, x)} aoLevar={semPaciente ? undefined : () => levar(i)} />)}
           </section>
         );
       })}

@@ -59,6 +59,7 @@ const AvaliacaoVozAtual = lazy(() => import('@/components/voice/AvaliacaoVozAtua
 const QuestionariosClinicosCard = lazy(() => import('@/components/paciente/QuestionariosClinicosCard'));
 const CheckinSemanalCard = lazy(() => import('@/components/paciente/CheckinSemanalCard'));
 const ExamesPresenciaisCard = lazy(() => import('@/components/presencial/ExamesPresenciaisCard'));
+const ExamesPosturaisCard = lazy(() => import('@/components/presencial/ExamesPosturaisCard'));
 const PortalControleTab = lazy(() => import('@/components/paciente/PortalControleTab'));
 const ProntuarioTimeline = lazy(() => import('@/components/paciente/ProntuarioTimeline'));
 const ProntuarioEstruturado = lazy(() => import('@/components/paciente/ProntuarioEstruturado'));
@@ -1182,6 +1183,7 @@ export default function PacientePerfil() {
             {temBloco(lenteAtiva, 'exames') && id && <ImportarExameCard pacienteId={id} />}
             {temBloco(lenteAtiva, 'antropometria') && id && <AntropometriaCard pacienteId={id} />}
             {(temBloco(lenteAtiva, 'exames_presenciais') || temBloco(lenteAtiva, 'antropometria') || temBloco(lenteAtiva, 'testes_funcionais')) && id && <ExamesPresenciaisCard pacienteId={id} />}
+            {temBloco(lenteAtiva, 'exames_presenciais') && id && <ExamesPosturaisCard pacienteId={id} />}
             {temBloco(lenteAtiva, 'testes_funcionais') && id && <TestesFuncionaisCard pacienteId={id} />}
             {temBloco(lenteAtiva, 'plano_treino') && id && <PlanoTreinoCard pacienteId={id} />}
             {temBloco(lenteAtiva, 'recordatorio') && id && <RecordatorioCard pacienteId={id} />}

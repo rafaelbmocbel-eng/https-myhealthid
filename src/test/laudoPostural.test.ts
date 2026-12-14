@@ -85,3 +85,34 @@ describe('notaVisivelParaCliente', () => {
     expect(notaVisivelParaCliente({ tipo: 'sessao' })).toBe(true);
   });
 });
+
+describe('exame postural no histórico e na avaliação', () => {
+  it('guarda as fotos no caminho do cliente e lê de volta', async () => {
+    const { caminhoDaFotoPostural } = await import('@/lib/angular/laudoPostural');
+    expect(caminhoDaFotoPostural('p1', 's1', 'frente')).toBe('p1/postural/s1/frente.jpg');
+    const d = lerDadosDoLaudo({ sessao_id: 's1', revisao: {}, liberado: null, fotos: { frente: 'p1/postural/s1/frente.jpg' } });
+    expect(d?.fotos).toEqual({ frente: 'p1/postural/s1/frente.jpg' });
+    expect(lerDadosDoLaudo({ sessao_id: 's1' })?.fotos).toBeUndefined();
+  });
+
+  it('monta a linha da avaliação com o texto revisado e não repete', async () => {
+    const { linhaParaAvaliacao, acrescentarNaAvaliacao, SECAO_ACHADOS_EXAMES } = await import('@/lib/angular/laudoPostural');
+    const [item] = montarItens([{ posicao: 'frente', medidas: [{ id: 'pelve', graus: 6.1 }] }], 30, {
+      [chaveDoItem('frente', 'pelve')]: { estado: 'confirmado', mostrarCliente: true, causa: 'Trendelenburg positivo à esquerda' },
+    });
+    const linha = linhaParaAvaliacao(item, new Date(2026, 11, 14));
+    expect(linha).toContain('Avaliação postural por foto (14/12/2026)');
+    expect(linha).toContain('6,1° (acentuado), confirmado no exame físico');
+    expect(linha).toContain('Causa: Trendelenburg positivo à esquerda');
+
+    const original = { resumo_clinico: 'x', _secoes: { editadas: { dor: 'EVA 4', [SECAO_ACHADOS_EXAMES]: '• antigo' } } };
+    const uma = acrescentarNaAvaliacao(original, linha);
+    const duas = acrescentarNaAvaliacao(uma, linha);
+    const editadas = (duas._secoes as { editadas: Record<string, string> }).editadas;
+    expect(editadas[SECAO_ACHADOS_EXAMES]).toBe(`• antigo\n${linha}`);
+    expect(editadas.dor).toBe('EVA 4');
+    expect(duas.resumo_clinico).toBe('x');
+    expect(original._secoes.editadas[SECAO_ACHADOS_EXAMES]).toBe('• antigo');
+    expect(acrescentarNaAvaliacao(null, linha)).toEqual({ _secoes: { editadas: { [SECAO_ACHADOS_EXAMES]: linha } } });
+  });
+});

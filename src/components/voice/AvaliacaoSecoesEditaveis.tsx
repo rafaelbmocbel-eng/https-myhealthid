@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Pencil, Check, X, CheckCircle2, Loader2,
   FileText, Brain, Activity, HeartPulse, AlertTriangle,
-  Target, Tags, ListChecks, Stethoscope, Sparkles, MessageCircle,
+  Target, Tags, ListChecks, Stethoscope, Sparkles, MessageCircle, ScanSearch,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -57,7 +57,8 @@ type SecaoKey =
   | 'hipoteses'
   | 'cif'
   | 'diretriz'
-  | 'insights';
+  | 'insights'
+  | 'achados_exames';
 
 // Seções que NÃO podem ser confirmadas no prontuário (apoio à decisão, referência)
 const SECOES_SEM_PRONTUARIO: SecaoKey[] = ['insights', 'hipoteses'];
@@ -69,7 +70,7 @@ const GRUPO_FUNC_PSI: SecaoKey[] = ['funcionalidade', 'psicossocial'];
 const TABS_CONFIG = [
   { id: 'clinico',      label: 'Clínico',    keys: ['resumo_clinico'] as SecaoKey[] },
   // "Quadro" e "Diagnóstico" unidos numa aba só.
-  { id: 'quadro',       label: 'Quadro/Dx',  keys: ['dor', 'funcionalidade', 'psicossocial', 'red_flags', 'hipoteses', 'cif'] as SecaoKey[] },
+  { id: 'quadro',       label: 'Quadro/Dx',  keys: ['dor', 'funcionalidade', 'psicossocial', 'red_flags', 'achados_exames', 'hipoteses', 'cif'] as SecaoKey[] },
   { id: 'tratamento',   label: 'Tratamento', keys: ['diretriz', 'insights'] as SecaoKey[] },
 ];
 
@@ -93,6 +94,7 @@ const ACCENTS: Record<SecaoKey, Accent> = {
   hipoteses:      { ring: 'from-amber-400/40 to-amber-500/10',   iconBg: 'bg-amber-500/10',   iconText: 'text-amber-600',   badgeBg: 'bg-amber-500/10',   badgeText: 'text-amber-700',   surface: 'bg-amber-500/[0.04]' },
   cif:            { ring: 'from-indigo-400/40 to-indigo-500/10', iconBg: 'bg-indigo-500/10',  iconText: 'text-indigo-600',  badgeBg: 'bg-indigo-500/10',  badgeText: 'text-indigo-700',  surface: 'bg-indigo-500/[0.04]' },
   diretriz:       { ring: 'from-emerald-400/40 to-emerald-500/10', iconBg: 'bg-emerald-500/10', iconText: 'text-emerald-600', badgeBg: 'bg-emerald-500/10', badgeText: 'text-emerald-700', surface: 'bg-emerald-500/[0.04]' },
+  achados_exames: { ring: 'from-cyan-400/40 to-cyan-500/10',     iconBg: 'bg-cyan-500/10',    iconText: 'text-cyan-600',    badgeBg: 'bg-cyan-500/10',    badgeText: 'text-cyan-700',    surface: 'bg-cyan-500/[0.04]' },
   insights:       { ring: 'from-fuchsia-400/40 to-fuchsia-500/10', iconBg: 'bg-fuchsia-500/10', iconText: 'text-fuchsia-600', badgeBg: 'bg-fuchsia-500/10', badgeText: 'text-fuchsia-700', surface: 'bg-fuchsia-500/[0.04]' },
 };
 
@@ -135,6 +137,8 @@ const SECOES: SecaoDef[] = [
       return lines.join('\n');
     },
   },
+  // Só o que o profissional trouxe de exames (ex.: "Levar para a avaliação" no laudo postural); não há texto gerado.
+  { key: 'achados_exames', titulo: 'Achados de exames', emoji: '🧍', Icon: ScanSearch, builder: () => '' },
   { key: 'funcionalidade', titulo: 'Funcionalidade', emoji: '🏃', Icon: Activity, builder: (r) => objToText(r?.funcionalidade) },
   { key: 'psicossocial', titulo: 'Fatores Psicossociais', emoji: '🧠', Icon: Brain, builder: (r) => objToText(r?.fatores_psicossociais || r?.psicossocial) },
   {

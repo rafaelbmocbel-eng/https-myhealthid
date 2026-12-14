@@ -123,3 +123,16 @@ Rafael.
 - Redmond AC et al., 2008. Normas do Foot Posture Index. *J Foot Ankle Res* — https://doi.org/10.1186/1757-1146-1-6
 - Eimiller K et al., 2024. Thomas modificado. *Int J Sports Phys Ther* — https://doi.org/10.26603/001c.120899
 - Kistner F et al., 2012 e 2013. Mochila e ângulo craniovertebral em crianças. *Work* — https://doi.org/10.3233/WOR-2012-1289 · *Pediatr Phys Ther* — https://doi.org/10.1097/PEP.0b013e31827ab2f7
+
+## Onde o exame fica guardado (decisão do Rafael, 14/12/2026)
+
+- **Exames do cliente, não avaliação.** O laudo postural fica no prontuário e na lista de exames do cliente (cartão
+  "Avaliação postural"), separado dos exames presenciais. Ele **não** entra na avaliação presencial nem nos planos
+  gerados por IA por conta própria.
+- **Fotos numa pasta privada do app** (bucket `exames-clientes`, caminho `{paciente}/postural/{sessão}/{posição}.jpg`).
+  Quem abre: o profissional responsável pelo cliente e os profissionais da clínica que o atendem (recepção e admin que
+  não atende, não). O cliente abre só as fotos de um laudo já liberado, e só das posições com achado liberado.
+- **Levar para a avaliação, achado por achado.** Em cada achado confirmado há o botão "Levar para a avaliação". Ele
+  acrescenta uma linha na seção "Achados de exames" da avaliação presencial mais recente, marcada como vinda da avaliação
+  postural por foto. A partir daí, como qualquer texto da avaliação, ela pode entrar nos planos. Só quem fez a avaliação
+  pode acrescentar nela. Se não há avaliação presencial, o app avisa.

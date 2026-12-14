@@ -23,6 +23,7 @@ const DiretrizLenteCard = lazy(() => import('@/components/diretrizes/DiretrizLen
 const RelatorioAvaliacaoCard = lazy(() => import('@/components/paciente/RelatorioAvaliacaoCard'));
 const QuestionariosClinicosCard = lazy(() => import('@/components/paciente/QuestionariosClinicosCard'));
 const ExamesPresenciaisCard = lazy(() => import('@/components/presencial/ExamesPresenciaisCard'));
+const ExamesPosturaisCard = lazy(() => import('@/components/presencial/ExamesPosturaisCard'));
 const TreinoDocumento = lazy(() => import('@/components/paciente/TreinoDocumento'));
 const JornadaPacienteCard = lazy(() => import('@/components/paciente/JornadaPacienteCard'));
 import AvatarClinicoCard from '../avatar/AvatarClinicoCard';
@@ -702,6 +703,7 @@ export default function PortalControleTab({ pacienteId, pacienteNome, portalToke
             <AccordionContent>
               <div className="px-1 pb-2">
                 <Suspense fallback={null}>
+                  <ExamesPosturaisCard pacienteId={pacienteId} doCliente />
                   <ExamesPresenciaisCard pacienteId={pacienteId} soLeitura defaultAberto />
                 </Suspense>
               </div>
