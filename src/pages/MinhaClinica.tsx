@@ -133,6 +133,7 @@ export default function MinhaClinica() {
 
         <PlanoGate
           feature="multi_profissional"
+          liberar={!!equipe}
           title="Plano Clínica"
           description="Trabalhe com vários profissionais e vários locais na mesma clínica — cada um com seu login e sua agenda, e um único administrador cuidando da equipe. Disponível no plano Clínica."
         >
