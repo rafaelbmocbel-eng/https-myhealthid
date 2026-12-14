@@ -75,7 +75,8 @@ export function useLaudoDaSessao(o: {
       const dados: DadosDoLaudo = { esquema: 1, sessao_id: sessaoId, revisao: e.revisao, liberado, ...(fotos ? { fotos } : {}) };
       const campos = {
         titulo: liberado ? 'Laudo postural' : 'Laudo postural (em revisão)',
-        descricao: liberado ? descricaoLiberada(liberado) : null,
+        // A coluna não aceita nulo; o rascunho fica sem texto até liberar.
+        descricao: liberado ? descricaoLiberada(liberado) : '',
         dados_extras: dados,
       };
       if (atual) {
