@@ -17,6 +17,7 @@ import ExportarSocialDialog from '@/components/angular/ExportarSocialDialog';
 import { CartaoDasMedidas } from '@/components/angular/CartaoDasMedidas';
 import AnaliseLivre from '@/components/angular/AnaliseLivre';
 import { EditorDaFoto } from '@/components/angular/EditorDaFoto';
+import LaudoPorRegiao, { type PosicaoDoLaudo } from '@/components/angular/LaudoPorRegiao';
 import ResumoSessao, { SeletorDeAnterior, TabelaComparacao, TextoDaMedida } from '@/components/angular/ResumoSessao';
 import { AvisosDaMarcacao, SentidoDoOlhar, SessaoVistas, type AbaDaSessao } from '@/components/angular/SessaoVistas';
 import { useConfirmacao } from '@/components/angular/ConfirmarAcao';
@@ -38,7 +39,7 @@ import { compararSessoes, type SessaoParaComparar } from '@/lib/angular/comparar
 import { sessoesComPosicao } from '@/lib/angular/sessao';
 import { ESQUEMA_ANALISE_FOTO, ROTULO_VISTA_SESSAO, VISTAS_DA_SESSAO, vistaBaseDaSessao, type VistaSessao } from '@/lib/angular/tiposSessao';
 import {
-  analiseDaFotoParaExportar, baixarBlob, canvasComMedidas, canvasParaBlob, faltaReferenciaDoPrumo, nomeArquivoImagem, type AnaliseParaExportar,
+  analiseDaFotoParaExportar, baixarBlob, canvasComMedidas, canvasParaBlob, faltaReferenciaDoPrumo, imagemParaPdf, nomeArquivoImagem, type AnaliseParaExportar,
 } from '@/lib/angular/analise';
 import { lerEstilo, salvarEstilo, type EstiloMarcacao } from '@/lib/angular/estilo';
 import { usePacienteDosagem, usePacientesLista } from '@/hooks/useProntuarioSeguranca';
@@ -226,6 +227,16 @@ export default function AnaliseAngular() {
     return compararSessoes(atual, anteriorDoResumo);
   }, [anteriorDoResumo, resumos]);
 
+  const noResumo = estado.visao === 'resumo';
+  const posicoesDoLaudo = useMemo((): PosicaoDoLaudo[] => {
+    if (!noResumo) return [];
+    return VISTAS_DA_SESSAO.filter((p) => resumos[p].temResultado).map((p) => ({
+      posicao: p,
+      medidas: resumos[p].medidas,
+      foto: estado.itens[p].foto ? imagemParaPdf(resumos[p].analise, estilo, 900)?.url ?? null : null,
+    }));
+  }, [noResumo, resumos, estado.itens, estilo]);
+
   const { gerando, gerarPdf, gerarPdfDaSessao } = useRelatoriosDaSessao({
     estadoRef, posicao, resumo, temFoto: !!foto, paciente, profile, estilo, comFoto, anteriorDaPosicao, anteriorDoResumo,
   });
@@ -323,7 +334,8 @@ export default function AnaliseAngular() {
                 membros={paresMembrosSuperiores(VISTAS_DA_SESSAO.map((p) => ({ posicao: p, medidas: resumos[p].medidas })))}
                 anteriores={anteriores} anteriorId={anteriorDoResumo?.id ?? ''} anterior={anteriorDoResumo} comparacao={comparacaoDaSessao}
                 comFoto={comFoto} aoMudarComFoto={setComFoto} aoEscolherAnterior={setAnteriorId} aoIr={acoes.ir}
-                aoGerarPdf={() => void gerarPdfDaSessao()} gerando={gerando} temPaciente={!!paciente} aoNovaSessao={novaSessao} />
+                aoGerarPdf={() => void gerarPdfDaSessao()} gerando={gerando} temPaciente={!!paciente} aoNovaSessao={novaSessao}
+                laudo={<LaudoPorRegiao posicoes={posicoesDoLaudo} idadeAnos={paciente?.idade ?? null} pacienteId={paciente?.id ?? null} sessaoId={estado.id} userId={user?.id} />} />
             ) : (
               <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
                 <div className="space-y-3">

@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from 'react';
 import { FileDown, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -86,7 +87,7 @@ export interface PosicaoDoResumo {
  * com a avaliação anterior e o PDF. Também serve para uma sessão de uma posição só.
  */
 export default function ResumoSessao({
-  posicoes, membros, anteriores, anteriorId, anterior, comparacao, comFoto, aoMudarComFoto, aoEscolherAnterior, aoIr, aoGerarPdf, gerando, temPaciente, aoNovaSessao,
+  posicoes, membros, anteriores, anteriorId, anterior, comparacao, comFoto, aoMudarComFoto, aoEscolherAnterior, aoIr, aoGerarPdf, gerando, temPaciente, aoNovaSessao, laudo,
 }: {
   posicoes: PosicaoDoResumo[];
   membros: GrupoMembroSuperior[];
@@ -103,10 +104,25 @@ export default function ResumoSessao({
   temPaciente: boolean;
   /** Recomeça a sessão do zero (fotos e pontos descartados; o que foi salvo continua no prontuário). */
   aoNovaSessao?: () => void;
+  /** Laudo por região, numa aba ao lado das medidas. */
+  laudo?: ReactNode;
 }) {
   const feitas = posicoes.filter((p) => p.medidas.length > 0);
+  const [aba, setAba] = useState<'medidas' | 'laudo'>('medidas');
+  const abas = laudo && feitas.length > 0 ? (
+    <div role="tablist" aria-label="Resumo ou laudo" className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1">
+      {([['medidas', 'Medidas'], ['laudo', 'Laudo por região']] as const).map(([id, rotulo]) => (
+        <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => setAba(id)}
+          className={cn('min-h-11 rounded-xl px-2 text-sm font-semibold', aba === id ? 'bg-background shadow-sm' : 'text-foreground/70')}>{rotulo}</button>
+      ))}
+    </div>
+  ) : null;
+  if (abas && aba === 'laudo') {
+    return <div className="space-y-3" data-testid="resumo-sessao">{abas}{laudo}</div>;
+  }
   return (
     <div className="space-y-3" data-testid="resumo-sessao">
+      {abas}
       <div className="space-y-2 rounded-2xl border border-border/60 bg-card p-3">
         <p className="text-sm font-semibold">Medidas da sessão</p>
         <ul className="space-y-2">

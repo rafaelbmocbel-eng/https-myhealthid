@@ -93,6 +93,12 @@ const TIPO_CONFIG: Record<string, { icon: React.ReactNode; gradient: string; lab
     label: 'Análise angular',
     order: 4.5,
   },
+  laudo_postural: {
+    icon: <Ruler className="h-4 w-4" />,
+    gradient: 'from-violet-500/15 to-violet-500/5 text-violet-700 border-violet-200',
+    label: 'Laudo postural',
+    order: 4.6,
+  },
   evolucao: {
     icon: <TrendingUp className="h-4 w-4" />,
     gradient: 'from-cyan-500/15 to-cyan-500/5 text-cyan-700 border-cyan-200',

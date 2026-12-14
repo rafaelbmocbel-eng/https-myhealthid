@@ -1,0 +1,419 @@
+import type { MedidaSalva } from './comparar';
+import { ROTULO_VISTA_SESSAO, type PosicaoPostural } from './tiposSessao';
+
+/*
+ * Laudo postural por região: classifica cada medida da sessão, sugere hipóteses e testes físicos e guarda a revisão do
+ * profissional. Tudo aqui é hipótese tirada da foto: só vira conclusão depois de confirmado no exame físico, e o cliente
+ * só vê o que o profissional confirmou e marcou para ele. Fontes e decisões em docs/laudo-postural-referencias.md.
+ */
+
+/**
+ * Erro do método adotado pela clínica para ângulos medidos em foto. Não há erro publicado para cada uma das nossas medidas;
+ * a menor mudança detectável entre duas fotos em adolescentes foi de 2,6° a 10,3° conforme o ângulo (Heitz 2018).
+ */
+export const ERRO_DO_METODO_GRAUS = 3;
+
+/** Corte do ângulo craniovertebral entre leve e moderado a grave, em adultos de 20 a 50 anos (Mostafaee 2024). */
+export const CORTE_CVA_ADULTO = 45.5;
+export const IDADE_ADULTA = 18;
+
+export type NivelDoLaudo = 'dentro_do_erro' | 'leve' | 'acentuado' | 'sem_classificacao';
+export type CriterioDoNivel = 'referencia' | 'clinica';
+
+export interface Classificacao {
+  nivel: NivelDoLaudo;
+  /** De onde vem o nível: corte publicado ou critério da clínica. Null quando não classifica. */
+  criterio: CriterioDoNivel | null;
+  /** Desvio usado na classificação, em graus; null quando não se aplica. */
+  desvio: number | null;
+  explicacao: string;
+}
+
+export const ROTULO_NIVEL: Record<NivelDoLaudo, string> = {
+  dentro_do_erro: 'Dentro do erro',
+  leve: 'Leve',
+  acentuado: 'Acentuado',
+  sem_classificacao: 'Sem classificação',
+};
+
+export const ROTULO_CRITERIO: Record<CriterioDoNivel, string> = {
+  referencia: 'referência publicada',
+  clinica: 'critério da clínica',
+};
+
+type ComoClassifica = 'desvio_de_zero' | 'desvio_da_reta' | 'cva' | 'descritivo';
+
+interface Causa { tipo: 'comum' | 'investigar'; texto: string }
+
+export interface RegiaoDoCatalogo {
+  regiao: string;
+  como: ComoClassifica;
+  /** Por que não classifica (só nas descritivas). */
+  porQueNaoClassifica?: string;
+  causas: Causa[];
+  testes: string;
+  conduta: string;
+}
+
+/** Texto-padrão por medida (id sem o sufixo de lado). Rascunho para o profissional revisar; ele pode reescrever caso a caso. */
+export const CATALOGO: Record<string, RegiaoDoCatalogo> = {
+  cabeca: {
+    regiao: 'Cabeça', como: 'desvio_de_zero',
+    causas: [
+      { tipo: 'comum', texto: 'Uso de tela com a cabeça de lado' },
+      { tipo: 'comum', texto: 'Encurtamento do trapézio superior ou do ECM' },
+      { tipo: 'investigar', texto: 'Diferença de visão ou audição entre os lados' },
+    ],
+    testes: 'amplitude de movimento cervical; comprimento do trapézio superior e do ECM',
+    conduta: 'alongamento cervical e orientação de postura nas telas',
+  },
+  ombros: {
+    regiao: 'Ombros', como: 'desvio_de_zero',
+    causas: [
+      { tipo: 'comum', texto: 'Dominância do membro (lado que escreve)' },
+      { tipo: 'comum', texto: 'Mochila ou bolsa em um ombro só' },
+    ],
+    testes: 'palpação da altura dos acrômios em pé',
+    conduta: 'reavaliar na próxima foto; orientar o uso de mochila nas duas alças',
+  },
+  escapulas: {
+    regiao: 'Escápulas', como: 'desvio_de_zero',
+    causas: [
+      { tipo: 'comum', texto: 'Mesmo padrão do desnível dos ombros' },
+      { tipo: 'comum', texto: 'Dominância do membro' },
+    ],
+    testes: 'palpação do ângulo inferior; deslizamento lateral da escápula',
+    conduta: 'reavaliar na próxima foto',
+  },
+  pelve: {
+    regiao: 'Pelve', como: 'desvio_de_zero',
+    causas: [
+      { tipo: 'comum', texto: 'Apoio em uma perna só na hora da foto' },
+      { tipo: 'investigar', texto: 'Diferença de comprimento dos membros' },
+    ],
+    testes: 'palpação das cristas ilíacas e EIAS; medida do comprimento dos membros com fita',
+    conduta: 'repetir a foto com apoio nas duas pernas antes de concluir',
+  },
+  quadris: {
+    regiao: 'Quadris', como: 'desvio_de_zero',
+    causas: [{ tipo: 'comum', texto: 'Apoio em uma perna só na hora da foto' }],
+    testes: 'palpação das cristas ilíacas e do trocânter',
+    conduta: 'confirmar com a medida da pelve pelas cristas',
+  },
+  tronco: {
+    regiao: 'Tronco', como: 'desvio_de_zero',
+    causas: [
+      { tipo: 'comum', texto: 'Postura assimétrica na hora da foto' },
+      { tipo: 'investigar', texto: 'Escoliose' },
+    ],
+    testes: 'teste de Adams com escoliômetro (encaminhar a partir de 7°)',
+    conduta: 'se o teste de Adams for positivo, encaminhar para avaliação da coluna',
+  },
+  'linha-joelhos': {
+    regiao: 'Altura dos joelhos', como: 'desvio_de_zero',
+    causas: [
+      { tipo: 'comum', texto: 'Apoio em uma perna só na hora da foto' },
+      { tipo: 'investigar', texto: 'Diferença de comprimento dos membros' },
+    ],
+    testes: 'medida do comprimento dos membros com fita',
+    conduta: 'repetir a foto com apoio nas duas pernas antes de concluir',
+  },
+  'linha-tornozelos': {
+    regiao: 'Altura dos tornozelos', como: 'desvio_de_zero',
+    causas: [{ tipo: 'comum', texto: 'Posição dos pés na hora da foto' }],
+    testes: 'conferir a posição dos pés e repetir a foto',
+    conduta: 'repetir a foto com os pés alinhados',
+  },
+  joelho: {
+    regiao: 'Joelho', como: 'desvio_da_reta',
+    causas: [
+      { tipo: 'comum', texto: 'Em crianças, o valgo faz parte do crescimento' },
+      { tipo: 'comum', texto: 'Fraqueza de glúteo médio' },
+      { tipo: 'comum', texto: 'Pé caindo para dentro (pronação)' },
+      { tipo: 'investigar', texto: 'Dor no joelho ou piora entre avaliações' },
+    ],
+    testes: 'agachamento em uma perna; força de glúteo médio (Trendelenburg); queda do navicular',
+    conduta: 'fortalecer glúteo médio e reavaliar os pés',
+  },
+  'joelho-perfil': {
+    regiao: 'Joelho de lado', como: 'desvio_da_reta',
+    causas: [
+      { tipo: 'comum', texto: 'Frouxidão ligamentar, comum em crianças' },
+      { tipo: 'comum', texto: 'Hábito de travar o joelho em pé' },
+      { tipo: 'investigar', texto: 'Hipermobilidade em outras articulações' },
+    ],
+    testes: 'goniometria do joelho; escore de Beighton (crianças: 5 ou mais)',
+    conduta: 'treino de controle do joelho em pé',
+  },
+  'tronco-perfil': {
+    regiao: 'Tronco de lado', como: 'desvio_de_zero',
+    causas: [{ tipo: 'comum', texto: 'Postura na hora da foto' }],
+    testes: 'observar a postura sentado e em pé por alguns minutos',
+    conduta: 'reavaliar na próxima foto',
+  },
+  cva: {
+    regiao: 'Cabeça para a frente', como: 'cva',
+    causas: [
+      { tipo: 'comum', texto: 'Muito tempo olhando para baixo (celular, tablet)' },
+      { tipo: 'comum', texto: 'Mochila pesada' },
+      { tipo: 'comum', texto: 'Fraqueza dos flexores profundos do pescoço' },
+    ],
+    testes: 'amplitude cervical; resistência dos flexores profundos do pescoço',
+    conduta: 'exercício de queixo para trás; mochila com até 10% do peso do corpo em crianças',
+  },
+  'protracao-ombro': {
+    regiao: 'Ombro para a frente', como: 'descritivo',
+    porQueNaoClassifica: 'o ângulo do ombro não separou os graus de gravidade no estudo de referência',
+    causas: [{ tipo: 'comum', texto: 'Peitoral encurtado; postura sentada' }],
+    testes: 'comprimento do peitoral menor',
+    conduta: 'alongamento do peitoral se o teste confirmar',
+  },
+  'pelve-perfil': {
+    regiao: 'Inclinação da pelve', como: 'descritivo',
+    porQueNaoClassifica: 'o normal não é 0° e não há corte publicado em foto',
+    causas: [
+      { tipo: 'comum', texto: 'Encurtamento dos flexores do quadril' },
+      { tipo: 'comum', texto: 'Abdômen fraco' },
+    ],
+    testes: 'teste de Thomas; força do abdômen',
+    conduta: 'fortalecer abdômen e alongar flexores do quadril se os testes confirmarem',
+  },
+  cifose: {
+    regiao: 'Curva torácica', como: 'descritivo',
+    porQueNaoClassifica: 'estimativa de superfície, não é o Cobb da radiografia',
+    causas: [{ tipo: 'comum', texto: 'Postura sentada prolongada' }],
+    testes: 'flexibilidade torácica; observar se a curva corrige ao endireitar',
+    conduta: 'reavaliar na próxima foto',
+  },
+  lordose: {
+    regiao: 'Curva lombar', como: 'descritivo',
+    porQueNaoClassifica: 'estimativa de superfície, não é o Cobb da radiografia',
+    causas: [{ tipo: 'comum', texto: 'Inclinação da pelve para a frente' }],
+    testes: 'teste de Thomas; força do abdômen',
+    conduta: 'reavaliar na próxima foto',
+  },
+  retrope: {
+    regiao: 'Calcanhar', como: 'descritivo',
+    porQueNaoClassifica: 'o normal é um pé levemente pronado, não 0°, e não há corte publicado em foto',
+    causas: [
+      { tipo: 'comum', texto: 'Pé plano flexível, comum até a adolescência' },
+      { tipo: 'comum', texto: 'Calçado sem apoio' },
+      { tipo: 'investigar', texto: 'Dor no pé ou cansaço fácil ao andar' },
+    ],
+    testes: 'queda do navicular (10 mm ou mais em adultos); ficar na ponta dos pés e ver se o calcanhar corrige',
+    conduta: 'fortalecer a musculatura do pé e avaliar o calçado',
+  },
+};
+
+const SUFIXO_LADO = /-(d|e)$/;
+
+/** Id da medida sem o lado: "joelho-d" vira "joelho"; "joelho" do perfil continua "joelho". */
+export function baseDaMedida(id: string): string {
+  return id.replace(SUFIXO_LADO, '');
+}
+
+export function ladoDaMedida(id: string): 'direito' | 'esquerdo' | null {
+  const m = SUFIXO_LADO.exec(id);
+  if (!m) return null;
+  return m[1] === 'd' ? 'direito' : 'esquerdo';
+}
+
+/** Texto de laudo da medida: o joelho de perfil (sem lado) tem texto próprio, diferente do joelho de frente (com lado). */
+export function catalogoDa(id: string): RegiaoDoCatalogo | undefined {
+  if (id === 'joelho') return CATALOGO['joelho-perfil'];
+  if (id === 'joelho-perfil') return undefined;
+  return CATALOGO[baseDaMedida(id)];
+}
+
+const f1 = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+function porDesvio(desvio: number): Classificacao {
+  const d = Math.round(desvio * 10) / 10;
+  if (d <= ERRO_DO_METODO_GRAUS) {
+    return { nivel: 'dentro_do_erro', criterio: 'clinica', desvio: d, explicacao: `${f1(d)}° está dentro do erro do método (${ERRO_DO_METODO_GRAUS}°).` };
+  }
+  if (d <= 2 * ERRO_DO_METODO_GRAUS) {
+    return { nivel: 'leve', criterio: 'clinica', desvio: d, explicacao: `${f1(d)}° passa do erro do método (${ERRO_DO_METODO_GRAUS}°) e fica até o dobro dele.` };
+  }
+  return { nivel: 'acentuado', criterio: 'clinica', desvio: d, explicacao: `${f1(d)}° passa do dobro do erro do método (${2 * ERRO_DO_METODO_GRAUS}°).` };
+}
+
+/** Classifica uma medida. Só ângulos em graus; o resto fica sem classificação. */
+export function classificar(m: Pick<MedidaSalva, 'id' | 'graus' | 'unidade'>, idadeAnos: number | null): Classificacao {
+  const cat = catalogoDa(m.id);
+  const semClasse = (explicacao: string): Classificacao => ({ nivel: 'sem_classificacao', criterio: null, desvio: null, explicacao });
+  if (!cat) return semClasse('Medida sem texto de laudo.');
+  if (m.unidade || !Number.isFinite(m.graus)) return semClasse('Só ângulos em graus são classificados.');
+  if (cat.como === 'descritivo') return semClasse(`Sem classificação: ${cat.porQueNaoClassifica}.`);
+  if (cat.como === 'desvio_de_zero') return porDesvio(Math.abs(m.graus));
+  if (cat.como === 'desvio_da_reta') return porDesvio(Math.abs(180 - m.graus));
+  if (idadeAnos === null || idadeAnos < IDADE_ADULTA) {
+    return semClasse('Sem classificação: o corte publicado (45,5°) vale para adultos; não há corte validado para menores de 18 anos.');
+  }
+  if (m.graus < CORTE_CVA_ADULTO) {
+    return { nivel: 'acentuado', criterio: 'referencia', desvio: null, explicacao: `${f1(m.graus)}° está abaixo do corte de ${f1(CORTE_CVA_ADULTO)}° (moderado a grave em adultos).` };
+  }
+  return semClasse(`${f1(m.graus)}° está acima do corte de ${f1(CORTE_CVA_ADULTO)}°: no máximo leve em adultos.`);
+}
+
+export type EstadoDaRevisao = 'pendente' | 'confirmado' | 'descartado';
+
+export interface RevisaoDoItem {
+  estado: EstadoDaRevisao;
+  /** Textos reescritos pelo profissional; vazios usam a sugestão. */
+  achado?: string;
+  causa?: string;
+  conduta?: string;
+  mostrarCliente: boolean;
+  revisadoEm?: string;
+}
+
+/** Revisão de uma sessão, por chave `posicao:id da medida`. */
+export type RevisaoDoLaudo = Record<string, RevisaoDoItem>;
+
+export const REVISAO_PENDENTE: RevisaoDoItem = { estado: 'pendente', mostrarCliente: false };
+
+export interface ItemDoLaudo {
+  chave: string;
+  posicao: PosicaoPostural;
+  medida: MedidaSalva;
+  regiao: string;
+  classificacao: Classificacao;
+  sugestao: { achado: string; causas: Causa[]; testes: string; conduta: string };
+  revisao: RevisaoDoItem;
+}
+
+export const chaveDoItem = (posicao: PosicaoPostural, id: string) => `${posicao}:${id}`;
+
+function nomeDaRegiao(cat: RegiaoDoCatalogo, id: string): string {
+  const lado = ladoDaMedida(id);
+  return lado ? `${cat.regiao} ${lado}` : cat.regiao;
+}
+
+function achadoSugerido(m: MedidaSalva): string {
+  const t = m.texto?.trim();
+  if (t) return t;
+  return `${f1(m.graus)}°${m.sentido ? `, ${m.sentido}` : ''}.`;
+}
+
+/** Itens do laudo na ordem das posições e das medidas; medidas sem texto de laudo (ferramentas, referências) ficam de fora. */
+export function montarItens(
+  posicoes: readonly { posicao: PosicaoPostural; medidas: readonly MedidaSalva[] }[],
+  idadeAnos: number | null,
+  revisao: RevisaoDoLaudo,
+): ItemDoLaudo[] {
+  const itens: ItemDoLaudo[] = [];
+  for (const p of posicoes) {
+    for (const m of p.medidas) {
+      const cat = catalogoDa(m.id);
+      if (!cat) continue;
+      const chave = chaveDoItem(p.posicao, m.id);
+      itens.push({
+        chave, posicao: p.posicao, medida: m, regiao: nomeDaRegiao(cat, m.id),
+        classificacao: classificar(m, idadeAnos),
+        sugestao: { achado: achadoSugerido(m), causas: cat.causas, testes: cat.testes, conduta: cat.conduta },
+        revisao: revisao[chave] ?? REVISAO_PENDENTE,
+      });
+    }
+  }
+  return itens;
+}
+
+export interface ResumoDaRevisao {
+  total: number;
+  revisados: number;
+  pendentes: number;
+  descartados: number;
+  vaoParaOCliente: number;
+}
+
+export function resumoDaRevisao(itens: readonly ItemDoLaudo[]): ResumoDaRevisao {
+  let pendentes = 0;
+  let descartados = 0;
+  let vaoParaOCliente = 0;
+  for (const i of itens) {
+    if (i.revisao.estado === 'pendente') pendentes++;
+    else if (i.revisao.estado === 'descartado') descartados++;
+    else if (i.revisao.mostrarCliente) vaoParaOCliente++;
+  }
+  return { total: itens.length, revisados: itens.length - pendentes, pendentes, descartados, vaoParaOCliente };
+}
+
+/** Idade em anos completos na data de referência; null se a data de nascimento faltar ou for inválida. */
+export function idadeEmAnos(nascimento: string | null | undefined, em: Date = new Date()): number | null {
+  if (!nascimento) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(nascimento);
+  if (!m) return null;
+  const [a, mes, dia] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  let idade = em.getFullYear() - a;
+  if (em.getMonth() + 1 < mes || (em.getMonth() + 1 === mes && em.getDate() < dia)) idade--;
+  return idade >= 0 && idade < 130 ? idade : null;
+}
+
+export interface ItemLiberado {
+  posicao: PosicaoPostural;
+  vista: string;
+  regiao: string;
+  valor: string;
+  nivel: NivelDoLaudo;
+  achado: string;
+  causa?: string;
+  conduta: string;
+}
+
+export interface LaudoLiberado {
+  liberadoEm: string;
+  itens: ItemLiberado[];
+}
+
+/** O que o cliente vê: só os itens confirmados no exame físico e marcados para ele, com o texto final do profissional. */
+export function montarLaudoLiberado(itens: readonly ItemDoLaudo[], agora: Date = new Date()): LaudoLiberado {
+  const vao = itens.filter((i) => i.revisao.estado === 'confirmado' && i.revisao.mostrarCliente);
+  return {
+    liberadoEm: agora.toISOString(),
+    itens: vao.map((i) => {
+      const causa = i.revisao.causa?.trim();
+      return {
+        posicao: i.posicao,
+        vista: ROTULO_VISTA_SESSAO[i.posicao],
+        regiao: i.regiao,
+        valor: i.medida.unidade ? '' : `${f1(i.medida.graus)}°`,
+        nivel: i.classificacao.nivel,
+        achado: i.revisao.achado?.trim() || i.sugestao.achado,
+        ...(causa ? { causa } : {}),
+        conduta: i.revisao.conduta?.trim() || i.sugestao.conduta,
+      };
+    }),
+  };
+}
+
+export const TIPO_NOTA_LAUDO = 'laudo_postural';
+
+/** `dados_extras` da nota do laudo: a revisão (rascunho do profissional) e, depois de liberar, o que o cliente vê. */
+export interface DadosDoLaudo {
+  esquema: 1;
+  sessao_id: string;
+  revisao: RevisaoDoLaudo;
+  liberado: LaudoLiberado | null;
+}
+
+/** Lê o `dados_extras` de uma nota do laudo de qualquer jeito que venha; devolve null se não for um laudo. */
+export function lerDadosDoLaudo(v: unknown): DadosDoLaudo | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Partial<DadosDoLaudo>;
+  if (typeof o.sessao_id !== 'string') return null;
+  const revisao = o.revisao && typeof o.revisao === 'object' ? o.revisao : {};
+  const lib = o.liberado;
+  const liberado = lib && typeof lib === 'object' && Array.isArray(lib.itens) && typeof lib.liberadoEm === 'string' ? lib : null;
+  return { esquema: 1, sessao_id: o.sessao_id, revisao, liberado };
+}
+
+/**
+ * O que o portal do cliente mostra do prontuário postural: a análise angular crua nunca (é hipótese sem revisão), e o laudo
+ * só depois de liberado pelo profissional.
+ */
+export function notaVisivelParaCliente(n: { tipo?: string | null; dados_extras?: unknown }): boolean {
+  if (n.tipo === 'analise_angular') return false;
+  if (n.tipo === TIPO_NOTA_LAUDO) return !!lerDadosDoLaudo(n.dados_extras)?.liberado;
+  return true;
+}

@@ -100,3 +100,24 @@ describe('Portal do cliente: prontuário na tela de evolução', () => {
     expect(screen.queryByText('Check-in semanal: atenção')).toBeNull();
   });
 });
+
+describe('Portal do cliente: laudo postural', () => {
+  const crua = nota('n-ang', 'analise_angular', 'Análise angular — frente', 'Cabeça a 3,4° da horizontal.');
+  const rascunho = { ...nota('n-rasc', 'laudo_postural', 'Laudo postural (em revisão)', ''), dados_extras: { sessao_id: 's1', revisao: {}, liberado: null } };
+  const liberado = {
+    ...nota('n-lib', 'laudo_postural', 'Laudo postural', ''),
+    dados_extras: {
+      sessao_id: 's2', revisao: {},
+      liberado: { liberadoEm: '2026-12-14T12:00:00Z', itens: [{ posicao: 'frente', vista: 'Frente', regiao: 'Cabeça', valor: '3,4°', nivel: 'leve', achado: 'Cabeça um pouco inclinada para a direita.', conduta: 'Alongamento do pescoço.' }] },
+    },
+  };
+
+  it('a análise crua e o laudo em revisão não aparecem; o laudo liberado aparece com o texto do profissional', async () => {
+    h.notas = [crua, rascunho, liberado];
+    await abrirProntuario();
+    expect(await screen.findByText('Cabeça um pouco inclinada para a direita.')).toBeInTheDocument();
+    expect(screen.getByText(/Alongamento do pescoço/)).toBeInTheDocument();
+    expect(screen.queryByText('Análise angular — frente')).toBeNull();
+    expect(screen.queryByText('Laudo postural (em revisão)')).toBeNull();
+  });
+});

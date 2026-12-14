@@ -61,21 +61,48 @@ e do peitoral menor, e Trendelenburg (positivo ou negativo, sem graus).
 ## O que o app pode afirmar com segurança
 
 - "Dentro / acima do erro do método" (Heitz 2018), para todo ângulo.
-- Uma comparação entre sessões **só** conta como mudança quando passa do erro do
-  método. Isso já é a regra do nosso módulo.
+- Uma comparação entre sessões **só** deveria contar como mudança quando passa do
+  erro do método. Isso **ainda não** é regra do módulo: a comparação hoje mostra
+  só a variação numérica (pendência para uma próxima etapa).
 - Cabeça para a frente em **adultos** (corte de 45,5°).
 - Testes físicos com corte (Adams com ATR, Beighton, navicular).
 
 O resto vira **critério da clínica**, com o rótulo visível no laudo.
 
-## Decisões pendentes do Rafael
+## Decidido pelo Rafael (14/12/2026) e implementado
 
-1. Aceitar o modelo de dois passos (erro do método, depois leve/acentuado).
-2. Definir os limites de "critério da clínica" por região. Sugestão para começar:
-   leve = acima do erro do método; acentuado = mais que o dobro do erro.
-3. Se as faixas mudam por idade: criança, adolescente ou adulto.
-4. Revisar o texto-padrão de causas e de testes por região (o desenho tem um
-   rascunho).
+1. Modelo de dois passos aceito.
+2. Regiões sem corte publicado: **até 3° = dentro do erro do método; acima de 3°
+   até 6° = leve; acima de 6° = acentuado** ("critério da clínica"). O valor de 3°
+   é o `ERRO_DO_METODO_GRAUS` em `src/lib/angular/laudoPostural.ts`: escolhido
+   entre o menor erro publicado em foto (2,6°, Heitz 2018) e um número redondo;
+   muda num lugar só.
+3. Ângulo craniovertebral: só adultos (18 anos ou mais) têm classificação, pelo
+   corte de 45,5°; abaixo dele, "acentuado (referência publicada)". Crianças e
+   idade desconhecida ficam sem classificação.
+4. Sem classificação (o normal não é 0° ou a medida é estimativa): inclinação da
+   pelve de perfil, curvas torácica e lombar, ombro para a frente, calcanhar.
+
+Como funciona no app: aba "Laudo por região" no resumo da sessão de análise
+angular. Cada posição mostra a foto com as marcações e, embaixo, cada região
+com a classificação, as hipóteses, o teste físico para confirmar e a conduta
+"se confirmar". O profissional marca Confirmado / Não confirmado, pode
+reescrever o texto e escolhe o que vai para o cliente. A revisão fica numa nota
+`laudo_postural` (uma por sessão, `referencia_id` = id da sessão). Ao liberar,
+a nota guarda só o que foi confirmado e marcado (`dados_extras.liberado`).
+
+Portal do cliente: a análise angular crua deixou de aparecer; o laudo só
+aparece depois de liberado. A foto **não** vai para o cliente: hoje as fotos
+ficam só na memória do aparelho do profissional e não são gravadas no
+servidor. Mandar a foto ao cliente exige guardá-la, o que é decisão de LGPD do
+Rafael.
+
+## Decisões ainda pendentes do Rafael
+
+1. Revisar o texto-padrão de causas, testes e condutas por região
+   (`CATALOGO` em `src/lib/angular/laudoPostural.ts`).
+2. Se a foto deve ir para o cliente (exige guardar a foto no servidor).
+3. Se o laudo entra também no PDF da sessão.
 
 ## Fontes (via PubMed)
 

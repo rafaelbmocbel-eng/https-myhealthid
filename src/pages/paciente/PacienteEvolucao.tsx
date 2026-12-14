@@ -9,6 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TrendingUp, TrendingDown, Minus, Zap, Brain, Target, Flame, AlertTriangle, ChevronRight, FileText } from 'lucide-react';
 import { format, parseISO } from '@/lib/dateSafe';
+import { notaVisivelParaCliente, TIPO_NOTA_LAUDO } from '@/lib/angular/laudoPostural';
+import LaudoPosturalCliente from '@/components/paciente/LaudoPosturalCliente';
 const EvolucaoFisicaCard = lazy(() => import('@/components/evolucao/EvolucaoFisicaCard'));
 const RelatorioAvaliacaoView = lazy(() => import('@/components/paciente/RelatorioAvaliacaoView'));
 import { ptBR } from 'date-fns/locale';
@@ -89,7 +91,7 @@ export default function PacienteEvolucao() {
             id_final: e.id_final,
           }))
         );
-        setNotas((notasRes.data || []).filter((n) => n.tipo !== TIPO_NOTA_ALERTA_CHECKIN));
+        setNotas((notasRes.data || []).filter((n) => n.tipo !== TIPO_NOTA_ALERTA_CHECKIN && notaVisivelParaCliente(n)));
       } catch (e) {
         console.error('[PacienteEvolucao] fetchData error:', e);
       } finally {
@@ -148,7 +150,7 @@ export default function PacienteEvolucao() {
   const TIPO_ICON: Record<string, string> = {
     myid_resposta: '📋', avaliacao_profissional: '🩺', sessao_confirmada: '✅',
     diario_paciente: '📱', treino_executado: '🏋️', conduta_diretriz: '🧠', geral: '📝',
-    avaliacao_voz: '🎙️',
+    avaliacao_voz: '🎙️', [TIPO_NOTA_LAUDO]: '🧍',
   };
 
   return (
@@ -454,9 +456,11 @@ export default function PacienteEvolucao() {
                           <p className="text-[10px] text-muted-foreground mb-2">
                             {format(parseISO(nota.created_at), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
                           </p>
-                          <pre className="text-[11px] text-muted-foreground whitespace-pre-wrap font-sans leading-relaxed">
-                            {nota.descricao}
-                          </pre>
+                          {nota.tipo === TIPO_NOTA_LAUDO ? <LaudoPosturalCliente dadosExtras={nota.dados_extras} /> : (
+                            <pre className="text-[11px] text-muted-foreground whitespace-pre-wrap font-sans leading-relaxed">
+                              {nota.descricao}
+                            </pre>
+                          )}
                         </div>
                       </div>
                     </CardContent>
