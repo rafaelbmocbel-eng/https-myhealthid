@@ -132,14 +132,18 @@ export default function Configuracoes() {
 
           {/* CLÍNICA */}
           <TabsContent value="clinica" className="mt-0 space-y-4">
+            <Link to="/clinica" className="flex min-h-11 items-center gap-3 rounded-xl border-2 border-primary/40 bg-primary/5 p-4 hover:bg-primary/10 transition-colors">
+              <Building2 className="h-5 w-5 shrink-0 text-primary" />
+              <div className="flex-1">
+                <div className="font-semibold text-sm">Minha clínica: criar e convidar a equipe</div>
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  Cada profissional com o próprio login, atendimento em equipe e agenda da clínica.
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-primary" />
+            </Link>
             <PerfilProfissionalCard />
             <ConfigClinica />
-            <Link to="/clinica" className="block rounded-xl border border-border/60 bg-card p-4 hover:bg-muted/40 transition-colors">
-              <div className="font-semibold text-sm">Equipe da clínica (vários profissionais)</div>
-              <div className="text-xs text-muted-foreground mt-0.5">
-                Plano Clínica: convide outros profissionais para a mesma clínica — cada um com seu login, compartilhando pacientes e agenda.
-              </div>
-            </Link>
           </TabsContent>
 
           {/* HOME — atalhos */}
@@ -204,6 +208,16 @@ export default function Configuracoes() {
 
           {/* EQUIPE */}
           <TabsContent value="equipe" className="mt-0 space-y-4">
+            <Link to="/clinica" className="flex min-h-11 items-center gap-3 rounded-xl border-2 border-primary/40 bg-primary/5 p-4 hover:bg-primary/10 transition-colors">
+              <Building2 className="h-5 w-5 shrink-0 text-primary" />
+              <div className="flex-1">
+                <div className="font-semibold text-sm">Minha clínica: criar e convidar a equipe</div>
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  Cada profissional com o próprio login, atendimento em equipe e agenda da clínica.
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-primary" />
+            </Link>
             <EquipeManager />
           </TabsContent>
 

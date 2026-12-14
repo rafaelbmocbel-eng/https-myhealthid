@@ -1,9 +1,10 @@
 import { forwardRef, Fragment } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useClinicaContext } from '@/hooks/useClinicaContext';
 import {
   CalendarDays, Users,
   Settings, LogOut, User, MessageCircle,
-  Sun, DollarSign, Store, Dumbbell, ClipboardList, TrendingUp, LayoutGrid, ShoppingCart, ShieldCheck, type LucideIcon,
+  Sun, DollarSign, Store, Dumbbell, ClipboardList, TrendingUp, LayoutGrid, ShoppingCart, ShieldCheck, Building2, type LucideIcon,
 } from 'lucide-react';
 import LogoIcon from '@/components/LogoIcon';
 import { useAuth } from '@/contexts/AuthContext';
@@ -34,6 +35,8 @@ const NAV_ITEMS: { label: string; href: string; icon: LucideIcon; hasBadge?: boo
   { label: 'Zap', href: '/crm/inbox', icon: MessageCircle, separatorAfter: true, modulo: 'crm', match: '/crm' },
   { label: 'Financeiro', href: '/pacientes?tab=financeiro', icon: DollarSign, modulo: 'financeiro_avancado', match: '/pacientes', queryFlag: 'tab=financeiro' },
   { label: 'Minhas vendas', href: '/minhas-vendas', icon: ShoppingCart },
+  // Aparece para quem tem o plano Clínica e para quem já é da equipe de uma clínica (sem plano próprio).
+  { label: 'Minha clínica', href: '/clinica', icon: Building2, modulo: 'multi_profissional' },
   { label: 'Controle CASSI', href: '/controle-cassi', icon: ClipboardList },
   { label: 'Vitrine', href: '/vitrine', icon: Store, vitrineBadge: true, separatorAfter: true, modulo: 'funil_vendas' },
   { label: 'Configurações', href: '/configuracoes', icon: Settings },
@@ -57,10 +60,11 @@ const AppSidebar = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
   const { ehEquipe } = useEquipeCientifica();
   const chancelaPendentes = useChancelaPendentes();
   const { data: plano } = usePlanoAtivo();
+  const { contexto: contextoClinica } = useClinicaContext();
   const itensDoPlano = NAV_ITEMS.filter(item =>
     (!item.serviceKey || servicos[item.serviceKey]) &&
     // Esconde funcionalidades que o plano do usuário não libera (gating).
-    (!item.modulo || isSuperAdmin || temAcessoModulo(plano, item.modulo))
+    (!item.modulo || isSuperAdmin || temAcessoModulo(plano, item.modulo) || (item.href === '/clinica' && !!contextoClinica))
   );
   // Fila de chancela: só a equipe científica MyHealthID vê; entra antes de "Configurações".
   const itemChancela: typeof NAV_ITEMS[number] = { label: 'Chancela', href: ROTA_CHANCELA, icon: ShieldCheck, chancelaBadge: true };
