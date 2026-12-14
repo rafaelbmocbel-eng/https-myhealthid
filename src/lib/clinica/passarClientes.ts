@@ -65,6 +65,7 @@ export function mensagemErroPassar(mensagem: string): string {
   const m = mensagem || '';
   if (/so_o_administrador/.test(m)) return 'Só o administrador da clínica passa clientes.';
   if (/destino_invalido/.test(m)) return 'Quem recebe precisa ser um profissional ativo da clínica (ou você, se também atende).';
+  if (/clientes_sem_termo_atual/.test(m)) return 'Algum cliente escolhido ainda não aceitou o termo atualizado de atendimento em equipe. Peça o aceite no perfil dele antes de passar.';
   if (/clientes_invalidos/.test(m)) return 'Algum cliente escolhido já não é de quem está passando. Atualize a lista e tente de novo.';
   if (/valor_invalido/.test(m)) return `Escolha quem passa, quem recebe e, se for escolher clientes, até ${LIMITE_POR_VEZ} por vez.`;
   return m || 'Não foi possível passar os clientes.';

@@ -13,6 +13,11 @@ describe('termo LGPD: cuidado interdisciplinar, nunca "dados da clínica"', () =
     expect(TERMO_LGPD_VERSAO).toBe('1.1');
   });
 
+  it('o banco só leva o cliente para a equipe com a mesma versão do termo', () => {
+    const sql = ler('supabase/migrations/20261214160000_equipe_so_com_termo_atual.sql');
+    expect(sql).toContain(`select coalesce(p_versao, '') = '${TERMO_LGPD_VERSAO}'`);
+  });
+
   describe('termo longo', () => {
     it('diz que o atendimento é interdisciplinar e que a equipe que cuida do cliente consulta o histórico', () => {
       expect(TERMO_LGPD_PADRAO).toContain('3. QUEM TEM ACESSO AOS SEUS DADOS');

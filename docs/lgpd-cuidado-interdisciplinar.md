@@ -90,3 +90,15 @@ atendimento, conforme a LGPD."
    outros profissionais lerem o histórico deles?
 3. O acesso é da equipe inteira, não por cliente. Vale **registrar quem leu o quê**
    (trilha de acesso) para poder responder ao titular?
+
+## Quem entra no atendimento em equipe (decisão do Rafael, 14/12/2026)
+
+- O cliente só entra na equipe da clínica (os outros profissionais passam a ver o prontuário) **depois de aceitar o
+  termo atual (1.1)**. Quem decide isso é o banco (`carimbar_clinica`, migração `20261214160000_equipe_so_com_termo_atual.sql`).
+- **Clientes antigos** do profissional continuam só dele. Quando um deles for ser atendido por outro profissional, ele
+  aceita o termo atualizado nesse momento. O aceite pode ser pelo portal (o perfil do cliente pede de novo quando o
+  aceite é de versão antiga) ou registrado pelo profissional com o cliente ("Aceitou comigo agora", no perfil do
+  cliente). O aceite grava em `termos_consentimento`, e o cliente entra na equipe sozinho.
+- Passar um cliente para outro profissional exige o termo atual (`clinica_passar_clientes`).
+- **Clientes novos** já entram aceitando o termo atual e vão direto para a equipe.
+- Mudar a versão do termo exige mudar também `termo_lgpd_atual_aceito` no banco (o teste `lgpdTermo` confere).

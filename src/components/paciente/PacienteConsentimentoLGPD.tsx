@@ -37,8 +37,10 @@ export default function PacienteConsentimentoLGPD({ pacienteId, terapeutaId }: P
     enabled: !!pacienteId,
   });
 
-  const termoAtivo = termos.find((t: any) => t.aceito);
-  const termoPendente = termos.find((t: any) => !t.aceito);
+  // Um aceite de versão antiga não vale para o termo atual (que inclui o cuidado em equipe): pede o aceite de novo.
+  const termoAtivo = termos.find((t: any) => t.aceito && t.versao === TERMO_LGPD_VERSAO);
+  const aceiteAntigo = !termoAtivo ? termos.find((t: any) => t.aceito) : undefined;
+  const termoPendente = termos.find((t: any) => !t.aceito && t.versao === TERMO_LGPD_VERSAO);
 
   const aceitarPendente = async (termoId: string) => {
     setSalvando(true);
@@ -101,9 +103,16 @@ export default function PacienteConsentimentoLGPD({ pacienteId, terapeutaId }: P
           </p>
         ) : (
           <>
-            <p className="text-xs text-muted-foreground">
-              Leia atentamente o termo abaixo e dê seu aval para o tratamento dos seus dados pessoais.
-            </p>
+            {aceiteAntigo ? (
+              <p className="text-xs text-muted-foreground">
+                <strong className="text-foreground">O termo foi atualizado.</strong> Você aceitou a versão {aceiteAntigo.versao}; a nova
+                versão inclui o cuidado em equipe, com profissionais de outras áreas que participem do seu atendimento. Leia e dê seu aval.
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Leia atentamente o termo abaixo e dê seu aval para o tratamento dos seus dados pessoais.
+              </p>
+            )}
             <ScrollArea className="h-56 rounded-md border p-3 bg-muted/20">
               <pre className="text-xs whitespace-pre-wrap font-sans text-foreground/80 leading-relaxed">
                 {termoPendente?.texto_termo || TERMO_LGPD_PADRAO}

@@ -61,6 +61,7 @@ const CheckinSemanalCard = lazy(() => import('@/components/paciente/CheckinSeman
 const ExamesPresenciaisCard = lazy(() => import('@/components/presencial/ExamesPresenciaisCard'));
 const ExamesPosturaisCard = lazy(() => import('@/components/presencial/ExamesPosturaisCard'));
 const PortalControleTab = lazy(() => import('@/components/paciente/PortalControleTab'));
+const AtendimentoEmEquipeCard = lazy(() => import('@/components/clinica/AtendimentoEmEquipeCard'));
 const ProntuarioTimeline = lazy(() => import('@/components/paciente/ProntuarioTimeline'));
 const ProntuarioEstruturado = lazy(() => import('@/components/paciente/ProntuarioEstruturado'));
 const JornadaPacienteCard = lazy(() => import('@/components/paciente/JornadaPacienteCard'));
@@ -774,6 +775,18 @@ export default function PacientePerfil() {
             </div>
           </div>
         </div>
+
+        {/* Cliente do próprio profissional numa clínica: atendimento em equipe só com o termo atual aceito. */}
+        {papelNaClinica && papelNaClinica !== 'recepcao' && paciente.terapeuta_id === user?.id && (
+          <div className="mb-3">
+            <Suspense fallback={null}>
+              <AtendimentoEmEquipeCard
+                cliente={{ id: paciente.id, nome: paciente.nome, telefone: paciente.telefone, user_id: paciente.user_id, clinica_id: paciente.clinica_id, lgpd_versao: paciente.lgpd_versao }}
+                aoAtualizar={() => refetchPac()}
+              />
+            </Suspense>
+          </div>
+        )}
 
         {/* ============ KPI STRIP — painel colapsável ============ */}
         {layoutCfg.mostrar_stats && (
