@@ -7,6 +7,8 @@ export interface HorarioLivre {
   inicio: string;
   fim: string;
   vagas_restantes: number;
+  /** Setores (no banco, "locais") em que o profissional atende nesse horário; com setor filtrado vem só ele. */
+  locais?: string[] | null;
 }
 
 /** O servidor devolve no máximo isto por consulta; se vier tudo isso, pode haver mais. */

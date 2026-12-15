@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { campoLocal, localInicial, locaisDoMembro, locaisParaAgendar, nomeDoLocal, precisaEscolherLocal, type LocalClinica, type VinculoLocal } from '@/lib/clinica/locais';
+import {
+  campoLocal, campoLocalSeMudou, localInicial, locaisDoHorario, locaisDoMembro, locaisParaAgendar, nomeDoLocal, nomesDosLocais, precisaEscolherLocal,
+  type LocalClinica, type VinculoLocal,
+} from '@/lib/clinica/locais';
 
 const L = (id: string, nome: string, ativo = true): LocalClinica => ({ id, clinica_id: 'c1', nome, endereco: null, ativo });
 const CENTRO = L('l1', 'Centro');
@@ -61,5 +64,56 @@ describe('local do agendamento', () => {
     expect(nomeDoLocal([CENTRO], 'zzz')).toBeNull();
     expect(nomeDoLocal([CENTRO], null)).toBeNull();
     expect(locaisDoMembro([V('m1', 'l1'), V('m2', 'l2'), V('m1', 'l2')], 'm1')).toEqual(['l1', 'l2']);
+  });
+});
+
+describe('setores de um horário livre', () => {
+  it('vale o que o servidor listou: só os ativos, na ordem da clínica', () => {
+    expect(locaisDoHorario([CENTRO, SUL, NORTE], ['l3', 'l2', 'l1']).map((l) => l.id)).toEqual(['l1', 'l2']);
+  });
+
+  it('o que o servidor não listou não aparece, nem o que a clínica não conhece', () => {
+    expect(locaisDoHorario([CENTRO, SUL], ['l2', 'zzz']).map((l) => l.id)).toEqual(['l2']);
+  });
+
+  it('sem lista do servidor (versão antiga ou clínica sem setores) não há o que escolher', () => {
+    expect(locaisDoHorario([CENTRO, SUL], undefined)).toEqual([]);
+    expect(locaisDoHorario([CENTRO, SUL], null)).toEqual([]);
+    expect(locaisDoHorario([CENTRO, SUL], [])).toEqual([]);
+  });
+
+  it('nomes dos setores em ordem alfabética, sem repetir e sem ids desconhecidos', () => {
+    const nomes = nomesDosLocais([SUL, CENTRO, NORTE], ['l2', 'l1', 'l2', 'zzz', null, undefined]);
+    expect(nomes).toEqual(['Centro', 'Zona Sul']);
+  });
+
+  it('ordena com acento do jeito brasileiro', () => {
+    const a = L('a', 'Água'); const b = L('b', 'Basquete'); const e = L('e', 'Esteira');
+    expect(nomesDosLocais([e, b, a], ['e', 'b', 'a'])).toEqual(['Água', 'Basquete', 'Esteira']);
+  });
+
+  it('sem ids, nenhum nome', () => {
+    expect(nomesDosLocais([CENTRO], [])).toEqual([]);
+    expect(nomesDosLocais([CENTRO], [null])).toEqual([]);
+  });
+});
+
+describe('remarcar: só mexe no setor se a pessoa mudou', () => {
+  it('mesmo setor de antes: nada é enviado', () => {
+    expect(campoLocalSeMudou('l1', 'l1')).toEqual({});
+  });
+
+  it('sem setor antes e sem setor agora: nada é enviado', () => {
+    expect(campoLocalSeMudou('', null)).toEqual({});
+    expect(campoLocalSeMudou('', undefined)).toEqual({});
+  });
+
+  it('setor novo ou trocado: envia o novo', () => {
+    expect(campoLocalSeMudou('l2', 'l1')).toEqual({ local_id: 'l2' });
+    expect(campoLocalSeMudou('l2', null)).toEqual({ local_id: 'l2' });
+  });
+
+  it('setor tirado: envia nulo para limpar', () => {
+    expect(campoLocalSeMudou('', 'l1')).toEqual({ local_id: null });
   });
 });

@@ -34,6 +34,18 @@ export function precisaEscolherLocal(disponiveis: LocalClinica[], tipoAtendiment
   return disponiveis.length > 1 && tipoAtendimento !== 'bloqueio' && !localId;
 }
 
+/** Locais em que um horário livre pode ser marcado: os que o servidor listou para o horário, só os ativos. */
+export function locaisDoHorario(locais: LocalClinica[], idsDoHorario: string[] | null | undefined): LocalClinica[] {
+  const ids = new Set(idsDoHorario ?? []);
+  return locais.filter((l) => l.ativo && ids.has(l.id));
+}
+
+/** Nomes dos locais com esses ids, em ordem alfabética. Ids desconhecidos ficam de fora. */
+export function nomesDosLocais(locais: LocalClinica[], ids: Array<string | null | undefined>): string[] {
+  const procurados = new Set(ids.filter(Boolean));
+  return locais.filter((l) => procurados.has(l.id)).map((l) => l.nome).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+}
+
 /** Ids dos locais a que um membro está ligado. */
 export function locaisDoMembro(vinculos: VinculoLocal[], membroId: string): string[] {
   return vinculos.filter((v) => v.membro_id === membroId).map((v) => v.local_id);
@@ -52,4 +64,10 @@ export function campoLocal(localId: string, localAnterior: string | null | undef
   if (localId) return { local_id: localId };
   if (localAnterior) return { local_id: null };
   return {};
+}
+
+/** Como campoLocal, mas remarcar dia e hora não mexe no local de quem continua no mesmo (a clínica pode já nem ter esse local ativo). */
+export function campoLocalSeMudou(localId: string, localAnterior: string | null | undefined): { local_id?: string | null } {
+  if (localId === (localAnterior ?? '')) return {};
+  return campoLocal(localId, localAnterior);
 }

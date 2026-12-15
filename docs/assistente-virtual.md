@@ -27,6 +27,19 @@ hidroterapia, consultórios médicos, nutrição etc. No banco e no código o se
   ele é preenchido sozinho. Quem não tem setor marcado pode usar qualquer setor ativo.
 - O assistente pergunta o setor quando faltar e pode filtrar horários livres por setor ("tem horário na hidroterapia?").
 
+Na Agenda da clínica (administrador e recepção):
+
+- **Horários livres:** com 2 ou mais setores ativos aparece o filtro "Setor" (manda `p_local` para `clinica_horarios_livres`; sem
+  filtro a chamada não leva setor). Ao lado do nome de cada profissional aparecem os setores em que ele tem horário
+  (`locais` devolvido pelo servidor em cada horário). Ao clicar num horário, o setor filtrado já vem escolhido no formulário.
+- **Marcar:** o formulário mostra o setor só quando há setor possível. Por horário livre valem os setores que o servidor
+  listou para aquele horário; na marcação manual, os setores ativos em que o profissional atende. Com mais de um e nenhum
+  escolhido o botão "Marcar" fica desligado. O servidor confere de novo (`local_obrigatorio`, `profissional_fora_do_local`).
+  Trocar o profissional limpa o setor escolhido.
+- **Remarcar:** só muda o setor se a pessoa mudar. Marcação num setor que foi desativado continua aparecendo e pode ser remarcada
+  sem trocar de setor. Marcação antiga sem setor, de profissional com mais de um setor, pede para escolher.
+- **Agenda do dia:** cada marcação mostra "Setor X"; com 2 ou mais setores ativos há abas "Todos os setores / cada setor".
+
 ## Etapas
 
 1. **Só leitura:** achar cliente, próximas consultas, horários livres por profissional e por setor.
@@ -75,6 +88,7 @@ hidroterapia, consultórios médicos, nutrição etc. No banco e no código o se
 
 
 - ~~Agenda da clínica na tela~~ — feita: aba "Horários livres" na Agenda da clínica (filtro por profissional e período; marca pela função do servidor).
+- ~~Setores na Agenda da clínica~~ — feito (filtro em Horários livres, escolha do setor ao marcar e remarcar, setor e abas na agenda do dia).
 - ~~Busca de cliente com aviso de nome parecido~~ — feita (servidor e aviso no cadastro).
 - Endpoint do assistente (função de borda) com a ferramenta de cada etapa, registro de uso e teto por clínica.
 - Tela do assistente.

@@ -20,6 +20,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useMinhaClinica } from '@/hooks/useMinhaClinica';
 import { useClinicaContext } from '@/hooks/useClinicaContext';
+import { useLocaisDaClinica } from '@/hooks/useLocaisDaClinica';
 import { rotuloPerfil } from '@/lib/chancela';
 import { cn } from '@/lib/utils';
 import {
@@ -28,6 +29,10 @@ import {
   type ItemAgendaClinica,
 } from '@/lib/clinica/agendaClinica';
 import { duracaoEmMinutos, type HorarioLivre } from '@/lib/clinica/horariosLivres';
+import {
+  campoLocalSeMudou, localInicial, locaisDoHorario, locaisParaAgendar, nomeDoLocal, precisaEscolherLocal,
+} from '@/lib/clinica/locais';
+import { SeletorDeLocal } from '@/components/agenda/SeletorDeLocal';
 import HorariosLivres from '@/components/clinica/HorariosLivres';
 import VendaRapidaDialog, { type AlvoDaVenda } from '@/components/clinica/VendaRapidaDialog';
 import CaixaDoDia from '@/components/clinica/CaixaDoDia';
@@ -52,8 +57,12 @@ interface Formulario {
   cobranca: 'nenhuma' | 'na_chegada' | 'pago';
   valor: string;
   forma: FormaPagamento;
-  /** Marcação feita por um horário livre da busca: o servidor confere o horário e o cliente ao gravar. */
-  vaga: { inicio: string; fim: string; profissionalNome: string } | null;
+  /** Setor escolhido ('' = nenhum ainda; com um único setor possível o formulário já usa esse). No banco é "local". */
+  localId: string;
+  /** Setor que a marcação já tinha ao remarcar; serve para só mexer no setor se a pessoa mudar. */
+  localAnterior: string | null;
+  /** Marcação feita por um horário livre da busca: o servidor confere o horário, o setor e o cliente ao gravar. */
+  vaga: { inicio: string; fim: string; profissionalNome: string; locais: string[] } | null;
 }
 
 const DURACOES = [30, 40, 45, 50, 60, 90];
@@ -91,6 +100,13 @@ export default function AgendaClinica() {
   const [aba, setAba] = useState<'agenda' | 'livres' | 'caixa' | 'sem_venda'>('agenda');
   const [receber, setReceber] = useState<AlvoDaVenda | null>(null);
   const [pacote, setPacote] = useState<AlvoDoPacote | null>(null);
+  const [filtroSetor, setFiltroSetor] = useState('');
+
+  const { data: dadosLocais } = useLocaisDaClinica(equipe?.clinica.ativa ? equipe.clinica.id : undefined);
+  const todosLocais = useMemo(() => dadosLocais?.locais ?? [], [dadosLocais]);
+  const vinculos = useMemo(() => dadosLocais?.vinculos ?? [], [dadosLocais]);
+  const setoresAtivos = useMemo(() => todosLocais.filter((l) => l.ativo), [todosLocais]);
+  const setorFiltrado = setoresAtivos.length > 1 && setoresAtivos.some((l) => l.id === filtroSetor) ? filtroSetor : '';
 
   const chave = ['clinica-agenda', dia.toISOString()];
   const { data: itens = [], isLoading, error } = useQuery({
@@ -109,7 +125,7 @@ export default function AgendaClinica() {
   const { data: clientes = [], isFetching: buscandoClientes } = useClientesDaClinica(busca, !!form && !form.cliente);
 
   const colunas = filtro ? profissionais.filter((p) => p.user_id === filtro) : profissionais;
-  const doProfissional = (id: string) => itens.filter((a) => a.terapeuta_id === id);
+  const doProfissional = (id: string) => itens.filter((a) => a.terapeuta_id === id && (!setorFiltrado || a.local_id === setorFiltrado));
 
   const novo = (terapeutaId?: string) => {
     setBusca('');
@@ -126,12 +142,15 @@ export default function AgendaClinica() {
       cobranca: 'nenhuma',
       valor: '',
       forma: 'pix',
+      localId: '',
+      localAnterior: null,
       vaga: null,
     });
   };
 
-  const marcarHorarioLivre = (h: HorarioLivre) => {
+  const marcarHorarioLivre = (h: HorarioLivre, setorDoFiltro: string) => {
     const ini = new Date(h.inicio);
+    const locaisDoHorarioLivre = h.locais ?? [];
     setBusca('');
     setForm({
       id: null,
@@ -146,7 +165,9 @@ export default function AgendaClinica() {
       cobranca: 'nenhuma',
       valor: '',
       forma: 'pix',
-      vaga: { inicio: h.inicio, fim: h.fim, profissionalNome: h.profissional_nome || 'Profissional' },
+      localId: setorDoFiltro && locaisDoHorarioLivre.includes(setorDoFiltro) ? setorDoFiltro : '',
+      localAnterior: null,
+      vaga: { inicio: h.inicio, fim: h.fim, profissionalNome: h.profissional_nome || 'Profissional', locais: locaisDoHorarioLivre },
     });
   };
 
@@ -166,9 +187,21 @@ export default function AgendaClinica() {
       cobranca: 'nenhuma',
       valor: '',
       forma: 'pix',
+      localId: a.local_id ?? '',
+      localAnterior: a.local_id,
       vaga: null,
     });
   };
+
+  const membroDoProfissional = (userId: string) => equipe?.membros.find((m) => m.user_id === userId)?.id ?? null;
+  // Horário livre: vale o que o servidor listou. Marcação manual: os setores ativos em que o profissional atende.
+  const locaisDoForm = !form
+    ? []
+    : form.vaga
+      ? locaisDoHorario(todosLocais, form.vaga.locais)
+      : locaisParaAgendar(todosLocais, vinculos, membroDoProfissional(form.terapeutaId));
+  const localDoForm = form ? form.localId || localInicial(locaisDoForm) : '';
+  const faltaSetor = !!form && precisaEscolherLocal(locaisDoForm, form.tipo, localDoForm);
 
   const horario = !form ? null : form.vaga ? { inicio: form.vaga.inicio, fim: form.vaga.fim } : montarHorario(form.data, form.hora, form.duracao);
   const choques = form && horario && !form.vaga ? conflitos(itens, form.terapeutaId, horario.inicio, horario.fim, form.id) : [];
@@ -185,7 +218,7 @@ export default function AgendaClinica() {
   };
 
   const salvar = async () => {
-    if (!form || !horario || !form.terapeutaId || !nomeCliente || cobrancaIncompleta) return;
+    if (!form || !horario || !form.terapeutaId || !nomeCliente || cobrancaIncompleta || faltaSetor) return;
     if (form.vaga && !form.cliente) return;
     setSalvando(true);
     try {
@@ -197,6 +230,7 @@ export default function AgendaClinica() {
         data_fim: horario.fim,
         tipo_atendimento: form.tipo,
         observacoes: form.observacoes.trim() || null,
+        ...campoLocalSeMudou(localDoForm, form.localAnterior),
       };
       let agendamentoId = form.id;
       if (form.id) {
@@ -207,6 +241,7 @@ export default function AgendaClinica() {
           p_profissional: form.terapeutaId,
           p_cliente: form.cliente.id,
           p_inicio: form.vaga.inicio,
+          ...(localDoForm ? { p_local: localDoForm } : {}),
           p_tipo: form.tipo,
           p_observacoes: form.observacoes.trim() || null,
         });
@@ -299,7 +334,7 @@ export default function AgendaClinica() {
         ))}
       </div>
 
-      {aba === 'livres' && <HorariosLivres profissionais={profissionais} onEscolher={marcarHorarioLivre} />}
+      {aba === 'livres' && <HorariosLivres profissionais={profissionais} locais={todosLocais} onEscolher={marcarHorarioLivre} />}
       {aba === 'caixa' && <CaixaDoDia />}
       {aba === 'sem_venda' && <AtendidosSemVenda onReceber={setReceber} />}
 
@@ -344,6 +379,30 @@ export default function AgendaClinica() {
         </div>
       )}
 
+      {setoresAtivos.length > 1 && (
+        <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Setor">
+          <button
+            role="tab"
+            aria-selected={setorFiltrado === ''}
+            onClick={() => setFiltroSetor('')}
+            className={cn('shrink-0 rounded-full border px-3 py-1 text-xs font-semibold', setorFiltrado === '' ? 'bg-primary text-primary-foreground border-primary' : 'bg-card')}
+          >
+            Todos os setores
+          </button>
+          {setoresAtivos.map((l) => (
+            <button
+              key={l.id}
+              role="tab"
+              aria-selected={setorFiltrado === l.id}
+              onClick={() => setFiltroSetor(l.id)}
+              className={cn('shrink-0 rounded-full border px-3 py-1 text-xs font-semibold', setorFiltrado === l.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-card')}
+            >
+              {l.nome}
+            </button>
+          ))}
+        </div>
+      )}
+
       {error && <p className="text-sm text-destructive">{mensagemDeErro(error)}</p>}
       {isLoading ? (
         <div className="flex items-center justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
@@ -363,9 +422,10 @@ export default function AgendaClinica() {
                   </Button>
                 </div>
                 {lista.length === 0 ? (
-                  <p className="text-xs text-muted-foreground italic">Livre o dia todo.</p>
+                  <p className="text-xs text-muted-foreground italic">{setorFiltrado ? 'Nada marcado neste setor.' : 'Livre o dia todo.'}</p>
                 ) : lista.map((a) => {
                   const cancelado = a.status === 'cancelado' || a.status === 'faltou';
+                  const setorDaMarcacao = nomeDoLocal(todosLocais, a.local_id);
                   return (
                     <div key={a.id} className={cn('rounded-xl border p-2 text-xs space-y-1', cancelado && 'opacity-60')}>
                       <div className="flex items-center justify-between gap-1">
@@ -373,6 +433,7 @@ export default function AgendaClinica() {
                         <Badge variant="secondary" className="text-[9px] h-4">{ROTULO_STATUS[a.status] ?? a.status}</Badge>
                       </div>
                       <p className={cn('font-semibold truncate', cancelado && 'line-through')}>{nomeDoCliente(a)}</p>
+                      {setorDaMarcacao && <p className="text-[10px] font-medium text-muted-foreground">Setor {setorDaMarcacao}</p>}
                       {(() => {
                         const conf = situacaoDaConfirmacao(a);
                         if (!conf || cancelado) return null;
@@ -465,13 +526,22 @@ export default function AgendaClinica() {
             <div className="space-y-3">
               <div className="space-y-1">
                 <Label>Profissional</Label>
-                <Select value={form.terapeutaId} disabled={!!form.vaga} onValueChange={(v) => setForm({ ...form, terapeutaId: v })}>
+                <Select value={form.terapeutaId} disabled={!!form.vaga} onValueChange={(v) => setForm({ ...form, terapeutaId: v, localId: '' })}>
                   <SelectTrigger aria-label="Profissional"><SelectValue placeholder="Escolha" /></SelectTrigger>
                   <SelectContent>
                     {profissionais.map((p) => <SelectItem key={p.user_id} value={p.user_id}>{p.nome}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
+
+              <SeletorDeLocal
+                disponiveis={locaisDoForm}
+                todos={todosLocais}
+                valor={localDoForm}
+                aoMudar={(id) => setForm({ ...form, localId: id })}
+                exigido
+              />
+              {faltaSetor && <p className="-mt-1 text-[10px] text-muted-foreground">Esse profissional atende em mais de um setor: escolha o setor para marcar.</p>}
 
               <div className="space-y-1">
                 <Label>Cliente</Label>
@@ -586,7 +656,7 @@ export default function AgendaClinica() {
           )}
           <DialogFooter className="gap-2">
             <Button variant="ghost" onClick={() => setForm(null)}>Fechar</Button>
-            <Button onClick={salvar} disabled={salvando || !form?.terapeutaId || !nomeCliente || !horario || cobrancaIncompleta}>
+            <Button onClick={salvar} disabled={salvando || !form?.terapeutaId || !nomeCliente || !horario || cobrancaIncompleta || faltaSetor}>
               {salvando && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
               {form?.id ? 'Salvar remarcação' : choques.length ? 'Marcar mesmo assim' : 'Marcar'}
             </Button>
