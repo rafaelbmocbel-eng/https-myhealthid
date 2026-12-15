@@ -14,6 +14,7 @@
 // do painel lê a última linha. Alerta por e-mail na transição (caiu / voltou),
 // listando quais componentes falharam. Rodar uma vez também serve de diagnóstico.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { requireInternal } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -69,6 +70,8 @@ async function enviarAlerta(assunto: string, html: string) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  // Só o agendador (pg_cron) chama: sem isso qualquer pessoa na internet dispara a função, que gasta IA e mostra o estado do banco.
+  try { requireInternal(req); } catch (r) { return r as Response; }
 
   const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
   const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;

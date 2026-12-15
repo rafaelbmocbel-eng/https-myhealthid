@@ -15,6 +15,7 @@
 // que o Gemini devolve agora — é assim que se descobre por que a avaliação
 // por áudio parou.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { requireInternal } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -73,6 +74,8 @@ async function enviarAlertaEmail(assunto: string, htmlCorpo: string) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  // Só o agendador (pg_cron) chama: sem isso qualquer pessoa na internet dispara a função, que gasta IA e mostra o estado do banco.
+  try { requireInternal(req); } catch (r) { return r as Response; }
 
   const admin = createClient(
     Deno.env.get("SUPABASE_URL")!,

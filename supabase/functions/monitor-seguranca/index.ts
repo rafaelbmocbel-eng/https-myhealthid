@@ -6,6 +6,7 @@
 // Grava um resumo em `audio_health_checks` (component 'seguranca-dados') e
 // alerta o dono por e-mail na transição (surgiu risco / normalizou).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { requireInternal } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -27,6 +28,8 @@ async function enviarAlerta(assunto: string, html: string) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  // Só o agendador (pg_cron) chama: sem isso qualquer pessoa na internet dispara a função, que gasta IA e mostra o estado do banco.
+  try { requireInternal(req); } catch (r) { return r as Response; }
 
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
