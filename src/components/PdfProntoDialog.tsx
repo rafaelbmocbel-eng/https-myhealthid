@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { baixarBlob, ouvirPdfPronto, pacienteDaUrl, type PdfPronto } from '@/lib/pdf/entrega';
+import { PRAZO_LINK_DOCUMENTO_SEGUNDOS, subirEGerarLink } from '@/lib/documentosEnviados';
 
 const soDigitos = (t: string) => t.replace(/\D/g, '');
 // Número com DDI do Brasil quando vier só DDD + número.
@@ -48,16 +49,14 @@ export default function PdfProntoDialog() {
   const fechar = () => { if (!enviando) setPdf(null); };
   const podeCompartilhar = typeof navigator !== 'undefined' && !!(navigator as any).canShare && !!pdf && (navigator as any).canShare({ files: [new File([pdf.blob], pdf.nome, { type: 'application/pdf' })] });
 
-  // Sobe o PDF para o armazenamento da clínica e devolve o link público que vai na conversa.
+  // Sobe o PDF no armazenamento privado e devolve o link assinado, com prazo, que vai na conversa.
   const subirPdf = async (): Promise<string> => {
     if (!pdf) throw new Error('Sem PDF.');
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) throw new Error('Sessão expirada. Entre de novo.');
     const seguro = pdf.nome.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_');
     const path = `${user.id}/pdfs/${Date.now()}_${seguro}`;
-    const { error: upErr } = await supabase.storage.from('whatsapp-media').upload(path, pdf.blob, { upsert: false, contentType: 'application/pdf' });
-    if (upErr) throw upErr;
-    return supabase.storage.from('whatsapp-media').getPublicUrl(path).data.publicUrl;
+    return subirEGerarLink(path, pdf.blob, { contentType: 'application/pdf', prazoSegundos: PRAZO_LINK_DOCUMENTO_SEGUNDOS });
   };
 
   // Caminho principal: abre a conversa do cliente no WhatsApp, já com a mensagem e o link do PDF.

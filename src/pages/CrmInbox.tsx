@@ -28,6 +28,7 @@ import { ptBR } from 'date-fns/locale';
 import { cn, normalizarBusca } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { comprimirImagem } from '@/lib/comprimirImagem';
+import { PRAZO_LINK_MIDIA_CONVERSA_SEGUNDOS, subirEGerarLink } from '@/lib/documentosEnviados';
 import { toast } from 'sonner';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -481,12 +482,13 @@ function ChatPanel({ conversa, userId, onBack, onCadastrar, onExcluir }: { conve
       const enviarBlob: Blob = mediaType === 'image' ? await comprimirImagem(file, 1280) : file;
       const ext  = mediaType === 'image' ? 'jpg' : (file.name.split('.').pop() || 'pdf');
       const path = `${user.id}/${conversa.id}/${Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from('whatsapp-media').upload(path, enviarBlob, { upsert: false, contentType: mediaType === 'image' ? 'image/jpeg' : file.type || undefined });
-      if (upErr) throw upErr;
-      const { data: { publicUrl } } = supabase.storage.from('whatsapp-media').getPublicUrl(path);
+      const linkAssinado = await subirEGerarLink(path, enviarBlob, {
+        contentType: mediaType === 'image' ? 'image/jpeg' : file.type || undefined,
+        prazoSegundos: PRAZO_LINK_MIDIA_CONVERSA_SEGUNDOS,
+      });
       const caption = texto.trim() || undefined;
       setTexto('');
-      await enviar.mutateAsync({ conversa, texto: caption, mediaUrl: publicUrl, mediaType, fileName: file.name });
+      await enviar.mutateAsync({ conversa, texto: caption, mediaUrl: linkAssinado, mediaType, fileName: file.name });
       toast.success(mediaType === 'image' ? 'Imagem enviada' : 'Documento enviado');
     } catch (e: any) {
       toast.error('Erro ao enviar: ' + e.message);
