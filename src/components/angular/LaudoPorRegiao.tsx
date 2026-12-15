@@ -7,9 +7,10 @@ import { cn } from '@/lib/utils';
 import type { MedidaSalva } from '@/lib/angular/comparar';
 import { ROTULO_VISTA_SESSAO, type PosicaoPostural } from '@/lib/angular/tiposSessao';
 import {
-  ERRO_DO_METODO_GRAUS, ROTULO_CRITERIO, ROTULO_NIVEL, linhaParaAvaliacao, montarItens, montarLaudoLiberado, resumoDaRevisao,
-  type ItemDoLaudo, type NivelDoLaudo, type RevisaoDoItem, type RevisaoDoLaudo,
+  AVISO_AVALIACAO_TEXTO, AVISO_AVALIACAO_TITULO, ERRO_DO_METODO_GRAUS, ROTULO_CRITERIO, ROTULO_FONTES, ROTULO_NIVEL, ROTULO_PESQUISA, linhaParaAvaliacao, linhasDoBloco, montarItens, montarLaudoLiberado,
+  resumoDaRevisao, type ItemDoLaudo, type NivelDoLaudo, type RevisaoDoItem, type RevisaoDoLaudo,
 } from '@/lib/angular/laudoPostural';
+import { FONTES, ROTULO_EVIDENCIA, linkDaFonte, type Evidencia } from '@/lib/angular/laudoMusculos';
 import { levarParaAvaliacao, useFotosDoLaudo, useLaudoDaSessao, type ErroAoLevar, type FotosDaSessao } from '@/hooks/useLaudoDaSessao';
 
 const MSG_AO_LEVAR: Record<ErroAoLevar, string> = {
@@ -30,6 +31,13 @@ const COR_NIVEL: Record<NivelDoLaudo, string> = {
   leve: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
   acentuado: 'bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200',
   sem_classificacao: 'bg-muted text-muted-foreground',
+};
+
+const COR_EVIDENCIA: Record<Evidencia, string> = {
+  consistente: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
+  limitada: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
+  conflitante: 'bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200',
+  clinica: 'bg-muted text-foreground/80',
 };
 
 const f1 = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -65,6 +73,49 @@ function Edicao({ item, aoSalvar, aoCancelar }: { item: ItemDoLaudo; aoSalvar: (
       <Button type="button" variant="ghost" size="sm" className="h-10 w-full text-xs" onClick={() => aoSalvar({ achado: undefined, causa: undefined, conduta: undefined })}>
         Voltar ao texto sugerido
       </Button>
+    </div>
+  );
+}
+
+function MusculosDaRegiao({ item }: { item: ItemDoLaudo }) {
+  const d = item.musculos;
+  if (d.tipo === 'sem_hipotese') {
+    return <p className="text-[11px] text-muted-foreground" data-testid={`musculos-${item.chave}`}>Grupos musculares e incômodos: sem hipótese com apoio em estudo ({d.motivo}).</p>;
+  }
+  if (d.tipo !== 'hipotese') return null;
+  const h = d.hipotese;
+  const linhas = linhasDoBloco({ vista: '', medidas: [], condicional: d.condicional, hipotese: h, nota: d.nota }).filter((l) => l.rotulo !== ROTULO_FONTES && l.rotulo !== ROTULO_PESQUISA);
+  return (
+    <div className="space-y-1.5 rounded-xl border border-border/60 bg-muted/30 p-2.5" data-testid={`musculos-${item.chave}`}>
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Grupos musculares e incômodos (hipóteses)</p>
+      {d.condicional && <p className="text-xs font-medium text-amber-800 dark:text-amber-300">{d.condicional}</p>}
+      <dl className="space-y-1 text-[13px]">
+        {linhas.map((l) => (
+          <div key={l.rotulo}>
+            <dt className="inline font-semibold text-primary">{l.rotulo}: </dt>
+            <dd className="inline">{l.texto}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
+        {h.tensos.length + h.fracos.length > 0 && <span className={cn('rounded-full px-2 py-0.5', COR_EVIDENCIA[h.evidenciaMusculos])}>Músculos: {ROTULO_EVIDENCIA[h.evidenciaMusculos]}</span>}
+        {h.incomodos.length > 0 && <span className={cn('rounded-full px-2 py-0.5', COR_EVIDENCIA[h.evidenciaIncomodos])}>Incômodos: {ROTULO_EVIDENCIA[h.evidenciaIncomodos]}</span>}
+      </div>
+      <p className="text-[12px] text-muted-foreground">{d.nota}</p>
+      {h.fontes.length > 0 && (
+        <p className="text-[11px] text-muted-foreground">
+          Fontes:{' '}
+          {h.fontes.map((id, n) => {
+            const link = linkDaFonte(FONTES[id]);
+            return (
+              <span key={id}>
+                {n > 0 && '; '}
+                {link ? <a href={link} target="_blank" rel="noreferrer" className="underline">{FONTES[id].rotulo}</a> : FONTES[id].rotulo}
+              </span>
+            );
+          })}
+        </p>
+      )}
     </div>
   );
 }
@@ -105,6 +156,7 @@ function CartaoDaRegiao({ item, ocupado, aoMudar, aoLevar }: {
               ))}
             </ul>
           </div>
+          <MusculosDaRegiao item={item} />
           <p className="rounded-r-lg border-l-[3px] border-primary bg-primary/5 px-2 py-1.5 text-[13px]"><strong className="text-primary">Confirmar no exame físico:</strong> {s.testes}</p>
           <p className="text-[13px]"><strong className="text-primary">Se confirmar:</strong> {r.conduta || s.conduta}</p>
         </>
@@ -219,7 +271,9 @@ export default function LaudoPorRegiao({ posicoes, idadeAnos, pacienteId, sessao
     <div className="space-y-3" data-testid="laudo-por-regiao">
       <section className="space-y-1 rounded-2xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/40">
         <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">Tudo aqui são possibilidades</p>
-        <p className="text-[13px] text-amber-900/90 dark:text-amber-100/90">Os achados e as causas vêm só da foto. Cada um precisa ser confirmado com os testes físicos indicados antes de virar conclusão ou conduta.</p>
+        <p className="text-[13px] text-amber-900/90 dark:text-amber-100/90">Os achados, as causas, os grupos musculares e os incômodos vêm só da foto. Cada um precisa ser confirmado com os testes físicos indicados antes de virar conclusão ou conduta.</p>
+        <p className="text-[13px] font-semibold text-amber-900 dark:text-amber-100" data-testid="aviso-avaliacao">{AVISO_AVALIACAO_TITULO}.</p>
+        <p className="text-[12px] text-amber-900/90 dark:text-amber-100/90">{AVISO_AVALIACAO_TEXTO}</p>
       </section>
 
       <section className="space-y-2 rounded-2xl border border-border/60 bg-card p-3">

@@ -1,4 +1,5 @@
 import type { MedidaSalva } from './comparar';
+import { FONTES, MUSCULOS, ROTULO_EVIDENCIA, temHipotese, type HipoteseMuscular } from './laudoMusculos';
 import { ROTULO_VISTA_SESSAO, type PosicaoPostural } from './tiposSessao';
 
 /*
@@ -218,11 +219,16 @@ export function ladoDaMedida(id: string): 'direito' | 'esquerdo' | null {
   return m[1] === 'd' ? 'direito' : 'esquerdo';
 }
 
-/** Texto de laudo da medida: o joelho de perfil (sem lado) tem texto próprio, diferente do joelho de frente (com lado). */
-export function catalogoDa(id: string): RegiaoDoCatalogo | undefined {
-  if (id === 'joelho') return CATALOGO['joelho-perfil'];
+/** Chave do catálogo da medida: o joelho de perfil (sem lado) tem texto próprio, diferente do joelho de frente (com lado). */
+function chaveDoCatalogo(id: string): string | undefined {
+  if (id === 'joelho') return 'joelho-perfil';
   if (id === 'joelho-perfil') return undefined;
-  return CATALOGO[baseDaMedida(id)];
+  return baseDaMedida(id);
+}
+
+export function catalogoDa(id: string): RegiaoDoCatalogo | undefined {
+  const chave = chaveDoCatalogo(id);
+  return chave ? CATALOGO[chave] : undefined;
 }
 
 const f1 = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -275,6 +281,13 @@ export type RevisaoDoLaudo = Record<string, RevisaoDoItem>;
 
 export const REVISAO_PENDENTE: RevisaoDoItem = { estado: 'pendente', mostrarCliente: false };
 
+/** O que o laudo diz dos grupos musculares e incômodos de uma medida. */
+export type DecisaoMuscular =
+  | { tipo: 'hipotese'; chave: string; hipotese: HipoteseMuscular; nota: string; condicional: string | null }
+  | { tipo: 'dentro_do_erro' }
+  | { tipo: 'sem_hipotese'; motivo: string }
+  | { tipo: 'nenhuma' };
+
 export interface ItemDoLaudo {
   chave: string;
   posicao: PosicaoPostural;
@@ -282,6 +295,7 @@ export interface ItemDoLaudo {
   regiao: string;
   classificacao: Classificacao;
   sugestao: { achado: string; causas: Causa[]; testes: string; conduta: string };
+  musculos: DecisaoMuscular;
   revisao: RevisaoDoItem;
 }
 
@@ -298,6 +312,33 @@ function achadoSugerido(m: MedidaSalva): string {
   return `${f1(m.graus)}°${m.sentido ? `, ${m.sentido}` : ''}.`;
 }
 
+const NENHUMA: DecisaoMuscular = { tipo: 'nenhuma' };
+
+/**
+ * Decide se a medida ganha hipótese de músculos e incômodos. Dentro do erro do método não há hipótese; quando a foto não separa
+ * normal de alterado (medidas descritivas) a hipótese vem condicionada ao exame físico; o sentido da medida (valgo, varo,
+ * flexão, anterior...) escolhe a leitura quando ela muda.
+ */
+function decidirMusculos(m: MedidaSalva, cat: RegiaoDoCatalogo, c: Classificacao, idadeAnos: number | null): DecisaoMuscular {
+  const base = chaveDoCatalogo(m.id);
+  if (!base || m.unidade) return NENHUMA;
+  if (c.nivel === 'dentro_do_erro') return { tipo: 'dentro_do_erro' };
+  const chave = m.sentido && MUSCULOS[`${base}:${m.sentido}`] ? `${base}:${m.sentido}` : base;
+  const h = MUSCULOS[chave];
+  if (!h) return NENHUMA;
+  if (h.semHipotese) return { tipo: 'sem_hipotese', motivo: h.semHipotese };
+  if (!temHipotese(h)) return NENHUMA;
+  if (cat.como === 'cva' && m.graus >= CORTE_CVA_ADULTO) {
+    return { tipo: 'sem_hipotese', motivo: `ângulo craniovertebral acima do corte de ${f1(CORTE_CVA_ADULTO)}°` };
+  }
+  const menor = idadeAnos === null || idadeAnos < IDADE_ADULTA;
+  const nota = menor && h.notaMenores ? `${h.nota} ${h.notaMenores}` : h.nota;
+  const condicional = cat.como === 'descritivo'
+    ? `A foto não separa normal de alterado nesta medida (${cat.porQueNaoClassifica}). Estes grupos só entram em questão se o exame físico confirmar a alteração.`
+    : null;
+  return { tipo: 'hipotese', chave, hipotese: h, nota, condicional };
+}
+
 /** Itens do laudo na ordem das posições e das medidas; medidas sem texto de laudo (ferramentas, referências) ficam de fora. */
 export function montarItens(
   posicoes: readonly { posicao: PosicaoPostural; medidas: readonly MedidaSalva[] }[],
@@ -310,15 +351,101 @@ export function montarItens(
       const cat = catalogoDa(m.id);
       if (!cat) continue;
       const chave = chaveDoItem(p.posicao, m.id);
+      const classificacao = classificar(m, idadeAnos);
       itens.push({
         chave, posicao: p.posicao, medida: m, regiao: nomeDaRegiao(cat, m.id),
-        classificacao: classificar(m, idadeAnos),
+        classificacao,
         sugestao: { achado: achadoSugerido(m), causas: cat.causas, testes: cat.testes, conduta: cat.conduta },
+        musculos: decidirMusculos(m, cat, classificacao, idadeAnos),
         revisao: revisao[chave] ?? REVISAO_PENDENTE,
       });
     }
   }
   return itens;
+}
+
+export const ROTULO_TENSOS = 'Podem estar tensos ou encurtados';
+export const ROTULO_FRACOS = 'Podem estar fracos ou inibidos';
+export const ROTULO_INCOMODOS = 'Possíveis incômodos';
+export const ROTULO_SE_CONFIRMAR = 'Se o exame confirmar';
+export const ROTULO_PESQUISA = 'O que a pesquisa mostra';
+export const ROTULO_FONTES = 'Fontes';
+
+export const AVISO_AVALIACAO_TITULO = 'A avaliação do fisioterapeuta é necessária';
+export const AVISO_AVALIACAO_TEXTO = 'Este relatório vem só de uma foto. Os grupos musculares e os incômodos listados são possibilidades para o fisioterapeuta conferir, não são diagnóstico. Só o exame físico presencial (testes de comprimento, força e movimento) confirma se há tensão, fraqueza ou dor e define o que fazer. Procure o fisioterapeuta antes de começar qualquer alongamento ou exercício, e procure avaliação presencial se houver dor que não passa, formigamento ou fraqueza.';
+
+export interface BlocoDeMusculos {
+  vista: string;
+  /** Uma entrada por medida do bloco, com o valor e o nível: "Joelho direito 176,3° (leve)". */
+  medidas: string[];
+  condicional: string | null;
+  hipotese: HipoteseMuscular;
+  nota: string;
+}
+
+export interface RegiaoSemHipotese { regiao: string; vista: string; motivo: string }
+
+export interface SecaoDeMusculos {
+  blocos: BlocoDeMusculos[];
+  dentroDoErro: { regiao: string; vista: string }[];
+  semHipotese: RegiaoSemHipotese[];
+}
+
+const valorDaMedida = (m: MedidaSalva) => (m.unidade ? '' : ` ${f1(m.graus)}°`);
+
+/**
+ * Hipóteses de grupos musculares e incômodos da sessão, para os PDFs: medidas com a mesma leitura (os dois joelhos, por
+ * exemplo) ficam num bloco só. Não depende da revisão do profissional: é o que a foto permite levantar.
+ */
+export function secaoDeMusculos(
+  posicoes: readonly { posicao: PosicaoPostural; medidas: readonly MedidaSalva[] }[],
+  idadeAnos: number | null,
+): SecaoDeMusculos {
+  const blocos = new Map<string, BlocoDeMusculos>();
+  const dentroDoErro: SecaoDeMusculos['dentroDoErro'] = [];
+  const semHipotese: RegiaoSemHipotese[] = [];
+  for (const i of montarItens(posicoes, idadeAnos, {})) {
+    const d = i.musculos;
+    const vista = ROTULO_VISTA_SESSAO[i.posicao];
+    if (d.tipo === 'dentro_do_erro') dentroDoErro.push({ regiao: i.regiao, vista });
+    if (d.tipo === 'sem_hipotese') semHipotese.push({ regiao: i.regiao, vista, motivo: d.motivo });
+    if (d.tipo !== 'hipotese') continue;
+    const medida = `${i.regiao}${valorDaMedida(i.medida)} (${ROTULO_NIVEL[i.classificacao.nivel].toLowerCase()})`;
+    const k = `${i.posicao}|${d.chave}`;
+    const existente = blocos.get(k);
+    if (existente) existente.medidas.push(medida);
+    else blocos.set(k, { vista, medidas: [medida], condicional: d.condicional, hipotese: d.hipotese, nota: d.nota });
+  }
+  return { blocos: [...blocos.values()], dentroDoErro, semHipotese };
+}
+
+export const TEXTO_SECAO_MUSCULOS = 'Hipóteses tiradas só da foto, para o fisioterapeuta conferir no exame físico. Não são diagnóstico.';
+export const TEXTO_SECAO_MUSCULOS_VAZIA = 'Nenhuma região acima do erro do método tem hipótese de grupo muscular a levantar.';
+
+/** Frases sobre as regiões que ficaram sem bloco; `comVista` acrescenta a posição ao nome (relatório da sessão). */
+export function notasDaSecaoDeMusculos(s: SecaoDeMusculos, comVista: boolean): string[] {
+  const nome = (r: { regiao: string; vista: string }) => (comVista ? `${r.regiao} (${r.vista.toLowerCase()})` : r.regiao);
+  const notas: string[] = [];
+  if (s.dentroDoErro.length) notas.push(`Dentro do erro do método (${ERRO_DO_METODO_GRAUS}°), sem hipótese: ${s.dentroDoErro.map(nome).join(', ')}.`);
+  const porMotivo = new Map<string, string[]>();
+  for (const r of s.semHipotese) porMotivo.set(r.motivo, [...(porMotivo.get(r.motivo) ?? []), nome(r)]);
+  for (const [motivo, nomes] of porMotivo) notas.push(`Sem hipótese de grupo muscular com apoio em estudo (${motivo}): ${nomes.join(', ')}.`);
+  return notas;
+}
+
+/** Linhas rotuladas de um bloco, na ordem em que o laudo mostra; listas vazias não geram linha. */
+export function linhasDoBloco(b: BlocoDeMusculos): { rotulo: string; texto: string; apoio: boolean }[] {
+  const h = b.hipotese;
+  const linhas: { rotulo: string; texto: string; apoio: boolean }[] = [];
+  if (h.tensos.length) linhas.push({ rotulo: ROTULO_TENSOS, texto: h.tensos.join('; '), apoio: false });
+  if (h.fracos.length) linhas.push({ rotulo: ROTULO_FRACOS, texto: h.fracos.join('; '), apoio: false });
+  if (h.incomodos.length) linhas.push({ rotulo: ROTULO_INCOMODOS, texto: h.incomodos.join('; '), apoio: false });
+  const conduta = [h.alongar.length && `Alongar: ${h.alongar.join('; ')}.`, h.fortalecer.length && `Fortalecer: ${h.fortalecer.join('; ')}.`].filter(Boolean);
+  if (conduta.length) linhas.push({ rotulo: ROTULO_SE_CONFIRMAR, texto: conduta.join(' '), apoio: false });
+  const forca = [h.tensos.length + h.fracos.length > 0 && `Músculos: ${ROTULO_EVIDENCIA[h.evidenciaMusculos]}.`, h.incomodos.length > 0 && `Incômodos: ${ROTULO_EVIDENCIA[h.evidenciaIncomodos]}.`].filter(Boolean);
+  linhas.push({ rotulo: ROTULO_PESQUISA, texto: `${forca.join(' ')} ${b.nota}`, apoio: true });
+  if (h.fontes.length) linhas.push({ rotulo: ROTULO_FONTES, texto: h.fontes.map((id) => FONTES[id].rotulo).join('; '), apoio: true });
+  return linhas;
 }
 
 export interface ResumoDaRevisao {

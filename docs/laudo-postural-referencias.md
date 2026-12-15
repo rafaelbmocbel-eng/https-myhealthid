@@ -97,12 +97,73 @@ ficam só na memória do aparelho do profissional e não são gravadas no
 servidor. Mandar a foto ao cliente exige guardá-la, o que é decisão de LGPD do
 Rafael.
 
+## Grupos musculares, incômodos e alongamentos (15/12/2026)
+
+Pedido do Rafael: o laudo (PDF) não mostrava os possíveis grupos musculares nem os
+possíveis incômodos, nem dizia que a avaliação do fisioterapeuta é necessária.
+Implementado em `src/lib/angular/laudoMusculos.ts` (dados) e
+`laudoPostural.ts` (regras), na aba "Laudo por região" e **nos dois PDFs** (uma
+posição e sessão).
+
+Regras:
+- Tudo é **hipótese tirada da foto**, para o fisioterapeuta conferir no exame físico.
+  O texto diz "podem estar", nunca "estão".
+- Cada região traz: grupos que **podem estar tensos ou encurtados**, que **podem
+  estar fracos ou inibidos**, **possíveis incômodos**, e o que alongar / fortalecer
+  **se o exame confirmar**.
+- Cada bloco diz **o quanto a pesquisa sustenta** (separado para músculos e para
+  incômodos): *pesquisa consistente*, *limitada*, *conflitante* ou *hipótese clínica,
+  sem estudo conferido*. O que não tem estudo conferido **aparece como hipótese
+  clínica** e não ganha fonte inventada.
+- Dentro do erro do método (até 3°) **não há hipótese**; as regiões entram numa frase
+  "dentro do erro do método, sem hipótese". Joelho em varo, joelho em flexão no perfil,
+  calcanhar em varo e cabeça para a frente acima de 45,5° também ficam sem hipótese
+  (não há estudo conferido que sustente).
+- Medidas que a foto não separa de normal (pelve de perfil, curvas torácica e lombar,
+  ombro para a frente, calcanhar) mostram os grupos **condicionados ao exame físico**.
+- Abaixo de 18 anos (ou idade desconhecida) a cabeça para a frente e o joelho em valgo
+  ganham uma nota extra (sem corte validado; em adolescentes não se achou associação
+  com dor no pescoço; valgo é normal na infância).
+- Todo PDF angular traz o aviso **"A avaliação do fisioterapeuta é necessária"**, com
+  o texto completo, mesmo quando não há hipótese.
+- O portal do cliente **não mudou**: o cliente só vê o que o profissional confirmou e
+  marcou; músculos e incômodos não entram no laudo liberado.
+
+O que a pesquisa conferida mostra (resumo; os textos exatos estão em `MUSCULOS`):
+
+| Região | Músculos | Incômodos | Fontes conferidas no PubMed |
+|---|---|---|---|
+| Cabeça para a frente | limitada (flexores profundos menos ativos em dor cervical crônica; exercício aumenta a ativação) | **conflitante** (adultos sim; adolescentes não) | Falla 2004, Jull 2009, Sheikhhoseini 2018, Mahmoud 2019, Prins 2008 |
+| Ombro para a frente | limitada (alongar peitoral + fortalecer escápulas; fortalecer foi melhor que só alongar, n=20) | hipótese clínica | Wang 1999, Yoo 2018, Chaudhuri 2023 |
+| Joelho em valgo | **conflitante** (fraqueza do quadril × valgo) | **conflitante** (dor femoropatelar) | Alzahrani 2021, Rabelo 2017, Heath e Staheli 1993 |
+| Pelve, quadris, linha dos joelhos | hipótese clínica; Trendelenburg não prova fraqueza do glúteo médio | hipótese clínica; perna mais curta inclina a pelve e curva a coluna | Raczkowski 2010, Kobayashi 2020, Schmid 2026 |
+| Pelve de perfil / lordose | hipótese clínica (síndrome cruzada inferior: achados inconclusivos) | **conflitante** (lordose e pelve não diferem entre quem tem e não tem dor lombar) | Zahari 2024, Laird 2014, Sugavanam 2025 |
+| Calcanhar em valgo | hipótese clínica | **consistente** para dor na canela (estresse tibial medial), como fator de risco e medido fora da foto | Neal 2014, Kamel 2024, Redmond 2008 |
+| Escápulas | limitada (estudo de 20 homens) | hipótese clínica | Park 2015 |
+| Cifose | hipótese clínica | hipótese clínica | Chaudhuri 2023, Prins 2008 |
+| Cabeça, ombros, tronco, joelho de lado (hiperextensão) | hipótese clínica | hipótese clínica | Ferreira 2011, Negrini 2018, Nichele da Rosa 2025 |
+
+Limites que o Rafael precisa saber:
+- Não achei estudo que confirme, **a partir de foto**, a ligação entre o desvio e um
+  músculo específico. Por isso a maioria das linhas de músculo é *hipótese clínica*.
+- A revisão da "síndrome cruzada inferior" (Zahari 2024) diz que a evidência é
+  inconclusiva; ela não foi usada como prova.
+- O sinal de Trendelenburg (usado no teste do joelho) **não** prova fraqueza do glúteo
+  médio (Schmid 2026, bloqueio experimental dos nervos). O texto do catálogo
+  continua com esse teste; vale rever.
+- O PDF não conhece a revisão do profissional: lista as hipóteses de todas as regiões
+  acima do erro, mesmo as que ele marcou "não confirmado" na aba do laudo.
+
 ## Decisões ainda pendentes do Rafael
 
 1. Revisar o texto-padrão de causas, testes e condutas por região
-   (`CATALOGO` em `src/lib/angular/laudoPostural.ts`).
+   (`CATALOGO` em `src/lib/angular/laudoPostural.ts`) **e os grupos musculares e
+   incômodos** (`MUSCULOS` em `src/lib/angular/laudoMusculos.ts`), principalmente as
+   linhas marcadas como hipótese clínica.
 2. Se a foto deve ir para o cliente (exige guardar a foto no servidor).
-3. Se o laudo entra também no PDF da sessão.
+3. ~~Se o laudo entra também no PDF da sessão.~~ Feito em 15/12/2026, a pedido do
+   Rafael: entram as hipóteses e o aviso; a revisão do profissional não filtra o PDF.
+4. Se o PDF deve deixar de fora as regiões que o profissional marcou "não confirmado".
 
 ## Fontes (via PubMed)
 
@@ -122,6 +183,25 @@ Rafael.
 - Aenumulapalli A et al., 2017. Queda do navicular. *J Clin Diagn Res* — https://doi.org/10.7860/JCDR/2017/26566.10059
 - Redmond AC et al., 2008. Normas do Foot Posture Index. *J Foot Ankle Res* — https://doi.org/10.1186/1757-1146-1-6
 - Eimiller K et al., 2024. Thomas modificado. *Int J Sports Phys Ther* — https://doi.org/10.26603/001c.120899
+- Mahmoud et al., 2019. Cabeça para a frente e dor no pescoço. *Curr Rev Musculoskelet Med* — https://doi.org/10.1007/s12178-019-09594-y
+- Sheikhhoseini et al., 2018. Exercício na cabeça para a frente, revisão com meta-análise. *J Manipulative Physiol Ther* — https://doi.org/10.1016/j.jmpt.2018.02.002
+- Chaudhuri et al., 2023. Fisioterapia na síndrome cruzada superior, revisão com meta-análise. *Cureus* — https://doi.org/10.7759/cureus.45471
+- Falla et al., 2004. Flexores profundos do pescoço na dor cervical crônica. *Spine* — https://doi.org/10.1097/01.brs.0000141170.89317.0e
+- Jull et al., 2009. Exercício e ativação dos flexores profundos. *Man Ther* — https://doi.org/10.1016/j.math.2009.05.004
+- Prins et al., 2008. Postura e fatores psicossociais na dor de crianças e adolescentes. *Physiother Theory Pract* — https://doi.org/10.1080/09593980701704089
+- Wang et al., 1999. Alongamento do peitoral e fortalecimento escapular. *Arch Phys Med Rehabil* — https://doi.org/10.1016/s0003-9993(99)90084-9
+- Yoo et al., 2018. Retração escapular × alongamento do peitoral. *J Phys Ther Sci* — https://doi.org/10.1589/jpts.30.584
+- Park e Yoo, 2015. Serrátil anterior e trapézio superior em escápula alada ou inclinada. *J Back Musculoskelet Rehabil* — https://doi.org/10.3233/BMR-140458
+- Neal et al., 2014. Pé pronado e síndrome do estresse tibial medial. *J Foot Ankle Res* — https://doi.org/10.1186/s13047-014-0055-4
+- Kamel et al., 2024. Exercício do pé curto na dor femoropatelar. *J Orthop Surg Res* — https://doi.org/10.1186/s13018-024-04688-x
+- Laird et al., 2014. Lordose e inclinação da pelve com e sem dor lombar. *BMC Musculoskelet Disord* — https://doi.org/10.1186/1471-2474-15-229
+- Sugavanam et al., 2025. Postura e dor lombar, revisão. *Disabil Rehabil* — https://doi.org/10.1080/09638288.2024.2385070
+- Zahari et al., 2024. Síndrome cruzada inferior e marcha, revisão de escopo. *Med J Malaysia* (PMID 38555902)
+- Alzahrani et al., 2021. Força do quadril e valgo dinâmico do joelho. *Int J Environ Res Public Health* — https://doi.org/10.3390/ijerph18147669
+- Rabelo et al., 2017. Fraqueza do quadril e valgo dinâmico na dor femoropatelar. *Braz J Phys Ther* — https://doi.org/10.1016/j.bjpt.2017.10.002
+- Raczkowski et al., 2010. Diferença no comprimento das pernas e escoliose funcional. *Arch Med Sci* — https://doi.org/10.5114/aoms.2010.14262
+- Kobayashi et al., 2020. Diferença de 20 mm ou mais e escoliose em crianças. *Asian Spine J* — https://doi.org/10.31616/asj.2019.0374
+- Schmid et al., 2026. Sinais de Trendelenburg e Duchenne e paralisia glútea experimental. *Clin Biomech* — https://doi.org/10.1016/j.clinbiomech.2026.106931
 - Kistner F et al., 2012 e 2013. Mochila e ângulo craniovertebral em crianças. *Work* — https://doi.org/10.3233/WOR-2012-1289 · *Pediatr Phys Ther* — https://doi.org/10.1097/PEP.0b013e31827ab2f7
 
 ## Onde o exame fica guardado (decisão do Rafael, 14/12/2026)

@@ -238,7 +238,7 @@ export default function AnaliseAngular() {
   }, [noResumo, resumos, estado.itens, estilo]);
 
   const { gerando, gerarPdf, gerarPdfDaSessao } = useRelatoriosDaSessao({
-    estadoRef, posicao, resumo, temFoto: !!foto, paciente, profile, estilo, comFoto, anteriorDaPosicao, anteriorDoResumo,
+    estadoRef, posicao, resumo, temFoto: !!foto, paciente, profile, estilo, comFoto, anteriorDaPosicao, anteriorDoResumo, idadeAnos: paciente?.idade ?? null,
   });
 
   // ---- paciente e sessão ----

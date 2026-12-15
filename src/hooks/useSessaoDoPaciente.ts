@@ -281,8 +281,10 @@ export function useRelatoriosDaSessao(o: {
   comFoto: boolean;
   anteriorDaPosicao: SessaoAgrupada | null;
   anteriorDoResumo: SessaoAgrupada | null;
+  /** Idade do paciente em anos, para as hipóteses do laudo que mudam em menores de 18. */
+  idadeAnos?: number | null;
 }) {
-  const { estadoRef, posicao, resumo, temFoto, paciente, profile, estilo, comFoto, anteriorDaPosicao, anteriorDoResumo } = o;
+  const { estadoRef, posicao, resumo, temFoto, paciente, profile, estilo, comFoto, anteriorDaPosicao, anteriorDoResumo, idadeAnos } = o;
   const [gerando, setGerando] = useState(false);
   const pacienteNome = paciente ? `${paciente.nome} ${paciente.sobrenome ?? ''}`.trim() : 'Paciente';
   const profissional = profile ? `${profile.nome} ${profile.sobrenome || ''}`.trim() + (profile.crefito ? ` · CREFITO ${profile.crefito}` : '') : undefined;
@@ -308,6 +310,7 @@ export function useRelatoriosDaSessao(o: {
         imagem,
         notaExtra: resumo.notaNivel,
         ...(avisos.length ? { avisos } : {}),
+        ...(posicao !== 'livre' ? { posicaoDoLaudo: posicao, idadeAnos: idadeAnos ?? null } : {}),
       });
       entregarPdf({ blob, nome, pacienteId: paciente?.id ?? null, titulo: livre ? 'Análise angular livre' : 'Análise angular' });
     } catch {
@@ -323,7 +326,7 @@ export function useRelatoriosDaSessao(o: {
       const vistas = vistasDoRelatorio(estadoRef.current, { anterior: anteriorDoResumo, comFoto, estilo });
       if (!vistas.length) { toast.error('Complete uma medida em alguma posição para gerar o PDF.'); return; }
       const avisosGerais = avisosGeraisDoRelatorio(estadoRef.current, anteriorDoResumo);
-      const { blob, nome } = await gerarRelatorioSessao({ paciente: pacienteNome, profissional, data: hojeBR(), vistas, ...(avisosGerais.length ? { avisosGerais } : {}) });
+      const { blob, nome } = await gerarRelatorioSessao({ paciente: pacienteNome, profissional, data: hojeBR(), vistas, idadeAnos: idadeAnos ?? null, ...(avisosGerais.length ? { avisosGerais } : {}) });
       entregarPdf({ blob, nome, pacienteId: paciente?.id ?? null, titulo: 'Análise angular da sessão' });
     } catch {
       toast.error('Não consegui gerar o PDF.');

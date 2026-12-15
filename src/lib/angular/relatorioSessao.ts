@@ -5,8 +5,12 @@ import { nomeDocumento } from '@/lib/pdf/entrega';
 import { POSICOES_DA_NOTA, ROTULO_POSICAO_DA_NOTA, grau, parearMedidas, sentidoDe, variacaoTexto, type LinhaPareada, type MedidaSalva, type PosicaoDaNota, type UnidadeMedida } from './comparar';
 import { nomeDoResultado } from './medidas';
 import { ROTULO_CONFIRMAR, ehMedidaParaConfirmar, fraseDosPontos, type PontosDaPosicao } from './sessao';
-import { paresDireitoEsquerdo, type ParDireitoEsquerdo } from './tiposSessao';
-import { AZUL, BORDA, CAB, ajustarLinha, cabecalhoDoRelatorio, seguro, tituloDeSecao } from './relatorio';
+import { VISTAS_DA_SESSAO, paresDireitoEsquerdo, type ParDireitoEsquerdo, type PosicaoPostural } from './tiposSessao';
+import { TEXTO_SECAO_MUSCULOS, TEXTO_SECAO_MUSCULOS_VAZIA, notasDaSecaoDeMusculos, secaoDeMusculos } from './laudoPostural';
+import {
+  AZUL, BORDA, CAB, TITULO_SECAO_MUSCULOS, ajustarLinha, cabecalhoDoRelatorio, desenharAvisoDaAvaliacao, desenharBlocoMusculos, prepararAvisoDaAvaliacao, prepararBlocoMusculos,
+  seguro, tituloDeSecao,
+} from './relatorio';
 
 /** As quatro posições da sessão mais o perfil de nota antiga, que nunca teve o lado gravado. */
 export type PosicaoDoRelatorio = PosicaoDaNota;
@@ -40,6 +44,8 @@ export interface DadosRelatorioSessao {
   vistas: VistaDoRelatorioSessao[];
   /** Avisos da comparação que não pertencem a nenhuma posição do relatório (posição só da avaliação anterior, formatos diferentes, perfil sem lado). */
   avisosGerais?: string[];
+  /** Idade do paciente em anos, para os cortes e avisos que mudam em menores de 18; omitir quando não se sabe. */
+  idadeAnos?: number | null;
 }
 
 /** Largura (px) a que as fotos devem chegar ao PDF: quatro fotos maiores deixam o arquivo pesado para mandar no WhatsApp. A tela deve montar a foto já nesta largura (`imagemParaPdf(analise, estilo, LARGURA_MAX_FOTO_PDF)`); aqui ela só é reduzida de novo se vier maior. */
@@ -495,6 +501,31 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
     tabela(colunas, linhas);
     nota(NOTA_MEMBROS_SUPERIORES);
   }
+
+  // --- Hipóteses de grupos musculares e incômodos ----------------------------
+  const posturais = vistas.flatMap((v) => (VISTAS_DA_SESSAO as readonly string[]).includes(v.posicao) ? [{ posicao: v.posicao as PosicaoPostural, medidas: v.medidas }] : []);
+  const muscular = secaoDeMusculos(posturais, d.idadeAnos ?? null);
+  const notasMusculares = notasDaSecaoDeMusculos(muscular, true);
+  if (muscular.blocos.length || notasMusculares.length) {
+    const prontos = muscular.blocos.map((b) => prepararBlocoMusculos(doc, b, LARG - 12, true));
+    secao(TITULO_SECAO_MUSCULOS, 8 + (prontos[0] ? Math.min(prontos[0].altura, ALTURA_MAX_CAIXA) : 6));
+    nota(prontos.length ? TEXTO_SECAO_MUSCULOS : TEXTO_SECAO_MUSCULOS_VAZIA);
+    for (const p of prontos) {
+      garantir(p.altura + 3);
+      doc.setFillColor(247, 249, 252); doc.setDrawColor(...BORDA); doc.setLineWidth(0.3);
+      doc.roundedRect(M, y, LARG, p.altura, 2.2, 2.2, 'FD');
+      doc.setFillColor(...AZUL); doc.roundedRect(M, y, 1.4, p.altura, 0.7, 0.7, 'F');
+      desenharBlocoMusculos(doc, p, M + 6, y);
+      y += p.altura + 3;
+    }
+    for (const n of notasMusculares) nota(n);
+  }
+
+  // --- Aviso: o relatório da foto não dispensa o fisioterapeuta ---------------
+  const aviso = prepararAvisoDaAvaliacao(doc, LARG - 8);
+  garantir(aviso.altura + RESPIRO_TITULO + 2);
+  if (y > TOPO + 0.5) y += RESPIRO_TITULO;
+  y = desenharAvisoDaAvaliacao(doc, aviso, M, y, LARG) + 3;
 
   // --- Rodapé e numeração em todas as páginas ------------------------------
   const rodape = quebrar(FRASE_RODAPE_SESSAO, LARG, 7.2);

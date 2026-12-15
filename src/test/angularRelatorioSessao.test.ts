@@ -239,7 +239,10 @@ describe('PDF da sessão: uma posição', () => {
     expect(r.nome).toBe('Analise_angular_sessao_MARIA_DA_CONCEICAO_2026-10-05.pdf');
     expect(r.blob.size).toBeGreaterThan(1000);
     expect(r.paginas).toBe(1);
-    expect(titulos(r)).toEqual(['Posições feitas e não feitas', 'Frente', 'Leitura', 'Como foi medido']);
+    expect(titulos(r)).toEqual(['Posições feitas e não feitas', 'Frente', 'Leitura', 'Como foi medido', 'Possíveis grupos musculares e incômodos (hipóteses)']);
+    expect(r.texto).toContain('A avaliação do fisioterapeuta é necessária');
+    expect(r.texto).toContain('Nenhuma região acima do erro do método tem hipótese de grupo muscular a levantar.');
+    expect(r.texto).toContain('Dentro do erro do método (3°), sem hipótese: Ombros (frente).');
     expect(r.texto).toContain('Análise angular da sessão');
     expect(r.texto).toContain('1 posição feita - 05/10/2026 - Dr. Rafael');
     expect(r.texto).toContain('Página 1 de 1');
@@ -319,7 +322,7 @@ describe('PDF da sessão: quatro posições', () => {
     expect(t.slice(0, 2)).toEqual(['Posições feitas e não feitas', 'Fotos da sessão']);
     expect(t.filter((x) => ['Frente', 'Perfil direito', 'Perfil esquerdo', 'Costas'].includes(x))).toEqual(['Frente', 'Perfil direito', 'Perfil esquerdo', 'Costas']);
     expect(t.filter((x) => x === 'Como foi medido')).toHaveLength(4);
-    expect(t[t.length - 1]).toBe('Membros superiores');
+    expect(t.slice(-2)).toEqual(['Membros superiores', 'Possíveis grupos musculares e incômodos (hipóteses)']);
     expect(r.escritas.some((e) => e.texto === 'Diferença (D - E)')).toBe(true);
     expect(r.escritas.some((e) => e.texto === 'Variação')).toBe(false);
   });
@@ -983,5 +986,140 @@ describe('relatório de uma vista (gerarRelatorioAngular) depois da refatoraçã
     expect(escritas.map((e) => e.texto).join(' ')).toContain('Pontos marcados manualmente pelo profissional.');
     expect(r.nome).toBe('Analise_angular_MARIA_DA_CONCEICAO_2026-10-05.pdf');
     expect(paginasDoPdf(await lerPdf(r.blob))).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('PDFs: grupos musculares, incômodos e o aviso de que o fisioterapeuta avalia', () => {
+  const AVISO = 'A avaliação do fisioterapeuta é necessária';
+  const TITULO_SECAO = 'Possíveis grupos musculares e incômodos (hipóteses)';
+  const textoTodo = () => escritas.map((e) => e.texto).join(' ');
+  const forasDoRodape = (lista: Escrita[]) => lista.filter((e) => !/^(Pontos marcados|Estimativa por foto|Página \d|Análise angular da sessão ·)/.test(e.texto));
+  const base1 = { paciente: 'Maria da Conceição', data: '05/10/2026', metodo: 'marcacao_manual' as const };
+  const perfil = [
+    m('cva', 40, { texto: 'Ângulo craniovertebral: 40,0° com a horizontal.' }),
+    m('joelho', 172, { sentido: 'hiperextensão', texto: 'Ângulo do joelho: 172,0° em hiperextensão.' }),
+  ];
+
+  it('uma posição com hipótese: mostra o bloco, a evidência, as fontes e o aviso, depois da leitura e antes do rodapé', async () => {
+    escritas.length = 0;
+    const r = await gerarRelatorioAngular({ ...base1, vistaNome: 'perfil direito', medidas: perfil, posicaoDoLaudo: 'perfil_d', idadeAnos: 34 });
+    const texto = textoTodo();
+    expect(texto).toContain(TITULO_SECAO);
+    expect(texto).toContain('Hipóteses tiradas só da foto, para o fisioterapeuta conferir no exame fisico. Não são diagnóstico.'.replace('fisico', 'físico'));
+    expect(texto).toContain('Cabeça para a frente 40,0° (acentuado)');
+    expect(texto).toContain('Podem estar tensos ou encurtados');
+    expect(texto).toContain('Flexores profundos do pescoço');
+    expect(texto).toContain('Músculos: pesquisa limitada. Incômodos: pesquisa conflitante.');
+    expect(texto).toContain('Falla 2004; Jull 2009; Sheikhhoseini 2018; Mahmoud 2019; Prins 2008');
+    expect(texto).not.toContain('Abaixo de 18 anos');
+    expect(texto).toContain(AVISO);
+    const y = (t: string, tam?: number) => escritas.find((e) => e.texto === t && (tam === undefined || e.tam === tam))!;
+    expect(y(TITULO_SECAO, 10.5).y).toBeGreaterThan(y('Leitura', 10.5).y);
+    expect(y(AVISO).y).toBeGreaterThan(y(TITULO_SECAO, 10.5).y);
+    const rodape = escritas.find((e) => e.texto.startsWith('Pontos marcados manualmente'))!;
+    const ultimaDoAviso = escritas.filter((e) => e.tam === 8.1).pop()!;
+    expect(ultimaDoAviso.pagina).toBe(rodape.pagina);
+    expect(ultimaDoAviso.y).toBeLessThan(rodape.y - 3);
+    expect(paginasDoPdf(await lerPdf(r.blob))).toBeGreaterThanOrEqual(1);
+  });
+
+  it('menor de idade ou idade desconhecida: a nota de menores entra, e o texto dela nunca passa da margem', async () => {
+    for (const idade of [9, null]) {
+      escritas.length = 0;
+      await gerarRelatorioAngular({ ...base1, vistaNome: 'perfil direito', medidas: perfil, posicaoDoLaudo: 'perfil_d', idadeAnos: idade });
+      expect(textoTodo()).toContain('Abaixo de 18 anos');
+      for (const e of forasDoRodape(escritas)) expect(e.x + e.larg, e.texto.slice(0, 30)).toBeLessThanOrEqual(196.01);
+    }
+  });
+
+  it('sem a posição da foto (análise livre) não há seção de hipóteses, mas o aviso continua', async () => {
+    escritas.length = 0;
+    await gerarRelatorioAngular({ ...base1, vistaNome: 'perfil direito', medidas: perfil });
+    expect(textoTodo()).not.toContain(TITULO_SECAO);
+    expect(textoTodo()).toContain(AVISO);
+  });
+
+  it('tudo dentro do erro do método: diz que não há hipótese e lista as regiões', async () => {
+    escritas.length = 0;
+    await gerarRelatorioAngular({ ...base1, vistaNome: 'frente', medidas: [m('ombros', 1.2, { texto: 'Ombros 1,2°.' })], posicaoDoLaudo: 'frente', idadeAnos: 30 });
+    const texto = textoTodo();
+    expect(texto).toContain('Nenhuma região acima do erro do método tem hipótese de grupo muscular a levantar.');
+    expect(texto).toContain('Dentro do erro do método (3°), sem hipótese: Ombros.');
+    expect(texto).toContain(AVISO);
+  });
+
+  it('muitas regiões: o bloco não é partido entre páginas, nada passa da margem e o aviso não encosta no rodapé', async () => {
+    const muitas = [
+      m('cva', 40, { texto: 'a' }), m('protracao-ombro', 22, { texto: 'b' }), m('pelve-perfil', 14, { sentido: 'anterior', texto: 'c' }),
+      m('cifose', 50, { texto: 'd' }), m('lordose', 45, { texto: 'e' }), m('joelho', 172, { sentido: 'hiperextensão', texto: 'f' }),
+    ];
+    escritas.length = 0;
+    caixas.length = 0;
+    const r = await gerarRelatorioAngular({ ...base1, vistaNome: 'perfil direito', medidas: muitas, posicaoDoLaudo: 'perfil_d', idadeAnos: 30 });
+    expect(paginasDoPdf(await lerPdf(r.blob))).toBeGreaterThanOrEqual(2);
+    for (const e of forasDoRodape(escritas)) expect(e.x + e.larg, e.texto.slice(0, 30)).toBeLessThanOrEqual(196.01);
+    const caixasDosBlocos = caixas.filter((c) => c.estilo === 'FD' && c.w > 150 && c.h > 20 && c.h < 120);
+    for (const c of caixasDosBlocos) expect(c.y + c.h, `caixa na página ${c.pagina}`).toBeLessThanOrEqual(284);
+    const rodape = escritas.find((e) => e.texto.startsWith('Pontos marcados manualmente'))!;
+    const ultimaDoAviso = escritas.filter((e) => e.tam === 8.1).pop()!;
+    expect(ultimaDoAviso.pagina).toBe(rodape.pagina);
+    expect(ultimaDoAviso.y).toBeLessThan(rodape.y - 3);
+  });
+
+  it('sessão: bloco por leitura, posição no nome, regiões sem hipótese citadas com a posição, e o aviso no fim', async () => {
+    const frente = [m('cabeca', 2, { texto: 'Cabeça 2°.' }), m('ombros', 4.5, { texto: 'Ombros 4,5°.' }), m('joelho-d', 168, { sentido: 'valgo', texto: 'Joelho D.' }), m('joelho-e', 191, { sentido: 'varo', texto: 'Joelho E.' })];
+    const r = await gerar([vista('frente', 'Frente', frente), vista('perfil_d', 'Perfil direito', perfil)], { idadeAnos: 9 });
+    const t = titulos(r);
+    expect(t[t.length - 1]).toBe(TITULO_SECAO);
+    expect(r.texto).toContain('Frente: Ombros 4,5° (leve)');
+    expect(r.texto).toContain('Frente: Joelho direito 168,0° (acentuado)');
+    expect(r.texto).toContain('Perfil direito: Cabeça para a frente 40,0° (sem classificação)');
+    expect(r.texto).toContain('Dentro do erro do método (3°), sem hipótese: Cabeça (frente).');
+    expect(r.texto).toContain('Sem hipótese de grupo muscular com apoio em estudo (joelho em varo): Joelho esquerdo (frente).');
+    expect(r.texto).toContain('Abaixo de 18 anos');
+    const iAviso = r.escritas.findIndex((e) => e.texto === AVISO);
+    expect(iAviso).toBeGreaterThan(r.escritas.findIndex((e) => e.tam === 10.5 && e.texto === TITULO_SECAO));
+    for (const e of forasDoRodape(r.escritas).filter((x) => x.alinhamento !== 'right')) expect(e.x + e.larg, e.texto.slice(0, 30)).toBeLessThanOrEqual(196.01);
+    const rodape = r.escritas.find((e) => e.texto.startsWith('Estimativa por foto'))!;
+    const noAviso = r.escritas.filter((e) => e.tam === 8.1);
+    for (const e of noAviso) expect(e.y, 'aviso acima do rodapé').toBeLessThan(rodape.y - 1);
+  });
+
+  it('quanto mais linhas na leitura, o aviso passa para a página seguinte em vez de encostar no rodapé', async () => {
+    const paginasVistas = new Set<number>();
+    for (let n = 1; n <= 14; n++) {
+      const medidas = [m('ombros', 1.1, { texto: 'Ombros 1,1°.' }), ...Array.from({ length: n }, (_, i) => m(`livre-${i}`, 10 + i, { texto: `Medida livre ${i}: ${10 + i}° com a horizontal.` }))];
+      escritas.length = 0;
+      await gerarRelatorioAngular({ ...base1, vistaNome: 'frente', medidas, posicaoDoLaudo: 'frente', idadeAnos: 30 });
+      const rodape = escritas.find((e) => e.texto.startsWith('Pontos marcados manualmente'))!;
+      const doAviso = escritas.filter((e) => e.tam === 8.1);
+      expect(doAviso.length, `n=${n}`).toBeGreaterThan(0);
+      for (const e of doAviso) {
+        paginasVistas.add(e.pagina);
+        if (e.pagina === rodape.pagina) expect(e.y, `n=${n}`).toBeLessThan(rodape.y - 3);
+      }
+    }
+    expect(paginasVistas.size).toBeGreaterThanOrEqual(1);
+  });
+
+  it('sessão: adulto não recebe a nota de menores; idade não informada recebe', async () => {
+    const r1 = await gerar([vista('perfil_d', 'Perfil direito', perfil)], { idadeAnos: 34 });
+    expect(r1.texto).toContain('Cabeça para a frente 40,0° (acentuado)');
+    expect(r1.texto).not.toContain('Abaixo de 18 anos');
+    const r2 = await gerar([vista('perfil_d', 'Perfil direito', perfil)]);
+    expect(r2.texto).toContain('Abaixo de 18 anos');
+  });
+
+  it('sessão sem medida do laudo (só membros superiores) não tem a seção, mas traz o aviso', async () => {
+    const r = await gerar([vista('frente', 'Frente', [m('cotovelo-d', 10, { texto: 'Cotovelo.' })])]);
+    expect(r.texto).not.toContain(TITULO_SECAO);
+    expect(r.texto).toContain(AVISO);
+  });
+
+  it('o perfil de nota antiga (sem lado) e a análise livre não entram nas hipóteses', async () => {
+    const r = await gerar([vista('perfil_sem_lado', 'Perfil', perfil)], { idadeAnos: 30 });
+    expect(r.texto).not.toContain(TITULO_SECAO);
+    expect(r.texto).toContain(AVISO);
   });
 });

@@ -951,6 +951,7 @@ describe('PDF desta análise', () => {
     expect(dados.medidas.map((m: { id: string }) => m.id)).toEqual(['cobb']);
     expect(dados).not.toHaveProperty('pontos');
     expect(dados).not.toHaveProperty('avisos');
+    expect(dados).not.toHaveProperty('posicaoDoLaudo');
     expect(h.gerarSessao).not.toHaveBeenCalled();
     await waitFor(() => expect(h.entregar).toHaveBeenCalledTimes(1));
     expect(h.entregar).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'Análise angular livre', pacienteId: 'p1', nome: 'Analise_angular_MATEUS.pdf' }));

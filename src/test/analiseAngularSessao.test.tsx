@@ -68,7 +68,7 @@ vi.mock('@/integrations/supabase/client', () => ({
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'prof-1' }, profile: { nome: 'Rafael', sobrenome: 'Lima', crefito: '1234-F' } }) }));
 vi.mock('@/components/AppLayout', () => ({ default: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock('@/hooks/useProntuarioSeguranca', () => {
-  const lista = [{ id: 'p1', nome: 'Mateus', sobrenome: 'Souza' }, { id: 'p2', nome: 'Ana', sobrenome: 'Lima' }];
+  const lista = [{ id: 'p1', nome: 'Mateus', sobrenome: 'Souza', idade: 9 }, { id: 'p2', nome: 'Ana', sobrenome: 'Lima' }];
   return {
     usePacientesLista: () => ({ data: lista }),
     usePacienteDosagem: (id: string | null) => ({ data: lista.find((p) => p.id === id) }),
@@ -607,7 +607,7 @@ describe('salvar no prontuário', () => {
     expect(screen.getByText(/Escolha um paciente no topo para salvar no prontuário/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /PDF desta posição/ }));
     await waitFor(() => expect(h.gerarPosicao).toHaveBeenCalledTimes(1));
-    expect(h.gerarPosicao.mock.calls[0][0]).toMatchObject({ paciente: 'Paciente', vistaNome: 'frente', metodo: 'automatica_conferida', anterior: null });
+    expect(h.gerarPosicao.mock.calls[0][0]).toMatchObject({ paciente: 'Paciente', vistaNome: 'frente', metodo: 'automatica_conferida', anterior: null, posicaoDoLaudo: 'frente', idadeAnos: null });
     expect(h.gerarPosicao.mock.calls[0][0].medidas.length).toBeGreaterThan(0);
     expect(h.entregar).toHaveBeenCalledWith(expect.objectContaining({ pacienteId: null }));
     expect(h.banco.operacoes.filter((o) => o.tipo === 'insert')).toHaveLength(0);
@@ -1197,6 +1197,7 @@ describe('resumo da sessão', () => {
     await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(1));
     const dados = h.gerarSessao.mock.calls[0][0];
     expect(dados.paciente).toBe('Mateus Souza');
+    expect(dados.idadeAnos).toBe(9);
     expect(dados.profissional).toBe('Rafael Lima · CREFITO 1234-F');
     expect(dados.data).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
     expect(dados.vistas.map((v: { posicao: string }) => v.posicao)).toEqual(['frente', 'perfil_d']);
@@ -1319,6 +1320,14 @@ describe('comparar com a avaliação anterior', () => {
     fireEvent.click(screen.getByRole('button', { name: /PDF desta posição/ }));
     await waitFor(() => expect(h.gerarPosicao).toHaveBeenCalledTimes(1));
     expect(h.gerarPosicao.mock.calls[0][0].avisos).toBeUndefined();
+  });
+
+  it('o PDF desta posição leva a posição da foto e a idade do paciente, para as hipóteses de músculos', async () => {
+    renderizar('p1');
+    await carregarFoto(corpoFrente());
+    fireEvent.click(screen.getByRole('button', { name: /PDF desta posição/ }));
+    await waitFor(() => expect(h.gerarPosicao).toHaveBeenCalledTimes(1));
+    expect(h.gerarPosicao.mock.calls[0][0]).toMatchObject({ paciente: 'Mateus Souza', posicaoDoLaudo: 'frente', idadeAnos: 9 });
   });
 
   it('o perfil de nota antiga (sem lado) nunca é oferecido para perfil direito ou esquerdo, e a tela explica', async () => {

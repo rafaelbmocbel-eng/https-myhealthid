@@ -6,6 +6,8 @@ import { addLogoToDoc } from '@/utils/pdfLogoHelper';
 import { compararMedidas, grau, variacaoTexto, type MedidaSalva } from './comparar';
 import { nomeDoResultado } from './medidas';
 import { ROTULO_CONFIRMAR, ehMedidaParaConfirmar, fraseDosPontos, type PontosDaPosicao } from './sessao';
+import { AVISO_AVALIACAO_TEXTO, AVISO_AVALIACAO_TITULO, TEXTO_SECAO_MUSCULOS, TEXTO_SECAO_MUSCULOS_VAZIA, linhasDoBloco, notasDaSecaoDeMusculos, secaoDeMusculos, type BlocoDeMusculos } from './laudoPostural';
+import type { PosicaoPostural } from './tiposSessao';
 
 export const AZUL: [number, number, number] = [30, 58, 95];
 export const CAB: [number, number, number] = [230, 237, 245];
@@ -103,6 +105,73 @@ export function tituloDeSecao(doc: jsPDF, txt: string, y: number) {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(...AZUL); doc.text(seguro(txt), M + 4, y); doc.setTextColor(20);
 }
 
+const LARGURA_ROTULO = 40;
+export const TITULO_SECAO_MUSCULOS = 'Possíveis grupos musculares e incômodos (hipóteses)';
+
+export interface BlocoDeMusculosPronto {
+  titulo: string[];
+  condicional: string[];
+  linhas: { rotulo: string[]; texto: string[]; apoio: boolean }[];
+  altura: number;
+}
+
+/** Quebra o bloco de hipóteses na largura dada (já descontada a margem da caixa) e calcula a altura que ele ocupa. */
+export function prepararBlocoMusculos(doc: jsPDF, b: BlocoDeMusculos, largura: number, comVista: boolean): BlocoDeMusculosPronto {
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.8);
+  const titulo = doc.splitTextToSize(seguro(`${comVista ? `${b.vista}: ` : ''}${b.medidas.join(' · ')}`), largura) as string[];
+  const rotulos = linhasDoBloco(b).map((l) => ({ ...l, rotulo: doc.splitTextToSize(seguro(l.rotulo), LARGURA_ROTULO - 3) as string[] }));
+  doc.setFont('helvetica', 'italic'); doc.setFontSize(7.8);
+  const condicional = b.condicional ? doc.splitTextToSize(seguro(b.condicional), largura) as string[] : [];
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+  const linhas = rotulos.map((l) => ({
+    rotulo: l.rotulo,
+    texto: doc.splitTextToSize(seguro(l.texto), largura - LARGURA_ROTULO) as string[],
+    apoio: l.apoio,
+  }));
+  const altura = 1 + titulo.length * 4 + (condicional.length ? condicional.length * 3.5 + 1 : 0)
+    + linhas.reduce((soma, l) => soma + Math.max(l.texto.length, l.rotulo.length) * 3.6 + 1, 0) + 1;
+  return { titulo, condicional, linhas, altura };
+}
+
+/** Desenha o bloco com o topo em `y`; devolve o y logo abaixo dele. */
+export function desenharBlocoMusculos(doc: jsPDF, p: BlocoDeMusculosPronto, x: number, y: number): number {
+  let yy = y + 1;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.8); doc.setTextColor(...AZUL);
+  for (const ln of p.titulo) { yy += 4; doc.text(ln, x, yy - 0.8); }
+  if (p.condicional.length) {
+    doc.setFont('helvetica', 'italic'); doc.setFontSize(7.8); doc.setTextColor(150, 90, 0);
+    for (const ln of p.condicional) { yy += 3.5; doc.text(ln, x, yy - 0.7); }
+    yy += 1;
+  }
+  for (const l of p.linhas) {
+    const n = Math.max(l.texto.length, l.rotulo.length);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...AZUL);
+    l.rotulo.forEach((ln, q) => doc.text(ln, x, yy + 3 + q * 3.6));
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(l.apoio ? 95 : 20);
+    l.texto.forEach((ln, q) => doc.text(ln, x + LARGURA_ROTULO, yy + 3 + q * 3.6));
+    yy += n * 3.6 + 1;
+  }
+  doc.setTextColor(20);
+  return yy + 1;
+}
+
+/** Aviso fixo de que o laudo da foto não dispensa o exame do fisioterapeuta: sai em todo relatório angular. */
+export function prepararAvisoDaAvaliacao(doc: jsPDF, largura: number): { texto: string[]; altura: number } {
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.1);
+  const texto = doc.splitTextToSize(seguro(AVISO_AVALIACAO_TEXTO), largura) as string[];
+  return { texto, altura: 10 + texto.length * 3.7 };
+}
+
+export function desenharAvisoDaAvaliacao(doc: jsPDF, aviso: { texto: string[]; altura: number }, x: number, y: number, largura: number): number {
+  doc.setFillColor(255, 247, 224); doc.setDrawColor(...DOURADO); doc.setLineWidth(0.5);
+  doc.roundedRect(x, y, largura, aviso.altura, 2.2, 2.2, 'FD');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...AZUL);
+  doc.text(seguro(AVISO_AVALIACAO_TITULO), x + 4, y + 5.6);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.1); doc.setTextColor(20);
+  aviso.texto.forEach((ln, q) => doc.text(ln, x + 4, y + 10.2 + q * 3.7));
+  return y + aviso.altura;
+}
+
 export interface DadosRelatorioAngular {
   paciente: string;
   profissional?: string;
@@ -124,6 +193,10 @@ export interface DadosRelatorioAngular {
   imagem?: { url: string; w: number; h: number } | null;
   /** Frase extra para o rodapé (ex.: correção de nível aplicada). */
   notaExtra?: string;
+  /** Posição da foto, para levantar as hipóteses de grupos musculares; sem ela (análise livre) o relatório não traz essa seção. */
+  posicaoDoLaudo?: PosicaoPostural;
+  /** Idade do paciente em anos, para os cortes e avisos que mudam em menores de 18; omitir quando não se sabe. */
+  idadeAnos?: number | null;
 }
 
 const dataArquivo = (br: string) => br.split('/').reverse().join('-');
@@ -214,6 +287,41 @@ export async function gerarRelatorioAngular(d: DadosRelatorioAngular): Promise<{
 
   // Rodapé de método
   const rodape = doc.splitTextToSize(seguro(`${d.metodo === 'automatica_conferida' ? fraseDosPontos(d.metodo, d.pontos) : 'Pontos marcados manualmente pelo profissional.'} ${d.notaExtra ?? 'Os ângulos usam a horizontal e a vertical da foto como referência e valem para acompanhar a evolução entre fotos feitas do mesmo jeito.'} Medida de acompanhamento, não é diagnóstico.`), LARG);
+  const limite = 283 - rodape.length * 3.3;
+  const garantir = (h: number) => { if (y + h > limite) y = novaPagina(); };
+
+  // Hipóteses de grupos musculares e incômodos (só com a posição da foto) e o aviso da avaliação presencial
+  const muscular = d.posicaoDoLaudo ? secaoDeMusculos([{ posicao: d.posicaoDoLaudo, medidas: d.medidas }], d.idadeAnos ?? null) : null;
+  const notasMusculares = muscular ? notasDaSecaoDeMusculos(muscular, false) : [];
+  if (muscular && (muscular.blocos.length || notasMusculares.length)) {
+    const blocos = muscular.blocos.map((b) => prepararBlocoMusculos(doc, b, LARG - 12, false));
+    garantir(8 + (blocos[0]?.altura ?? 6) + 4);
+    y += 2;
+    titulo(TITULO_SECAO_MUSCULOS);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(100);
+    doc.text(seguro(blocos.length ? TEXTO_SECAO_MUSCULOS : TEXTO_SECAO_MUSCULOS_VAZIA), M, y); y += 4;
+    for (const p of blocos) {
+      garantir(p.altura + 3);
+      doc.setFillColor(247, 249, 252); doc.setDrawColor(...BORDA); doc.setLineWidth(0.3);
+      doc.roundedRect(M, y, LARG, p.altura, 2.2, 2.2, 'FD');
+      doc.setFillColor(...AZUL); doc.roundedRect(M, y, 1.4, p.altura, 0.7, 0.7, 'F');
+      desenharBlocoMusculos(doc, p, M + 6, y);
+      y += p.altura + 3;
+    }
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.6); doc.setTextColor(100);
+    for (const nota of notasMusculares) {
+      const ls = doc.splitTextToSize(seguro(nota), LARG) as string[];
+      garantir(ls.length * 3.4 + 1);
+      for (const ln of ls) { doc.text(ln, M, y + 2); y += 3.4; }
+      y += 1;
+    }
+    doc.setTextColor(20);
+  }
+  const aviso = prepararAvisoDaAvaliacao(doc, LARG - 8);
+  garantir(aviso.altura + 4);
+  y += 3;
+  desenharAvisoDaAvaliacao(doc, aviso, M, y, LARG);
+
   doc.setFont('helvetica', 'normal'); doc.setFontSize(7.4); doc.setTextColor(110);
   doc.text(rodape, M, 287 - rodape.length * 3.3);
 
