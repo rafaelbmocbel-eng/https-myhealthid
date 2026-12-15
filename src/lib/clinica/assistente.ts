@@ -15,6 +15,23 @@ export interface ResumoDaProposta {
   inicio_anterior?: string | null;
   fim_anterior?: string | null;
   tipo?: string | null;
+  /** Só no assistente do profissional: a consulta faz parte de uma série e a mudança vale só para esta sessão. */
+  em_serie?: boolean | null;
+}
+
+/** Quem está falando com o assistente: a equipe da clínica (administrador e recepção) ou o profissional, só com a própria agenda. */
+export type EscopoDoAssistente = 'clinica' | 'proprio';
+
+export function escopoDoAssistente(papel: string | null | undefined): EscopoDoAssistente {
+  return papel === 'dono' || papel === 'recepcao' ? 'clinica' : 'proprio';
+}
+
+export const AVISO_DA_SERIE = 'Consulta de uma série: muda só esta sessão, as outras continuam como estão.';
+
+/** O cartão avisa quando remarcar ou cancelar mexe numa sessão de série (as outras ficam como estão). */
+export function avisoDaSerie(r: ResumoDaProposta): string | null {
+  const acao = acaoDaProposta(r);
+  return r.em_serie === true && acao !== 'marcar' ? AVISO_DA_SERIE : null;
 }
 
 export type AcaoDoAssistente = 'marcar' | 'remarcar' | 'cancelar';
@@ -94,6 +111,51 @@ export const EXEMPLOS_DE_PEDIDO = [
   'Cancelar a consulta de amanhã às 9h do João',
 ];
 
+export const EXEMPLOS_DO_PROFISSIONAL = [
+  'Quem eu atendo amanhã?',
+  'Meus horários livres desta semana',
+  'Tenho algum cliente com o nome Maria Silva?',
+  'Marcar a Maria Silva na quarta de manhã',
+  'Remarcar a consulta da Maria Silva para quinta à tarde',
+  'Cancelar a consulta de amanhã às 9h do João',
+];
+
+/** Os textos da página do assistente, de cada escopo. */
+export interface TextosDaPagina {
+  titulo: string;
+  voltarPara: string;
+  voltarRotulo: string;
+  introducao: string;
+  placeholder: string;
+  rodape: string;
+  exemplos: string[];
+}
+
+const TEXTOS_DA_PAGINA: Record<EscopoDoAssistente, TextosDaPagina> = {
+  clinica: {
+    titulo: 'Assistente da clínica',
+    voltarPara: '/agenda-clinica',
+    voltarRotulo: 'Voltar para a agenda da clínica',
+    introducao: 'Peça em uma frase. Eu acho clientes, vejo a agenda e os horários livres e preparo marcações, remarcações e cancelamentos, mas nada muda na agenda até você confirmar.',
+    placeholder: 'Ex.: marcar a Maria Silva com a Beatriz na quarta de manhã',
+    rodape: 'O assistente só vê nomes, horários, profissionais e setores, nunca prontuário nem valores. Nada é marcado, remarcado nem cancelado sem o seu clique em Confirmar.',
+    exemplos: EXEMPLOS_DE_PEDIDO,
+  },
+  proprio: {
+    titulo: 'Assistente da agenda',
+    voltarPara: '/agenda',
+    voltarRotulo: 'Voltar para a agenda',
+    introducao: 'Peça em uma frase. Eu acho os seus clientes, vejo a sua agenda e os seus horários livres e preparo marcações, remarcações e cancelamentos, mas nada muda na agenda até você confirmar.',
+    placeholder: 'Ex.: marcar a Maria Silva na quarta de manhã',
+    rodape: 'O assistente só vê a sua agenda e os seus clientes, e só nomes, horários e setores: nunca prontuário nem valores. Nada é marcado, remarcado nem cancelado sem o seu clique em Confirmar.',
+    exemplos: EXEMPLOS_DO_PROFISSIONAL,
+  },
+};
+
+export function textosDaPagina(escopo: EscopoDoAssistente): TextosDaPagina {
+  return TEXTOS_DA_PAGINA[escopo];
+}
+
 const TIPOS: Record<string, string> = {
   primeira_consulta: 'Primeira consulta',
   retorno: 'Retorno',
@@ -170,11 +232,12 @@ const MENSAGENS_DA_CONFIRMACAO: [string, string][] = [
   ['cliente_invalido', 'Esse cliente não pode ser marcado agora (confira se ele aceitou o termo).'],
   ['profissional_invalido', 'Esse profissional não atende mais na clínica.'],
   ['so_administrador_ou_recepcao', 'Só o administrador e a recepção podem confirmar.'],
+  ['so_profissional', 'Só o profissional dono da agenda pode confirmar.'],
   ['consulta_mudou', 'A consulta mudou depois que a proposta foi preparada. Peça de novo ao assistente.'],
   ['consulta_invalida', 'Essa consulta não existe mais na agenda. Peça de novo ao assistente.'],
   ['consulta_nao_alteravel', 'Essa consulta já foi cancelada ou concluída, ou teve falta. Não dá para mexer nela por aqui.'],
-  ['consulta_sem_cliente', 'Esse compromisso não tem cliente. Mexa nele direto na Agenda da clínica.'],
-  ['consulta_ja_passou', 'Essa consulta já passou. Mexa nela direto na Agenda da clínica.'],
+  ['consulta_sem_cliente', 'Esse compromisso não tem cliente. Mexa nele direto na Agenda.'],
+  ['consulta_ja_passou', 'Essa consulta já passou. Mexa nela direto na Agenda.'],
   ['sem_mudanca', 'A consulta já está nesse horário, com esse profissional.'],
   ['acao_invalida', 'Essa proposta não existe mais. Peça de novo ao assistente.'],
   ['nao_autenticado', 'Entre de novo para continuar.'],

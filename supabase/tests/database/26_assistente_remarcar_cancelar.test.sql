@@ -253,7 +253,7 @@ select throws_ok($$ select public.assistente_confirmar_acao(public._pgtap_acao('
 reset role;
 select public._pgtap_eu('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1');
 set local role authenticated;
-select throws_ok($$ select public.assistente_confirmar_acao(public._pgtap_acao('r-g1')) $$, '42501', 'so_administrador_ou_recepcao', 'profissional comum não confirma');
+select throws_ok($$ select public.assistente_confirmar_acao(public._pgtap_acao('r-g1')) $$, 'P0001', 'acao_invalida', 'profissional comum não confirma a proposta da clínica');
 reset role;
 
 select public._pgtap_eu('d0d0d0d0-d0d0-4d0d-8d0d-d0d0d0d0d0d0');

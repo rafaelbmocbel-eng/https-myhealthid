@@ -117,21 +117,21 @@ reset role;
 
 select public._pgtap_eu('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1');
 set local role authenticated;
-select throws_ok($$ select public.assistente_iniciar_pedido('P-prof') $$, '42501', 'so_administrador_ou_recepcao', 'profissional comum não abre pedido');
+select lives_ok($$ select public.assistente_iniciar_pedido('P-prof') $$, 'o profissional abre pedido, no escopo da própria agenda (o escopo é testado no arquivo 27)');
 reset role;
 select public._pgtap_eu('70707070-7070-4070-8070-707070707070');
 set local role authenticated;
-select throws_ok($$ select public.assistente_iniciar_pedido('P-removido') $$, '42501', 'so_administrador_ou_recepcao', 'quem foi removido da clínica não abre pedido');
+select throws_ok($$ select public.assistente_iniciar_pedido('P-removido') $$, '42501', 'so_profissional', 'quem foi removido da clínica (e não tem perfil de profissional) não abre pedido');
 reset role;
 select public._pgtap_eu('55555555-5555-4555-8555-555555555555');
 set local role authenticated;
-select throws_ok($$ select public.assistente_iniciar_pedido('P-solo') $$, '42501', 'so_administrador_ou_recepcao', 'quem atende sozinho não abre pedido');
+select throws_ok($$ select public.assistente_iniciar_pedido('P-solo') $$, '42501', 'so_profissional', 'quem não tem perfil de profissional não abre pedido');
 reset role;
 select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
 set local role authenticated;
 select throws_ok($$ select public.assistente_iniciar_pedido('P-sem-login') $$, '42501', 'nao_autenticado', 'sem login não abre pedido');
 reset role;
-select is((select count(*)::int from public.clinica_assistente_pedidos where mensagem in ('P-prof', 'P-removido', 'P-solo', 'P-sem-login')), 0, 'pedido recusado não deixa registro');
+select is((select count(*)::int from public.clinica_assistente_pedidos where mensagem in ('P-removido', 'P-solo', 'P-sem-login')), 0, 'pedido recusado não deixa registro');
 
 -- ═════════════════════════════════════════════════════════════════════════════════════════════
 -- 3) Teto diário por clínica e limite por hora
@@ -198,7 +198,7 @@ select is((select count(*)::int from public.clinica_assistente_pedidos where use
 reset role;
 select public._pgtap_eu('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1');
 set local role authenticated;
-select is((select count(*)::int from public.clinica_assistente_pedidos), 0, 'o profissional comum não lê pedido nenhum');
+select is((select count(*)::int from public.clinica_assistente_pedidos where user_id <> auth.uid()), 0, 'o profissional comum não lê pedido de ninguém da clínica (só os próprios)');
 reset role;
 select public._pgtap_eu('55555555-5555-4555-8555-555555555555');
 set local role authenticated;
@@ -357,7 +357,7 @@ select throws_ok($$ select public.assistente_cancelar_acao(public._pgtap_acao('b
 reset role;
 select public._pgtap_eu('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1');
 set local role authenticated;
-select throws_ok($$ select public.assistente_confirmar_acao(public._pgtap_acao('b-9h')) $$, '42501', 'so_administrador_ou_recepcao', 'profissional comum não confirma');
+select throws_ok($$ select public.assistente_confirmar_acao(public._pgtap_acao('b-9h')) $$, 'P0001', 'acao_invalida', 'profissional comum não confirma a proposta da clínica');
 reset role;
 select public._pgtap_eu('d0d0d0d0-d0d0-4d0d-8d0d-d0d0d0d0d0d0');
 set local role authenticated;

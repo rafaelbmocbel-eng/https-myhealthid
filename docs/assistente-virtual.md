@@ -1,7 +1,8 @@
-# Assistente virtual da equipe da clínica
+# Assistente virtual da agenda (equipe da clínica e profissionais)
 
-Ajuda quem cuida da agenda da clínica (administrador e Recepção) a achar cliente, ver horário livre, marcar, remarcar, cancelar e preparar mensagem.
-Este arquivo guarda o que o Rafael decidiu e o que já existe. **As etapas 1 e 2 (consultar e preparar marcação, remarcação ou cancelamento para a pessoa confirmar) estão prontas, na tela `/assistente-clinica`** (botão "Assistente" na Agenda da clínica).
+Ajuda quem cuida de uma agenda a achar cliente, ver horário livre, marcar, remarcar, cancelar e preparar mensagem. Existem dois escopos:
+**a clínica** (administrador e Recepção, agenda de todos os profissionais) e **o profissional** (só a própria agenda e os próprios clientes, com ou sem clínica).
+Este arquivo guarda o que o Rafael decidiu e o que já existe. **As etapas 1 e 2 (consultar e preparar marcação, remarcação ou cancelamento para a pessoa confirmar) estão prontas, na tela `/assistente`** (botão "Assistente" na Agenda do profissional e na Agenda da clínica; `/assistente-clinica` continua funcionando).
 
 ## Decisões do Rafael
 
@@ -162,6 +163,34 @@ consulta, telefone inteiro nem nada clínico. Erro técnico desconhecido não va
 - O assistente avisa quando o nome é igual ou parecido (`clientes_parecidos`) antes de propor a marcação, e lembra que ainda precisa
   confirmar quando a IA dá a entender que já marcou.
 
+## O assistente do profissional (migração `20261215210000`, mesma função de borda e mesma tela)
+
+Pedido do Rafael em 15/12/2026: "Quero esse assistente para os profissionais também". Vale para quem atende em clínica **e** para quem atende sozinho
+(hoje quase todos os usuários do app atendem sozinhos). A tela é a mesma (`/assistente`); ela escolhe o escopo pelo papel: administrador e
+Recepção falam com a agenda da clínica, qualquer outro profissional fala com a própria agenda.
+
+- **Quem usa:** quem tem perfil de profissional (`public.profiles`), que é o mesmo critério da `ProfessionalGuard`. Quem não tem perfil recebe `so_profissional` (42501).
+  O administrador e a Recepção continuam no escopo da clínica (`clinica_que_agendo()` vem primeiro).
+- **O que enxerga:** só os clientes do próprio profissional (`pacientes.terapeuta_id = auth.uid()`) e só a agenda dele (`terapeuta_id = auth.uid()`). Não há
+  `profissional_id` para escolher. A consulta **continua com ele**: o assistente não passa consulta para outro profissional.
+- **Funções do banco (todas só para quem entrou, o banco confere o perfil por dentro):** `assistente_meus_clientes`, `assistente_meus_parecidos`,
+  `assistente_minha_agenda` (até 62 dias; a IA pede até 14), `assistente_meus_horarios`; propostas `assistente_propor_marcacao_propria`,
+  `assistente_propor_remarcacao_propria` e `assistente_propor_cancelamento_propria`. A confirmação é a mesma `assistente_confirmar_acao`, que olha o escopo
+  da proposta e confere tudo de novo na hora de gravar (horário, cliente, setor, `consulta_mudou`).
+- **Setor:** quem atende em clínica segue as regras da própria Agenda (um setor entra sozinho; mais de um precisa dizer qual; setor onde não atende é recusado).
+  Quem atende sozinho não tem setor.
+- **Teto:** 100 pedidos por dia **por pessoa** (dia de São Paulo; o da clínica continua 300 por clínica), mais os 60 por hora e as 10 propostas esperando que já valiam para todos.
+- **Série (consultas recorrentes):** remarcar ou cancelar muda **só aquela sessão**. A IA é instruída a avisar, o resumo da proposta traz `em_serie` e o cartão mostra
+  "Consulta de uma série: muda só esta sessão, as outras continuam como estão". Para mexer na série toda, o profissional usa a Agenda.
+- **Sem avisos a ninguém:** o profissional mexeu na própria agenda, então a proposta não gera notificação (a da clínica avisa o profissional da consulta).
+- **Registro:** pedidos e propostas do profissional ficam **sem clínica** (`clinica_id` nulo, `escopo = 'proprio'`). Só o próprio profissional lê; o administrador da clínica
+  **não** vê, nem os de quem é da clínica dele. Os mesmos 12 meses de guarda valem.
+- **Dado que vai para a IA:** o mesmo que no escopo da clínica (nome, final do telefone, ano de nascimento nos "parecidos", horário e setor). Agora isso vale para os clientes de
+  cada profissional. **A Política de Privacidade ainda não cita o assistente nem os 12 meses**: texto jurídico só com o OK do Rafael.
+- **Testes:** `supabase/tests/database/27_assistente_profissional.test.sql` (estrutura, teto, leituras, propostas, confirmação, remarcar, cancelar, registro);
+  os testes 20 e 26 foram ajustados ao novo comportamento (o profissional comum agora abre pedido no escopo próprio, e não confirma proposta da clínica).
+- **Ainda não existe (profissional):** o aviso de série nos cartões do escopo da clínica, rascunho de WhatsApp e autonomia.
+
 **Ainda não existe:** rascunho de WhatsApp (precisa do WhatsApp por clínica) e autonomia. Também ainda não existem "concluir" e
 "marcar falta" pelo assistente.
 
@@ -174,6 +203,8 @@ consulta, telefone inteiro nem nada clínico. Erro técnico desconhecido não va
 - ~~Tela do assistente~~ — feita.
 - ~~Remarcar e cancelar pelo assistente~~ — feito (o assistente propõe, a pessoa confirma, o banco confere de novo).
 - ~~Rotina para apagar pedidos antigos do registro~~ — feita (12 meses, todo dia às 03:17 de Brasília).
+- ~~Assistente para o profissional (própria agenda, com ou sem clínica)~~ — feito.
+- Texto da Política de Privacidade sobre o assistente e os 12 meses (precisa do OK do Rafael).
 - Rascunho de mensagem de WhatsApp com aprovação (etapa 3, depende do WhatsApp por clínica).
 - O bot de WhatsApp do cliente (`whatsapp-bot-reply`) tem a conferência de horário mais fraca (olha só o início, marca sempre 60
   min e não confere de novo na hora de gravar). Vale trocar pela função do servidor quando o WhatsApp por clínica entrar.

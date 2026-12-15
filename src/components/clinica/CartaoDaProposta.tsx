@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CalendarCheck, CalendarClock, CalendarX, Check, Loader2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { acaoDaProposta, linhasDaProposta, textosDaProposta, validadeDaProposta, type PropostaDoAssistente } from '@/lib/clinica/assistente';
+import { acaoDaProposta, avisoDaSerie, linhasDaProposta, textosDaProposta, validadeDaProposta, type PropostaDoAssistente } from '@/lib/clinica/assistente';
 import { confirmarProposta, descartarProposta } from '@/lib/clinica/assistenteApi';
 
 type Fase = 'pendente' | 'confirmando' | 'descartando' | 'marcada' | 'descartada' | 'recusada';
@@ -29,6 +29,7 @@ export default function CartaoDaProposta({ proposta, onExecutada }: Props) {
   const textos = textosDaProposta(acao);
   const Icone = acao === 'remarcar' ? CalendarClock : acao === 'cancelar' ? CalendarX : CalendarCheck;
   const validade = validadeDaProposta(proposta.expira_em, agora);
+  const serie = avisoDaSerie(proposta.resumo);
   const ocupado = fase === 'confirmando' || fase === 'descartando';
   const encerrada = fase === 'marcada' || fase === 'descartada' || fase === 'recusada';
 
@@ -74,6 +75,7 @@ export default function CartaoDaProposta({ proposta, onExecutada }: Props) {
           </div>
         ))}
       </dl>
+      {serie && <p className="text-xs text-muted-foreground">{serie}</p>}
       {fase === 'pendente' || ocupado ? (
         <>
           {validade.texto && <p className={cn('text-xs', validade.vencida ? 'text-destructive' : 'text-muted-foreground')}>{validade.texto}</p>}

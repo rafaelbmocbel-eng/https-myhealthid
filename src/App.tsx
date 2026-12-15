@@ -234,6 +234,7 @@ const App = () => (
                 <Route path="/configuracoes" element={<ProfessionalGuard><Configuracoes /></ProfessionalGuard>} />
                 <Route path="/clinica" element={<ProfessionalGuard><MinhaClinica /></ProfessionalGuard>} />
                 <Route path="/agenda-clinica" element={<ProfessionalGuard><AgendaClinica /></ProfessionalGuard>} />
+                <Route path="/assistente" element={<ProfessionalGuard><AssistenteClinica /></ProfessionalGuard>} />
                 <Route path="/assistente-clinica" element={<ProfessionalGuard><AssistenteClinica /></ProfessionalGuard>} />
                 <Route path="/minhas-vendas" element={<ProfessionalGuard><MinhasVendas /></ProfessionalGuard>} />
                 <Route path="/admin" element={<ProfessionalGuard><Admin /></ProfessionalGuard>} />

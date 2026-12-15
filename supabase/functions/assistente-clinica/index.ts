@@ -1,5 +1,5 @@
-// Assistente virtual da equipe da clínica (administrador e recepção).
-// Tudo roda com o login de quem pediu: o banco confere o papel, a clínica e cada horário. A IA (Gemini leve) só entende o pedido,
+// Assistente virtual da agenda: da equipe da clínica (administrador e recepção) e de cada profissional, que só mexe na própria agenda.
+// Tudo roda com o login de quem pediu: o banco confere o papel, a clínica (ou o dono da agenda) e cada horário. A IA (Gemini leve) só entende o pedido,
 // chama ferramentas de leitura e PREPARA uma proposta de marcação. A consulta só nasce quando a pessoa confirma no cartão,
 // por uma função própria do banco, chamada direto pela tela e que não passa por aqui.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
@@ -8,6 +8,7 @@ import { logUsoIA } from "../_shared/log-ia.ts";
 import {
   type ChamarModelo,
   type Contexto,
+  type Escopo,
   limparHistorico,
   type MembroDaEquipe,
   MODELO_DO_ASSISTENTE,
@@ -46,7 +47,13 @@ const chamarGemini: ChamarModelo = async (mensagens, ferramentas) => {
   return { mensagem: j?.choices?.[0]?.message, uso: j?.usage };
 };
 
-async function carregarContexto(db: ReturnType<typeof createClient>): Promise<Contexto> {
+async function carregarContexto(db: ReturnType<typeof createClient>, escopo: Escopo): Promise<Contexto> {
+  // O profissional não vê a equipe: só precisa dos nomes dos setores para escrever o que o banco devolve (quem atende sozinho não tem setor).
+  if (escopo === "proprio") {
+    const { data } = await db.from("clinica_locais").select("id, nome").eq("ativo", true).order("nome");
+    const setoresDele: Setor[] = (data ?? []).map((s: { id: string; nome: string }) => ({ id: s.id, nome: s.nome }));
+    return { agora: new Date(), equipe: [], setores: setoresDele, escopo };
+  }
   const [equipe, setores] = await Promise.all([
     db.rpc("minha_clinica_equipe"),
     db.from("clinica_locais").select("id, nome").eq("ativo", true).order("nome"),
@@ -62,7 +69,7 @@ async function carregarContexto(db: ReturnType<typeof createClient>): Promise<Co
       papel: String(m.papel),
     }));
   const listaDeSetores: Setor[] = (setores.data ?? []).map((s: { id: string; nome: string }) => ({ id: s.id, nome: s.nome }));
-  return { agora: new Date(), equipe: profissionais, setores: listaDeSetores };
+  return { agora: new Date(), equipe: profissionais, setores: listaDeSetores, escopo };
 }
 
 Deno.serve(async (req) => {
@@ -98,6 +105,7 @@ Deno.serve(async (req) => {
     return json({ error: recusa.mensagem, codigo: recusa.codigo }, recusa.status);
   }
   const pedidoId = String((aberto.data as { pedido_id?: unknown } | null)?.pedido_id ?? "");
+  const escopo: Escopo = (aberto.data as { escopo?: unknown } | null)?.escopo === "proprio" ? "proprio" : "clinica";
   if (!pedidoId) return json({ error: "Não consegui começar agora. Tente de novo." }, 500);
 
   const fechar = async (status: "respondido" | "erro", ferramentas: string[], entrada: number, saida: number, erro: string | null) => {
@@ -108,7 +116,7 @@ Deno.serve(async (req) => {
   };
 
   try {
-    const contexto = await carregarContexto(db);
+    const contexto = await carregarContexto(db, escopo);
     const r = await rodarAssistente({
       mensagem,
       historico: limparHistorico(corpo.historico),

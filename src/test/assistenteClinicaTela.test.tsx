@@ -36,7 +36,8 @@ vi.mock('@/integrations/supabase/client', () => ({
 
 import AssistenteClinica from '@/pages/AssistenteClinica';
 import {
-  acaoDaProposta, erroDeConfirmacaoConhecido, historicoParaEnviar, linhasDaProposta, mensagemDaConfirmacao, textosDaProposta, tipoLegivel, validadeDaProposta,
+  acaoDaProposta, avisoDaSerie, AVISO_DA_SERIE, erroDeConfirmacaoConhecido, escopoDoAssistente, historicoParaEnviar, linhasDaProposta, mensagemDaConfirmacao,
+  textosDaPagina, textosDaProposta, tipoLegivel, validadeDaProposta,
   type MensagemDoChat, type PropostaDoAssistente,
 } from '@/lib/clinica/assistente';
 import { confirmarProposta, descartarProposta, perguntarAoAssistente } from '@/lib/clinica/assistenteApi';
@@ -341,29 +342,54 @@ async function perguntar(texto: string) {
 }
 
 describe('tela do assistente', () => {
-  it('só o administrador e a recepção usam; profissional e quem atende sozinho veem o aviso', () => {
-    for (const papel of ['profissional', null]) {
-      h.papel = papel as string;
-      const { unmount } = abrir();
-      expect(screen.getByText(/do administrador e da recepção da clínica/)).toBeInTheDocument();
-      expect(screen.queryByRole('textbox')).toBeNull();
-      expect(screen.getByRole('link', { name: 'Ir para Minha Clínica' })).toHaveAttribute('href', '/clinica');
-      unmount();
-    }
+  it('todos usam: administrador e recepção falam com a agenda da clínica, profissional e quem atende sozinho com a própria', () => {
     for (const papel of ['dono', 'recepcao']) {
       h.papel = papel;
       const { unmount } = abrir();
       expect(caixa()).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Assistente da clínica' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Voltar para a agenda da clínica' })).toHaveAttribute('href', '/agenda-clinica');
+      unmount();
+    }
+    for (const papel of ['profissional', null]) {
+      h.papel = papel as string;
+      const { unmount } = abrir();
+      expect(caixa()).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Assistente da agenda' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Voltar para a agenda' })).toHaveAttribute('href', '/agenda');
+      expect(screen.queryByText(/administrador e da recepção/)).toBeNull();
       unmount();
     }
   });
 
-  it('enquanto carrega o papel não mostra nem o aviso nem a conversa', () => {
+  it('o profissional vê textos e exemplos dele, e a mesma regra de só mudar quando confirmar', () => {
+    h.papel = 'profissional';
+    abrir();
+    expect(screen.getByText(/Eu acho os seus clientes, vejo a sua agenda/)).toBeInTheDocument();
+    expect(screen.getByText(/nada muda na agenda até você confirmar/)).toBeInTheDocument();
+    expect(caixa()).toHaveAttribute('placeholder', 'Ex.: marcar a Maria Silva na quarta de manhã');
+    expect(screen.getByText(/só vê a sua agenda e os seus clientes/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Quem está marcado amanhã?' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Quem eu atendo amanhã?' }));
+    expect(caixa().value).toBe('Quem eu atendo amanhã?');
+    expect(h.convites).toHaveLength(0);
+  });
+
+  it('o profissional fala com a mesma função do servidor, e o servidor decide o escopo pelo login', async () => {
+    h.papel = 'profissional';
+    abrir();
+    await perguntar('Quem eu atendo amanhã?');
+    await waitFor(() => expect(h.convites).toHaveLength(1));
+    expect(h.funcoes).toEqual(['assistente-clinica']);
+    expect(h.convites[0]).toEqual({ mensagem: 'Quem eu atendo amanhã?', historico: [] });
+  });
+
+  it('enquanto carrega o papel não mostra a conversa', () => {
     h.carregando = true;
     h.papel = 'profissional';
     abrir();
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.queryByText(/do administrador e da recepção/)).toBeNull();
+    expect(screen.queryByRole('heading')).toBeNull();
   });
 
   it('começa com exemplos que preenchem a caixa sem enviar', () => {
@@ -830,5 +856,54 @@ describe('relógio da validade do cartão', () => {
     await deixarPassar();
     expect(screen.getByText('Marcado')).toBeInTheDocument();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('assistente do profissional: escopo, série e mensagens', () => {
+  it('administrador e recepção são da clínica; todo o resto é a própria agenda', () => {
+    expect(escopoDoAssistente('dono')).toBe('clinica');
+    expect(escopoDoAssistente('recepcao')).toBe('clinica');
+    expect(escopoDoAssistente('profissional')).toBe('proprio');
+    expect(escopoDoAssistente(null)).toBe('proprio');
+    expect(escopoDoAssistente(undefined)).toBe('proprio');
+  });
+
+  it('os textos da página não dizem "clínica" para o profissional e nem "agenda da clínica" no voltar', () => {
+    const t = textosDaPagina('proprio');
+    expect(t.titulo).toBe('Assistente da agenda');
+    expect(t.voltarPara).toBe('/agenda');
+    expect(JSON.stringify(t)).not.toMatch(/clínica/i);
+    expect(textosDaPagina('clinica').titulo).toBe('Assistente da clínica');
+  });
+
+  it('o aviso da série só aparece em remarcar e cancelar de consulta de série', () => {
+    const base = { cliente_nome: 'SARA', inicio: iso(16, 9), fim: iso(16, 10) };
+    expect(avisoDaSerie({ ...base, acao: 'remarcar', em_serie: true })).toBe(AVISO_DA_SERIE);
+    expect(avisoDaSerie({ ...base, acao: 'cancelar', em_serie: true })).toBe(AVISO_DA_SERIE);
+    expect(avisoDaSerie({ ...base, acao: 'marcar', em_serie: true })).toBeNull();
+    expect(avisoDaSerie({ ...base, acao: 'cancelar', em_serie: false })).toBeNull();
+    expect(avisoDaSerie({ ...base, acao: 'cancelar' })).toBeNull();
+    expect(AVISO_DA_SERIE).toMatch(/só esta sessão/);
+  });
+
+  it('o cartão de uma consulta de série avisa que muda só aquela sessão', () => {
+    const emSerie = propostaDeCancelamento('can-s', { resumo: { ...propostaDeCancelamento().resumo, em_serie: true } });
+    render(<CartaoDaProposta proposta={emSerie} onExecutada={() => {}} />);
+    expect(screen.getByText(AVISO_DA_SERIE)).toBeInTheDocument();
+  });
+
+  it('o cartão de consulta avulsa não tem o aviso', () => {
+    render(<CartaoDaProposta proposta={propostaDeCancelamento()} onExecutada={() => {}} />);
+    expect(screen.queryByText(AVISO_DA_SERIE)).toBeNull();
+  });
+
+  it('o profissional confirma pelo mesmo caminho do banco, e a recusa nova vira texto em português', async () => {
+    h.respostaDoBanco.assistente_confirmar_acao = () => Promise.resolve({ data: { ok: false, erro: 'so_profissional' }, error: null });
+    const r = await confirmarProposta('acao-9');
+    expect(r.resultado).toBe('recusada');
+    expect(r.aviso).toMatch(/profissional dono da agenda/);
+    expect(h.rpcs).toEqual([{ nome: 'assistente_confirmar_acao', args: { p_acao: 'acao-9' } }]);
+    expect(mensagemDaConfirmacao('consulta_ja_passou')).toMatch(/direto na Agenda\./);
+    expect(mensagemDaConfirmacao('consulta_sem_cliente')).not.toMatch(/clínica/i);
   });
 });

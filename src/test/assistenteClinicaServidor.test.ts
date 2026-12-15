@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   FERRAMENTAS,
+  FERRAMENTAS_PROPRIAS,
   MAX_CHAMADAS_POR_VOLTA,
   MAX_ITENS_NA_RESPOSTA,
   MAX_PROPOSTAS_POR_PEDIDO,
@@ -10,7 +11,9 @@ import {
   MAX_VOLTAS,
   corrigirPromessas,
   descreverAgora,
+  erroParaIA,
   executarFerramenta,
+  ferramentasDoEscopo,
   hojeEmSaoPaulo,
   limparHistorico,
   mascararTelefone,
@@ -996,5 +999,201 @@ describe('bordas que os testes anteriores deixavam passar', () => {
     const m = modeloRoteirizado([pedeFerramentas(chamadaDe('buscar_cliente', '{nome: Xavier')), respondeTexto('ok')]);
     await rodarAssistente({ mensagem: 'x', historico: [], contexto, pedidoId: PEDIDO, chamarModelo: m.chamarModelo, rpc: rpcFalso({}).rpc });
     expect(JSON.parse(m.recebidas[1].at(-1)!.content!).ajuda).toMatch(/JSON/);
+  });
+});
+
+// ── Escopo do profissional: só a própria agenda e os próprios clientes ─────────────────────────────────────────
+describe('assistente do profissional (escopo próprio)', () => {
+  const meu: Contexto = { ...contexto, equipe: [], escopo: 'proprio' };
+  const depsProprio = (rpc: Rpc, propostasFeitas = 0) => ({ rpc, contexto: meu, pedidoId: PEDIDO, propostasFeitas });
+  const resumoPropria = { cliente_nome: 'SARA TESTE', profissional_nome: 'Sofia Solo', local_nome: null, inicio: '2026-12-16T12:00:00Z', fim: '2026-12-16T13:00:00Z' };
+
+  it('a lista de ferramentas muda com o escopo, e sem escopo vale a da clínica', () => {
+    expect(ferramentasDoEscopo('proprio')).toBe(FERRAMENTAS_PROPRIAS);
+    expect(ferramentasDoEscopo('clinica')).toBe(FERRAMENTAS);
+    expect(ferramentasDoEscopo()).toBe(FERRAMENTAS);
+  });
+
+  it('o profissional tem as mesmas ferramentas, sem escolher profissional e sem confirmar nada', () => {
+    expect(FERRAMENTAS_PROPRIAS.map((f) => f.function.name)).toEqual(FERRAMENTAS.map((f) => f.function.name));
+    for (const f of FERRAMENTAS_PROPRIAS) {
+      const parametros = f.function.parameters as { properties: Record<string, unknown> };
+      expect(Object.keys(parametros.properties), f.function.name).not.toContain('profissional_id');
+    }
+    const campos = (nome: string) => Object.keys((FERRAMENTAS_PROPRIAS.find((f) => f.function.name === nome)!.function.parameters as { properties: Record<string, unknown> }).properties);
+    expect(campos('propor_marcacao')).toEqual(['cliente_id', 'inicio', 'setor_id', 'tipo']);
+    expect(campos('propor_remarcacao')).toEqual(['consulta_id', 'inicio', 'setor_id']);
+    expect(campos('propor_cancelamento')).toEqual(['consulta_id']);
+    expect(campos('agenda_do_periodo')).toEqual(['de', 'ate', 'cliente_id', 'incluir_cancelados']);
+    expect(campos('horarios_livres')).toEqual(['de', 'ate']);
+    expect(FERRAMENTAS_PROPRIAS.map((f) => f.function.name).join(' ')).not.toMatch(/confirmar|executar|enviar/i);
+  });
+
+  it('as instruções são do profissional: sem lista de equipe, com a regra da série e sem dizer "clínica" como destinatário', () => {
+    const texto = montarInstrucoes({ ...meu, equipe: [{ id: PROF, nome: 'Alguém da equipe', papel: 'profissional' }], setores: [{ id: CENTRO, nome: 'Centro' }] });
+    expect(texto).toContain('terça-feira, 15/12/2026, 14:30');
+    expect(texto).toMatch(/agenda e os clientes DESTE profissional/);
+    expect(texto).toMatch(/NUNCA marca, remarca, cancela nem envia mensagem/);
+    expect(texto).toMatch(/SÓ aquela sessão/);
+    expect(texto).toMatch(/não passa consulta para outro profissional/);
+    expect(texto).not.toMatch(/PROFISSIONAIS:/);
+    expect(texto).not.toMatch(/Alguém da equipe/);
+    expect(texto).not.toMatch(/administrador e a recepção/);
+    expect(texto).toMatch(/Máximo|no máximo 3 propostas/i);
+  });
+
+  it('as instruções da clínica continuam as de antes', () => {
+    const texto = montarInstrucoes(contexto);
+    expect(texto).toMatch(/administrador e a recepção/);
+    expect(texto).toMatch(/PROFISSIONAIS:/);
+    expect(montarInstrucoes({ ...contexto, escopo: 'clinica' })).toBe(texto);
+  });
+
+  it('buscar_cliente usa só a lista de clientes dele e não manda o nome de profissional', async () => {
+    const { rpc, chamadas } = rpcFalso({ assistente_meus_clientes: [{ id: CLI, nome: 'Sara', sobrenome: 'Teste', telefone: '(11) 91234-5678', ativo: true }] });
+    const r = await executarFerramenta('buscar_cliente', { nome: 'Sara' }, depsProprio(rpc));
+    expect(chamadas).toEqual([{ nome: 'assistente_meus_clientes', parametros: { p_busca: 'Sara', p_limite: 10 } }]);
+    expect(r.conteudo.clientes).toEqual([{ cliente_id: CLI, nome: 'Sara Teste', telefone: 'final 5678', ativo: true }]);
+    expect(JSON.stringify(r.conteudo)).not.toMatch(/91234/);
+  });
+
+  it('clientes_parecidos usa a lista dele, com o ano de nascimento e sem profissional', async () => {
+    const { rpc, chamadas } = rpcFalso({ assistente_meus_parecidos: [{ id: CLI, nome: 'Sara', sobrenome: 'Teste', data_nascimento: '1990-05-17', motivo: 'grafia_parecida', ativo: true }] });
+    const r = await executarFerramenta('clientes_parecidos', { nome: 'Sarah', sobrenome: 'Teste' }, depsProprio(rpc));
+    expect(chamadas).toEqual([{ nome: 'assistente_meus_parecidos', parametros: { p_nome: 'Sarah', p_sobrenome: 'Teste', p_limite: 10 } }]);
+    expect(r.conteudo.parecidos).toEqual([{ cliente_id: CLI, nome: 'Sara Teste', nascido_em: 1990, telefone: null, ativo: true, parecido_porque: 'escrita parecida (possível erro de digitação)' }]);
+  });
+
+  it('agenda_do_periodo lê a agenda dele, esconde as canceladas, filtra por cliente, ignora profissional e marca a série', async () => {
+    const base = { terapeuta_id: PROF, profissional_nome: 'Sofia Solo', data_fim: '2026-12-16T13:00:00Z', tipo_atendimento: 'retorno' };
+    const { rpc, chamadas } = rpcFalso({
+      assistente_minha_agenda: [
+        { ...base, id: 'a1', paciente_id: CLI, cliente_nome: 'SARA TESTE', data_inicio: '2026-12-16T12:00:00Z', status: 'confirmado', em_serie: true },
+        { ...base, id: 'a2', paciente_id: OUTRO_CLI, cliente_nome: 'OUTRA', data_inicio: '2026-12-16T14:00:00Z', status: 'confirmado', em_serie: false },
+        { ...base, id: 'a3', paciente_id: CLI, cliente_nome: 'SARA TESTE', data_inicio: '2026-12-16T15:00:00Z', status: 'cancelado', em_serie: false },
+      ],
+    });
+    const r = await executarFerramenta('agenda_do_periodo', { de: '2026-12-16', cliente_id: CLI, profissional_id: 'nao-uuid', setor_id: 'nao-uuid' }, depsProprio(rpc));
+    expect(chamadas).toEqual([{ nome: 'assistente_minha_agenda', parametros: { p_inicio: '2026-12-16T00:00:00-03:00', p_fim: '2026-12-17T00:00:00-03:00' } }]);
+    expect(r.conteudo.total).toBe(1);
+    const consultas = r.conteudo.consultas as Record<string, unknown>[];
+    expect(consultas[0]).toMatchObject({ consulta_id: 'a1', cliente: 'SARA TESTE', serie: true });
+    const todas = await executarFerramenta('agenda_do_periodo', { de: '2026-12-16' }, depsProprio(rpcFalso({ assistente_minha_agenda: [{ ...base, id: 'a2', paciente_id: OUTRO_CLI, cliente_nome: 'OUTRA', data_inicio: '2026-12-16T14:00:00Z', status: 'confirmado', em_serie: false }] }).rpc));
+    expect((todas.conteudo.consultas as Record<string, unknown>[])[0]).not.toHaveProperty('serie');
+  });
+
+  it('horarios_livres usa os horários dele, sem profissional, e mostra os setores em que ele atende', async () => {
+    const { rpc, chamadas } = rpcFalso({
+      assistente_meus_horarios: [{ profissional_id: PROF, profissional_nome: 'Beatriz Lima', inicio: '2026-12-16T12:00:00Z', fim: '2026-12-16T13:00:00Z', vagas_restantes: 1, locais: [CENTRO] }],
+    });
+    const r = await executarFerramenta('horarios_livres', { de: '2026-12-16', profissional_id: OUTRO_PROF, setor_id: SUL }, depsProprio(rpc));
+    expect(chamadas).toEqual([{ nome: 'assistente_meus_horarios', parametros: { p_de: '2026-12-16', p_ate: '2026-12-22', p_limite: 200 } }]);
+    expect((r.conteudo.horarios as Record<string, unknown>[])[0]).toMatchObject({ setores: [{ setor_id: CENTRO, nome: 'Centro' }] });
+  });
+
+  it('propor_marcacao chama a função própria, sem profissional, e devolve o cartão', async () => {
+    const { rpc, chamadas } = rpcFalso({ assistente_propor_marcacao_propria: { acao_id: 'acao-9', expira_em: '2026-12-15T17:45:00Z', resumo: resumoPropria } });
+    const r = await executarFerramenta('propor_marcacao', { profissional_id: OUTRO_PROF, cliente_id: CLI, inicio: '2026-12-16T09:00' }, depsProprio(rpc));
+    expect(chamadas).toEqual([{
+      nome: 'assistente_propor_marcacao_propria',
+      parametros: { p_pedido: PEDIDO, p_cliente: CLI, p_inicio: '2026-12-16T09:00:00-03:00', p_local: null, p_tipo: 'retorno' },
+    }]);
+    expect(r.proposta?.id).toBe('acao-9');
+    expect(r.conteudo).toMatchObject({ ok: true, cliente: 'SARA TESTE', profissional: 'Sofia Solo' });
+    expect(JSON.stringify(chamadas)).not.toContain(OUTRO_PROF);
+  });
+
+  it('propor_marcacao não exige profissional_id, mas continua exigindo cliente_id', async () => {
+    const { rpc, chamadas } = rpcFalso({});
+    const r = await executarFerramenta('propor_marcacao', { inicio: '2026-12-16T09:00' }, depsProprio(rpc));
+    expect(r.conteudo.erro).toBe('argumento_invalido');
+    expect(String(r.conteudo.ajuda)).toMatch(/cliente_id/);
+    expect(chamadas).toEqual([]);
+  });
+
+  it('propor_remarcacao e propor_cancelamento usam as funções próprias e avisam que série muda só uma sessão', async () => {
+    const { rpc, chamadas } = rpcFalso({
+      assistente_propor_remarcacao_propria: { acao_id: 'acao-r', expira_em: null, resumo: { ...resumoPropria, em_serie: true, inicio_anterior: '2026-12-17T12:00:00Z', fim_anterior: '2026-12-17T13:00:00Z' } },
+      assistente_propor_cancelamento_propria: { acao_id: 'acao-c', expira_em: null, resumo: { ...resumoPropria, em_serie: false } },
+    });
+    const r = await executarFerramenta('propor_remarcacao', { consulta_id: CONSULTA, inicio: '2026-12-16T09:00', profissional_id: OUTRO_PROF, setor_id: SUL }, depsProprio(rpc));
+    const c = await executarFerramenta('propor_cancelamento', { consulta_id: CONSULTA, profissional_id: OUTRO_PROF }, depsProprio(rpc));
+    expect(chamadas).toEqual([
+      { nome: 'assistente_propor_remarcacao_propria', parametros: { p_pedido: PEDIDO, p_agendamento: CONSULTA, p_inicio: '2026-12-16T09:00:00-03:00', p_local: SUL } },
+      { nome: 'assistente_propor_cancelamento_propria', parametros: { p_pedido: PEDIDO, p_agendamento: CONSULTA } },
+    ]);
+    expect(String(r.conteudo.serie)).toMatch(/só esta sessão muda/);
+    expect(c.conteudo.serie).toBeUndefined();
+    expect(r.proposta?.id).toBe('acao-r');
+    expect(c.proposta?.id).toBe('acao-c');
+  });
+
+  it('propor continua limitado a 3 por pedido também aqui', async () => {
+    const { rpc, chamadas } = rpcFalso({});
+    const r = await executarFerramenta('propor_cancelamento', { consulta_id: CONSULTA }, depsProprio(rpc, MAX_PROPOSTAS_POR_PEDIDO));
+    expect(r.conteudo.erro).toBe('muitas_propostas_neste_pedido');
+    expect(chamadas).toEqual([]);
+  });
+
+  it('erro do banco volta para a IA com a explicação do profissional (não da clínica)', async () => {
+    const { rpc } = rpcFalso({ assistente_propor_cancelamento_propria: { erro_do_banco: 'consulta_invalida' }, assistente_meus_clientes: { erro_do_banco: 'so_profissional' } });
+    const c = await executarFerramenta('propor_cancelamento', { consulta_id: CONSULTA }, depsProprio(rpc));
+    expect(c.conteudo.erro).toBe('consulta_invalida');
+    expect(String(c.conteudo.ajuda)).toMatch(/sua agenda/);
+    const b = await executarFerramenta('buscar_cliente', { nome: 'Sara' }, depsProprio(rpc));
+    expect(b.conteudo).toEqual({ erro: 'so_profissional', ajuda: 'O assistente é para profissionais.' });
+    expect(erroParaIA({ message: 'cliente_invalido' }, 'proprio').ajuda).toMatch(/entre os seus/);
+    expect(erroParaIA({ message: 'cliente_invalido' }).ajuda).toMatch(/na clínica/);
+    expect(erroParaIA({ message: 'horario_indisponivel' }, 'proprio').erro).toBe('horario_indisponivel');
+    expect(erroParaIA({ message: 'texto do banco com segredo' }, 'proprio')).toMatchObject({ erro: 'falha_na_consulta' });
+  });
+
+  it('no escopo da clínica nada mudou: as mesmas funções de antes', async () => {
+    const { rpc, chamadas } = rpcFalso({ clinica_clientes: [], clinica_clientes_parecidos: [], clinica_agenda: [], clinica_horarios_livres: [] });
+    await executarFerramenta('buscar_cliente', { nome: 'Sara' }, deps(rpc));
+    await executarFerramenta('clientes_parecidos', { nome: 'Sara' }, deps(rpc));
+    await executarFerramenta('agenda_do_periodo', { de: '2026-12-16' }, deps(rpc));
+    await executarFerramenta('horarios_livres', { de: '2026-12-16' }, deps(rpc));
+    expect(chamadas.map((c) => c.nome)).toEqual(['clinica_clientes', 'clinica_clientes_parecidos', 'clinica_agenda', 'clinica_horarios_livres']);
+  });
+
+  it('rodarAssistente entrega ao modelo as ferramentas do escopo e as instruções do profissional', async () => {
+    const recebidas: { tools: readonly { function: { name: string } }[]; sistema: string }[] = [];
+    const chamarModelo: ChamarModelo = async (mensagens, ferramentas) => {
+      recebidas.push({ tools: ferramentas, sistema: String(mensagens[0].content) });
+      return respondeTexto('Oi!');
+    };
+    await rodarAssistente({ mensagem: 'oi', historico: [], contexto: meu, pedidoId: PEDIDO, chamarModelo, rpc: rpcFalso({}).rpc });
+    await rodarAssistente({ mensagem: 'oi', historico: [], contexto, pedidoId: PEDIDO, chamarModelo, rpc: rpcFalso({}).rpc });
+    expect(recebidas[0].tools).toBe(FERRAMENTAS_PROPRIAS);
+    expect(recebidas[0].sistema).toMatch(/DESTE profissional/);
+    expect(recebidas[1].tools).toBe(FERRAMENTAS);
+    expect(recebidas[1].sistema).toMatch(/equipe de uma clínica/);
+  });
+
+  it('o laço completo do profissional prepara a marcação e só chama funções do escopo próprio', async () => {
+    const m = modeloRoteirizado([
+      pedeFerramentas(chamadaDe('buscar_cliente', { nome: 'Sara' })),
+      pedeFerramentas(chamadaDe('horarios_livres', { de: '2026-12-16', ate: '2026-12-16' })),
+      pedeFerramentas(chamadaDe('propor_marcacao', { cliente_id: CLI, inicio: '2026-12-16T12:00:00Z' })),
+      respondeTexto('Preparei a marcação da Sara, quarta às 9h. Falta você confirmar.'),
+    ]);
+    const { rpc, chamadas } = rpcFalso({
+      assistente_meus_clientes: [{ id: CLI, nome: 'Sara', sobrenome: 'Teste', ativo: true }],
+      assistente_meus_horarios: [{ profissional_id: PROF, profissional_nome: 'Sofia Solo', inicio: '2026-12-16T12:00:00Z', fim: '2026-12-16T13:00:00Z', vagas_restantes: 1, locais: [] }],
+      assistente_propor_marcacao_propria: { acao_id: 'acao-p', expira_em: '2026-12-15T17:45:00Z', resumo: resumoPropria },
+    });
+    const r = await rodarAssistente({ mensagem: 'marca a Sara amanhã às 9', historico: [], contexto: meu, pedidoId: PEDIDO, chamarModelo: m.chamarModelo, rpc });
+    expect(r.falhou).toBe(false);
+    expect(r.propostas.map((p) => p.id)).toEqual(['acao-p']);
+    expect(chamadas.map((c) => c.nome)).toEqual(['assistente_meus_clientes', 'assistente_meus_horarios', 'assistente_propor_marcacao_propria']);
+    expect(chamadas.every((c) => !c.nome.startsWith('clinica_'))).toBe(true);
+  });
+
+  it('recusas novas ao abrir o pedido', () => {
+    const r = recusaDoPedido({ code: '42501', message: 'so_profissional' });
+    expect(r.status).toBe(403);
+    expect(r.codigo).toBe('so_profissional');
+    expect(r.mensagem).toMatch(/para profissionais/);
   });
 });
