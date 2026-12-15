@@ -11,7 +11,7 @@ import CartaoDaProposta from '@/components/clinica/CartaoDaProposta';
 import { perguntarAoAssistente } from '@/lib/clinica/assistenteApi';
 import { EXEMPLOS_DE_PEDIDO, historicoParaEnviar, MAX_LETRAS_DO_PEDIDO, type MensagemDoChat } from '@/lib/clinica/assistente';
 
-/** Conversa com o assistente da clínica: ele acha clientes, olha a agenda e os horários livres, e prepara marcações para você confirmar. */
+/** Conversa com o assistente da clínica: ele acha clientes, olha a agenda e os horários livres, e prepara marcações, remarcações e cancelamentos para você confirmar. */
 export default function AssistenteClinica() {
   const { papel, loading } = useClinicaContext();
   const qc = useQueryClient();
@@ -47,7 +47,7 @@ export default function AssistenteClinica() {
     }
   };
 
-  const depoisDeMarcar = () => {
+  const depoisDeExecutar = () => {
     qc.invalidateQueries({ queryKey: ['clinica-agenda'] });
     qc.invalidateQueries({ queryKey: ['clinica-horarios-livres'] });
   };
@@ -62,7 +62,7 @@ export default function AssistenteClinica() {
         <div className="max-w-md mx-auto px-4 py-16 text-center space-y-3">
           <Sparkles className="h-10 w-10 text-primary/40 mx-auto" />
           <p className="font-bold">Assistente da clínica</p>
-          <p className="text-sm text-muted-foreground">O assistente é do administrador e da recepção da clínica, para achar clientes, ver horários e preparar marcações.</p>
+          <p className="text-sm text-muted-foreground">O assistente é do administrador e da recepção da clínica, para achar clientes, ver horários e preparar marcações, remarcações e cancelamentos.</p>
           <Button asChild variant="outline"><Link to="/clinica">Ir para Minha Clínica</Link></Button>
         </div>
       </AppLayout>
@@ -81,7 +81,7 @@ export default function AssistenteClinica() {
           {mensagens.length === 0 && (
             <div className="rounded-xl border border-dashed p-4 space-y-3">
               <p className="text-sm text-muted-foreground">
-                Peça em uma frase. Eu acho clientes, vejo a agenda e os horários livres e preparo a marcação, mas só marca depois que você confirmar.
+                Peça em uma frase. Eu acho clientes, vejo a agenda e os horários livres e preparo marcações, remarcações e cancelamentos, mas nada muda na agenda até você confirmar.
               </p>
               <div className="flex flex-wrap gap-2">
                 {EXEMPLOS_DE_PEDIDO.map((e) => (
@@ -99,7 +99,7 @@ export default function AssistenteClinica() {
                 <span className="sr-only">{m.role === 'user' ? 'Você: ' : 'Assistente: '}</span>
                 {m.texto}
               </div>
-              {m.acoes?.map((a) => <CartaoDaProposta key={a.id} proposta={a} onMarcada={depoisDeMarcar} />)}
+              {m.acoes?.map((a) => <CartaoDaProposta key={a.id} proposta={a} onExecutada={depoisDeExecutar} />)}
             </div>
           ))}
           {enviando && (
@@ -135,7 +135,7 @@ export default function AssistenteClinica() {
             </Button>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            O assistente só vê nomes, horários, profissionais e setores, nunca prontuário nem valores. Nada é marcado sem o seu clique em Confirmar.
+            O assistente só vê nomes, horários, profissionais e setores, nunca prontuário nem valores. Nada é marcado, remarcado nem cancelado sem o seu clique em Confirmar.
           </p>
         </form>
       </div>

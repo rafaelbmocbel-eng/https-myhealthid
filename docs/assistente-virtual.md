@@ -1,7 +1,7 @@
 # Assistente virtual da equipe da clínica
 
-Ajuda quem cuida da agenda da clínica (administrador e Recepção) a achar cliente, ver horário livre, marcar e preparar mensagem.
-Este arquivo guarda o que o Rafael decidiu e o que já existe. **As etapas 1 e 2 (consultar e preparar uma marcação para a pessoa confirmar) estão prontas, na tela `/assistente-clinica`** (botão "Assistente" na Agenda da clínica).
+Ajuda quem cuida da agenda da clínica (administrador e Recepção) a achar cliente, ver horário livre, marcar, remarcar, cancelar e preparar mensagem.
+Este arquivo guarda o que o Rafael decidiu e o que já existe. **As etapas 1 e 2 (consultar e preparar marcação, remarcação ou cancelamento para a pessoa confirmar) estão prontas, na tela `/assistente-clinica`** (botão "Assistente" na Agenda da clínica).
 
 ## Decisões do Rafael
 
@@ -92,15 +92,40 @@ Na Agenda da clínica (administrador e recepção):
 
 1. A tela manda a mensagem (até 2000 letras) e as últimas falas da conversa para a função `assistente-clinica`, com o login de quem está usando.
 2. A função abre o pedido no banco (`assistente_iniciar_pedido`). É aqui que o teto é conferido. Se estourou, a IA nem é chamada.
-3. A IA (`gemini-3.1-flash-lite`, mesma chave `GEMINI_API_KEY`) recebe a data de hoje, a equipe e os setores, e pode chamar 5 ferramentas:
-   `buscar_cliente`, `clientes_parecidos`, `agenda_do_periodo`, `horarios_livres` e `propor_marcacao`. Cada ferramenta chama a função
+3. A IA (`gemini-3.1-flash-lite`, mesma chave `GEMINI_API_KEY`) recebe a data de hoje, a equipe e os setores, e pode chamar 7 ferramentas:
+   `buscar_cliente`, `clientes_parecidos`, `agenda_do_periodo`, `horarios_livres` e as três que só preparam: `propor_marcacao`, `propor_remarcacao`
+   e `propor_cancelamento`. Cada ferramenta chama a função
    do banco que já existe (as mesmas regras da agenda). No máximo 6 voltas, 4 ferramentas por volta, 3 propostas por pedido e 100 segundos.
-4. `propor_marcacao` **não marca nada**: guarda uma proposta (`clinica_assistente_acoes`, vale 15 minutos) e a tela mostra um cartão
-   com cliente, profissional, dia e hora, setor e tipo.
-5. Só o botão **"Confirmar marcação"** (feito pela pessoa, na tela) chama `assistente_confirmar_acao`, que usa `clinica_agendar_para`
-   com todas as conferências da agenda (conflito, setor, cliente da clínica, termo aceito). Se o horário foi ocupado nesse meio tempo,
-   a proposta fica como "falhou" e o cartão explica. "Descartar" chama `assistente_cancelar_acao`.
+4. `propor_marcacao`, `propor_remarcacao` e `propor_cancelamento` **não mexem na agenda**: guardam uma proposta (`clinica_assistente_acoes`,
+   vale 15 minutos) e a tela mostra um cartão. Marcação: cliente, profissional, dia e hora, setor e tipo. Remarcação: cliente,
+   profissional ("Anterior → Novo" quando troca), **De** e **Para**, setor. Cancelamento: cliente, profissional, quando, setor.
+5. Só o botão **"Confirmar marcação"**, **"Confirmar remarcação"** ou **"Confirmar cancelamento"** (feito pela pessoa, na tela) chama
+   `assistente_confirmar_acao`. Marcação usa `clinica_agendar_para` com todas as conferências da agenda (conflito, setor, cliente da
+   clínica, termo aceito). Remarcação e cancelamento são descritos abaixo. Se algo mudou nesse meio tempo, a proposta fica como
+   "falhou" e o cartão explica. "Descartar" chama `assistente_cancelar_acao`.
 6. A função de borda não tem a chave de serviço e **nunca** confirma nem cancela proposta; só o login da pessoa faz isso.
+
+**Remarcar e cancelar (migração `20261215190000`, teste `26_assistente_remarcar_cancelar.test.sql`)**
+
+- Funções do banco (só para quem está logado; fechadas ao anônimo): `assistente_propor_remarcacao(pedido, consulta, novo_início,
+  profissional?, setor?)` e `assistente_propor_cancelamento(pedido, consulta)`. A restrição de `tipo` das propostas agora aceita
+  `marcar`, `remarcar` e `cancelar`.
+- **Só mexe em consulta** que é da clínica, está **confirmada ou pendente**, **ainda não passou** e **tem cliente** que é da clínica.
+  Bloqueio, compromisso sem cliente, consulta que já passou, cancelada, concluída ou com falta o assistente não toca: o banco recusa e a
+  IA manda a pessoa mexer direto na Agenda da clínica.
+- **Remarcar** usa as mesmas regras de horário livre da marcação (grade do profissional, ocupação por sobreposição, setor, cliente sem
+  outra consulta no mesmo horário) e pode trocar o profissional e/ou o setor. Se nada mudaria (mesmo profissional, horário e setor),
+  devolve `sem_mudanca`.
+- **Na hora de confirmar** o banco trava a consulta e **confere tudo de novo**: se o profissional ou o horário da consulta mudaram desde
+  a proposta, devolve `consulta_mudou` (nada é alterado); se o horário novo foi ocupado, `horario_indisponivel`; se o cliente já tem
+  outra consulta, `cliente_ocupado`. Só então remarca (muda profissional, início, fim e setor) ou cancela (`status = 'cancelado'`),
+  como a Agenda da clínica já faz.
+- **Aviso à equipe:** o profissional da consulta recebe uma notificação (`consulta_remarcada_pela_equipe` ou
+  `consulta_cancelada_pela_equipe`); na troca de profissional avisa o novo e o antigo. Quem confirmou não é avisado de si mesmo, e uma
+  falha na notificação não desfaz a remarcação.
+- **Limite conhecido:** um horário novo que se sobrepõe ao da própria consulta não é listado como livre (ex.: adiantar 30 minutos
+  numa consulta de 60). O assistente propõe outro horário livre.
+- A IA não escreve o resumo do cartão (cliente, profissional, horários): quem escreve é o banco, com os dados da consulta.
 
 **O que a IA vê:** só dado administrativo. De cliente: nome, final do telefone (4 últimos dígitos), ano de nascimento, se está ativo,
 profissional. Da agenda: horário, profissional, cliente, situação e setor. Nunca e-mail, convênio, observações, valores, título de
@@ -131,22 +156,23 @@ consulta, telefone inteiro nem nada clínico. Erro técnico desconhecido não va
 **O que a tela faz**
 
 - Exemplos clicáveis, Enter envia, Shift+Enter quebra linha, máximo de 2000 letras.
-- Cartão de confirmação com contagem de validade, estados "marcada", "descartada" e "recusada" (com o motivo em português).
-- Depois de uma marcação, atualiza a agenda e os horários livres da clínica.
+- Cartão de confirmação com contagem de validade, estados "marcada/remarcada/cancelada", "descartada" e "recusada" (com o motivo em português).
+  O botão de cancelamento é vermelho. Propostas antigas, sem o campo `acao`, são tratadas como marcação.
+- Depois de marcar, remarcar ou cancelar, atualiza a agenda e os horários livres da clínica.
 - O assistente avisa quando o nome é igual ou parecido (`clientes_parecidos`) antes de propor a marcação, e lembra que ainda precisa
   confirmar quando a IA dá a entender que já marcou.
 
-**Ainda não existe:** remarcar e cancelar pelo assistente (só "marcar" está pronto), rascunho de WhatsApp (precisa do WhatsApp por
-clínica) e autonomia.
+**Ainda não existe:** rascunho de WhatsApp (precisa do WhatsApp por clínica) e autonomia. Também ainda não existem "concluir" e
+"marcar falta" pelo assistente.
 
 ## Falta
 
 - ~~Agenda da clínica na tela~~ — feita: aba "Horários livres" na Agenda da clínica (filtro por profissional e período; marca pela função do servidor).
 - ~~Setores na Agenda da clínica~~ — feito (filtro em Horários livres, escolha do setor ao marcar e remarcar, setor e abas na agenda do dia).
 - ~~Busca de cliente com aviso de nome parecido~~ — feita (servidor e aviso no cadastro).
-- ~~Endpoint do assistente com ferramentas, registro de uso e teto por clínica~~ — feito (etapas 1 e 2, só "marcar").
+- ~~Endpoint do assistente com ferramentas, registro de uso e teto por clínica~~ — feito (etapas 1 e 2).
 - ~~Tela do assistente~~ — feita.
-- Remarcar e cancelar pelo assistente (novas funções no banco, mesmo desenho: o assistente propõe, a pessoa confirma).
+- ~~Remarcar e cancelar pelo assistente~~ — feito (o assistente propõe, a pessoa confirma, o banco confere de novo).
 - ~~Rotina para apagar pedidos antigos do registro~~ — feita (12 meses, todo dia às 03:17 de Brasília).
 - Rascunho de mensagem de WhatsApp com aprovação (etapa 3, depende do WhatsApp por clínica).
 - O bot de WhatsApp do cliente (`whatsapp-bot-reply`) tem a conferência de horário mais fraca (olha só o início, marca sempre 60

@@ -3,12 +3,61 @@ import { ptBR } from 'date-fns/locale';
 
 /** O que o servidor guardou da proposta: é isto, e só isto, que a pessoa confirma. A IA não escreve nesse resumo. */
 export interface ResumoDaProposta {
+  /** Sem este campo (propostas antigas) a proposta é de marcação. */
+  acao?: string | null;
   cliente_nome?: string | null;
   profissional_nome?: string | null;
+  /** Remarcação para outro profissional: de quem a consulta sai. */
+  profissional_anterior_nome?: string | null;
   local_nome?: string | null;
   inicio?: string | null;
   fim?: string | null;
+  inicio_anterior?: string | null;
+  fim_anterior?: string | null;
   tipo?: string | null;
+}
+
+export type AcaoDoAssistente = 'marcar' | 'remarcar' | 'cancelar';
+
+export function acaoDaProposta(r: ResumoDaProposta): AcaoDoAssistente {
+  return r.acao === 'remarcar' || r.acao === 'cancelar' ? r.acao : 'marcar';
+}
+
+/** Os textos do cartão de cada tipo de proposta. */
+export interface TextosDaProposta {
+  regiao: string;
+  pendente: string;
+  feita: string;
+  botao: string;
+  sucesso: string;
+}
+
+const TEXTOS: Record<AcaoDoAssistente, TextosDaProposta> = {
+  marcar: {
+    regiao: 'Marcação preparada pelo assistente',
+    pendente: 'Marcação preparada, falta você confirmar',
+    feita: 'Marcado',
+    botao: 'Confirmar marcação',
+    sucesso: 'A consulta já está na agenda.',
+  },
+  remarcar: {
+    regiao: 'Remarcação preparada pelo assistente',
+    pendente: 'Remarcação preparada, falta você confirmar',
+    feita: 'Remarcado',
+    botao: 'Confirmar remarcação',
+    sucesso: 'A consulta foi remarcada na agenda.',
+  },
+  cancelar: {
+    regiao: 'Cancelamento preparado pelo assistente',
+    pendente: 'Cancelamento preparado, falta você confirmar',
+    feita: 'Cancelado',
+    botao: 'Confirmar cancelamento',
+    sucesso: 'A consulta foi cancelada na agenda.',
+  },
+};
+
+export function textosDaProposta(acao: AcaoDoAssistente): TextosDaProposta {
+  return TEXTOS[acao];
 }
 
 export interface PropostaDoAssistente {
@@ -41,6 +90,8 @@ export const EXEMPLOS_DE_PEDIDO = [
   'Horários livres desta semana',
   'Tem algum cliente com o nome Maria Silva?',
   'Marcar a Maria Silva na quarta de manhã',
+  'Remarcar a consulta da Maria Silva para quinta à tarde',
+  'Cancelar a consulta de amanhã às 9h do João',
 ];
 
 const TIPOS: Record<string, string> = {
@@ -63,8 +114,33 @@ function dataEHora(inicio: string | null | undefined, fim: string | null | undef
   return f && isValid(f) ? `${diaComMaiuscula} até ${format(f, 'HH:mm')}` : diaComMaiuscula;
 }
 
-/** As linhas do cartão de confirmação. O setor só aparece quando a marcação tem setor. */
+/** As linhas do cartão de confirmação. O setor só aparece quando a consulta tem setor. */
 export function linhasDaProposta(r: ResumoDaProposta): { rotulo: string; valor: string }[] {
+  const acao = acaoDaProposta(r);
+  if (acao === 'remarcar') {
+    const linhasDaRemarcacao = [
+      { rotulo: 'Cliente', valor: r.cliente_nome || 'Cliente' },
+      {
+        rotulo: 'Profissional',
+        valor: r.profissional_anterior_nome
+          ? `${r.profissional_anterior_nome} → ${r.profissional_nome || 'Profissional'}`
+          : r.profissional_nome || 'Profissional',
+      },
+      { rotulo: 'De', valor: dataEHora(r.inicio_anterior, r.fim_anterior) },
+      { rotulo: 'Para', valor: dataEHora(r.inicio, r.fim) },
+    ];
+    if (r.local_nome) linhasDaRemarcacao.push({ rotulo: 'Setor', valor: r.local_nome });
+    return linhasDaRemarcacao;
+  }
+  if (acao === 'cancelar') {
+    const linhasDoCancelamento = [
+      { rotulo: 'Cliente', valor: r.cliente_nome || 'Cliente' },
+      { rotulo: 'Profissional', valor: r.profissional_nome || 'Profissional' },
+      { rotulo: 'Quando', valor: dataEHora(r.inicio, r.fim) },
+    ];
+    if (r.local_nome) linhasDoCancelamento.push({ rotulo: 'Setor', valor: r.local_nome });
+    return linhasDoCancelamento;
+  }
   const linhas = [
     { rotulo: 'Cliente', valor: r.cliente_nome || 'Cliente' },
     { rotulo: 'Profissional', valor: r.profissional_nome || 'Profissional' },
@@ -94,6 +170,12 @@ const MENSAGENS_DA_CONFIRMACAO: [string, string][] = [
   ['cliente_invalido', 'Esse cliente não pode ser marcado agora (confira se ele aceitou o termo).'],
   ['profissional_invalido', 'Esse profissional não atende mais na clínica.'],
   ['so_administrador_ou_recepcao', 'Só o administrador e a recepção podem confirmar.'],
+  ['consulta_mudou', 'A consulta mudou depois que a proposta foi preparada. Peça de novo ao assistente.'],
+  ['consulta_invalida', 'Essa consulta não existe mais na agenda. Peça de novo ao assistente.'],
+  ['consulta_nao_alteravel', 'Essa consulta já foi cancelada ou concluída, ou teve falta. Não dá para mexer nela por aqui.'],
+  ['consulta_sem_cliente', 'Esse compromisso não tem cliente. Mexa nele direto na Agenda da clínica.'],
+  ['consulta_ja_passou', 'Essa consulta já passou. Mexa nela direto na Agenda da clínica.'],
+  ['sem_mudanca', 'A consulta já está nesse horário, com esse profissional.'],
   ['acao_invalida', 'Essa proposta não existe mais. Peça de novo ao assistente.'],
   ['nao_autenticado', 'Entre de novo para continuar.'],
 ];

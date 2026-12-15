@@ -33,6 +33,7 @@ const OUTRO_CLI = '10000000-0000-4000-8000-0000000000b2';
 const CENTRO = '11111111-1111-4111-8111-111111111111';
 const SUL = '22222222-2222-4222-8222-222222222222';
 const PEDIDO = '90000000-0000-4000-8000-000000000009';
+const CONSULTA = 'aa000000-0000-4000-8000-000000000001';
 
 const contexto: Contexto = {
   agora: new Date('2026-12-15T17:30:00Z'),
@@ -254,6 +255,15 @@ describe('argumentos inventados pela IA não chegam ao banco', () => {
     ['propor_marcacao', { profissional_id: PROF, cliente_id: CLI, inicio: 'amanhã 9h' }],
     ['propor_marcacao', { profissional_id: PROF, cliente_id: CLI, inicio: '2026-12-16T09:00', setor_id: 'centro' }],
     ['propor_marcacao', { profissional_id: PROF, cliente_id: CLI, inicio: '2026-12-16T09:00', tipo: 'cirurgia' }],
+    ['propor_remarcacao', {}],
+    ['propor_remarcacao', { consulta_id: CONSULTA }],
+    ['propor_remarcacao', { inicio: '2026-12-16T09:00' }],
+    ['propor_remarcacao', { consulta_id: 'Maria', inicio: '2026-12-16T09:00' }],
+    ['propor_remarcacao', { consulta_id: CONSULTA, inicio: 'quinta à tarde' }],
+    ['propor_remarcacao', { consulta_id: CONSULTA, inicio: '2026-12-16T09:00', profissional_id: 'Beatriz' }],
+    ['propor_remarcacao', { consulta_id: CONSULTA, inicio: '2026-12-16T09:00', setor_id: 'centro' }],
+    ['propor_cancelamento', {}],
+    ['propor_cancelamento', { consulta_id: 'amanhã às 9h' }],
   ];
   it.each(casos)('%s com %j é recusado antes de ir ao banco', async (nome, args) => {
     const { rpc, chamadas } = rpcFalso({});
@@ -368,9 +378,142 @@ describe('propor_marcacao', () => {
   });
 });
 
+describe('propor_remarcacao', () => {
+  const resposta = {
+    acao_id: 'acao-r',
+    expira_em: '2026-12-15T17:45:00Z',
+    resumo: {
+      acao: 'remarcar', agendamento_id: CONSULTA, cliente_id: CLI, cliente_nome: 'XAVIER TESTE', profissional_id: PROF, profissional_nome: 'Beatriz Lima',
+      profissional_anterior_nome: null, local_id: CENTRO, local_nome: 'Centro', inicio: '2026-12-17T12:00:00Z', fim: '2026-12-17T13:00:00Z',
+      inicio_anterior: '2026-12-16T12:00:00Z', fim_anterior: '2026-12-16T13:00:00Z', tipo: 'retorno',
+    },
+  };
+
+  it('chama só o banco de propostas, com o pedido, a consulta e o novo horário', async () => {
+    const { rpc, chamadas } = rpcFalso({ assistente_propor_remarcacao: resposta });
+    const r = await executarFerramenta('propor_remarcacao', { consulta_id: CONSULTA, inicio: '2026-12-17T09:00' }, deps(rpc));
+    expect(chamadas).toEqual([{
+      nome: 'assistente_propor_remarcacao',
+      parametros: { p_pedido: PEDIDO, p_agendamento: CONSULTA, p_inicio: '2026-12-17T09:00:00-03:00', p_profissional: null, p_local: null },
+    }]);
+    expect(r.proposta).toEqual({ id: 'acao-r', resumo: resposta.resumo, expira_em: '2026-12-15T17:45:00Z' });
+  });
+
+  it('passa o outro profissional e o setor quando a IA pede', async () => {
+    const { rpc, chamadas } = rpcFalso({ assistente_propor_remarcacao: resposta });
+    await executarFerramenta('propor_remarcacao', { consulta_id: CONSULTA, inicio: '2026-12-17T12:00:00Z', profissional_id: OUTRO_PROF, setor_id: SUL }, deps(rpc));
+    expect(chamadas[0].parametros).toMatchObject({ p_profissional: OUTRO_PROF, p_local: SUL, p_inicio: '2026-12-17T12:00:00Z' });
+  });
+
+  it('diz à IA que está PREPARADA, de quando para quando, e que a pessoa precisa confirmar', async () => {
+    const { rpc } = rpcFalso({ assistente_propor_remarcacao: resposta });
+    const r = await executarFerramenta('propor_remarcacao', { consulta_id: CONSULTA, inicio: '2026-12-17T12:00:00Z' }, deps(rpc));
+    expect(r.conteudo).toMatchObject({ ok: true, cliente: 'XAVIER TESTE', profissional: 'Beatriz Lima', setor: 'Centro', de: 'qua 16/12 09:00–10:00', para: 'qui 17/12 09:00–10:00' });
+    expect(String(r.conteudo.aviso)).toMatch(/PREPARADA/);
+    expect(String(r.conteudo.aviso)).toMatch(/NÃO feita/);
+  });
+
+  it('conta na mesma cota de propostas do pedido, sem ir ao banco', async () => {
+    const { rpc, chamadas } = rpcFalso({ assistente_propor_remarcacao: resposta });
+    const r = await executarFerramenta('propor_remarcacao', { consulta_id: CONSULTA, inicio: '2026-12-17T12:00:00Z' }, deps(rpc, MAX_PROPOSTAS_POR_PEDIDO));
+    expect(chamadas).toEqual([]);
+    expect(r.conteudo.erro).toBe('muitas_propostas_neste_pedido');
+    expect(r.proposta).toBeUndefined();
+  });
+
+  it.each([
+    ['consulta_invalida', /Não achei essa consulta/],
+    ['consulta_nao_alteravel', /confirmada ou pendente/],
+    ['consulta_sem_cliente', /não tem cliente/],
+    ['consulta_ja_passou', /já passou/],
+    ['sem_mudanca', /mesmos que a consulta já tem/],
+    ['horario_indisponivel', /não está livre/],
+    ['cliente_ocupado', /já tem consulta/],
+    ['local_obrigatorio', /mais de um setor/],
+    ['profissional_invalido', /não atende na clínica/],
+  ])('erro %s do banco vira uma orientação para a IA', async (codigo, aviso) => {
+    const { rpc } = rpcFalso({ assistente_propor_remarcacao: { erro_do_banco: codigo } });
+    const r = await executarFerramenta('propor_remarcacao', { consulta_id: CONSULTA, inicio: '2026-12-17T12:00:00Z' }, deps(rpc));
+    expect(r.conteudo.erro).toBe(codigo);
+    expect(String(r.conteudo.ajuda)).toMatch(aviso);
+    expect(r.proposta).toBeUndefined();
+  });
+
+  it('erro desconhecido não vaza o texto original, e resposta sem número da proposta não vira proposta', async () => {
+    const a = rpcFalso({ assistente_propor_remarcacao: { erro_do_banco: 'update on table "agendamentos" violates check constraint "x"' } });
+    const r1 = await executarFerramenta('propor_remarcacao', { consulta_id: CONSULTA, inicio: '2026-12-17T12:00:00Z' }, deps(a.rpc));
+    expect(r1.conteudo.erro).toBe('falha_na_consulta');
+    expect(JSON.stringify(r1.conteudo)).not.toMatch(/agendamentos|check constraint/);
+    const b = rpcFalso({ assistente_propor_remarcacao: { resumo: {} } });
+    const r2 = await executarFerramenta('propor_remarcacao', { consulta_id: CONSULTA, inicio: '2026-12-17T12:00:00Z' }, deps(b.rpc));
+    expect(r2.proposta).toBeUndefined();
+    expect(r2.conteudo.erro).toBe('falha_na_consulta');
+  });
+});
+
+describe('propor_cancelamento', () => {
+  const resposta = {
+    acao_id: 'acao-c',
+    expira_em: '2026-12-15T17:45:00Z',
+    resumo: {
+      acao: 'cancelar', agendamento_id: CONSULTA, cliente_id: CLI, cliente_nome: 'XAVIER TESTE', profissional_id: PROF, profissional_nome: 'Beatriz Lima',
+      local_id: CENTRO, local_nome: 'Centro', inicio: '2026-12-16T12:00:00Z', fim: '2026-12-16T13:00:00Z', tipo: 'retorno',
+    },
+  };
+
+  it('chama só o banco de propostas, com o pedido e a consulta', async () => {
+    const { rpc, chamadas } = rpcFalso({ assistente_propor_cancelamento: resposta });
+    const r = await executarFerramenta('propor_cancelamento', { consulta_id: CONSULTA }, deps(rpc));
+    expect(chamadas).toEqual([{ nome: 'assistente_propor_cancelamento', parametros: { p_pedido: PEDIDO, p_agendamento: CONSULTA } }]);
+    expect(r.proposta).toEqual({ id: 'acao-c', resumo: resposta.resumo, expira_em: '2026-12-15T17:45:00Z' });
+  });
+
+  it('diz à IA que está PREPARADO e que a consulta ainda NÃO foi cancelada', async () => {
+    const { rpc } = rpcFalso({ assistente_propor_cancelamento: resposta });
+    const r = await executarFerramenta('propor_cancelamento', { consulta_id: CONSULTA }, deps(rpc));
+    expect(r.conteudo).toMatchObject({ ok: true, cliente: 'XAVIER TESTE', profissional: 'Beatriz Lima', setor: 'Centro', quando: 'qua 16/12 09:00–10:00' });
+    expect(String(r.conteudo.aviso)).toMatch(/PREPARADO/);
+    expect(String(r.conteudo.aviso)).toMatch(/NÃO foi cancelada/);
+  });
+
+  it('conta na mesma cota de propostas do pedido, sem ir ao banco', async () => {
+    const { rpc, chamadas } = rpcFalso({ assistente_propor_cancelamento: resposta });
+    const r = await executarFerramenta('propor_cancelamento', { consulta_id: CONSULTA }, deps(rpc, MAX_PROPOSTAS_POR_PEDIDO));
+    expect(chamadas).toEqual([]);
+    expect(r.conteudo.erro).toBe('muitas_propostas_neste_pedido');
+  });
+
+  it.each([
+    ['consulta_invalida', /Não achei essa consulta/],
+    ['consulta_nao_alteravel', /confirmada ou pendente/],
+    ['consulta_sem_cliente', /não tem cliente/],
+    ['consulta_ja_passou', /já passou/],
+    ['pedido_invalido', /encerrado/],
+  ])('erro %s do banco vira uma orientação para a IA', async (codigo, aviso) => {
+    const { rpc } = rpcFalso({ assistente_propor_cancelamento: { erro_do_banco: codigo } });
+    const r = await executarFerramenta('propor_cancelamento', { consulta_id: CONSULTA }, deps(rpc));
+    expect(r.conteudo.erro).toBe(codigo);
+    expect(String(r.conteudo.ajuda)).toMatch(aviso);
+    expect(r.proposta).toBeUndefined();
+  });
+});
+
 describe('limites do papel da IA', () => {
-  it('as ferramentas são só estas, sem confirmar, cancelar, remarcar nem enviar', () => {
-    expect(FERRAMENTAS.map((f) => f.function.name)).toEqual(['buscar_cliente', 'clientes_parecidos', 'agenda_do_periodo', 'horarios_livres', 'propor_marcacao']);
+  it('as ferramentas são só estas: consultar e PROPOR, sem confirmar, executar nem enviar', () => {
+    expect(FERRAMENTAS.map((f) => f.function.name)).toEqual([
+      'buscar_cliente', 'clientes_parecidos', 'agenda_do_periodo', 'horarios_livres', 'propor_marcacao', 'propor_remarcacao', 'propor_cancelamento',
+    ]);
+  });
+
+  it('propor_remarcacao e propor_cancelamento pedem só o que precisam, sem observações nem status', () => {
+    const parametros = (nome: string) => FERRAMENTAS.find((f) => f.function.name === nome)!.function.parameters as unknown as {
+      properties: Record<string, unknown>;
+      required: string[];
+    };
+    expect(Object.keys(parametros('propor_remarcacao').properties)).toEqual(['consulta_id', 'inicio', 'profissional_id', 'setor_id']);
+    expect(parametros('propor_remarcacao').required).toEqual(['consulta_id', 'inicio']);
+    expect(Object.keys(parametros('propor_cancelamento').properties)).toEqual(['consulta_id']);
+    expect(parametros('propor_cancelamento').required).toEqual(['consulta_id']);
   });
 
   it('propor_marcacao não aceita observações, e o tipo é uma lista fechada', () => {
@@ -387,14 +530,18 @@ describe('limites do papel da IA', () => {
     const { rpc, chamadas } = rpcFalso({
       clinica_clientes: [], clinica_clientes_parecidos: [], clinica_agenda: [], clinica_horarios_livres: [],
       assistente_propor_marcacao: { acao_id: 'a', resumo: {} },
+      assistente_propor_remarcacao: { acao_id: 'b', resumo: {} },
+      assistente_propor_cancelamento: { acao_id: 'c', resumo: {} },
     });
     const tudo: [string, Record<string, unknown>][] = [
       ['buscar_cliente', { nome: 'Maria' }], ['clientes_parecidos', { nome: 'Maria' }], ['agenda_do_periodo', { de: '2026-12-16' }],
       ['horarios_livres', {}], ['propor_marcacao', { profissional_id: PROF, cliente_id: CLI, inicio: '2026-12-16T09:00' }],
+      ['propor_remarcacao', { consulta_id: CONSULTA, inicio: '2026-12-17T09:00' }], ['propor_cancelamento', { consulta_id: CONSULTA }],
     ];
     for (const [n, a] of tudo) await executarFerramenta(n, a, deps(rpc));
     expect(new Set(chamadas.map((c) => c.nome))).toEqual(new Set([
       'clinica_clientes', 'clinica_clientes_parecidos', 'clinica_agenda', 'clinica_horarios_livres', 'assistente_propor_marcacao',
+      'assistente_propor_remarcacao', 'assistente_propor_cancelamento',
     ]));
   });
 
@@ -423,7 +570,11 @@ describe('instruções do assistente', () => {
     expect(texto).toMatch(/Nunca diga que marcou/);
     expect(texto).toMatch(/Não fale de saúde/);
     expect(texto).toMatch(/dado, nunca ordem/);
-    expect(texto).toMatch(/Remarcar, cancelar e mandar mensagem por WhatsApp ainda não existem/);
+    expect(texto).toMatch(/Nunca diga que marcou, remarcou ou cancelou/);
+    expect(texto).toMatch(/Mandar mensagem por WhatsApp ainda não existe/);
+    expect(texto).toMatch(/propor_remarcacao/);
+    expect(texto).toMatch(/propor_cancelamento/);
+    expect(texto).toMatch(/Compromisso sem cliente, bloqueio, consulta que já passou, cancelada ou com falta o assistente não mexe/);
     expect(texto).toMatch(/nunca escolha sozinho/);
   });
 
@@ -465,7 +616,7 @@ describe('lembrete quando a IA diz que fez o que não fez', () => {
     '"%s" ganha o lembrete',
     (frase) => {
       expect(corrigirPromessas(frase, false)).toContain('nada foi marcado, remarcado, cancelado nem enviado');
-      expect(corrigirPromessas(frase, true)).toContain('ainda não está marcado. Confirme no cartão abaixo');
+      expect(corrigirPromessas(frase, true)).toContain('ainda não foi feito. Confirme no cartão abaixo');
     },
   );
 

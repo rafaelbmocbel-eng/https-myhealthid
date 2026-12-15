@@ -36,7 +36,7 @@ vi.mock('@/integrations/supabase/client', () => ({
 
 import AssistenteClinica from '@/pages/AssistenteClinica';
 import {
-  erroDeConfirmacaoConhecido, historicoParaEnviar, linhasDaProposta, mensagemDaConfirmacao, tipoLegivel, validadeDaProposta,
+  acaoDaProposta, erroDeConfirmacaoConhecido, historicoParaEnviar, linhasDaProposta, mensagemDaConfirmacao, textosDaProposta, tipoLegivel, validadeDaProposta,
   type MensagemDoChat, type PropostaDoAssistente,
 } from '@/lib/clinica/assistente';
 import { confirmarProposta, descartarProposta, perguntarAoAssistente } from '@/lib/clinica/assistenteApi';
@@ -49,6 +49,23 @@ const proposta = (id = 'acao-1', extra: Partial<PropostaDoAssistente> = {}): Pro
   id,
   expira_em: agoraMais(15),
   resumo: { cliente_nome: 'MARIA SILVA', profissional_nome: 'Beatriz Lima', local_nome: 'Centro', inicio: iso(16, 9), fim: iso(16, 10), tipo: 'retorno' },
+  ...extra,
+});
+
+const propostaDeRemarcacao = (id = 'rem-1', extra: Partial<PropostaDoAssistente> = {}): PropostaDoAssistente => ({
+  id,
+  expira_em: agoraMais(15),
+  resumo: {
+    acao: 'remarcar', cliente_nome: 'MARIA SILVA', profissional_nome: 'Beatriz Lima', local_nome: 'Centro',
+    inicio_anterior: iso(16, 9), fim_anterior: iso(16, 10), inicio: iso(17, 14), fim: iso(17, 15), tipo: 'retorno',
+  },
+  ...extra,
+});
+
+const propostaDeCancelamento = (id = 'can-1', extra: Partial<PropostaDoAssistente> = {}): PropostaDoAssistente => ({
+  id,
+  expira_em: agoraMais(15),
+  resumo: { acao: 'cancelar', cliente_nome: 'MARIA SILVA', profissional_nome: 'Beatriz Lima', local_nome: 'Centro', inicio: iso(16, 9), fim: iso(16, 10), tipo: 'retorno' },
   ...extra,
 });
 
@@ -91,6 +108,61 @@ describe('textos do assistente na tela', () => {
     expect(linhasDaProposta({ inicio: iso(16, 9) }).find((l) => l.rotulo === 'Quando')!.valor).toBe('Quarta-feira, 16/12 às 09:00');
   });
 
+  it('sem o campo acao (propostas antigas) a proposta é de marcação', () => {
+    expect(acaoDaProposta({})).toBe('marcar');
+    expect(acaoDaProposta({ acao: null })).toBe('marcar');
+    expect(acaoDaProposta({ acao: 'marcar' })).toBe('marcar');
+    expect(acaoDaProposta({ acao: 'qualquer coisa' })).toBe('marcar');
+    expect(acaoDaProposta({ acao: 'remarcar' })).toBe('remarcar');
+    expect(acaoDaProposta({ acao: 'cancelar' })).toBe('cancelar');
+  });
+
+  it('cada tipo de proposta tem os seus textos', () => {
+    expect(textosDaProposta('marcar')).toEqual({
+      regiao: 'Marcação preparada pelo assistente', pendente: 'Marcação preparada, falta você confirmar',
+      feita: 'Marcado', botao: 'Confirmar marcação', sucesso: 'A consulta já está na agenda.',
+    });
+    expect(textosDaProposta('remarcar')).toEqual({
+      regiao: 'Remarcação preparada pelo assistente', pendente: 'Remarcação preparada, falta você confirmar',
+      feita: 'Remarcado', botao: 'Confirmar remarcação', sucesso: 'A consulta foi remarcada na agenda.',
+    });
+    expect(textosDaProposta('cancelar')).toEqual({
+      regiao: 'Cancelamento preparado pelo assistente', pendente: 'Cancelamento preparado, falta você confirmar',
+      feita: 'Cancelado', botao: 'Confirmar cancelamento', sucesso: 'A consulta foi cancelada na agenda.',
+    });
+  });
+
+  it('a remarcação mostra de quando para quando, sem a linha de tipo', () => {
+    expect(linhasDaProposta(propostaDeRemarcacao().resumo)).toEqual([
+      { rotulo: 'Cliente', valor: 'MARIA SILVA' },
+      { rotulo: 'Profissional', valor: 'Beatriz Lima' },
+      { rotulo: 'De', valor: 'Quarta-feira, 16/12 às 09:00 até 10:00' },
+      { rotulo: 'Para', valor: 'Quinta-feira, 17/12 às 14:00 até 15:00' },
+      { rotulo: 'Setor', valor: 'Centro' },
+    ]);
+  });
+
+  it('remarcar para outro profissional mostra de quem para quem', () => {
+    const r = linhasDaProposta({ ...propostaDeRemarcacao().resumo, profissional_anterior_nome: 'Carlos Dias', local_nome: null });
+    expect(r.find((l) => l.rotulo === 'Profissional')!.valor).toBe('Carlos Dias → Beatriz Lima');
+    expect(r.map((l) => l.rotulo)).toEqual(['Cliente', 'Profissional', 'De', 'Para']);
+  });
+
+  it('remarcação com dados faltando vira textos neutros', () => {
+    const r = linhasDaProposta({ acao: 'remarcar' });
+    expect(r.map((l) => l.valor)).toEqual(['Cliente', 'Profissional', 'Horário não informado', 'Horário não informado']);
+  });
+
+  it('o cancelamento mostra quem, com quem e quando, sem tipo', () => {
+    expect(linhasDaProposta(propostaDeCancelamento().resumo)).toEqual([
+      { rotulo: 'Cliente', valor: 'MARIA SILVA' },
+      { rotulo: 'Profissional', valor: 'Beatriz Lima' },
+      { rotulo: 'Quando', valor: 'Quarta-feira, 16/12 às 09:00 até 10:00' },
+      { rotulo: 'Setor', valor: 'Centro' },
+    ]);
+    expect(linhasDaProposta({ acao: 'cancelar', inicio: iso(16, 9) }).map((l) => l.rotulo)).toEqual(['Cliente', 'Profissional', 'Quando']);
+  });
+
   it('a validade avisa até que horas vale, e quando já venceu', () => {
     const agora = new Date(2026, 11, 15, 14, 30);
     expect(validadeDaProposta(new Date(2026, 11, 15, 14, 45).toISOString(), agora)).toEqual({ vencida: false, texto: 'Vale até 14:45' });
@@ -122,6 +194,12 @@ describe('textos do assistente na tela', () => {
     ['cliente_invalido', /aceitou o termo/],
     ['profissional_invalido', /não atende mais/],
     ['so_administrador_ou_recepcao', /Só o administrador e a recepção/],
+    ['consulta_mudou', /mudou depois que a proposta/],
+    ['consulta_invalida', /não existe mais na agenda/],
+    ['consulta_nao_alteravel', /já foi cancelada ou concluída/],
+    ['consulta_sem_cliente', /não tem cliente/],
+    ['consulta_ja_passou', /já passou/],
+    ['sem_mudanca', /já está nesse horário/],
     ['acao_invalida', /não existe mais/],
     ['nao_autenticado', /Entre de novo/],
   ])('o código %s vira um texto claro', (codigo, texto) => {
@@ -293,7 +371,7 @@ describe('tela do assistente', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Quem está marcado amanhã?' }));
     expect(caixa().value).toBe('Quem está marcado amanhã?');
     expect(h.convites).toHaveLength(0);
-    expect(screen.getByText(/só marca depois que você confirmar/)).toBeInTheDocument();
+    expect(screen.getByText(/nada muda na agenda até você confirmar/)).toBeInTheDocument();
   });
 
   it('o botão Enviar só vale com texto, e a caixa tem o limite de 2000 letras', () => {
@@ -316,7 +394,7 @@ describe('tela do assistente', () => {
     expect(screen.getByText('Quem está marcado hoje?')).toBeInTheDocument();
     expect(h.convites).toEqual([{ mensagem: 'Quem está marcado hoje?', historico: [] }]);
     expect(caixa().value).toBe('');
-    expect(screen.queryByText(/Peça em uma frase|só marca depois/)).toBeNull();
+    expect(screen.queryByText(/Peça em uma frase|nada muda na agenda/)).toBeNull();
   });
 
   it('Enter envia e Shift+Enter não', async () => {
@@ -610,6 +688,112 @@ describe('tela do assistente', () => {
 });
 
 
+describe('cartão de remarcação e de cancelamento', () => {
+  async function comPropostaDe(p: PropostaDoAssistente, nome: string) {
+    h.respostaDoAssistente = () => ({ data: { resposta: 'Preparei.', acoes: [p] }, error: null });
+    abrir();
+    await perguntar('mexe na consulta da Maria');
+    return within(await screen.findByRole('region', { name: nome }));
+  }
+
+  it('remarcação: mostra de/para, o botão certo e não oferece "Confirmar marcação"', async () => {
+    const cartao = await comPropostaDe(propostaDeRemarcacao('rem-1', { expira_em: new Date(2099, 0, 1, 14, 45).toISOString() }), 'Remarcação preparada pelo assistente');
+    expect(cartao.getByText('Remarcação preparada, falta você confirmar')).toBeInTheDocument();
+    expect(cartao.getByText('Quarta-feira, 16/12 às 09:00 até 10:00')).toBeInTheDocument();
+    expect(cartao.getByText('Quinta-feira, 17/12 às 14:00 até 15:00')).toBeInTheDocument();
+    expect(cartao.getByText('Vale até 14:45')).toBeInTheDocument();
+    expect(cartao.getByRole('button', { name: 'Confirmar remarcação' })).toBeEnabled();
+    expect(cartao.queryByRole('button', { name: 'Confirmar marcação' })).toBeNull();
+    expect(cartao.getByRole('button', { name: 'Descartar' })).toBeEnabled();
+  });
+
+  it('remarcação confirmada: chama o banco com o número da proposta e atualiza agenda e horários livres', async () => {
+    h.respostaDoBanco.assistente_confirmar_acao = async () => ({ data: { ok: true, status: 'executada', agendamento_id: 'ag-1' }, error: null });
+    const cartao = await comPropostaDe(propostaDeRemarcacao(), 'Remarcação preparada pelo assistente');
+    const invalidar = vi.spyOn(consultas, 'invalidateQueries');
+    fireEvent.click(cartao.getByRole('button', { name: 'Confirmar remarcação' }));
+    expect(await cartao.findByText('A consulta foi remarcada na agenda.')).toBeInTheDocument();
+    expect(cartao.getByText('Remarcado')).toBeInTheDocument();
+    expect(h.rpcs).toEqual([{ nome: 'assistente_confirmar_acao', args: { p_acao: 'rem-1' } }]);
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['clinica-agenda'] });
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['clinica-horarios-livres'] });
+    expect(cartao.queryByRole('button', { name: 'Confirmar remarcação' })).toBeNull();
+  });
+
+  it('cancelamento: o botão de confirmar é o de perigo e diz que é cancelamento', async () => {
+    const cartao = await comPropostaDe(propostaDeCancelamento(), 'Cancelamento preparado pelo assistente');
+    expect(cartao.getByText('Cancelamento preparado, falta você confirmar')).toBeInTheDocument();
+    expect(cartao.getByText('Quarta-feira, 16/12 às 09:00 até 10:00')).toBeInTheDocument();
+    const botao = cartao.getByRole('button', { name: 'Confirmar cancelamento' });
+    expect(botao.className).toMatch(/destructive/);
+    expect(cartao.getByRole('button', { name: 'Descartar' }).className).not.toMatch(/bg-destructive/);
+    expect(cartao.queryByRole('button', { name: 'Confirmar marcação' })).toBeNull();
+  });
+
+  it('cancelamento confirmado: avisa que a consulta foi cancelada e atualiza a agenda', async () => {
+    h.respostaDoBanco.assistente_confirmar_acao = async () => ({ data: { ok: true, status: 'executada', agendamento_id: 'ag-1' }, error: null });
+    const cartao = await comPropostaDe(propostaDeCancelamento(), 'Cancelamento preparado pelo assistente');
+    const invalidar = vi.spyOn(consultas, 'invalidateQueries');
+    fireEvent.click(cartao.getByRole('button', { name: 'Confirmar cancelamento' }));
+    expect(await cartao.findByText('A consulta foi cancelada na agenda.')).toBeInTheDocument();
+    expect(cartao.getByText('Cancelado')).toBeInTheDocument();
+    expect(h.rpcs).toEqual([{ nome: 'assistente_confirmar_acao', args: { p_acao: 'can-1' } }]);
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ['clinica-agenda'] });
+  });
+
+  it('sem clique, nada é remarcado nem cancelado', async () => {
+    await comPropostaDe(propostaDeCancelamento(), 'Cancelamento preparado pelo assistente');
+    expect(h.rpcs).toEqual([]);
+  });
+
+  it('consulta que mudou depois da proposta: explica, não altera e tira os botões', async () => {
+    h.respostaDoBanco.assistente_confirmar_acao = async () => ({ data: { ok: false, erro: 'consulta_mudou', status: 'falhou' }, error: null });
+    const cartao = await comPropostaDe(propostaDeRemarcacao(), 'Remarcação preparada pelo assistente');
+    const invalidar = vi.spyOn(consultas, 'invalidateQueries');
+    fireEvent.click(cartao.getByRole('button', { name: 'Confirmar remarcação' }));
+    expect((await cartao.findByRole('alert')).textContent).toMatch(/mudou depois que a proposta/);
+    expect(cartao.queryByRole('button', { name: 'Confirmar remarcação' })).toBeNull();
+    expect(cartao.queryByText('Remarcado')).toBeNull();
+    expect(invalidar).not.toHaveBeenCalled();
+  });
+
+  it('cancelar uma consulta que já passou é recusado com texto claro', async () => {
+    h.respostaDoBanco.assistente_confirmar_acao = async () => ({ data: { ok: false, erro: 'consulta_ja_passou', status: 'falhou' }, error: null });
+    const cartao = await comPropostaDe(propostaDeCancelamento(), 'Cancelamento preparado pelo assistente');
+    fireEvent.click(cartao.getByRole('button', { name: 'Confirmar cancelamento' }));
+    expect((await cartao.findByRole('alert')).textContent).toMatch(/já passou/);
+    expect(cartao.queryByText('Cancelado')).toBeNull();
+  });
+
+  it('proposta de cancelamento vencida não deixa confirmar, mas deixa descartar', async () => {
+    h.respostaDoBanco.assistente_cancelar_acao = async () => ({ data: { ok: true, status: 'cancelada' }, error: null });
+    const cartao = await comPropostaDe(propostaDeCancelamento('can-1', { expira_em: agoraMais(-1) }), 'Cancelamento preparado pelo assistente');
+    expect(cartao.getByText('Venceu. Peça de novo ao assistente.')).toBeInTheDocument();
+    expect(cartao.getByRole('button', { name: 'Confirmar cancelamento' })).toBeDisabled();
+    fireEvent.click(cartao.getByRole('button', { name: 'Descartar' }));
+    expect(await cartao.findByText('Descartado')).toBeInTheDocument();
+    expect(h.rpcs).toEqual([{ nome: 'assistente_cancelar_acao', args: { p_acao: 'can-1' } }]);
+  });
+
+  it('descartar uma remarcação não mexe na agenda', async () => {
+    h.respostaDoBanco.assistente_cancelar_acao = async () => ({ data: { ok: true, status: 'cancelada' }, error: null });
+    const cartao = await comPropostaDe(propostaDeRemarcacao(), 'Remarcação preparada pelo assistente');
+    const invalidar = vi.spyOn(consultas, 'invalidateQueries');
+    fireEvent.click(cartao.getByRole('button', { name: 'Descartar' }));
+    expect(await cartao.findByText('Descartado')).toBeInTheDocument();
+    expect(invalidar).not.toHaveBeenCalled();
+  });
+
+  it('marcação, remarcação e cancelamento juntos viram três cartões diferentes', async () => {
+    h.respostaDoAssistente = () => ({ data: { resposta: 'Preparei três.', acoes: [proposta('m1'), propostaDeRemarcacao('r1'), propostaDeCancelamento('c1')] }, error: null });
+    abrir();
+    await perguntar('faz tudo');
+    expect(await screen.findByRole('region', { name: 'Marcação preparada pelo assistente' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Remarcação preparada pelo assistente' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Cancelamento preparado pelo assistente' })).toBeInTheDocument();
+  });
+});
+
 describe('relógio da validade do cartão', () => {
   afterEach(() => { vi.useRealTimers(); });
 
@@ -621,7 +805,7 @@ describe('relógio da validade do cartão', () => {
   it('a cada 30 segundos confere de novo, e ao vencer desliga o botão de confirmar', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     vi.setSystemTime(new Date(2026, 11, 15, 14, 0, 0));
-    render(<CartaoDaProposta proposta={vistoAgora(new Date(2026, 11, 15, 14, 1, 0))} onMarcada={() => undefined} />);
+    render(<CartaoDaProposta proposta={vistoAgora(new Date(2026, 11, 15, 14, 1, 0))} onExecutada={() => undefined} />);
     expect(screen.getByText('Vale até 14:01')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Confirmar marcação' })).toBeEnabled();
     act(() => { vi.advanceTimersByTime(29_000); });
@@ -635,12 +819,12 @@ describe('relógio da validade do cartão', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     vi.setSystemTime(new Date(2026, 11, 15, 14, 0, 0));
     h.respostaDoBanco.assistente_confirmar_acao = async () => ({ data: { ok: true }, error: null });
-    const { unmount } = render(<CartaoDaProposta proposta={vistoAgora(new Date(2026, 11, 15, 14, 10, 0))} onMarcada={() => undefined} />);
+    const { unmount } = render(<CartaoDaProposta proposta={vistoAgora(new Date(2026, 11, 15, 14, 10, 0))} onExecutada={() => undefined} />);
     expect(vi.getTimerCount()).toBe(1);
     unmount();
     expect(vi.getTimerCount()).toBe(0);
 
-    render(<CartaoDaProposta proposta={vistoAgora(new Date(2026, 11, 15, 14, 10, 0))} onMarcada={() => undefined} />);
+    render(<CartaoDaProposta proposta={vistoAgora(new Date(2026, 11, 15, 14, 10, 0))} onExecutada={() => undefined} />);
     expect(vi.getTimerCount()).toBe(1);
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar marcação' }));
     await deixarPassar();
