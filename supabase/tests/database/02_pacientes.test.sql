@@ -130,8 +130,8 @@ select is((select count(*)::int from public.pacientes where id = '11111111-1111-
 -- ── Funções do servidor (rodam como dono do banco) continuam podendo mexer nos campos internos ──
 select set_config('request.jwt.claims', '{"sub":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","role":"authenticated"}', true);
 set local role authenticated;
-select public.ganhar_xp('11111111-1111-4111-8111-111111111111', 'missao:teste:2026-11-02', 40);
-select public.ganhar_xp('11111111-1111-4111-8111-111111111111', 'missao:teste:2026-11-02', 40);
+select public.ganhar_xp('11111111-1111-4111-8111-111111111111', 'meta:teste:2026-11-02', 40);
+select public.ganhar_xp('11111111-1111-4111-8111-111111111111', 'meta:teste:2026-11-02', 40);
 reset role;
 select is((select xp_total from public.pacientes where id = '11111111-1111-4111-8111-111111111111'), 40,
   'ganhar_xp credita o XP uma única vez, pela função');
