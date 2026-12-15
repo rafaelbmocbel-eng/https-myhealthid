@@ -77,10 +77,10 @@ select is((public.minha_clinica_equipe() -> 'clinica' ->> 'dono_atende')::boolea
 reset role;
 
 -- ── Dados (como superusuário; o carimbo da clínica vem dos gatilhos) ──
-insert into public.pacientes (id, terapeuta_id, nome, sobrenome) values
-  ('b1000000-0000-4000-8000-0000000000b1', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Cliente do B', 'Silva'),
-  ('a1000000-0000-4000-8000-0000000000a1', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Cliente do A', 'Lima'),
-  ('d1000000-0000-4000-8000-0000000000d1', '0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b', 'Cliente do Q', 'Rocha');
+insert into public.pacientes (id, terapeuta_id, nome, sobrenome, lgpd_versao) values
+  ('b1000000-0000-4000-8000-0000000000b1', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Cliente do B', 'Silva', '1.1'),
+  ('a1000000-0000-4000-8000-0000000000a1', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Cliente do A', 'Lima', '1.1'),
+  ('d1000000-0000-4000-8000-0000000000d1', '0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b', 'Cliente do Q', 'Rocha', '1.1');
 insert into public.notas_prontuario (id, paciente_id, terapeuta_id, titulo, descricao) values
   ('ab000000-0000-4000-8000-0000000000b1', 'b1000000-0000-4000-8000-0000000000b1', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Nota do B', 'x'),
   ('ab000000-0000-4000-8000-0000000000d1', 'd1000000-0000-4000-8000-0000000000d1', '0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b', 'Nota do Q', 'x');
@@ -106,7 +106,7 @@ select set_config('request.jwt.claims', '{"sub":"0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0
 set local role authenticated;
 select is(public.clinica_que_atendo(), (select id from _ids where nome = 'N'), 'o profissional atende na clínica do administrador administrativo');
 select is(public._pgtap_contar('notas_prontuario', 'true'), 1, 'e lê o histórico dos clientes da clínica');
-select is(public._pgtap_contar('vendas', 'true'), 0, 'mas o financeiro é só do administrador');
+select is((public._pgtap_contar('vendas', 'terapeuta_id = auth.uid()'), public._pgtap_contar('vendas', 'terapeuta_id <> auth.uid()'))::text, '(1,0)', 'mas só as próprias vendas: o financeiro da clínica é do administrador');
 reset role;
 
 -- ── A (atende) lê o histórico clínico da clínica; ocupa vaga ──

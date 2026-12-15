@@ -19,9 +19,9 @@ insert into public.clinicas (id, dono_user_id, nome, ativa, dono_atende) values
   ('f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f2f2', 'e0e0e0e0-e0e0-4e0e-8e0e-e0e0e0e0e0e0', 'Clínica 2', true, true);
 
 -- Clientes pessoais, de antes da clínica (sem carimbo): o do A e o do B.
-insert into public.pacientes (id, terapeuta_id, nome, sobrenome) values
-  ('10000000-0000-4000-8000-0000000000a3', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Pessoal', 'do A'),
-  ('10000000-0000-4000-8000-0000000000b4', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Pessoal', 'do B');
+insert into public.pacientes (id, terapeuta_id, nome, sobrenome, lgpd_versao) values
+  ('10000000-0000-4000-8000-0000000000a3', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Pessoal', 'do A', '1.1'),
+  ('10000000-0000-4000-8000-0000000000b4', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Pessoal', 'do B', '1.1');
 
 insert into public.clinica_membros (id, clinica_id, user_id, papel, status) values
   ('e1000000-0000-4000-8000-0000000000a1', 'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'dono', 'ativo'),
@@ -40,17 +40,17 @@ end $$;
 
 -- Clientes da clínica (o carimbo é posto pelo gatilho a partir do responsável). Os nomes são guardados em maiúsculas, sem acento.
 -- Os do B entram fora de ordem alfabética, para a ordenação da lista ser provada.
-insert into public.pacientes (id, terapeuta_id, nome, sobrenome, telefone, ativo) values
-  ('10000000-0000-4000-8000-0000000000b3', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Carla', 'Dias', null, false),
-  ('10000000-0000-4000-8000-0000000000b1', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Ana', 'Lima', '(11) 98888-7777', true),
-  ('10000000-0000-4000-8000-0000000000b2', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Bruno', 'Souza', '(11) 97777-6666', true),
-  ('10000000-0000-4000-8000-0000000000a1', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Elisa', 'Prado', null, true),
-  ('10000000-0000-4000-8000-0000000000c1', 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0', 'Daniel', 'Rocha', null, true),
-  ('10000000-0000-4000-8000-0000000000f1', 'f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0', 'Cliente', 'do F', null, true),
-  ('10000000-0000-4000-8000-000000000051', '55555555-5555-4555-8555-555555555555', 'Cliente', 'do S', null, true);
+insert into public.pacientes (id, terapeuta_id, nome, sobrenome, telefone, ativo, lgpd_versao) values
+  ('10000000-0000-4000-8000-0000000000b3', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Carla', 'Dias', null, false, '1.1'),
+  ('10000000-0000-4000-8000-0000000000b1', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Ana', 'Lima', '(11) 98888-7777', true, '1.1'),
+  ('10000000-0000-4000-8000-0000000000b2', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Bruno', 'Souza', '(11) 97777-6666', true, '1.1'),
+  ('10000000-0000-4000-8000-0000000000a1', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Elisa', 'Prado', null, true, '1.1'),
+  ('10000000-0000-4000-8000-0000000000c1', 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0', 'Daniel', 'Rocha', null, true, '1.1'),
+  ('10000000-0000-4000-8000-0000000000f1', 'f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0', 'Cliente', 'do F', null, true, '1.1'),
+  ('10000000-0000-4000-8000-000000000051', '55555555-5555-4555-8555-555555555555', 'Cliente', 'do S', null, true, '1.1');
 -- O C tem mais de 200 clientes (para provar o teto da página).
-insert into public.pacientes (terapeuta_id, nome, sobrenome)
-  select 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0', 'Massa', lpad(g::text, 4, '0') from generate_series(1, 205) g;
+insert into public.pacientes (terapeuta_id, nome, sobrenome, lgpd_versao)
+  select 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0', 'Massa', lpad(g::text, 4, '0'), '1.1' from generate_series(1, 205) g;
 
 -- Consultas da Ana (cliente b1) com o B: futura (conta), futura cancelada, passada; e uma futura com o C (não conta para o B).
 insert into public.agendamentos (id, terapeuta_id, paciente_id, titulo, data_inicio, data_fim, status) values
@@ -140,7 +140,7 @@ create temp table _lista on commit drop as
   select array_agg(id) as ids, sum(consultas_futuras)::int as consultas from public.clinica_clientes_do_profissional('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1');
 grant select on _lista to authenticated;
 select is(public.clinica_passar_clientes('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0', (select ids from _lista)),
-  jsonb_build_object('clientes', 3, 'consultas', (select consultas from _lista)), 'passar exatamente os clientes da lista leva todos e as consultas que a lista mostrava');
+  jsonb_build_object('clientes', 3, 'consultas', (select consultas from _lista), 'sem_termo', 0), 'passar exatamente os clientes da lista leva todos e as consultas que a lista mostrava');
 select is((select count(*)::int from public.clinica_clientes_do_profissional('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1')), 0, 'depois, o B não tem mais clientes da clínica');
 select is((select count(*)::int from public.clinica_clientes_do_profissional('c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0', 'ana')), 1, 'e a Ana aparece na lista do C');
 select lives_ok($$ select public.clinica_passar_clientes('a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', (select array_agg(id) from public.clinica_clientes_do_profissional('a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1'))) $$, 'a lista do administrador (com o pessoal dele) também é aceita pela passagem');

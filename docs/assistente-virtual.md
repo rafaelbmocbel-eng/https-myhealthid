@@ -1,0 +1,54 @@
+# Assistente virtual da equipe da clínica
+
+Ajuda quem cuida da agenda da clínica (administrador e Recepção) a achar cliente, ver horário livre, marcar e preparar mensagem.
+Este arquivo guarda o que o Rafael decidiu e o que já existe no servidor. **Ainda não há tela do assistente.**
+
+## Decisões do Rafael
+
+- **IA:** a mesma chave Gemini que o app já usa (conta **paga**; o plano grátis do Google pode usar o conteúdo para melhorar
+  produto e tem limite baixo, por isso não serve). Modelo leve (o do bot, `gemini-3.1-flash-lite`). Cada conversa custa
+  menos de R$ 0,01.
+- **Quem decide é o servidor, não a IA.** A IA só entende o pedido e escreve o texto. Busca de cliente, horário livre e
+  conflito de horário são feitos no banco, com as mesmas regras da agenda.
+- **Nome igual ou parecido pede confirmação.** O assistente lista os candidatos só com dado administrativo (final do telefone,
+  profissional, última consulta) e pergunta qual é antes de marcar. O mesmo aviso vale ao cadastrar cliente novo (cadastro
+  duplicado).
+- **Custo por clínica:** usa a medição que o app já tem (`logUsoIA`, tabela `ai_usage_log`), com teto por clínica.
+
+## Etapas
+
+1. **Só leitura:** achar cliente, próximas consultas, horários livres por profissional e por local.
+2. **Prepara e a pessoa confirma:** marcar, remarcar e cancelar. O assistente monta, mostra o resumo e só grava depois do "ok".
+3. **Mensagem de WhatsApp:** escreve o rascunho, mostra quem vai receber e só envia depois do "ok". Envio em massa continua
+   pelo fluxo de campanhas que já existe. WhatsApp **por clínica** é uma entrega posterior.
+4. **Autonomia (opcional):** desligada por padrão, com limites e desfazer.
+
+## Regras de segurança e LGPD
+
+- Roda com o login de quem está usando (as regras de acesso do banco valem; o assistente não vê mais que a pessoa vê).
+- Para a IA vai **só dado administrativo**: nome, telefone, horário, profissional, local. Nada clínico (prontuário, queixa,
+  exame, medicação).
+- Todo pedido fica registrado: quem pediu, o quê e o que foi gravado.
+- Nada é gravado nem enviado sem confirmação humana (etapas 2 e 3).
+- Cliente só é marcado pela clínica se já aceitou o termo atual do atendimento em equipe (o banco só carimba a clínica no cliente
+  que aceitou). Se não aceitou, o assistente avisa e manda pedir o aceite.
+
+## O que já existe no servidor (migração `20261215100000`)
+
+- `clinica_horarios_livres(profissional, local, de, ate, limite)`: horários livres de quem atende, por profissional e local.
+  Regras da agenda: dias da semana (objeto ou lista), turnos do dia ou horário corrido, duração + intervalo, vagas por horário,
+  bloqueio fecha o horário, cancelado libera, conflito por **sobreposição** (o bot atual olha só o início), fuso de São Paulo,
+  nunca horário que já passou. Período até 32 dias, até 500 linhas. Não devolve dado de cliente.
+- `clinica_agendar_para(profissional, cliente, inicio, local, tipo, observacoes)`: marca no horário livre com trava por
+  profissional, confere cliente da clínica, cliente já ocupado no mesmo horário, e exige o local quando o profissional atende em
+  mais de um (a mesma regra da tela da agenda). Avisa o profissional.
+- Quem chama: administrador ou Recepção (`clinica_que_agendo()`). Profissional comum, quem atende sozinho e visitante são barrados.
+
+## Falta
+
+- Agenda da clínica na tela (filtro por profissional e local) usando estas funções.
+- Busca de cliente com aviso de nome parecido (servidor).
+- Endpoint do assistente (função de borda) com a ferramenta de cada etapa, registro de uso e teto por clínica.
+- Tela do assistente.
+- O bot de WhatsApp do cliente (`whatsapp-bot-reply`) tem a conferência de horário mais fraca (olha só o início, marca sempre 60
+  min e não confere de novo na hora de gravar). Vale trocar pela função do servidor quando o WhatsApp por clínica entrar.

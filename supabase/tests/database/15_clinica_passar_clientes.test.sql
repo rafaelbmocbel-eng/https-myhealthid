@@ -28,11 +28,11 @@ insert into public.clinicas (id, dono_user_id, nome, ativa, dono_atende) values
   ('f3f3f3f3-f3f3-4f3f-8f3f-f3f3f3f3f3f3', '0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a', 'Clínica 3', true, false);
 
 -- Clientes pessoais, de antes de entrar na clínica (sem carimbo): o do B e o do A.
-insert into public.pacientes (id, terapeuta_id, nome) values
-  ('10000000-0000-4000-8000-0000000000b4', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Pessoal do B'),
-  ('10000000-0000-4000-8000-0000000000a3', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Pessoal do A'),
-  ('10000000-0000-4000-8000-0000000000d5', '7a7a7a7a-7a7a-4a7a-8a7a-7a7a7a7a7a7a', 'Pessoal do T'),
-  ('10000000-0000-4000-8000-0000000000a5', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Pessoal 2 do A');
+insert into public.pacientes (id, terapeuta_id, nome, lgpd_versao) values
+  ('10000000-0000-4000-8000-0000000000b4', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Pessoal do B', '1.1'),
+  ('10000000-0000-4000-8000-0000000000a3', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Pessoal do A', '1.1'),
+  ('10000000-0000-4000-8000-0000000000d5', '7a7a7a7a-7a7a-4a7a-8a7a-7a7a7a7a7a7a', 'Pessoal do T', '1.1'),
+  ('10000000-0000-4000-8000-0000000000a5', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Pessoal 2 do A', '1.1');
 insert into public.agendamentos (id, terapeuta_id, paciente_id, titulo, data_inicio, data_fim, status) values
   ('a0000000-0000-4000-8000-0000000000a2', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', '10000000-0000-4000-8000-0000000000a3', 'A futura do pessoal (fora da clínica)', now() + interval '4 days', now() + interval '4 days 1 hour', 'confirmado'),
   ('a0000000-0000-4000-8000-0000000000d5', '7a7a7a7a-7a7a-4a7a-8a7a-7a7a7a7a7a7a', '10000000-0000-4000-8000-0000000000d5', 'T futura do pessoal (fora da clínica)', now() + interval '11 days', now() + interval '11 days 1 hour', 'confirmado');
@@ -67,16 +67,16 @@ create function public._pgtap_resp_agenda(a uuid) returns uuid language sql as $
 create function public._pgtap_clinica_do_cliente(p uuid) returns uuid language sql as $$ select clinica_id from public.pacientes where id = p $$;
 
 -- Clientes da clínica (o carimbo é posto pelo gatilho a partir do responsável).
-insert into public.pacientes (id, terapeuta_id, nome) values
-  ('10000000-0000-4000-8000-0000000000b1', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Cliente 1 do B'),
-  ('10000000-0000-4000-8000-0000000000b2', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Cliente 2 do B'),
-  ('10000000-0000-4000-8000-0000000000b3', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Cliente 3 do B'),
-  ('10000000-0000-4000-8000-0000000000a1', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Cliente 1 do A'),
-  ('10000000-0000-4000-8000-0000000000a2', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Cliente 2 do A'),
-  ('10000000-0000-4000-8000-0000000000c1', 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0', 'Cliente 1 do C'),
-  ('10000000-0000-4000-8000-0000000000f1', 'f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0', 'Cliente do F'),
-  ('10000000-0000-4000-8000-000000000051', '55555555-5555-4555-8555-555555555555', 'Cliente do S'),
-  ('10000000-0000-4000-8000-000000000091', '0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b', 'Cliente do Q');
+insert into public.pacientes (id, terapeuta_id, nome, lgpd_versao) values
+  ('10000000-0000-4000-8000-0000000000b1', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Cliente 1 do B', '1.1'),
+  ('10000000-0000-4000-8000-0000000000b2', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Cliente 2 do B', '1.1'),
+  ('10000000-0000-4000-8000-0000000000b3', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Cliente 3 do B', '1.1'),
+  ('10000000-0000-4000-8000-0000000000a1', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Cliente 1 do A', '1.1'),
+  ('10000000-0000-4000-8000-0000000000a2', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Cliente 2 do A', '1.1'),
+  ('10000000-0000-4000-8000-0000000000c1', 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0', 'Cliente 1 do C', '1.1'),
+  ('10000000-0000-4000-8000-0000000000f1', 'f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0', 'Cliente do F', '1.1'),
+  ('10000000-0000-4000-8000-000000000051', '55555555-5555-4555-8555-555555555555', 'Cliente do S', '1.1'),
+  ('10000000-0000-4000-8000-000000000091', '0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b', 'Cliente do Q', '1.1');
 
 -- Consultas do B: b1 futura (cliente b1), b2 futura (cliente b2), b3 futura CANCELADA, b4 PASSADA, b5 futura sem cliente (bloqueio),
 -- b6 futura de um cliente pessoal dele. Do A: a1 (cliente a1) e a2 (cliente pessoal a3, sem carimbo). Do C: c1.
@@ -93,7 +93,7 @@ insert into public.agendamentos (id, terapeuta_id, paciente_id, titulo, data_ini
 insert into public.agendamentos (id, terapeuta_id, paciente_id, titulo, data_inicio, data_fim, status) values
   ('a0000000-0000-4000-8000-0000000000d6', '7a7a7a7a-7a7a-4a7a-8a7a-7a7a7a7a7a7a', '10000000-0000-4000-8000-0000000000b2', 'T passada com cliente do B', now() - interval '5 days', now() - interval '5 days' + interval '1 hour', 'concluido');
 -- Cliente da clínica que ficou com G, que já saiu: o carimbo é posto à mão (G não é mais membro ativo).
-insert into public.pacientes (id, terapeuta_id, nome) values ('10000000-0000-4000-8000-0000000000d1', '77777777-7777-4777-8777-777777777777', 'Cliente que ficou com o G');
+insert into public.pacientes (id, terapeuta_id, nome, lgpd_versao) values ('10000000-0000-4000-8000-0000000000d1', '77777777-7777-4777-8777-777777777777', 'Cliente que ficou com o G', '1.1');
 select set_config('app.carimbo_clinica', 'sim', true);
 update public.pacientes set clinica_id = 'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1' where id = '10000000-0000-4000-8000-0000000000d1';
 select set_config('app.carimbo_clinica', '', true);
@@ -182,7 +182,7 @@ select is(public._pgtap_resp('10000000-0000-4000-8000-0000000000b4'), 'b1b1b1b1-
 select set_config('request.jwt.claims', '{"sub":"e0e0e0e0-e0e0-4e0e-8e0e-e0e0e0e0e0e0","role":"authenticated"}', true);
 set local role authenticated;
 select throws_ok($$ select public.clinica_passar_clientes('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0', array['10000000-0000-4000-8000-0000000000b1']::uuid[]) $$, 'P0001', 'clientes_invalidos', 'o administrador da clínica 2 não pede clientes da clínica 1');
-select is(public.clinica_passar_clientes('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0'), '{"clientes": 0, "consultas": 0}'::jsonb, 'e passar "todos" do B por lá não acha nada');
+select is(public.clinica_passar_clientes('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0'), '{"clientes": 0, "consultas": 0, "sem_termo": 0}'::jsonb, 'e passar "todos" do B por lá não acha nada');
 reset role;
 select is(public._pgtap_resp('10000000-0000-4000-8000-0000000000b1'), 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1'::uuid, 'os clientes do B continuam dele');
 
@@ -190,7 +190,7 @@ select is(public._pgtap_resp('10000000-0000-4000-8000-0000000000b1'), 'b1b1b1b1-
 select set_config('request.jwt.claims', '{"sub":"a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1","role":"authenticated"}', true);
 set local role authenticated;
 select is(public.clinica_passar_clientes('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0',
-  array['10000000-0000-4000-8000-0000000000b1', '10000000-0000-4000-8000-0000000000b1']::uuid[]), '{"clientes": 1, "consultas": 1}'::jsonb,
+  array['10000000-0000-4000-8000-0000000000b1', '10000000-0000-4000-8000-0000000000b1']::uuid[]), '{"clientes": 1, "consultas": 1, "sem_termo": 0}'::jsonb,
   'o administrador passa o cliente 1 do B para o C (repetido na lista conta uma vez) e leva a consulta futura');
 reset role;
 select is(public._pgtap_resp('10000000-0000-4000-8000-0000000000b1'), 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0'::uuid, 'o cliente 1 agora é do C');
@@ -219,7 +219,7 @@ reset role;
 -- ── Passar todos os clientes de um profissional ──
 select set_config('request.jwt.claims', '{"sub":"a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1","role":"authenticated"}', true);
 set local role authenticated;
-select is(public.clinica_passar_clientes('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0'), '{"clientes": 2, "consultas": 1}'::jsonb,
+select is(public.clinica_passar_clientes('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0'), '{"clientes": 2, "consultas": 1, "sem_termo": 0}'::jsonb,
   'sem lista, passa todos os clientes da clínica que restavam ao B (2) e a consulta futura que faltava');
 reset role;
 select is(public._pgtap_resp('10000000-0000-4000-8000-0000000000b4'), 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1'::uuid, 'o cliente pessoal do B, que não era da clínica, fica com ele');
@@ -230,14 +230,14 @@ select is(public._pgtap_contar('notificacoes', $$ terapeuta_id = 'c0c0c0c0-c0c0-
 -- Sem nada a passar: não muda nada e ninguém é avisado.
 select set_config('request.jwt.claims', '{"sub":"a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1","role":"authenticated"}', true);
 set local role authenticated;
-select is(public.clinica_passar_clientes('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0'), '{"clientes": 0, "consultas": 0}'::jsonb, 'o B já não tem clientes da clínica: nada a passar');
+select is(public.clinica_passar_clientes('b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0'), '{"clientes": 0, "consultas": 0, "sem_termo": 0}'::jsonb, 'o B já não tem clientes da clínica: nada a passar');
 reset role;
 select is(public._pgtap_contar('notificacoes', $$ tipo = 'clientes_passados_para_voce' $$), 2, 'e nenhum aviso novo foi criado');
 
 -- ── Cliente que ficou com quem já saiu da clínica também pode ser passado ──
 select set_config('request.jwt.claims', '{"sub":"a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1","role":"authenticated"}', true);
 set local role authenticated;
-select is(public.clinica_passar_clientes('77777777-7777-4777-8777-777777777777', 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0'), '{"clientes": 1, "consultas": 0}'::jsonb, 'o cliente que ficou com o G passa ao C');
+select is(public.clinica_passar_clientes('77777777-7777-4777-8777-777777777777', 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0'), '{"clientes": 1, "consultas": 0, "sem_termo": 0}'::jsonb, 'o cliente que ficou com o G passa ao C');
 reset role;
 select is(public._pgtap_resp('10000000-0000-4000-8000-0000000000d1'), 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0'::uuid, 'e agora é do C');
 
@@ -245,16 +245,16 @@ select is(public._pgtap_resp('10000000-0000-4000-8000-0000000000d1'), 'c0c0c0c0-
 select set_config('request.jwt.claims', '{"sub":"a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1","role":"authenticated"}', true);
 set local role authenticated;
 select is(public.clinica_passar_clientes('a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0', array['10000000-0000-4000-8000-0000000000a5']::uuid[]),
-  '{"clientes": 1, "consultas": 0}'::jsonb, 'escolhendo da lista, o administrador também passa um cliente pessoal dele que ainda não estava na clínica');
+  '{"clientes": 1, "consultas": 0, "sem_termo": 0}'::jsonb, 'escolhendo da lista, o administrador também passa um cliente pessoal dele que ainda não estava na clínica');
 reset role;
 select is(public._pgtap_resp('10000000-0000-4000-8000-0000000000a5'), 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0'::uuid, 'e ele é do C');
 select is(public._pgtap_clinica_do_cliente('10000000-0000-4000-8000-0000000000a5'), 'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1'::uuid, 'e entrou na clínica');
 select set_config('request.jwt.claims', '{"sub":"a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1","role":"authenticated"}', true);
 set local role authenticated;
 select is(public.clinica_passar_clientes('c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', array['10000000-0000-4000-8000-0000000000c1']::uuid[]),
-  '{"clientes": 1, "consultas": 1}'::jsonb, 'o administrador que atende pode ficar com um cliente');
+  '{"clientes": 1, "consultas": 1, "sem_termo": 0}'::jsonb, 'o administrador que atende pode ficar com um cliente');
 select throws_ok($$ select public.definir_administrador_atende(false) $$, 'P0001', 'administrador_tem_clientes', 'com clientes sob a responsabilidade dele, não vira conta só administrativa');
-select is(public.clinica_passar_clientes('a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1'), '{"clientes": 4, "consultas": 3}'::jsonb,
+select is(public.clinica_passar_clientes('a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1'), '{"clientes": 4, "consultas": 3, "sem_termo": 0}'::jsonb,
   'passa todos os dele ao B: os da clínica (3, com o que recebeu) e o pessoal que ainda não estava nela (1), com as 3 consultas futuras');
 reset role;
 select is(public._pgtap_resp('10000000-0000-4000-8000-0000000000a3'), 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1'::uuid, 'o cliente pessoal do administrador também foi para o B');
@@ -291,7 +291,7 @@ reset role;
 
 select set_config('request.jwt.claims', '{"sub":"a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1","role":"authenticated"}', true);
 set local role authenticated;
-select is(public.clinica_passar_clientes('c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1'), '{"clientes": 5, "consultas": 2}'::jsonb, 'o administrador passa ao B os 5 clientes do C (um veio do G e um pessoal do A) e as 2 consultas futuras deles');
+select is(public.clinica_passar_clientes('c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1'), '{"clientes": 5, "consultas": 2, "sem_termo": 0}'::jsonb, 'o administrador passa ao B os 5 clientes do C (um veio do G e um pessoal do A) e as 2 consultas futuras deles');
 select lives_ok($$ select public.remover_membro_clinica('e1000000-0000-4000-8000-0000000000c1') $$, 'sem clientes nem consultas futuras da clínica, o C é removido');
 select lives_ok($$ select public.remover_membro_clinica('e1000000-0000-4000-8000-0000000000d1') $$, 'a recepção sai sem cerimônia');
 select throws_ok($$ select public.remover_membro_clinica('e1000000-0000-4000-8000-0000000000f2') $$, 'P0001', 'profissional_tem_agenda', 'consulta futura com cliente de outro profissional, mesmo sem cliente dele, segura a remoção');

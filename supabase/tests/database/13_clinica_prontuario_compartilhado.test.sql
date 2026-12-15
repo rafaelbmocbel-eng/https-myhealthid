@@ -45,12 +45,12 @@ begin
 end $$;
 
 -- ── Dados (como superusuário; o carimbo da clínica é posto pelos gatilhos) ──
-insert into public.pacientes (id, terapeuta_id, nome, sobrenome, user_id, historico_clinico, alergias) values
-  ('b1000000-0000-4000-8000-0000000000b1', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Cliente do B', 'Silva', '99999999-9999-4999-8999-999999999999', '{"cirurgia":"joelho"}', 'dipirona'),
-  ('a1000000-0000-4000-8000-0000000000a1', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Cliente do A', 'Lima', null, null, null),
-  ('91000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'Cliente do G', 'Reis', null, null, null),
-  ('c1000000-0000-4000-8000-0000000000c1', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'Cliente do C', 'Rocha', null, null, null),
-  ('f1000000-0000-4000-8000-0000000000f1', 'ffffffff-ffff-4fff-8fff-ffffffffffff', 'Cliente do F', 'Dias', null, null, null);
+insert into public.pacientes (id, terapeuta_id, nome, sobrenome, user_id, historico_clinico, alergias, lgpd_versao) values
+  ('b1000000-0000-4000-8000-0000000000b1', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Cliente do B', 'Silva', '99999999-9999-4999-8999-999999999999', '{"cirurgia":"joelho"}', 'dipirona', '1.1'),
+  ('a1000000-0000-4000-8000-0000000000a1', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Cliente do A', 'Lima', null, null, null, '1.1'),
+  ('91000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'Cliente do G', 'Reis', null, null, null, '1.1'),
+  ('c1000000-0000-4000-8000-0000000000c1', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'Cliente do C', 'Rocha', null, null, null, '1.1'),
+  ('f1000000-0000-4000-8000-0000000000f1', 'ffffffff-ffff-4fff-8fff-ffffffffffff', 'Cliente do F', 'Dias', null, null, null, '1.1');
 
 -- Histórico clínico: cada profissional escreve nos próprios clientes, e B escreve também no cliente do A (interdisciplinar).
 insert into public.notas_prontuario (id, paciente_id, terapeuta_id, titulo, descricao) values

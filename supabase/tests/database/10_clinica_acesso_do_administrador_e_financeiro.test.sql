@@ -59,12 +59,12 @@ begin
 end $$;
 
 -- ── Dados (como superusuário; o carimbo é posto pelos gatilhos) ──
-insert into public.pacientes (id, terapeuta_id, nome, sobrenome, user_id) values
-  ('b1000000-0000-4000-8000-0000000000b1', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Paciente do B', 'Silva', '99999999-9999-4999-8999-999999999999'),
-  ('b1000000-0000-4000-8000-0000000000b0', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Antigo do B', 'Souza', null),
-  ('a1000000-0000-4000-8000-0000000000a1', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Paciente do A', 'Lima', null),
-  ('c1000000-0000-4000-8000-0000000000c1', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'Paciente do C', 'Rocha', null),
-  ('f1000000-0000-4000-8000-0000000000f1', 'ffffffff-ffff-4fff-8fff-ffffffffffff', 'Paciente do F', 'Dias', null);
+insert into public.pacientes (id, terapeuta_id, nome, sobrenome, user_id, lgpd_versao) values
+  ('b1000000-0000-4000-8000-0000000000b1', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Paciente do B', 'Silva', '99999999-9999-4999-8999-999999999999', '1.1'),
+  ('b1000000-0000-4000-8000-0000000000b0', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Antigo do B', 'Souza', null, '1.1'),
+  ('a1000000-0000-4000-8000-0000000000a1', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Paciente do A', 'Lima', null, '1.1'),
+  ('c1000000-0000-4000-8000-0000000000c1', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'Paciente do C', 'Rocha', null, '1.1'),
+  ('f1000000-0000-4000-8000-0000000000f1', 'ffffffff-ffff-4fff-8fff-ffffffffffff', 'Paciente do F', 'Dias', null, '1.1');
 select public._pgtap_sem_carimbo('pacientes', 'b1000000-0000-4000-8000-0000000000b0');
 update public.pacientes set telefone = '(11) 98888-7777', historico_clinico = '{"cirurgia":"sigilo"}', alergias = 'dipirona' where id = 'b1000000-0000-4000-8000-0000000000b1';
 
@@ -209,7 +209,7 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}', true);
 set local role authenticated;
 select lives_ok($$ insert into public.vendas (id, terapeuta_id, servico, valor_total) values ('a3000000-0000-4000-8000-0000000000b2', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Venda nova do B', 250) $$, 'o profissional da clínica registra uma venda');
-select is(public._pgtap_contar('vendas', 'true'), 0, 'mas não lê as vendas, nem a que acabou de fazer');
+select is((public._pgtap_contar('vendas', 'terapeuta_id = auth.uid()'), public._pgtap_contar('vendas', 'terapeuta_id <> auth.uid()'))::text, '(2,0)', 'lê só as próprias vendas (as 2 em que é o terapeuta, a que acabou de fazer inclusive), nunca as dos outros');
 select is(public._pgtap_afetadas($$ update public.vendas set valor_total = 1 where id = 'a3000000-0000-4000-8000-0000000000b2' $$), 0, 'não altera venda');
 select is(public._pgtap_afetadas($$ delete from public.vendas where id = 'a3000000-0000-4000-8000-0000000000b2' $$), 0, 'não apaga venda');
 select throws_ok($$ insert into public.vendas (terapeuta_id, servico) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Venda em nome do A') $$, '42501', null, 'e só vende em nome próprio');
@@ -268,9 +268,9 @@ reset role;
 -- ── D (recepção) e E (dono da outra clínica) ──
 select set_config('request.jwt.claims', '{"sub":"dddddddd-dddd-4ddd-8ddd-dddddddddddd","role":"authenticated"}', true);
 set local role authenticated;
-select is(public._pgtap_contar('agendamentos', 'true'), 0, 'a recepção não lê agenda de ninguém por enquanto');
+select is(public._pgtap_contar('agendamentos', 'true'), 4, 'a recepção lê a agenda da própria clínica (decisão do Rafael de 13/12)');
 select is(public._pgtap_contar('vendas', 'true'), 0, 'nem vendas');
-select throws_ok($$ select * from public.clinica_clientes() $$, '42501', 'so_o_administrador', 'nem a lista de clientes');
+select is((select count(*)::int from public.clinica_clientes()), 2, 'e a lista de clientes da clínica (só o cadastro)');
 reset role;
 select set_config('request.jwt.claims', '{"sub":"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee","role":"authenticated"}', true);
 set local role authenticated;
@@ -293,7 +293,7 @@ select ok(not has_function_privilege('authenticated', 'public.carimbar_clinica()
 -- ── Trazer os clientes de antes para a clínica ──
 select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}', true);
 set local role authenticated;
-select is((select public.incluir_meus_clientes_na_clinica()), '{"clientes": 1, "atendimentos": 1}'::jsonb, 'o profissional traz os clientes de antes e os atendimentos que ainda vão acontecer');
+select is((select public.incluir_meus_clientes_na_clinica()), '{"clientes": 1, "atendimentos": 1, "sem_termo": 0}'::jsonb, 'o profissional traz os clientes de antes e os atendimentos que ainda vão acontecer');
 reset role;
 select is(public._pgtap_clinica_de('pacientes', 'b1000000-0000-4000-8000-0000000000b0'), 'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1'::uuid, 'o cliente de antes passa a ser da clínica');
 select is(public._pgtap_clinica_de('agendamentos', 'a2000000-0000-4000-8000-0000000000b0'), 'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1'::uuid, 'o atendimento futuro de antes também');
@@ -315,13 +315,13 @@ select is(public._pgtap_contar('vendas', $$ id = 'a3000000-0000-4000-8000-000000
 reset role;
 select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}', true);
 set local role authenticated;
-select is(public._pgtap_contar('vendas', 'true'), 0, 'e ele, fora da clínica, não lê o que era da clínica');
+select is((public._pgtap_contar('vendas', 'terapeuta_id = auth.uid()'), public._pgtap_contar('vendas', 'terapeuta_id <> auth.uid()'))::text, '(2,0)', 'e ele, fora da clínica, segue lendo só as próprias vendas, não as dos outros da clínica');
 select lives_ok($$ insert into public.vendas (id, terapeuta_id, servico, valor_total) values ('a3000000-0000-4000-8000-0000000000b3', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Venda depois de sair', 5) $$, 'depois de sair, volta a vender por conta própria');
 select is(public._pgtap_contar('vendas', $$ id = 'a3000000-0000-4000-8000-0000000000b3' $$), 1, 'e essa venda nova é só dele');
 reset role;
 
 -- ── G: com update/delete sem filtro, o financeiro da clínica não se mexe ──
-insert into public.pacientes (id, terapeuta_id, nome) values ('91000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'Paciente do G');
+insert into public.pacientes (id, terapeuta_id, nome, lgpd_versao) values ('91000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'Paciente do G', '1.1');
 insert into public.vendas (id, terapeuta_id, servico, valor_total) values ('92000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'Venda do G', 100);
 insert into public.despesas (id, terapeuta_id, descricao, valor) values ('93000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'Despesa do G', 10);
 insert into public.equipe_membros (id, terapeuta_id, nome) values ('94000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'Auxiliar do G');
