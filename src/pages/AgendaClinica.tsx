@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, format, startOfDay } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { CalendarDays, ChevronLeft, ChevronRight, Loader2, Plus, Phone, AlertTriangle, ArrowLeft, Search, X } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Loader2, Plus, Phone, AlertTriangle, ArrowLeft, Search, Sparkles, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -320,7 +320,10 @@ export default function AgendaClinica() {
       <div className="flex items-center gap-2 flex-wrap">
         <Button asChild variant="ghost" size="icon" className="h-8 w-8"><Link to="/agenda" aria-label="Voltar para a agenda"><ArrowLeft className="h-4 w-4" /></Link></Button>
         <h1 className="text-lg font-black">Agenda da clínica</h1>
-        <Button size="sm" className="ml-auto gap-1.5" onClick={() => novo()} disabled={profissionais.length === 0}>
+        <Button asChild size="sm" variant="outline" className="ml-auto gap-1.5">
+          <Link to="/assistente-clinica"><Sparkles className="h-4 w-4" /> Assistente</Link>
+        </Button>
+        <Button size="sm" className="gap-1.5" onClick={() => novo()} disabled={profissionais.length === 0}>
           <Plus className="h-4 w-4" /> Marcar
         </Button>
       </div>

@@ -1,7 +1,7 @@
 # Assistente virtual da equipe da clínica
 
 Ajuda quem cuida da agenda da clínica (administrador e Recepção) a achar cliente, ver horário livre, marcar e preparar mensagem.
-Este arquivo guarda o que o Rafael decidiu e o que já existe no servidor. **Ainda não há tela do assistente.**
+Este arquivo guarda o que o Rafael decidiu e o que já existe. **As etapas 1 e 2 (consultar e preparar uma marcação para a pessoa confirmar) estão prontas, na tela `/assistente-clinica`** (botão "Assistente" na Agenda da clínica).
 
 ## Decisões do Rafael
 
@@ -84,13 +84,64 @@ Na Agenda da clínica (administrador e recepção):
   espera maior que 4 segundos seguem sem aviso. Editar cliente que já existe não confere nome.
 - O assistente vai usar a mesma função para perguntar "qual destes?" antes de marcar.
 
-## Falta
+## O assistente (migração `20261215130000`, função de borda `assistente-clinica`, tela `/assistente-clinica`)
 
+**Quem usa:** administrador e Recepção (`clinica_que_agendo()`). Profissional comum vê um aviso e um link para a Agenda da clínica.
+
+**Como funciona um pedido**
+
+1. A tela manda a mensagem (até 2000 letras) e as últimas falas da conversa para a função `assistente-clinica`, com o login de quem está usando.
+2. A função abre o pedido no banco (`assistente_iniciar_pedido`). É aqui que o teto é conferido. Se estourou, a IA nem é chamada.
+3. A IA (`gemini-3.1-flash-lite`, mesma chave `GEMINI_API_KEY`) recebe a data de hoje, a equipe e os setores, e pode chamar 5 ferramentas:
+   `buscar_cliente`, `clientes_parecidos`, `agenda_do_periodo`, `horarios_livres` e `propor_marcacao`. Cada ferramenta chama a função
+   do banco que já existe (as mesmas regras da agenda). No máximo 6 voltas, 4 ferramentas por volta, 3 propostas por pedido e 100 segundos.
+4. `propor_marcacao` **não marca nada**: guarda uma proposta (`clinica_assistente_acoes`, vale 15 minutos) e a tela mostra um cartão
+   com cliente, profissional, dia e hora, setor e tipo.
+5. Só o botão **"Confirmar marcação"** (feito pela pessoa, na tela) chama `assistente_confirmar_acao`, que usa `clinica_agendar_para`
+   com todas as conferências da agenda (conflito, setor, cliente da clínica, termo aceito). Se o horário foi ocupado nesse meio tempo,
+   a proposta fica como "falhou" e o cartão explica. "Descartar" chama `assistente_cancelar_acao`.
+6. A função de borda não tem a chave de serviço e **nunca** confirma nem cancela proposta; só o login da pessoa faz isso.
+
+**O que a IA vê:** só dado administrativo. De cliente: nome, final do telefone (4 últimos dígitos), ano de nascimento, se está ativo,
+profissional. Da agenda: horário, profissional, cliente, situação e setor. Nunca e-mail, convênio, observações, valores, título de
+consulta, telefone inteiro nem nada clínico. Erro técnico desconhecido não vai para a IA.
+
+**Limites (decididos para proteger o custo; quem muda é só o administrador do sistema)**
+
+- **300 pedidos por dia por clínica** (`clinicas.assistente_limite_diario`, de 0 a 5000; dia contado no horário de São Paulo). O
+  administrador da clínica **não** consegue mudar esse número (o banco recusa).
+- **60 pedidos por hora por pessoa.**
+- Máximo de 10 propostas pendentes por pessoa.
+
+**Registro de auditoria**
+
+- `clinica_assistente_pedidos`: quem pediu, quando, a mensagem (até 500 letras), quais ferramentas foram usadas, tokens e erro.
+- `clinica_assistente_acoes`: cada proposta, com os parâmetros, o resumo, o estado (`proposta`, `executada`, `cancelada`, `falhou`, `expirada`).
+- Cada um vê as próprias linhas; o administrador da clínica vê as da clínica. Ninguém grava direto: só pelas funções do banco.
+- O uso de IA também entra em `ai_usage_log` (`logUsoIA("assistente-clinica", …)`).
+- **Decisão pendente do Rafael:** a mensagem guardada pode conter nome de cliente. Sugestão: apagar pedidos com mais de 12 meses.
+  Ainda não existe rotina de limpeza.
+
+**O que a tela faz**
+
+- Exemplos clicáveis, Enter envia, Shift+Enter quebra linha, máximo de 2000 letras.
+- Cartão de confirmação com contagem de validade, estados "marcada", "descartada" e "recusada" (com o motivo em português).
+- Depois de uma marcação, atualiza a agenda e os horários livres da clínica.
+- O assistente avisa quando o nome é igual ou parecido (`clientes_parecidos`) antes de propor a marcação, e lembra que ainda precisa
+  confirmar quando a IA dá a entender que já marcou.
+
+**Ainda não existe:** remarcar e cancelar pelo assistente (só "marcar" está pronto), rascunho de WhatsApp (precisa do WhatsApp por
+clínica) e autonomia.
+
+## Falta
 
 - ~~Agenda da clínica na tela~~ — feita: aba "Horários livres" na Agenda da clínica (filtro por profissional e período; marca pela função do servidor).
 - ~~Setores na Agenda da clínica~~ — feito (filtro em Horários livres, escolha do setor ao marcar e remarcar, setor e abas na agenda do dia).
 - ~~Busca de cliente com aviso de nome parecido~~ — feita (servidor e aviso no cadastro).
-- Endpoint do assistente (função de borda) com a ferramenta de cada etapa, registro de uso e teto por clínica.
-- Tela do assistente.
+- ~~Endpoint do assistente com ferramentas, registro de uso e teto por clínica~~ — feito (etapas 1 e 2, só "marcar").
+- ~~Tela do assistente~~ — feita.
+- Remarcar e cancelar pelo assistente (novas funções no banco, mesmo desenho: o assistente propõe, a pessoa confirma).
+- Rotina para apagar pedidos antigos do registro (depende da decisão de prazo).
+- Rascunho de mensagem de WhatsApp com aprovação (etapa 3, depende do WhatsApp por clínica).
 - O bot de WhatsApp do cliente (`whatsapp-bot-reply`) tem a conferência de horário mais fraca (olha só o início, marca sempre 60
   min e não confere de novo na hora de gravar). Vale trocar pela função do servidor quando o WhatsApp por clínica entrar.
