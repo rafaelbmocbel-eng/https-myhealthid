@@ -38,7 +38,25 @@ Retorne SOMENTE JSON: { "exercicios": [ {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
-    try { await requireUser(req); } catch (r) { return r as Response; }
+    let token = "";
+    try { ({ token } = await requireUser(req)); } catch (r) { return r as Response; }
+
+    // O catálogo é revisado pela equipe científica e a geração gasta IA: só ela gera. O banco confere com o login de quem chama.
+    const doUsuario = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+    const { data: ehEquipe, error: erroEquipe } = await doUsuario.rpc("eh_equipe_cientifica");
+    if (erroEquipe) {
+      return new Response(JSON.stringify({ error: "Não consegui conferir sua permissão. Tente de novo." }), {
+        status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (ehEquipe !== true) {
+      return new Response(JSON.stringify({ error: "Só a equipe científica MyHealthID gera exercícios para o catálogo." }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const body = await req.json();
     const area: string = (body?.area || "").toString().trim();
     const quantos = Math.min(Math.max(Number(body?.quantos) || 6, 1), 12);

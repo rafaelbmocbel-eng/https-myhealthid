@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
 import { Loader2, BookOpen, RefreshCw, Download, ExternalLink, Search, Sparkles } from "lucide-react";
 import AppLayout from "@/components/AppLayout";
+import { useEquipeCientifica } from "@/hooks/useEquipeCientifica";
 
 type Article = {
   id: string;
@@ -48,6 +49,7 @@ const AREAS = [
 ];
 
 export default function BaseCientifica() {
+  const { ehEquipe } = useEquipeCientifica();
   const [stats, setStats] = useState<{ total: number; byArea: Record<string, number> }>({ total: 0, byArea: {} });
   const [recent, setRecent] = useState<Article[]>([]);
   const [logs, setLogs] = useState<IngestLog[]>([]);
@@ -284,14 +286,16 @@ export default function BaseCientifica() {
                   >
                     {busy ? <Loader2 className="icon-xs animate-spin" /> : <RefreshCw className="icon-xs" />}
                   </Button>
-                  <Button
-                    size="sm"
-                    disabled={gerandoArea === a.key || busy || !!ingesting}
-                    onClick={() => gerarExercicios(a.key, a.label)}
-                    title="Gerar exercícios terapêuticos por IA a partir da evidência desta área (rascunho para revisão)"
-                  >
-                    {gerandoArea === a.key ? <Loader2 className="icon-xs animate-spin" /> : <Sparkles className="icon-xs" />}
-                  </Button>
+                  {ehEquipe && (
+                    <Button
+                      size="sm"
+                      disabled={gerandoArea === a.key || busy || !!ingesting}
+                      onClick={() => gerarExercicios(a.key, a.label)}
+                      title="Gerar exercícios terapêuticos por IA a partir da evidência desta área (rascunho para revisão)"
+                    >
+                      {gerandoArea === a.key ? <Loader2 className="icon-xs animate-spin" /> : <Sparkles className="icon-xs" />}
+                    </Button>
+                  )}
                 </div>
               </div>
             );
