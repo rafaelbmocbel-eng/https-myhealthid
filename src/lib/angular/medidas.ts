@@ -433,9 +433,9 @@ const LADOS = [{ s: 'd', nome: 'direito', fem: 'direita', lado: 'D' }, { s: 'e',
 export const MEDIDAS: Medida[] = [
   {
     id: 'ombros', nome: 'Desnível dos ombros', vistas: ['frente', 'costas'], grupo: 'postura', desenho: 'horizontal',
-    pontos: ['Acrômio direito do paciente', 'Acrômio esquerdo do paciente'],
-    definicao: 'Reta entre os dois ombros, com o ângulo dela com a horizontal e o lado mais alto. Com a escala marcada, mostra também a diferença de altura em cm. O modelo marca o centro do ombro, não o acrômio: confira e ajuste os pontos. O app mostra só o valor medido, sem classificar.',
-    origemSugestao: 'centro do ombro (modelo)', sugerir: sugerirPar('ombro'),
+    pontos: ['Margem superior do ombro direito do paciente', 'Margem superior do ombro esquerdo do paciente'],
+    definicao: 'Reta entre a margem superior dos dois ombros (o ponto mais alto do ombro, sobre o acrômio, o mesmo ponto nos dois lados), com o ângulo dela com a horizontal e o lado mais alto. Com a escala marcada, mostra também a diferença de altura em cm, junto do ângulo na foto. O modelo sugere o centro da articulação do ombro, que fica abaixo da margem superior: arraste cada ponto até a margem do ombro e confira com a lupa. O app mostra só o valor medido, sem classificar.',
+    origemSugestao: 'centro do ombro (modelo); arraste cada ponto até a margem superior do ombro', sugerir: sugerirPar('ombro'),
     calcular: ([d, e]) => desnivel('Linha dos ombros', d, e),
     extras: [{ id: 'cm', nome: 'Desnível dos ombros (cm)', unidade: 'cm', calcular: ([d, e], ctx) => desnivelEmCm('Linha dos ombros', d, e, ctx?.cmPorPx) }],
   },
@@ -535,10 +535,11 @@ export const MEDIDAS: Medida[] = [
   },
   {
     id: 'pelve', nome: 'Desnível da pelve', vistas: ['frente', 'costas'], grupo: 'postura', desenho: 'horizontal',
-    pontos: ['Crista ilíaca (ou espinha ilíaca) direita', 'Crista ilíaca (ou espinha ilíaca) esquerda'],
+    pontos: ['Crista ilíaca direita do paciente (ponto mais alto)', 'Crista ilíaca esquerda do paciente (ponto mais alto)'],
     semAuto: true, motivoSemAuto: 'só à mão: o modelo marca o centro do quadril, não a crista ilíaca (veja "Linha dos quadris")',
-    definicao: 'Reta entre as cristas ilíacas (ou as espinhas ilíacas), marcadas à mão. A sugestão do modelo fica em "Linha dos quadris", que é outra medida. O app mostra só o valor medido, sem classificar.',
+    definicao: 'Reta entre o ponto mais alto da crista ilíaca de cada lado, marcado à mão (por palpação ou marcador na pele; o mesmo ponto nos dois lados), com o ângulo dela com a horizontal e o lado mais alto. Com a escala marcada, mostra também a diferença de altura em cm, junto do ângulo na foto. A sugestão do modelo fica em "Linha dos quadris", que é outra medida: o centro da articulação do quadril não aparece na foto. O app mostra só o valor medido, sem classificar.',
     calcular: ([d, e]) => desnivel('Linha da pelve', d, e),
+    extras: [{ id: 'cm', nome: 'Desnível da pelve (cm)', unidade: 'cm', calcular: ([d, e], ctx) => desnivelEmCm('Linha da pelve', d, e, ctx?.cmPorPx) }],
   },
   {
     id: 'quadris', nome: 'Linha dos quadris (sugerida pelo modelo)', vistas: ['frente', 'costas'], grupo: 'postura', desenho: 'horizontal',

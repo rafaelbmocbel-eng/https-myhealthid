@@ -128,7 +128,11 @@ describe('textos puros', () => {
     expect(fraseDoMetodo('automatica_conferida', pontos(['ombros', 'quadris', 'braco-d'], ['ombros'], ['punho-d', 'carregamento-d'])))
       .toBe('Pontos sugeridos por detecção automática (confirmar na foto) em 3 medidas, 1 ajustada à mão; 2 medidas marcadas só à mão. O modelo marca o centro da articulação, não o ponto ósseo.');
     expect(fraseDoMetodo('automatica_conferida', pontos(['ombros', 'quadris'], [], [])))
+      .toBe('Pontos sugeridos por detecção automática (confirmar na foto) em 2 medidas, nenhuma ajustada à mão. Os pontos dos ombros ficaram onde o modelo os sugeriu, sem ajuste para a margem superior. O modelo marca o centro da articulação, não o ponto ósseo.');
+    expect(fraseDoMetodo('automatica_conferida', pontos(['quadris', 'braco-d'], [], [])))
       .toBe('Pontos sugeridos por detecção automática (confirmar na foto) em 2 medidas, nenhuma ajustada à mão. O modelo marca o centro da articulação, não o ponto ósseo.');
+    expect(fraseDoMetodo('automatica_conferida', pontos(['ombros', 'quadris'], ['ombros'], []))).not.toMatch(/margem superior/);
+    expect(fraseDoMetodo('automatica_conferida', pontos([], [], ['ombros']))).not.toMatch(/margem superior/);
     expect(fraseDoMetodo('automatica_conferida', pontos(['ombros'], ['ombros'], ['punho-d'])))
       .toContain('em 1 medida, 1 ajustada à mão; 1 medida marcada só à mão.');
     expect(fraseDoMetodo('automatica_conferida', pontos(['a', 'b', 'c'], ['a', 'b', 'c'], [])))

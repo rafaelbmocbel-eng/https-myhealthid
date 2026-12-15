@@ -197,6 +197,8 @@ export interface PosicaoParaComparar {
   medidas: MedidaSalva[];
   /** Correção de nível da foto, em graus. null, 0 ou ausente = sem correção registrada. */
   nivelGraus?: number | null;
+  /** Versão da definição dos pontos dos ombros e da pelve (VERSAO_DOS_PONTOS). Ausente = não informada: nenhum aviso. */
+  versaoDosPontos?: number | null;
 }
 
 /** Uma avaliação para comparar: as posições feitas e o esquema (versão do formato) em que foram gravadas. */
@@ -212,7 +214,7 @@ export interface LinhaSessao extends LinhaPareada {
 
 export type SituacaoPosicao = 'ambas' | 'so_atual' | 'so_anterior';
 
-export type TipoAviso = 'nivel_diferente' | 'posicao_ausente' | 'esquemas_diferentes' | 'perfil_sem_lado';
+export type TipoAviso = 'nivel_diferente' | 'posicao_ausente' | 'esquemas_diferentes' | 'perfil_sem_lado' | 'referencia_diferente';
 
 /** Aviso neutro: descreve uma diferença entre as avaliações sem julgá-la e sem exigir valor de referência. */
 export interface AvisoComparacao {
@@ -269,6 +271,28 @@ function avisoDeNivel(posicao: PosicaoDaNota, atual: PosicaoParaComparar, anteri
   };
 }
 
+/** Medidas cujo ponto de referência mudou na versão 2 dos pontos (id da medida, sem o sufixo de cm): como eram e como ficaram. */
+const MEDIDAS_COM_REFERENCIA_NOVA: readonly { id: string; nome: string; antes: string; agora: string }[] = [
+  { id: 'ombros', nome: 'dos ombros', antes: 'o centro do ombro sugerido pelo modelo', agora: 'a margem superior do ombro' },
+  { id: 'pelve', nome: 'da pelve', antes: 'a crista ou a espinha ilíaca', agora: 'o ponto mais alto da crista ilíaca' },
+];
+
+const temMedida = (p: PosicaoParaComparar, id: string) => p.medidas.some((m) => m.id === id || m.id === `${id}-cm`);
+
+/**
+ * As duas posições foram gravadas com definições diferentes dos pontos. Só avisa quando a medida existe em alguma das duas e as
+ * versões são conhecidas e diferentes; diz qual referência cada avaliação usou, sem julgar.
+ */
+function avisoDeReferencia(posicao: PosicaoDaNota, atual: PosicaoParaComparar, anterior: PosicaoParaComparar): AvisoComparacao | null {
+  const a = atual.versaoDosPontos, b = anterior.versaoDosPontos;
+  if (typeof a !== 'number' || typeof b !== 'number' || a === b) return null;
+  const medidas = MEDIDAS_COM_REFERENCIA_NOVA.filter((m) => temMedida(atual, m.id) || temMedida(anterior, m.id));
+  if (!medidas.length) return null;
+  const [daNova, daAntiga] = a > b ? ['nesta', 'na anterior'] : ['na anterior', 'nesta'];
+  const frases = medidas.map((m) => `o desnível ${m.nome} foi marcado com referências diferentes (${daAntiga}: ${m.antes}; ${daNova}: ${m.agora})`);
+  return { tipo: 'referencia_diferente', posicao, texto: `${ROTULO_POSICAO_DA_NOTA[posicao]}: ${frases.join('; ')}. A diferença pode não refletir mudança real.` };
+}
+
 /**
  * Compara duas avaliações posição por posição. Cada posição presente nas duas usa `parearMedidas`
  * (a mesma regra do comparador de fotos: nunca mistura unidades nem lados opostos). Posição de uma
@@ -297,6 +321,8 @@ export function compararSessoes(atual: SessaoParaComparar, anterior: SessaoParaC
     }
     const nivel = avisoDeNivel(posicao, a, b);
     if (nivel) avisos.push(nivel);
+    const referencia = avisoDeReferencia(posicao, a, b);
+    if (referencia) avisos.push(referencia);
     posicoes.push({ posicao, rotulo, situacao: 'ambas', linhas, avisos });
   }
 

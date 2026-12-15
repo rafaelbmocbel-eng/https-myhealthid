@@ -530,7 +530,7 @@ describe('salvar no prontuário', () => {
     await waitFor(() => expect(notasGravadas()).toHaveLength(1));
     const nota = notasGravadas()[0];
     expect(nota).toMatchObject({ paciente_id: 'p1', terapeuta_id: 'prof-1', tipo: 'analise_angular', titulo: 'Análise angular — vista frente' });
-    expect(nota.dados_extras).toMatchObject({ vista: 'frente', esquema: 2, metodo: 'automatica_conferida', pontos_ajustados: [], nivel_graus: null });
+    expect(nota.dados_extras).toMatchObject({ vista: 'frente', esquema: 2, versao_pontos: 2, metodo: 'automatica_conferida', pontos_ajustados: [], nivel_graus: null });
     expect(nota.dados_extras.lado_perfil).toBeUndefined();
     expect(nota.dados_extras.sessao).toMatchObject({ ordem: 1, previstas: ['frente', 'perfil_d', 'perfil_e', 'costas'] });
     expect(nota.dados_extras.sessao.id).toBe(nota.referencia_id);
@@ -1280,7 +1280,7 @@ describe('comparar com a avaliação anterior', () => {
 
   it('o PDF da sessão leva os mesmos avisos de comparabilidade que a tela mostra: nível diferente na posição e posição que só estava na anterior', async () => {
     const ANTERIOR = [
-      nota('a1', '2026-04-01T12:00:00Z', extras('frente', meds(6, 'Linha dos ombros: 6,0° com a horizontal, lado direito mais alto.'), { esquema: 2, nivel_graus: 1.8, sessao: sessao('s-9', '2026-04-01T12:00:00.000Z') })),
+      nota('a1', '2026-04-01T12:00:00Z', extras('frente', meds(6, 'Linha dos ombros: 6,0° com a horizontal, lado direito mais alto.'), { esquema: 2, versao_pontos: 2, nivel_graus: 1.8, sessao: sessao('s-9', '2026-04-01T12:00:00.000Z') })),
       nota('a2', '2026-04-01T12:05:00Z', extras('perfil', meds(3, 'Inclinação do tronco: 3,0°.', 'tronco-perfil'), { esquema: 2, lado_perfil: 'D', sessao: sessao('s-9', '2026-04-01T12:00:00.000Z') })),
     ];
     renderizar('p1', ANTERIOR);
@@ -1303,7 +1303,7 @@ describe('comparar com a avaliação anterior', () => {
 
   it('o PDF desta posição leva os mesmos avisos que a tela mostra na comparação da posição, e nenhum quando é comparável', async () => {
     const aviso = 'Frente: na avaliação anterior a foto foi nivelada (correção de 1,8°); nesta não consta correção de nível. Os ângulos podem não ser comparáveis.';
-    renderizar('p1', [nota('a1', '2026-04-01T12:00:00Z', extras('frente', meds(6, 'Linha dos ombros: 6,0° com a horizontal, lado direito mais alto.'), { esquema: 2, nivel_graus: 1.8, sessao: sessao('s-9', '2026-04-01T12:00:00.000Z') }))]);
+    renderizar('p1', [nota('a1', '2026-04-01T12:00:00Z', extras('frente', meds(6, 'Linha dos ombros: 6,0° com a horizontal, lado direito mais alto.'), { esquema: 2, versao_pontos: 2, nivel_graus: 1.8, sessao: sessao('s-9', '2026-04-01T12:00:00.000Z') }))]);
     await carregarFoto(corpoFrente());
     const cartao = within(await screen.findByTestId('comparar-anterior'));
     expect(await cartao.findByText(aviso)).toBeInTheDocument();
@@ -1313,8 +1313,19 @@ describe('comparar com a avaliação anterior', () => {
     expect(h.gerarPosicao.mock.calls[0][0].anterior).toMatchObject({ data: '01/04/2026' });
   });
 
-  it('o PDF desta posição, sem aviso a dar, não leva a lista de avisos', async () => {
+  it('avaliação anterior gravada antes da mudança de referência dos ombros: a tela e o PDF desta posição avisam com as mesmas palavras', async () => {
+    const aviso = 'Frente: o desnível dos ombros foi marcado com referências diferentes (na anterior: o centro do ombro sugerido pelo modelo; nesta: a margem superior do ombro). A diferença pode não refletir mudança real.';
     renderizar('p1', [nota('a1', '2026-04-01T12:00:00Z', extras('frente', meds(6, 'Linha dos ombros: 6,0° com a horizontal, lado direito mais alto.'), { esquema: 2, sessao: sessao('s-9', '2026-04-01T12:00:00.000Z') }))]);
+    await carregarFoto(corpoFrente());
+    const cartao = within(await screen.findByTestId('comparar-anterior'));
+    expect(await cartao.findByText(aviso)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /PDF desta posição/ }));
+    await waitFor(() => expect(h.gerarPosicao).toHaveBeenCalledTimes(1));
+    expect(h.gerarPosicao.mock.calls[0][0].avisos).toEqual([aviso]);
+  });
+
+  it('o PDF desta posição, sem aviso a dar, não leva a lista de avisos', async () => {
+    renderizar('p1', [nota('a1', '2026-04-01T12:00:00Z', extras('frente', meds(6, 'Linha dos ombros: 6,0° com a horizontal, lado direito mais alto.'), { esquema: 2, versao_pontos: 2, sessao: sessao('s-9', '2026-04-01T12:00:00.000Z') }))]);
     await carregarFoto(corpoFrente());
     await within(await screen.findByTestId('comparar-anterior')).findByLabelText('Avaliação anterior');
     fireEvent.click(screen.getByRole('button', { name: /PDF desta posição/ }));

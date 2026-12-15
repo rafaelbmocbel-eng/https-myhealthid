@@ -10,7 +10,7 @@ import {
   agruparPorSessao, classificarPontos, dataDaSessao, descricaoDaNota, limparNomeLivre, montarDadosExtras, novaSessaoId, tituloDaAnaliseLivre, tituloDaNota,
   type DadosExtrasFoto, type MetodoAnalise, type NotaDeAnalise, type PontosDaPosicao, type SessaoAgrupada,
 } from '@/lib/angular/sessao';
-import { ESQUEMA_ANALISE_FOTO, ROTULO_VISTA_SESSAO, VISTAS_DA_SESSAO, vistaBaseDaSessao, type VistaSessao } from '@/lib/angular/tiposSessao';
+import { ESQUEMA_ANALISE_FOTO, ROTULO_VISTA_SESSAO, VERSAO_DOS_PONTOS, VISTAS_DA_SESSAO, vistaBaseDaSessao, type VistaSessao } from '@/lib/angular/tiposSessao';
 import { compararSessoes, type ComparacaoSessoes, type SessaoParaComparar } from '@/lib/angular/comparar';
 import { tabela } from '@/lib/dosagem/db';
 import {
@@ -207,7 +207,7 @@ function compararParaRelatorio(e: EstadoSessao, anterior: SessaoAgrupada | null)
   for (const posicao of VISTAS_DA_SESSAO) {
     const r = resumoDoItem(e.itens[posicao], posicao, e.compassoRef, e.unidadePrumo);
     if (!r.temResultado) continue;
-    posicoes[posicao] = { medidas: r.medidas, nivelGraus: r.giro };
+    posicoes[posicao] = { medidas: r.medidas, nivelGraus: r.giro, versaoDosPontos: VERSAO_DOS_PONTOS };
     feitas.push(posicao);
   }
   return { comparacao: compararSessoes({ esquema: ESQUEMA_ANALISE_FOTO, posicoes }, anterior), feitas };
@@ -255,7 +255,7 @@ function avisosDaPosicao(posicao: VistaSessao, resumo: ResumoDoItem, anterior: S
   const antes = anterior?.posicoes[posicao];
   if (!anterior || !antes || !resumo.temResultado) return [];
   const comparacao = compararSessoes(
-    { esquema: ESQUEMA_ANALISE_FOTO, posicoes: { [posicao]: { medidas: resumo.medidas, nivelGraus: resumo.giro } } },
+    { esquema: ESQUEMA_ANALISE_FOTO, posicoes: { [posicao]: { medidas: resumo.medidas, nivelGraus: resumo.giro, versaoDosPontos: VERSAO_DOS_PONTOS } } },
     { esquema: anterior.esquema, posicoes: { [posicao]: antes } },
   );
   return [...comparacao.posicoes.flatMap((c) => c.avisos), ...comparacao.avisos].map((a) => a.texto);

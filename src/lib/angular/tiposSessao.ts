@@ -55,6 +55,13 @@ export interface SessaoGravada {
 
 export const ESQUEMA_ANALISE_FOTO = 2;
 
+/**
+ * Versão da definição dos pontos que mudaram de referência. 1 (notas sem o campo): ombros pelo centro da articulação que o modelo
+ * sugere e pelve por "crista ou espinha ilíaca". 2 (desde 15/12/2026): ombros pela margem superior de cada ombro e pelve pelo ponto
+ * mais alto da crista ilíaca. Só serve para avisar na comparação que o desnível dessas duas medidas pode não ser comparável.
+ */
+export const VERSAO_DOS_PONTOS = 2;
+
 // ---------------------------------------------------------------------------
 // Direito x esquerdo dentro da mesma avaliação (aritmética; não classifica).
 // ---------------------------------------------------------------------------

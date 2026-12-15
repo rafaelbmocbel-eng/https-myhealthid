@@ -4,7 +4,7 @@ import {
   POSICOES_DA_NOTA, type MedidaSalva, type PosicaoDaNota, type PosicaoParaComparar, type SessaoParaComparar,
 } from './comparar';
 import {
-  ESQUEMA_ANALISE_FOTO, ROTULO_VISTA_SESSAO, VISTAS_DA_SESSAO, vistaDaSessao,
+  ESQUEMA_ANALISE_FOTO, ROTULO_VISTA_SESSAO, VERSAO_DOS_PONTOS, VISTAS_DA_SESSAO, vistaDaSessao,
   type LadoPerfil, type PosicaoPostural, type SessaoGravada, type VistaBase, type VistaSessao,
 } from './tiposSessao';
 
@@ -32,6 +32,8 @@ export interface DadosExtrasFoto {
   sessao?: SessaoGravada;
   /** Ids das medidas cujos pontos o profissional moveu ou refez depois da sugestão automática. */
   pontos_ajustados?: string[];
+  /** Versão da definição dos pontos dos ombros e da pelve (ver VERSAO_DOS_PONTOS). Nota sem o campo é a versão 1. */
+  versao_pontos?: number;
   /** Só na análise livre (`vista: 'livre'`): o que o profissional disse estar analisando, texto limpo de até NOME_LIVRE_MAX caracteres. */
   nome_livre?: string;
 }
@@ -120,6 +122,7 @@ export function montarDadosExtras(e: EntradaDadosExtras): DadosExtrasFoto {
     escala_cm_por_px: e.escalaCmPorPx,
     opcoes: e.opcoes,
     esquema: ESQUEMA_ANALISE_FOTO,
+    versao_pontos: VERSAO_DOS_PONTOS,
     ...(e.sessao ? { sessao: { id: e.sessao.id, ordem: e.sessao.ordem, previstas: [...e.sessao.previstas], iniciadaEm: e.sessao.iniciadaEm } } : {}),
     ...(e.pontosAjustados ? { pontos_ajustados: [...e.pontosAjustados] } : {}),
     ...(nomeLivre ? { nome_livre: nomeLivre } : {}),
@@ -146,6 +149,8 @@ export interface DadosLidos {
   sessao: SessaoGravada | null;
   /** null = a nota não diz quais pontos foram ajustados; [] = nenhum. */
   pontosAjustados: string[] | null;
+  /** Versão da definição dos pontos dos ombros e da pelve; 1 quando a nota não traz o campo (anterior à mudança). */
+  versaoDosPontos: number;
   /** Nome da análise livre; só existe quando a vista é "livre" e a nota traz um nome. */
   nomeLivre?: string;
 }
@@ -207,6 +212,7 @@ export function lerDadosExtras(bruto: unknown): DadosLidos {
   if (vista && vista !== 'livre') posicao = vista === 'perfil' && !ladoPerfil ? 'perfil_sem_lado' : vistaDaSessao(vista, ladoPerfil);
   const esquema = numero(o.esquema);
   const escala = numero(o.escala_cm_por_px);
+  const versaoPontos = numero(o.versao_pontos);
   const nomeLivre = vista === 'livre' ? limparNomeLivre(o.nome_livre) : '';
   return {
     esquema: esquema !== null && esquema >= 1 ? Math.trunc(esquema) : 1,
@@ -220,6 +226,7 @@ export function lerDadosExtras(bruto: unknown): DadosLidos {
     opcoes: lerOpcoes(o.opcoes),
     sessao: lerSessao(o.sessao),
     pontosAjustados: Array.isArray(o.pontos_ajustados) ? o.pontos_ajustados.filter((p): p is string => typeof p === 'string') : null,
+    versaoDosPontos: versaoPontos !== null && versaoPontos >= 1 ? Math.trunc(versaoPontos) : 1,
     ...(nomeLivre ? { nomeLivre } : {}),
   };
 }
@@ -244,7 +251,7 @@ export function tituloDaAnaliseLivre(nomeLivre?: string | null): string {
 // nesses pontos não foi medido. Pelve e quadris (frente e costas) têm confiabilidade ruim ou heterogênea em pose e o joelho de perfil teve erro
 // grande em foto parada (docs/analise-angular-medidas.md); a linha dos joelhos usa os mesmos centros articulares do modelo, sem validação em foto.
 // O joelho de frente e de costas (`joelho-d`, `joelho-e`) e a pelve de perfil ficam de fora.
-const PARA_CONFIRMAR = /^((cotovelos?|braco|carregamento|punho|escapulas?)(-|$)|(quadris|pelve|linha-joelhos|joelho)$)/;
+const PARA_CONFIRMAR = /^((cotovelos?|braco|carregamento|punho|escapulas?)(-|$)|(quadris|pelve|pelve-cm|linha-joelhos|joelho)$)/;
 
 export const ROTULO_CONFIRMAR = 'estimativa: confirme';
 
@@ -294,7 +301,10 @@ export function fraseDosPontos(metodo: MetodoAnalise, pontos?: PontosDaPosicao |
   const n = pontos.sugeridas.length, a = pontos.ajustadas.length, mao = pontos.soMao.length;
   const ajuste = a === 0 ? 'nenhuma ajustada à mão' : `${a} ${a === 1 ? 'ajustada' : 'ajustadas'} à mão`;
   const soMao = mao > 0 ? `; ${mao} ${mao === 1 ? 'medida marcada' : 'medidas marcadas'} só à mão` : '';
-  return `${base} em ${n} ${n === 1 ? 'medida' : 'medidas'}, ${ajuste}${soMao}.`;
+  const ombros = pontos.sugeridas.includes('ombros') && !pontos.ajustadas.includes('ombros')
+    ? ' Os pontos dos ombros ficaram onde o modelo os sugeriu, sem ajuste para a margem superior.'
+    : '';
+  return `${base} em ${n} ${n === 1 ? 'medida' : 'medidas'}, ${ajuste}${soMao}.${ombros}`;
 }
 
 /** Texto do prontuário. Não afirma que o profissional conferiu os pontos: isso o aplicativo não verifica. */
@@ -351,7 +361,7 @@ function montarSessao(id: string, itens: Item[]): SessaoAgrupada {
   for (const { nota, dados, posicao } of cronologicos) {
     posicoes[posicao] = {
       posicao, notaId: nota.id, criadaEm: nota.created_at, medidas: dados.medidas, nivelGraus: dados.nivelGraus,
-      metodo: dados.metodo, pontosAjustados: dados.pontosAjustados, ordem: dados.sessao?.ordem ?? null,
+      metodo: dados.metodo, pontosAjustados: dados.pontosAjustados, ordem: dados.sessao?.ordem ?? null, versaoDosPontos: dados.versaoDosPontos,
     };
   }
   let inicio: { iso: string; t: number } | null = null;

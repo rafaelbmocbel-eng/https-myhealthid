@@ -37,7 +37,7 @@ import { medidasDaVista, type Medida, type UnidadePrumo } from '@/lib/angular/me
 import { paresMembrosSuperiores } from '@/lib/angular/relatorioSessao';
 import { compararSessoes, type SessaoParaComparar } from '@/lib/angular/comparar';
 import { sessoesComPosicao } from '@/lib/angular/sessao';
-import { ESQUEMA_ANALISE_FOTO, ROTULO_VISTA_SESSAO, VISTAS_DA_SESSAO, vistaBaseDaSessao, type VistaSessao } from '@/lib/angular/tiposSessao';
+import { ESQUEMA_ANALISE_FOTO, ROTULO_VISTA_SESSAO, VERSAO_DOS_PONTOS, VISTAS_DA_SESSAO, vistaBaseDaSessao, type VistaSessao } from '@/lib/angular/tiposSessao';
 import {
   analiseDaFotoParaExportar, baixarBlob, canvasComMedidas, canvasParaBlob, faltaReferenciaDoPrumo, imagemParaPdf, nomeArquivoImagem, type AnaliseParaExportar,
 } from '@/lib/angular/analise';
@@ -209,7 +209,7 @@ export default function AnaliseAngular() {
     const antes = anteriorDaPosicao?.posicoes[posicao];
     if (!anteriorDaPosicao || !antes || !resumo.temResultado) return null;
     return compararSessoes(
-      { esquema: ESQUEMA_ANALISE_FOTO, posicoes: { [posicao]: { medidas: resumo.medidas, nivelGraus: resumo.giro } } },
+      { esquema: ESQUEMA_ANALISE_FOTO, posicoes: { [posicao]: { medidas: resumo.medidas, nivelGraus: resumo.giro, versaoDosPontos: VERSAO_DOS_PONTOS } } },
       { esquema: anteriorDaPosicao.esquema, posicoes: { [posicao]: antes } },
     );
   }, [anteriorDaPosicao, posicao, resumo]);
@@ -222,7 +222,7 @@ export default function AnaliseAngular() {
     if (!anteriorDoResumo) return null;
     const atual: SessaoParaComparar = {
       esquema: ESQUEMA_ANALISE_FOTO,
-      posicoes: Object.fromEntries(VISTAS_DA_SESSAO.filter((p) => resumos[p].temResultado).map((p) => [p, { medidas: resumos[p].medidas, nivelGraus: resumos[p].giro }])),
+      posicoes: Object.fromEntries(VISTAS_DA_SESSAO.filter((p) => resumos[p].temResultado).map((p) => [p, { medidas: resumos[p].medidas, nivelGraus: resumos[p].giro, versaoDosPontos: VERSAO_DOS_PONTOS }])),
     };
     return compararSessoes(atual, anteriorDoResumo);
   }, [anteriorDoResumo, resumos]);

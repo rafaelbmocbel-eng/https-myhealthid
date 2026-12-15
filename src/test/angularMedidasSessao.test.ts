@@ -535,7 +535,7 @@ describe('ombros também em centímetros, quando há escala', () => {
     expect(r[1].valor).toBeCloseTo(0, 2);
   });
 
-  it('o id, o nome e a unidade do extra são reconhecidos e o rótulo da foto continua sendo o dos graus', () => {
+  it('o id, o nome e a unidade do extra são reconhecidos e o rótulo da foto traz o desnível em cm antes do ângulo', () => {
     expect(nomeDoResultado('ombros-cm')).toBe('Desnível dos ombros (cm)');
     expect(unidadeDoResultadoId('ombros-cm')).toBe('cm');
     expect(unidadeDoResultadoId('ombros')).toBe('graus');
@@ -543,7 +543,18 @@ describe('ombros também em centímetros, quando há escala', () => {
     expect(salvas[1]).toMatchObject({ id: 'ombros-cm', graus: 10, unidade: 'cm' });
     expect('sentido' in salvas[1]).toBe(false);
     const rotulos = de(itensDaAnalise(base({ pontos, cmPorPx: 0.5 }), ESTILO_PADRAO), 'rotulo');
+    expect(rotulos.map((r) => r.texto)).toEqual(['10,0 cm · 5,7°']);
+  });
+
+  it('sem escala o rótulo da foto continua só com o ângulo', () => {
+    const rotulos = de(itensDaAnalise(base({ pontos }), ESTILO_PADRAO), 'rotulo');
     expect(rotulos.map((r) => r.texto)).toEqual(['5,7°']);
+  });
+
+  it('a medida não muda de lugar: o ângulo continua sendo o resultado principal e a salva em graus', () => {
+    const r = calcularResultados(base({ pontos, cmPorPx: 0.5 }));
+    expect(r[0]).toMatchObject({ id: 'ombros', unidade: 'graus' });
+    expect(medidasSalvas(r)[0]).toMatchObject({ id: 'ombros', graus: 5.7 });
   });
 
   it('a diferença em cm entre duas avaliações respeita o lado lido do texto', () => {
@@ -661,7 +672,7 @@ describe('sugerirPontos: de frente e de costas', () => {
 
   it('diz de onde vem cada ponto: centro articular do modelo, e olho quando falta a orelha', () => {
     const s = sugerirPontos(corpo('frente'), 'frente', W, H);
-    expect(s.origens.ombros).toBe('centro do ombro (modelo)');
+    expect(s.origens.ombros).toBe('centro do ombro (modelo); arraste cada ponto até a margem superior do ombro');
     expect(s.origens.quadris).toBe('centro do quadril (modelo)');
     expect(s.origens.cabeca).toBe('orelha (modelo)');
     expect(s.origens['linha-joelhos']).toMatch(/não a interlinha/);
@@ -1062,7 +1073,7 @@ describe('medidas novas: catálogo, ordem, ícones e cautela', () => {
   });
 
   it('as medidas que o modelo sugere dizem na definição o que ele realmente marca (centro, não o ponto ósseo)', () => {
-    expect(med('ombros').definicao).toMatch(/centro do ombro, não o acrômio/);
+    expect(med('ombros').definicao).toMatch(/sugere o centro da articulação do ombro, que fica abaixo da margem superior/);
     expect(med('ombros').definicao).toMatch(/diferença de altura em cm/);
     expect(med('cabeca').definicao).toMatch(/orelha, não o tragus/);
     expect(med('tronco').definicao).toMatch(/não marca o C7/);
@@ -1099,5 +1110,74 @@ describe('medidas novas: catálogo, ordem, ícones e cautela', () => {
       expect(JSON.stringify(itens), id).not.toMatch(/NaN|null/);
       expect(de(itens, 'rotulo')[0].texto, id).toMatch(/^\d+,\d°$/);
     }
+  });
+});
+
+describe('ombros e pelve pela margem superior: pontos, definição, desnível em cm e rótulo na foto', () => {
+  it('os pontos dos ombros pedem a margem superior de cada ombro, direito e esquerdo do paciente', () => {
+    expect(med('ombros').pontos).toEqual(['Margem superior do ombro direito do paciente', 'Margem superior do ombro esquerdo do paciente']);
+    expect(med('ombros').definicao).toMatch(/margem superior dos dois ombros/);
+    expect(med('ombros').definicao).toMatch(/arraste cada ponto até a margem do ombro e confira com a lupa/);
+  });
+
+  it('a sugestão do modelo para os ombros continua sendo o centro da articulação, e a origem manda arrastar até a margem', () => {
+    const s = sugerirPontos(pontosDoModelo({ [I.ombroD]: [0.4, 0.3], [I.ombroE]: [0.6, 0.3] }), 'frente', 1000, 1500);
+    expect(s.sugeridos.ombros).toEqual([P(400, 450), P(600, 450)]);
+    expect(med('ombros').origemSugestao).toMatch(/arraste cada ponto até a margem superior do ombro/);
+  });
+
+  it('a pelve pede o ponto mais alto da crista ilíaca de cada lado, só à mão, e não mistura crista com espinha', () => {
+    expect(med('pelve').pontos).toEqual(['Crista ilíaca direita do paciente (ponto mais alto)', 'Crista ilíaca esquerda do paciente (ponto mais alto)']);
+    expect(med('pelve').semAuto).toBe(true);
+    expect(med('pelve').definicao).toMatch(/ponto mais alto da crista ilíaca de cada lado/);
+    expect(med('pelve').definicao).toMatch(/o mesmo ponto nos dois lados/);
+    expect(med('pelve').pontos.join(' ')).not.toMatch(/espinha/i);
+  });
+
+  it('a linha dos quadris do modelo continua separada e sem mudar', () => {
+    expect(med('quadris').nome).toBe('Linha dos quadris (sugerida pelo modelo)');
+    expect(med('quadris').definicao).toMatch(/não é a crista ilíaca nem o trocânter/);
+  });
+
+  it('a pelve também devolve o desnível em cm depois do ângulo, com o lado e a ressalva do plano', () => {
+    const pontos = { pelve: [P(100, 800), P(300, 780)] };
+    const r = calcularResultados(base({ pontos, cmPorPx: 0.5 }));
+    expect(r.map((x) => x.id)).toEqual(['pelve', 'pelve-cm']);
+    expect(r[0].unidade).toBe('graus');
+    expect(r[1]).toMatchObject({ unidade: 'cm', nome: 'Desnível da pelve (cm)', medidaId: 'pelve' });
+    expect(r[1].valor).toBeCloseTo(10, 6);
+    expect(r[1].texto).toBe('Linha da pelve: diferença de altura de 10,0 cm, lado esquerdo mais alto (estimativa pela escala marcada; vale para pontos à mesma distância da câmera).');
+    expect(nomeDoResultado('pelve-cm')).toBe('Desnível da pelve (cm)');
+    expect(unidadeDoResultadoId('pelve-cm')).toBe('cm');
+  });
+
+  it('sem escala a pelve devolve só o ângulo', () => {
+    const r = calcularResultados(base({ pontos: { pelve: [P(100, 800), P(300, 780)] } }));
+    expect(r.map((x) => x.id)).toEqual(['pelve']);
+  });
+
+  it('o rótulo da foto traz cm e ângulo nos ombros e na pelve com escala, e só o ângulo sem ela', () => {
+    const pontos = { ombros: [P(100, 380), P(300, 400)], pelve: [P(100, 800), P(300, 780)] };
+    const com = de(itensDaAnalise(base({ pontos, cmPorPx: 0.5 }), ESTILO_PADRAO), 'rotulo').map((r) => r.texto).sort();
+    expect(com).toEqual(['10,0 cm · 5,7°', '10,0 cm · 5,7°']);
+    const sem = de(itensDaAnalise(base({ pontos }), ESTILO_PADRAO), 'rotulo').map((r) => r.texto);
+    expect(sem).toEqual(['5,7°', '5,7°']);
+  });
+
+  it('só os desníveis entre dois lados ganham o cm no rótulo: o ângulo da cabeça e das escápulas não', () => {
+    const pontos = { cabeca: [P(400, 200), P(600, 220)], escapulas: [P(400, 700), P(600, 720)] };
+    const rotulos = de(itensDaAnalise(base({ vista: 'costas', pontos, cmPorPx: 0.5 }), ESTILO_PADRAO), 'rotulo').map((r) => r.texto);
+    expect(rotulos).toHaveLength(2);
+    for (const t of rotulos) expect(t).toMatch(/^\d+,\d°$/);
+  });
+
+  it('ombros com escala e a mesma foto girada pelo nível: o cm e o ângulo saem da foto já nivelada', () => {
+    const pontos = { ombros: [P(100, 380), P(300, 400)] };
+    const sem = calcularResultados(base({ pontos, cmPorPx: 0.5 }));
+    const nivelada = calcularResultados(base({ pontos, cmPorPx: 0.5, giro: 3 }));
+    expect(nivelada[0].valor).not.toBeCloseTo(sem[0].valor, 3);
+    expect(nivelada[1].valor).not.toBeCloseTo(sem[1].valor, 3);
+    const rotulo = de(itensDaAnalise(base({ pontos, cmPorPx: 0.5, giro: 3 }), ESTILO_PADRAO), 'rotulo')[0].texto;
+    expect(rotulo).toBe(`${nivelada[1].valor.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} cm · ${nivelada[0].valor.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}°`);
   });
 });

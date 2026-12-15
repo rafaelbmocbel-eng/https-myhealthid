@@ -7,7 +7,7 @@ import {
   agruparPorSessao, dataDaSessao, descricaoDaNota, escolherAnterior, lerDadosExtras, montarDadosExtras, novaSessaoId,
   classificarPontos, posicoesDaSessao, previstasPadrao, rotuloDaSessao, sessoesComPosicao, tituloDaNota, type NotaDeAnalise,
 } from '@/lib/angular/sessao';
-import { VISTAS_DA_SESSAO, type SessaoGravada } from '@/lib/angular/tiposSessao';
+import { VERSAO_DOS_PONTOS, VISTAS_DA_SESSAO, type SessaoGravada } from '@/lib/angular/tiposSessao';
 import { ehMedidaParaConfirmar } from '@/components/angular/textosSessao';
 
 const m = (id: string, graus: number, extra: Partial<MedidaSalva> = {}): MedidaSalva => ({ id, graus, ...extra });
@@ -21,7 +21,7 @@ const SESSAO: SessaoGravada = { id: ID_SESSAO, ordem: 2, previstas: ['frente', '
 
 const DADOS_VAZIOS = {
   esquema: 1, vista: null, ladoPerfil: null, posicao: null, medidas: [], metodo: null, nivelGraus: null,
-  escalaCmPorPx: null, opcoes: {}, sessao: null, pontosAjustados: null,
+  escalaCmPorPx: null, opcoes: {}, sessao: null, pontosAjustados: null, versaoDosPontos: 1,
 };
 
 // ---------------------------------------------------------------------------
@@ -102,6 +102,7 @@ describe('montarDadosExtras (esquema 2)', () => {
       escala_cm_por_px: 0.21,
       opcoes: { compassoRef: 'baixo', unidadePrumo: 'graus', olhaPara: 'direita' },
       esquema: 2,
+      versao_pontos: 2,
       sessao: { id: ID_SESSAO, ordem: 2, previstas: ['frente', 'perfil_d', 'perfil_e', 'costas'], iniciadaEm: '2026-03-12T13:00:00.000Z' },
       pontos_ajustados: ['cva'],
     });
@@ -116,7 +117,7 @@ describe('montarDadosExtras (esquema 2)', () => {
   it('sem sessão, sem lado e sem pontos ajustados, essas chaves nem existem', () => {
     const d = montarDadosExtras({ vista: 'frente', medidas, metodo: 'marcacao_manual', nivelGraus: null, escalaCmPorPx: null, opcoes: OPCOES });
     expect(d).toStrictEqual({
-      vista: 'frente', medidas, metodo: 'marcacao_manual', nivel_graus: null, escala_cm_por_px: null, opcoes: OPCOES, esquema: 2,
+      vista: 'frente', medidas, metodo: 'marcacao_manual', nivel_graus: null, escala_cm_por_px: null, opcoes: OPCOES, esquema: 2, versao_pontos: 2,
     });
     expect(Object.keys(d)).not.toContain('sessao');
     expect(Object.keys(d)).not.toContain('lado_perfil');
@@ -178,6 +179,7 @@ describe('montarDadosExtras (esquema 2)', () => {
       opcoes: { compassoRef: 'cima', unidadePrumo: 'cm', olhaPara: 'esquerda' },
       sessao: { id: ID_SESSAO, ordem: 2, previstas: ['frente', 'perfil_d', 'perfil_e', 'costas'], iniciadaEm: '2026-03-12T13:00:00.000Z' },
       pontosAjustados: ['pelve-perfil', 'cva'],
+      versaoDosPontos: VERSAO_DOS_PONTOS,
     });
   });
 
@@ -215,7 +217,7 @@ describe('lerDadosExtras (tolerante)', () => {
     expect(d).toStrictEqual({
       esquema: 1, vista: 'frente', ladoPerfil: null, posicao: 'frente',
       medidas: [{ id: 'ombros', graus: 3, texto: OMBROS_D('3,0') }],
-      metodo: 'automatica_conferida', nivelGraus: null, escalaCmPorPx: null, opcoes: OPCOES, sessao: null, pontosAjustados: null,
+      metodo: 'automatica_conferida', nivelGraus: null, escalaCmPorPx: null, opcoes: OPCOES, sessao: null, pontosAjustados: null, versaoDosPontos: 1,
     });
   });
 
@@ -323,6 +325,27 @@ describe('lerDadosExtras (tolerante)', () => {
     expect(lerDadosExtras({ pontos_ajustados: [] }).pontosAjustados).toEqual([]);
   });
 
+  it('versão dos pontos: a nota sem o campo é a versão 1; a gravada agora é a versão atual; valor inválido volta para 1', () => {
+    expect(VERSAO_DOS_PONTOS).toBe(2);
+    expect(lerDadosExtras({ vista: 'frente', medidas: [{ id: 'ombros', graus: 1 }] }).versaoDosPontos).toBe(1);
+    expect(lerDadosExtras({ vista: 'frente', medidas: [{ id: 'ombros', graus: 1 }], versao_pontos: 2 }).versaoDosPontos).toBe(2);
+    expect(lerDadosExtras({ vista: 'frente', medidas: [{ id: 'ombros', graus: 1 }], versao_pontos: 2.9 }).versaoDosPontos).toBe(2);
+    for (const ruim of [0, -3, '2', null, Number.NaN, {}]) {
+      expect(lerDadosExtras({ vista: 'frente', medidas: [{ id: 'ombros', graus: 1 }], versao_pontos: ruim }).versaoDosPontos, String(ruim)).toBe(1);
+    }
+    const gravada = montarDadosExtras({ vista: 'frente', medidas: [m('ombros', 3, { texto: OMBROS_D('3,0') })], metodo: 'marcacao_manual', nivelGraus: null, escalaCmPorPx: null, opcoes: OPCOES });
+    expect(gravada.versao_pontos).toBe(VERSAO_DOS_PONTOS);
+    expect(lerDadosExtras(JSON.parse(JSON.stringify(gravada))).versaoDosPontos).toBe(VERSAO_DOS_PONTOS);
+  });
+
+  it('a posição agrupada guarda a versão dos pontos da própria nota: nota antiga 1, nota nova 2', () => {
+    const base = { vista: 'frente', medidas: [m('ombros', 3, { texto: OMBROS_D('3,0') })], metodo: 'marcacao_manual', nivel_graus: null, escala_cm_por_px: null, opcoes: OPCOES, esquema: 2 };
+    const [nova] = agruparPorSessao([{ id: 'n1', created_at: '2026-03-12T13:00:00.000Z', dados_extras: { ...base, versao_pontos: 2 } }]);
+    const [velha] = agruparPorSessao([{ id: 'n2', created_at: '2026-01-12T13:00:00.000Z', dados_extras: base }]);
+    expect(nova.posicoes.frente?.versaoDosPontos).toBe(2);
+    expect(velha.posicoes.frente?.versaoDosPontos).toBe(1);
+  });
+
   it('campos desconhecidos não atrapalham nem aparecem no resultado', () => {
     const d = lerDadosExtras({ vista: 'costas', medidas: [{ id: 'ombros', graus: 1 }], futuro: { a: 1 }, esquema: 3 });
     expect(Object.keys(d).sort()).toEqual(Object.keys(DADOS_VAZIOS).sort());
@@ -357,7 +380,7 @@ describe('ehMedidaParaConfirmar: quais medidas saem com "estimativa: confirme"',
   });
 
   it('também quadris, pelve, linha dos joelhos e joelho de perfil (o que docs/analise-angular-medidas.md manda confirmar)', () => {
-    for (const id of ['quadris', 'pelve', 'linha-joelhos', 'joelho']) expect(ehMedidaParaConfirmar(id), id).toBe(true);
+    for (const id of ['quadris', 'pelve', 'pelve-cm', 'linha-joelhos', 'joelho']) expect(ehMedidaParaConfirmar(id), id).toBe(true);
   });
 
   it('as demais não ganham a marca: o joelho de frente e de costas (valgo e varo), a pelve de perfil, ombros, cabeça, tronco, CVA e fio de prumo', () => {
@@ -515,7 +538,7 @@ describe('agruparPorSessao', () => {
     const [s] = agruparPorSessao(todas);
     expect(s.posicoes.perfil_d).toStrictEqual({
       posicao: 'perfil_d', notaId: 'n-perfil-d', criadaEm: '2026-03-12T13:06:00.000Z', medidas: [m('cva', 50), m('pelve-perfil', 4, { sentido: 'anterior' })],
-      nivelGraus: 1.8, metodo: 'automatica_conferida', pontosAjustados: null, ordem: 2,
+      nivelGraus: 1.8, metodo: 'automatica_conferida', pontosAjustados: null, ordem: 2, versaoDosPontos: 1,
     });
     expect(s.posicoes.costas?.pontosAjustados).toEqual(['ombros']);
     expect(s.posicoes.frente?.nivelGraus).toBeNull();
@@ -944,5 +967,63 @@ describe('agruparPorSessao + compararSessoes (da nota do banco até a comparaç�
     expect(achar(perfilD?.linhas ?? [], 'cva').diferenca).toBe(-2);
     expect(perfilD?.avisos.map((a) => a.tipo)).toEqual(['nivel_diferente']);
     expect(perfilD?.avisos[0].texto).toContain('correção de 1,8°');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Referência dos pontos de ombros e pelve (versão dos pontos)
+// ---------------------------------------------------------------------------
+
+describe('compararSessoes: aviso de que a referência dos ombros e da pelve mudou', () => {
+  const med = (id: string, graus = 3) => ({ id, graus, texto: id === 'pelve' ? PELVE_D(String(graus)) : OMBROS_D(String(graus)) });
+  const sessao = (versao: number | undefined, medidas: MedidaSalva[], extra: Partial<SessaoParaComparar['posicoes']> = {}): SessaoParaComparar => ({
+    esquema: 2, posicoes: { frente: { medidas, nivelGraus: null, ...(versao === undefined ? {} : { versaoDosPontos: versao }) }, ...extra },
+  });
+  const avisosDaFrente = (atual: SessaoParaComparar, anterior: SessaoParaComparar) => compararSessoes(atual, anterior).posicoes.find((p) => p.posicao === 'frente')!.avisos;
+
+  it('anterior na versão 1 e atual na 2, com ombros: avisa e diz qual referência cada avaliação usou', () => {
+    const avisos = avisosDaFrente(sessao(2, [med('ombros')]), sessao(1, [med('ombros')]));
+    expect(avisos).toEqual([{
+      tipo: 'referencia_diferente', posicao: 'frente',
+      texto: 'Frente: o desnível dos ombros foi marcado com referências diferentes (na anterior: o centro do ombro sugerido pelo modelo; nesta: a margem superior do ombro). A diferença pode não refletir mudança real.',
+    }]);
+  });
+
+  it('ombros e pelve juntos viram uma frase só, cada medida com a sua referência', () => {
+    const avisos = avisosDaFrente(sessao(2, [med('ombros'), med('pelve')]), sessao(1, [med('ombros'), med('pelve')]));
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0].texto).toBe('Frente: o desnível dos ombros foi marcado com referências diferentes (na anterior: o centro do ombro sugerido pelo modelo; nesta: a margem superior do ombro); o desnível da pelve foi marcado com referências diferentes (na anterior: a crista ou a espinha ilíaca; nesta: o ponto mais alto da crista ilíaca). A diferença pode não refletir mudança real.');
+  });
+
+  it('só a pelve, ou a medida em cm, também avisa; a medida só em uma das avaliações conta', () => {
+    expect(avisosDaFrente(sessao(2, [med('pelve')]), sessao(1, [med('pelve')]))[0].texto).toMatch(/^Frente: o desnível da pelve foi marcado/);
+    expect(avisosDaFrente(sessao(2, [{ id: 'ombros-cm', graus: 1, unidade: 'cm' }]), sessao(1, [med('cabeca')]))[0].texto).toMatch(/desnível dos ombros/);
+    expect(avisosDaFrente(sessao(2, [med('cabeca')]), sessao(1, [med('ombros')]))[0].texto).toMatch(/desnível dos ombros/);
+  });
+
+  it('a ordem não importa: se a antiga for a atual, o texto troca "nesta" e "na anterior"', () => {
+    const avisos = avisosDaFrente(sessao(1, [med('ombros')]), sessao(2, [med('ombros')]));
+    expect(avisos[0].texto).toBe('Frente: o desnível dos ombros foi marcado com referências diferentes (nesta: o centro do ombro sugerido pelo modelo; na anterior: a margem superior do ombro). A diferença pode não refletir mudança real.');
+  });
+
+  it('não avisa: mesma versão, versão desconhecida, ou nenhuma das duas medidas existe', () => {
+    expect(avisosDaFrente(sessao(2, [med('ombros')]), sessao(2, [med('ombros')]))).toEqual([]);
+    expect(avisosDaFrente(sessao(1, [med('ombros')]), sessao(1, [med('ombros')]))).toEqual([]);
+    expect(avisosDaFrente(sessao(undefined, [med('ombros')]), sessao(1, [med('ombros')]))).toEqual([]);
+    expect(avisosDaFrente(sessao(2, [med('ombros')]), sessao(undefined, [med('ombros')]))).toEqual([]);
+    expect(avisosDaFrente(sessao(2, [med('cabeca'), med('quadris'), med('pelve-perfil')]), sessao(1, [med('cabeca'), med('quadris'), med('pelve-perfil')]))).toEqual([]);
+  });
+
+  it('o aviso vai junto dos outros da posição (nível) e nunca entra nos avisos gerais', () => {
+    const atual: SessaoParaComparar = { esquema: 2, posicoes: { frente: { medidas: [med('ombros')], nivelGraus: 2, versaoDosPontos: 2 } } };
+    const anterior: SessaoParaComparar = { esquema: 2, posicoes: { frente: { medidas: [med('ombros')], nivelGraus: null, versaoDosPontos: 1 } } };
+    const r = compararSessoes(atual, anterior);
+    expect(r.posicoes[0].avisos.map((a) => a.tipo)).toEqual(['nivel_diferente', 'referencia_diferente']);
+    expect(r.avisos).toEqual([]);
+  });
+
+  it('a diferença numérica continua sendo calculada: o aviso só alerta, não esconde o valor', () => {
+    const r = compararSessoes(sessao(2, [med('ombros', 5)]), sessao(1, [med('ombros', 3)]));
+    expect(r.posicoes[0].linhas[0].diferenca).toBe(2);
   });
 });

@@ -32,8 +32,8 @@ diferente · ❌ sem corte encontrado
 | Região (vista) | O que medimos | Referência | Situação |
 |---|---|---|---|
 | Cabeça (anterior) | inclinação lateral | Ferreira 2011: assimetria pequena é normal; sem corte | ❌ critério da clínica |
-| Ombros (anterior) | desnível dos acrômios | Ferreira 2011: 68% com ombro direito mais baixo; sem corte | ❌ critério da clínica |
-| Pelve (anterior) | desnível das EIAS | Ferreira 2011: sem corte | ❌ critério da clínica |
+| Ombros (anterior) | desnível da margem superior dos ombros (desde 15/12/2026; antes, centro do ombro sugerido pelo modelo) | Ferreira 2011 mediu os acrômios: 68% com ombro direito mais baixo; sem corte | ❌ critério da clínica |
+| Pelve (anterior) | desnível do ponto mais alto da crista ilíaca (desde 15/12/2026; antes, "crista ou espinha") | Ferreira 2011 mediu as EIAS: sem corte | ❌ critério da clínica |
 | Joelhos (anterior) | alinhamento frontal | Heath e Staheli 1993: dos 2 aos 11 anos, valgo de até 12° é normal (média de 8° aos 4 anos, < 6° aos 11). **Atenção:** é o ângulo tibiofemoral clínico, não o ângulo da foto | ⚠️ usar só como orientação |
 | Cabeça para a frente (lateral) | ângulo craniovertebral | Mostafaee 2024: corte de 45,5° separa leve de moderado/grave (adultos de 20 a 50 anos). Em crianças não achei corte validado | ✅ adultos · ⚠️ crianças |
 | Ombro (lateral) | protração | Mostafaee 2024: o ângulo do ombro **não** discriminou gravidade | ❌ critério da clínica |
@@ -203,6 +203,19 @@ Limites que o Rafael precisa saber:
 - Kobayashi et al., 2020. Diferença de 20 mm ou mais e escoliose em crianças. *Asian Spine J* — https://doi.org/10.31616/asj.2019.0374
 - Schmid et al., 2026. Sinais de Trendelenburg e Duchenne e paralisia glútea experimental. *Clin Biomech* — https://doi.org/10.1016/j.clinbiomech.2026.106931
 - Kistner F et al., 2012 e 2013. Mochila e ângulo craniovertebral em crianças. *Work* — https://doi.org/10.3233/WOR-2012-1289 · *Pediatr Phys Ther* — https://doi.org/10.1097/PEP.0b013e31827ab2f7
+
+## Pontos dos ombros e da pelve (decisão do Rafael, 15/12/2026)
+
+- **Ombros:** o desnível é medido entre a **margem superior** dos dois ombros. O modelo de detecção sugere o centro da
+  articulação, que fica abaixo da margem; por isso o app pede para arrastar cada ponto até a margem e conferir com a lupa.
+  Quando os pontos ficam onde o modelo sugeriu, a frase do método avisa.
+- **Pelve:** o desnível é medido entre o **ponto mais alto da crista ilíaca** de cada lado, marcado à mão, e sai também
+  em centímetros quando há escala (a linha dos quadris sugerida pelo modelo continua separada e não é a crista).
+- **Não é o mesmo ponto do estudo:** Ferreira 2011 mediu acrômios e EIAS. Nossos pontos são outros, então os valores do
+  estudo (ex.: 68% com ombro direito mais baixo) servem só de contexto, nunca de corte. O app não usa corte numérico.
+- **Marcador de versão:** cada nota nova grava `versao_pontos: 2` em `dados_extras`. Notas antigas (sem o campo) valem
+  como versão 1. Ao comparar sessões de versões diferentes, o app avisa que o desnível dos ombros e da pelve foi marcado
+  com referências diferentes e que a diferença pode não refletir mudança real.
 
 ## Onde o exame fica guardado (decisão do Rafael, 14/12/2026)
 

@@ -215,6 +215,9 @@ export function itensDaAnalise(a: AnaliseFotoJson, estilo: EstiloMarcacao, o: Op
       for (const r of meus) if (r.ponto !== undefined) rot.porPonto[r.ponto] = `${r.curto ?? ''} ${formatarResultado(r, casas)}`.trim();
     } else if (meus[0]) {
       rot.principal = formatarResultado(meus[0], casas);
+      // Desnível entre dois lados (ombros, pelve): com escala, a diferença de altura em cm vai antes do ângulo, no mesmo rótulo.
+      const emCm = m.desenho === 'horizontal' && meus[0].unidade !== 'cm' ? meus.find((r) => r.unidade === 'cm') : undefined;
+      if (emCm) rot.principal = `${formatarResultado(emCm, casas)} · ${rot.principal}`;
     }
     return itensDaMedida(m, p, rot, c, { olhaPara: a.opcoes.olhaPara, refCompasso: a.opcoes.compassoRef });
   });

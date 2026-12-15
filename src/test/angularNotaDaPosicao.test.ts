@@ -7,7 +7,7 @@ import { avisosGeraisDoRelatorio, montarNotaDaPosicao, vistasDoRelatorio } from 
 import { ESTILO_PADRAO } from '@/lib/angular/estilo';
 import { compararSessoes } from '@/lib/angular/comparar';
 import { agruparPorSessao, type NotaDeAnalise, type SessaoAgrupada } from '@/lib/angular/sessao';
-import type { VistaSessao } from '@/lib/angular/tiposSessao';
+import { VERSAO_DOS_PONTOS, type VistaSessao } from '@/lib/angular/tiposSessao';
 
 const P = (x: number, y: number) => ({ x, y });
 
@@ -107,7 +107,7 @@ describe('data da avaliação anterior no PDF', () => {
 describe('avisos de comparabilidade no PDF: os mesmos que a tela mostra (compararSessoes)', () => {
   const OMBROS_ANTES = { id: 'ombros', graus: 3.4, texto: 'Linha dos ombros: 3,4°, lado direito mais alto.' };
   const dadosExtras = (vista: string, extra: Record<string, unknown> = {}) => ({
-    vista, esquema: 2, medidas: [OMBROS_ANTES], metodo: 'marcacao_manual', nivel_graus: null, escala_cm_por_px: null, opcoes: {}, ...extra,
+    vista, esquema: 2, versao_pontos: VERSAO_DOS_PONTOS, medidas: [OMBROS_ANTES], metodo: 'marcacao_manual', nivel_graus: null, escala_cm_por_px: null, opcoes: {}, ...extra,
   });
   const sessaoGravada = { id: 's-ant', ordem: 1, previstas: ['frente', 'perfil_d'], iniciadaEm: '2026-02-01T12:00:00.000Z' };
   const nota = (id: string, created_at: string, dados_extras: unknown): NotaDeAnalise => ({ id, created_at, dados_extras });
@@ -116,7 +116,7 @@ describe('avisos de comparabilidade no PDF: os mesmos que a tela mostra (compara
 
   /** O que a tela monta: as medidas e o nível de cada posição feita agora contra a avaliação anterior. */
   const comoATela = (anterior: SessaoAgrupada) => compararSessoes(
-    { esquema: 2, posicoes: { frente: { medidas: vistasDoRelatorio(FRENTE, opcoes())[0].medidas, nivelGraus: null } } },
+    { esquema: 2, posicoes: { frente: { medidas: vistasDoRelatorio(FRENTE, opcoes())[0].medidas, nivelGraus: null, versaoDosPontos: VERSAO_DOS_PONTOS } } },
     anterior,
   );
 
@@ -134,6 +134,15 @@ describe('avisos de comparabilidade no PDF: os mesmos que a tela mostra (compara
     const nivelada = estadoCom('frente', { ...FRENTE_MISTA, inclinacaoCaptura: 2 });
     const [v] = vistasDoRelatorio(nivelada, opcoes(anterior));
     expect(v.avisos).toEqual(['Frente: nesta avaliação a foto foi nivelada (correção de 2,0°); na anterior não consta correção de nível. Os ângulos podem não ser comparáveis.']);
+  });
+
+  it('avaliação anterior gravada antes da mudança de referência dos ombros: o PDF leva o mesmo aviso que a tela, palavra por palavra', () => {
+    const anterior = anteriorDe(nota('a', '2026-02-01T12:00:00Z', dadosExtras('frente', { versao_pontos: undefined, sessao: sessaoGravada })));
+    const [v] = vistasDoRelatorio(FRENTE, opcoes(anterior));
+    const daTela = comoATela(anterior).posicoes.find((c) => c.posicao === 'frente')!.avisos.map((a) => a.texto);
+    expect(daTela).toEqual(['Frente: o desnível dos ombros foi marcado com referências diferentes (na anterior: o centro do ombro sugerido pelo modelo; nesta: a margem superior do ombro). A diferença pode não refletir mudança real.']);
+    expect(v.avisos).toEqual(daTela);
+    expect(avisosGeraisDoRelatorio(FRENTE, anterior)).toEqual([]);
   });
 
   it('posições comparáveis (mesmo nível, posição nas duas): nenhum aviso', () => {
