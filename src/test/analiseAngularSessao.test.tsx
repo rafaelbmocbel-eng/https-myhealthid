@@ -106,6 +106,7 @@ vi.mock('@/lib/angular/relatorio', async (original) => ({ ...(await original<typ
 
 import AnaliseAngular from '@/pages/AnaliseAngular';
 import { LIMITE_DO_HISTORICO } from '@/hooks/useSessaoDoPaciente';
+import { VERSAO_DOS_PONTOS } from '@/lib/angular/tiposSessao';
 
 // ---------------------------------------------------------------------------
 // Corpos de teste (pontos do modelo em 0 a 1, com a foto falsa de 1000 x 1500 px). Valores escolhidos para dar contas fáceis à mão.
@@ -470,7 +471,7 @@ describe('marcação automática', () => {
     liberar(corpoFrente());
     await waitFor(() => expect(textoDaLista()).toContain('Linha dos quadris'));
     expect(textoDaLista()).toContain('Linha dos ombros nivelada (0,0°).');
-    expect(textoDaLista()).not.toContain('8,5°');
+    expect(textoDaLista()).not.toContain('Linha dos ombros: 8,5°');
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
@@ -530,12 +531,12 @@ describe('salvar no prontuário', () => {
     await waitFor(() => expect(notasGravadas()).toHaveLength(1));
     const nota = notasGravadas()[0];
     expect(nota).toMatchObject({ paciente_id: 'p1', terapeuta_id: 'prof-1', tipo: 'analise_angular', titulo: 'Análise angular — vista frente' });
-    expect(nota.dados_extras).toMatchObject({ vista: 'frente', esquema: 2, versao_pontos: 2, metodo: 'automatica_conferida', pontos_ajustados: [], nivel_graus: null });
+    expect(nota.dados_extras).toMatchObject({ vista: 'frente', esquema: 2, versao_pontos: VERSAO_DOS_PONTOS, metodo: 'automatica_conferida', pontos_ajustados: [], nivel_graus: null });
     expect(nota.dados_extras.lado_perfil).toBeUndefined();
     expect(nota.dados_extras.sessao).toMatchObject({ ordem: 1, previstas: ['frente', 'perfil_d', 'perfil_e', 'costas'] });
     expect(nota.dados_extras.sessao.id).toBe(nota.referencia_id);
     expect(nota.dados_extras.medidas.find((m: { id: string }) => m.id === 'ombros')).toMatchObject({ graus: 8.5 });
-    expect(nota.descricao).toContain('Pontos sugeridos por detecção automática (confirmar na foto) em 11 medidas, nenhuma ajustada à mão.');
+    expect(nota.descricao).toContain('Pontos sugeridos por detecção automática (confirmar na foto) em 12 medidas, nenhuma ajustada à mão. Os pontos dos ombros ficaram onde o modelo os sugeriu, sem ajuste para a margem superior. Os pontos da cabeça ficaram onde o modelo os sugeriu, sem ajuste para o lóbulo da orelha.');
     expect(nota.descricao).not.toContain('só à mão');
     expect(nota.descricao).not.toMatch(/conferid/i);
     expect(JSON.stringify(nota)).not.toContain('blob:');
@@ -626,7 +627,7 @@ describe('salvar no prontuário', () => {
     const nota = notasGravadas()[0];
     // O cotovelo da linha dos cotovelos e o do braço são o mesmo ponto do corpo (o Automático os põe no mesmo lugar): andam juntos.
     expect(nota.dados_extras.pontos_ajustados).toEqual(['cotovelos', 'braco-d']);
-    expect(nota.descricao).toContain('Pontos sugeridos por detecção automática (confirmar na foto) em 11 medidas, 2 ajustadas à mão.');
+    expect(nota.descricao).toContain('Pontos sugeridos por detecção automática (confirmar na foto) em 12 medidas, 2 ajustadas à mão.');
   });
 
   it('um ponto marcado à mão (sem sugestão) grava "marcados manualmente" e nenhum ponto ajustado', async () => {
@@ -659,13 +660,13 @@ describe('salvar no prontuário', () => {
     fireEvent.click(screen.getByTestId('salvar-posicao'));
     await waitFor(() => expect(notasGravadas()).toHaveLength(1));
     const nota = notasGravadas()[0];
-    expect(nota.descricao).toContain('Pontos sugeridos por detecção automática (confirmar na foto) em 10 medidas, nenhuma ajustada à mão; 1 medida marcada só à mão.');
+    expect(nota.descricao).toContain('Pontos sugeridos por detecção automática (confirmar na foto) em 11 medidas, nenhuma ajustada à mão; 1 medida marcada só à mão.');
     expect(nota.dados_extras.pontos_ajustados).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: /PDF desta posição/ }));
     await waitFor(() => expect(h.gerarPosicao).toHaveBeenCalledTimes(1));
     expect(h.gerarPosicao.mock.calls[0][0].pontos).toMatchObject({ ajustadas: [], soMao: ['ombros'] });
-    expect(h.gerarPosicao.mock.calls[0][0].pontos.sugeridas).toHaveLength(10);
+    expect(h.gerarPosicao.mock.calls[0][0].pontos.sugeridas).toHaveLength(11);
 
     fireEvent.click(screen.getByRole('button', { name: /Resumo da sessão/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Gerar PDF da sessão/ }));

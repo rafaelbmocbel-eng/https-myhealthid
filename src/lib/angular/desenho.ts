@@ -53,7 +53,7 @@ export function papeisDaMedida(tipo?: TipoDesenho): PapelPonto[] {
     case 'angulo3': case 'angulo-q': return ['a', 'v', 'b'];
     case 'compasso': return ['v', 'a', 'b'];
     case 'compasso-ref': case 'segmento-vertical': return ['v', 'a'];
-    case 'retas': return ['a', 'a', 'b', 'b'];
+    case 'retas': case 'paralela': return ['a', 'a', 'b', 'b'];
     case 'prumo': return ['v', 'a', 'a', 'a', 'a'];
     default: return ['a', 'b', 'b', 'b'];
   }
@@ -262,6 +262,33 @@ function retasComAngulo(m: Medida, p: Ponto[], c: ContextoDesenho, texto: string
   return itens;
 }
 
+/**
+ * A reta dos dois primeiros pontos contra a reta dos dois últimos (cabeça contra ombros). A segunda reta sai inteira; do ponto da
+ * primeira que fica mais perto dela parte uma paralela tracejada à segunda, do mesmo comprimento da primeira, e o arco entre as duas
+ * mostra o ângulo. Não depende de as retas se cruzarem dentro da foto, que com ângulo pequeno quase nunca acontece.
+ */
+function retaContraReta(m: Medida, p: Ponto[], c: ContextoDesenho, texto: string | undefined, g: string): ItemDesenho[] {
+  const [a, b, cc, d] = p;
+  const papeis = papeisDaMedida(m.desenho);
+  const dir = unit(sub(d, cc));
+  const itens: ItemDesenho[] = [itemReta(cc, d, c, { grupo: g })];
+  if (dir.x !== 0 || dir.y !== 0) {
+    // "Para baixo" é o sentido da reta de referência (ombros) a partir do meio da primeira (cabeça).
+    const normal = { x: -dir.y, y: dir.x };
+    const meioA = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, meioRef = { x: (cc.x + d.x) / 2, y: (cc.y + d.y) / 2 };
+    const baixo = dot(normal, sub(meioRef, meioA)) >= 0 ? normal : mult(normal, -1);
+    const aMaisPerto = dot(a, baixo) >= dot(b, baixo);
+    const v = aMaisPerto ? a : b, o = aMaisPerto ? b : a;
+    const sentido = dot(dir, sub(o, v)) >= 0 ? 1 : -1;
+    const fim = soma(v, mult(dir, sentido * dist(v, o)));
+    itens.push(...blocoAngular(v, o, fim, c, { texto, tracejadoB: true, grupo: g }));
+  } else {
+    itens.push(itemReta(a, b, c, { grupo: g }));
+  }
+  [a, b, cc, d].forEach((q, i) => itens.push(itemPonto(q, papeis[i], c, { grupo: g })));
+  return itens;
+}
+
 function prumo(m: Medida, p: Ponto[], c: ContextoDesenho, rot: RotulosDaMedida, olhaPara: OlharPara | undefined, g: string): ItemDesenho[] {
   const apoio = p[0];
   const baixo = direcaoNaImagem({ x: 0, y: 1 }, c.giro);
@@ -339,6 +366,8 @@ export function itensDaMedida(m: Medida, p: Ponto[], rot: RotulosDaMedida, c: Co
       return horizontalOuVertical(m, p, c, texto, g);
     case 'retas':
       return retasComAngulo(m, p, c, texto, g);
+    case 'paralela':
+      return retaContraReta(m, p, c, texto, g);
     case 'regua':
       return [itemReta(p[0], p[1], c, { grupo: g }), ...rotuloNoMeio(texto, p[0], p[1], c, g), itemPonto(p[0], 'a', c, { grupo: g }), itemPonto(p[1], 'b', c, { grupo: g })];
     case 'prumo':

@@ -133,6 +133,7 @@ export const SENTIDO = {
   cotoveloAFrente: 'cotovelo à frente', cotoveloAtras: 'cotovelo atrás',
   joelhoAFrente: 'joelho à frente', joelhoAtras: 'joelho atrás',
   maoParaFora: 'mão para fora', maoParaDentro: 'mão para dentro',
+  cabecaParaDireita: 'cabeça para o lado direito', cabecaParaEsquerda: 'cabeça para o lado esquerdo',
 } as const;
 
 /** Abaixo disto (graus) a medida é tratada como alinhada: não há lado a dizer. */
@@ -171,7 +172,7 @@ export interface ContextoMedida {
 
 /** Como a medida é desenhada com o estilo das linhas. */
 export type TipoDesenho =
-  | 'angulo3' | 'compasso' | 'compasso-ref' | 'horizontal' | 'vertical' | 'retas' | 'angulo-q' | 'regua' | 'prumo' | 'referencia' | 'segmento-vertical';
+  | 'angulo3' | 'compasso' | 'compasso-ref' | 'horizontal' | 'vertical' | 'retas' | 'paralela' | 'angulo-q' | 'regua' | 'prumo' | 'referencia' | 'segmento-vertical';
 
 /** Um dos resultados de uma medida que informa vários valores (fio de prumo: um desvio por ponto). */
 export interface ResultadoParcial {
@@ -317,6 +318,25 @@ const sugerirDoLadoNoPerfil = (partes: ParteDoCorpo[], lado: LadoPerfil) => (lm:
 };
 
 const f1 = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Orelhas do modelo; sem elas, os olhos. O lóbulo e o centro do olho não são o que o modelo marca: a frase manda arrastar. */
+function sugerirCabeca(lm: Landmark[], c: ContextoSugestao): ResultadoSugestao {
+  const arraste = '; arraste cada ponto até o lóbulo da orelha';
+  const orelhas = lerPontos(lm, c, [['orelha', 'D'], ['orelha', 'E']]);
+  if ('pontos' in orelhas) return { pontos: orelhas.pontos, origem: `orelha (modelo)${arraste}` };
+  const olhos = lerPontos(lm, c, [['olho', 'D'], ['olho', 'E']]);
+  if ('pontos' in olhos) return { pontos: olhos.pontos, origem: `olho (modelo), porque as orelhas não apareceram${arraste}` };
+  return { motivo: 'não achei as orelhas nem os olhos' };
+}
+
+/**
+ * Inclinação (−90 a 90°) da reta do ponto direito ao esquerdo do paciente, positiva quando o lado esquerdo está mais baixo, igual de
+ * frente e de costas: usa só a diferença de altura e a distância horizontal, sem depender de qual lado da imagem é o direito.
+ */
+function inclinacaoDoLado(direito: Ponto, esquerdo: Ponto): number | null {
+  if (direito.x === esquerdo.x && direito.y === esquerdo.y) return null;
+  return Math.atan2(esquerdo.y - direito.y, Math.abs(esquerdo.x - direito.x)) * RAD;
+}
 
 // Os pontos de "direito" e "esquerdo" são sempre os do paciente, não os da imagem:
 // assim o resultado diz o lado certo tanto na foto de frente quanto na de costas.
@@ -550,17 +570,35 @@ export const MEDIDAS: Medida[] = [
   },
   {
     id: 'cabeca', nome: 'Inclinação da cabeça', vistas: ['frente', 'costas'], grupo: 'postura', desenho: 'horizontal',
-    pontos: ['Orelha (ou olho) direita do paciente', 'Orelha (ou olho) esquerda do paciente'],
-    definicao: 'Reta entre as duas orelhas (ou os dois olhos, se a orelha não aparecer), com o ângulo dela com a horizontal e o lado mais alto. O modelo marca a orelha, não o tragus. O app mostra só o valor medido, sem classificar.',
-    origemSugestao: 'orelha (modelo); olho, se a orelha não aparecer',
-    sugerir: (lm, c) => {
-      const orelhas = lerPontos(lm, c, [['orelha', 'D'], ['orelha', 'E']]);
-      if ('pontos' in orelhas) return { pontos: orelhas.pontos, origem: 'orelha (modelo)' };
-      const olhos = lerPontos(lm, c, [['olho', 'D'], ['olho', 'E']]);
-      if ('pontos' in olhos) return { pontos: olhos.pontos, origem: 'olho (modelo), porque as orelhas não apareceram' };
-      return { motivo: 'não achei as orelhas nem os olhos' };
-    },
+    pontos: ['Lóbulo da orelha direita do paciente', 'Lóbulo da orelha esquerda do paciente'],
+    definicao: 'Reta entre o lóbulo das duas orelhas (o mesmo ponto nos dois lados), com o ângulo dela com a horizontal e o lado mais alto. O modelo sugere a orelha (ou o olho, se a orelha não aparecer), que fica acima do lóbulo: arraste cada ponto até o lóbulo e confira com a lupa. O app mostra só o valor medido, sem classificar.',
+    origemSugestao: 'orelha (modelo); arraste cada ponto até o lóbulo da orelha',
+    sugerir: sugerirCabeca,
     calcular: ([d, e]) => desnivel('Linha da cabeça', d, e),
+  },
+  {
+    id: 'cabeca-ombros', nome: 'Cabeça em relação aos ombros', vistas: ['frente', 'costas'], grupo: 'postura', desenho: 'paralela',
+    pontos: ['Lóbulo da orelha direita do paciente', 'Lóbulo da orelha esquerda do paciente', 'Margem superior do ombro direito do paciente', 'Margem superior do ombro esquerdo do paciente'],
+    segmentos: [[0, 1], [2, 3]],
+    definicao: 'Ângulo entre a reta dos lóbulos das orelhas e a reta da margem superior dos ombros: 0° é a cabeça paralela aos ombros, mesmo que os ombros estejam inclinados. O app diz para que lado do paciente a cabeça está inclinada em relação aos ombros. O modelo sugere a orelha (ou o olho) e o centro do ombro, que ficam acima do lóbulo e abaixo da margem do ombro: arraste cada ponto até o lóbulo e até a margem do ombro e confira com a lupa. É uma estimativa no plano da foto, sem classificação.',
+    origemSugestao: 'orelha e centro do ombro (modelo); arraste cada ponto até o lóbulo e até a margem superior do ombro',
+    sugerir: (lm, c) => {
+      const cabeca = sugerirCabeca(lm, c);
+      if (!cabeca || 'motivo' in cabeca) return cabeca;
+      const ombros = lerPontos(lm, c, [['ombro', 'D'], ['ombro', 'E']]);
+      if ('motivo' in ombros) return ombros;
+      return { pontos: [...cabeca.pontos, ...ombros.pontos], origem: `${cabeca.origem ?? 'orelha (modelo)'} e centro do ombro (modelo); arraste cada ponto até o lóbulo e até a margem superior do ombro` };
+    },
+    calcular: ([lobuloD, lobuloE, ombroD, ombroE]) => {
+      const cabeca = inclinacaoDoLado(lobuloD, lobuloE), ombros = inclinacaoDoLado(ombroD, ombroE);
+      if (cabeca === null || ombros === null) return null;
+      const dif = normalizar180(cabeca - ombros);
+      const ang = Math.abs(dif);
+      const base = `Cabeça em relação aos ombros: a reta dos lóbulos faz ${f1(ang)}° com a reta dos ombros`;
+      if (ang < LIMITE_SENTIDO) return { valor: 0, texto: 'Cabeça paralela aos ombros (0,0°).' };
+      const lado = dif > 0 ? 'esquerdo' : 'direito';
+      return { valor: ang, sentido: dif > 0 ? SENTIDO.cabecaParaEsquerda : SENTIDO.cabecaParaDireita, texto: `${base}, cabeça inclinada para o lado ${lado} do paciente (lóbulo ${lado} mais baixo em relação aos ombros).` };
+    },
   },
   {
     id: 'tronco', nome: 'Alinhamento do tronco', vistas: ['frente', 'costas'], grupo: 'postura', desenho: 'vertical',

@@ -290,6 +290,10 @@ export interface EntradaDescricao {
   pontos?: PontosDaPosicao | null;
 }
 
+/** Medidas cujos pontos dos ombros (ou da cabeça) o modelo sugere num lugar diferente do ponto pedido (margem do ombro, lóbulo). */
+const MEDIDAS_COM_PONTO_DO_OMBRO = ['ombros', 'cabeca-ombros'];
+const MEDIDAS_COM_PONTO_DA_CABECA = ['cabeca', 'cabeca-ombros'];
+
 /**
  * Frase do método de uma posição: diz em quantas medidas o modelo sugeriu os pontos, quantas dessas o profissional ajustou à mão e quantas
  * ele marcou só à mão. Não afirma que alguém conferiu os pontos: isso o aplicativo não verifica.
@@ -301,10 +305,10 @@ export function fraseDosPontos(metodo: MetodoAnalise, pontos?: PontosDaPosicao |
   const n = pontos.sugeridas.length, a = pontos.ajustadas.length, mao = pontos.soMao.length;
   const ajuste = a === 0 ? 'nenhuma ajustada à mão' : `${a} ${a === 1 ? 'ajustada' : 'ajustadas'} à mão`;
   const soMao = mao > 0 ? `; ${mao} ${mao === 1 ? 'medida marcada' : 'medidas marcadas'} só à mão` : '';
-  const ombros = pontos.sugeridas.includes('ombros') && !pontos.ajustadas.includes('ombros')
-    ? ' Os pontos dos ombros ficaram onde o modelo os sugeriu, sem ajuste para a margem superior.'
-    : '';
-  return `${base} em ${n} ${n === 1 ? 'medida' : 'medidas'}, ${ajuste}${soMao}.${ombros}`;
+  const semAjuste = (ids: readonly string[]) => ids.some((id) => pontos.sugeridas.includes(id) && !pontos.ajustadas.includes(id));
+  const ombros = semAjuste(MEDIDAS_COM_PONTO_DO_OMBRO) ? ' Os pontos dos ombros ficaram onde o modelo os sugeriu, sem ajuste para a margem superior.' : '';
+  const cabeca = semAjuste(MEDIDAS_COM_PONTO_DA_CABECA) ? ' Os pontos da cabeça ficaram onde o modelo os sugeriu, sem ajuste para o lóbulo da orelha.' : '';
+  return `${base} em ${n} ${n === 1 ? 'medida' : 'medidas'}, ${ajuste}${soMao}.${ombros}${cabeca}`;
 }
 
 /** Texto do prontuário. Não afirma que o profissional conferiu os pontos: isso o aplicativo não verifica. */

@@ -197,7 +197,7 @@ export interface PosicaoParaComparar {
   medidas: MedidaSalva[];
   /** Correção de nível da foto, em graus. null, 0 ou ausente = sem correção registrada. */
   nivelGraus?: number | null;
-  /** Versão da definição dos pontos dos ombros e da pelve (VERSAO_DOS_PONTOS). Ausente = não informada: nenhum aviso. */
+  /** Versão da definição dos pontos dos ombros, da pelve e da cabeça (VERSAO_DOS_PONTOS). Ausente = não informada: nenhum aviso. */
   versaoDosPontos?: number | null;
 }
 
@@ -271,25 +271,30 @@ function avisoDeNivel(posicao: PosicaoDaNota, atual: PosicaoParaComparar, anteri
   };
 }
 
-/** Medidas cujo ponto de referência mudou na versão 2 dos pontos (id da medida, sem o sufixo de cm): como eram e como ficaram. */
-const MEDIDAS_COM_REFERENCIA_NOVA: readonly { id: string; nome: string; antes: string; agora: string }[] = [
-  { id: 'ombros', nome: 'dos ombros', antes: 'o centro do ombro sugerido pelo modelo', agora: 'a margem superior do ombro' },
-  { id: 'pelve', nome: 'da pelve', antes: 'a crista ou a espinha ilíaca', agora: 'o ponto mais alto da crista ilíaca' },
+/**
+ * Medidas cujo ponto de referência mudou (id da medida, sem o sufixo de cm): a versão dos pontos em que mudou, a frase "o que foi marcado" e como
+ * eram os pontos antes e depois. A medida só entra no aviso se uma das avaliações é de antes dessa versão e a outra é dela ou de depois.
+ */
+const MEDIDAS_COM_REFERENCIA_NOVA: readonly { id: string; desde: number; oQue: string; antes: string; agora: string }[] = [
+  { id: 'ombros', desde: 2, oQue: 'o desnível dos ombros foi marcado', antes: 'o centro do ombro sugerido pelo modelo', agora: 'a margem superior do ombro' },
+  { id: 'pelve', desde: 2, oQue: 'o desnível da pelve foi marcado', antes: 'a crista ou a espinha ilíaca', agora: 'o ponto mais alto da crista ilíaca' },
+  { id: 'cabeca', desde: 3, oQue: 'a inclinação da cabeça foi marcada', antes: 'a orelha ou o olho sugerido pelo modelo', agora: 'o lóbulo da orelha' },
 ];
 
 const temMedida = (p: PosicaoParaComparar, id: string) => p.medidas.some((m) => m.id === id || m.id === `${id}-cm`);
 
 /**
- * As duas posições foram gravadas com definições diferentes dos pontos. Só avisa quando a medida existe em alguma das duas e as
- * versões são conhecidas e diferentes; diz qual referência cada avaliação usou, sem julgar.
+ * As duas posições foram gravadas com definições diferentes dos pontos. Só avisa quando a medida existe nas duas (é aí que há uma
+ * diferença para ler), as versões são conhecidas e a mudança dessa medida fica entre elas; diz qual referência cada avaliação usou, sem julgar.
  */
 function avisoDeReferencia(posicao: PosicaoDaNota, atual: PosicaoParaComparar, anterior: PosicaoParaComparar): AvisoComparacao | null {
   const a = atual.versaoDosPontos, b = anterior.versaoDosPontos;
   if (typeof a !== 'number' || typeof b !== 'number' || a === b) return null;
-  const medidas = MEDIDAS_COM_REFERENCIA_NOVA.filter((m) => temMedida(atual, m.id) || temMedida(anterior, m.id));
+  const velha = Math.min(a, b), nova = Math.max(a, b);
+  const medidas = MEDIDAS_COM_REFERENCIA_NOVA.filter((m) => velha < m.desde && m.desde <= nova && temMedida(atual, m.id) && temMedida(anterior, m.id));
   if (!medidas.length) return null;
   const [daNova, daAntiga] = a > b ? ['nesta', 'na anterior'] : ['na anterior', 'nesta'];
-  const frases = medidas.map((m) => `o desnível ${m.nome} foi marcado com referências diferentes (${daAntiga}: ${m.antes}; ${daNova}: ${m.agora})`);
+  const frases = medidas.map((m) => `${m.oQue} com referências diferentes (${daAntiga}: ${m.antes}; ${daNova}: ${m.agora})`);
   return { tipo: 'referencia_diferente', posicao, texto: `${ROTULO_POSICAO_DA_NOTA[posicao]}: ${frases.join('; ')}. A diferença pode não refletir mudança real.` };
 }
 

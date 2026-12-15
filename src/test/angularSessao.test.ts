@@ -102,7 +102,7 @@ describe('montarDadosExtras (esquema 2)', () => {
       escala_cm_por_px: 0.21,
       opcoes: { compassoRef: 'baixo', unidadePrumo: 'graus', olhaPara: 'direita' },
       esquema: 2,
-      versao_pontos: 2,
+      versao_pontos: VERSAO_DOS_PONTOS,
       sessao: { id: ID_SESSAO, ordem: 2, previstas: ['frente', 'perfil_d', 'perfil_e', 'costas'], iniciadaEm: '2026-03-12T13:00:00.000Z' },
       pontos_ajustados: ['cva'],
     });
@@ -117,7 +117,7 @@ describe('montarDadosExtras (esquema 2)', () => {
   it('sem sessão, sem lado e sem pontos ajustados, essas chaves nem existem', () => {
     const d = montarDadosExtras({ vista: 'frente', medidas, metodo: 'marcacao_manual', nivelGraus: null, escalaCmPorPx: null, opcoes: OPCOES });
     expect(d).toStrictEqual({
-      vista: 'frente', medidas, metodo: 'marcacao_manual', nivel_graus: null, escala_cm_por_px: null, opcoes: OPCOES, esquema: 2, versao_pontos: 2,
+      vista: 'frente', medidas, metodo: 'marcacao_manual', nivel_graus: null, escala_cm_por_px: null, opcoes: OPCOES, esquema: 2, versao_pontos: VERSAO_DOS_PONTOS,
     });
     expect(Object.keys(d)).not.toContain('sessao');
     expect(Object.keys(d)).not.toContain('lado_perfil');
@@ -326,7 +326,7 @@ describe('lerDadosExtras (tolerante)', () => {
   });
 
   it('versão dos pontos: a nota sem o campo é a versão 1; a gravada agora é a versão atual; valor inválido volta para 1', () => {
-    expect(VERSAO_DOS_PONTOS).toBe(2);
+    expect(VERSAO_DOS_PONTOS).toBe(3);
     expect(lerDadosExtras({ vista: 'frente', medidas: [{ id: 'ombros', graus: 1 }] }).versaoDosPontos).toBe(1);
     expect(lerDadosExtras({ vista: 'frente', medidas: [{ id: 'ombros', graus: 1 }], versao_pontos: 2 }).versaoDosPontos).toBe(2);
     expect(lerDadosExtras({ vista: 'frente', medidas: [{ id: 'ombros', graus: 1 }], versao_pontos: 2.9 }).versaoDosPontos).toBe(2);
@@ -338,7 +338,7 @@ describe('lerDadosExtras (tolerante)', () => {
     expect(lerDadosExtras(JSON.parse(JSON.stringify(gravada))).versaoDosPontos).toBe(VERSAO_DOS_PONTOS);
   });
 
-  it('a posição agrupada guarda a versão dos pontos da própria nota: nota antiga 1, nota nova 2', () => {
+  it('a posição agrupada guarda a versão dos pontos da própria nota: nota antiga 1, nota gravada com a versão 2 continua 2', () => {
     const base = { vista: 'frente', medidas: [m('ombros', 3, { texto: OMBROS_D('3,0') })], metodo: 'marcacao_manual', nivel_graus: null, escala_cm_por_px: null, opcoes: OPCOES, esquema: 2 };
     const [nova] = agruparPorSessao([{ id: 'n1', created_at: '2026-03-12T13:00:00.000Z', dados_extras: { ...base, versao_pontos: 2 } }]);
     const [velha] = agruparPorSessao([{ id: 'n2', created_at: '2026-01-12T13:00:00.000Z', dados_extras: base }]);
@@ -995,10 +995,32 @@ describe('compararSessoes: aviso de que a referência dos ombros e da pelve mudo
     expect(avisos[0].texto).toBe('Frente: o desnível dos ombros foi marcado com referências diferentes (na anterior: o centro do ombro sugerido pelo modelo; nesta: a margem superior do ombro); o desnível da pelve foi marcado com referências diferentes (na anterior: a crista ou a espinha ilíaca; nesta: o ponto mais alto da crista ilíaca). A diferença pode não refletir mudança real.');
   });
 
-  it('só a pelve, ou a medida em cm, também avisa; a medida só em uma das avaliações conta', () => {
+  it('só a pelve, ou a medida em cm, também avisa; a medida que existe só em uma das avaliações não avisa (não há diferença para ler)', () => {
     expect(avisosDaFrente(sessao(2, [med('pelve')]), sessao(1, [med('pelve')]))[0].texto).toMatch(/^Frente: o desnível da pelve foi marcado/);
-    expect(avisosDaFrente(sessao(2, [{ id: 'ombros-cm', graus: 1, unidade: 'cm' }]), sessao(1, [med('cabeca')]))[0].texto).toMatch(/desnível dos ombros/);
-    expect(avisosDaFrente(sessao(2, [med('cabeca')]), sessao(1, [med('ombros')]))[0].texto).toMatch(/desnível dos ombros/);
+    expect(avisosDaFrente(sessao(2, [med('ombros'), { id: 'ombros-cm', graus: 1, unidade: 'cm' }]), sessao(1, [med('ombros')]))[0].texto).toMatch(/desnível dos ombros/);
+    expect(avisosDaFrente(sessao(2, [{ id: 'ombros-cm', graus: 1, unidade: 'cm' }]), sessao(1, [med('ombros')]))[0].texto).toMatch(/desnível dos ombros/);
+    expect(avisosDaFrente(sessao(2, [med('cabeca')]), sessao(1, [med('ombros')]))).toEqual([]);
+    expect(avisosDaFrente(sessao(2, [med('ombros'), med('pelve')]), sessao(1, [med('ombros')]))[0].texto).not.toMatch(/pelve/);
+  });
+
+  it('a cabeça mudou na versão 3: avisa só entre uma avaliação de antes e uma da versão 3, e só quando as duas têm a medida', () => {
+    const textoCabeca = 'Frente: a inclinação da cabeça foi marcada com referências diferentes (na anterior: a orelha ou o olho sugerido pelo modelo; nesta: o lóbulo da orelha). A diferença pode não refletir mudança real.';
+    expect(avisosDaFrente(sessao(3, [med('cabeca')]), sessao(2, [med('cabeca')]))).toEqual([{ tipo: 'referencia_diferente', posicao: 'frente', texto: textoCabeca }]);
+    expect(avisosDaFrente(sessao(3, [med('cabeca')]), sessao(1, [med('cabeca')]))[0].texto).toBe(textoCabeca);
+    // Ombros e pelve já eram da versão 2: entre a 2 e a 3 só a cabeça mudou.
+    expect(avisosDaFrente(sessao(3, [med('ombros'), med('pelve'), med('cabeca')]), sessao(2, [med('ombros'), med('pelve'), med('cabeca')]))[0].texto).toBe(textoCabeca);
+    expect(avisosDaFrente(sessao(3, [med('ombros'), med('pelve')]), sessao(2, [med('ombros'), med('pelve')]))).toEqual([]);
+    expect(avisosDaFrente(sessao(3, [med('cabeca')]), sessao(3, [med('cabeca')]))).toEqual([]);
+    // Só a nova tem a cabeça: não há valor antigo para confundir.
+    expect(avisosDaFrente(sessao(3, [med('cabeca')]), sessao(2, [med('ombros')]))).toEqual([]);
+  });
+
+  it('da versão 1 para a 3, ombros, pelve e cabeça viram uma frase só, na ordem do catálogo de reformas', () => {
+    const t = avisosDaFrente(sessao(3, [med('ombros'), med('pelve'), med('cabeca')]), sessao(1, [med('ombros'), med('pelve'), med('cabeca')]))[0].texto;
+    expect(t.indexOf('desnível dos ombros')).toBeGreaterThan(-1);
+    expect(t.indexOf('desnível da pelve')).toBeGreaterThan(t.indexOf('desnível dos ombros'));
+    expect(t.indexOf('inclinação da cabeça')).toBeGreaterThan(t.indexOf('desnível da pelve'));
+    expect(t.match(/A diferença pode não refletir mudança real\./g)).toHaveLength(1);
   });
 
   it('a ordem não importa: se a antiga for a atual, o texto troca "nesta" e "na anterior"', () => {

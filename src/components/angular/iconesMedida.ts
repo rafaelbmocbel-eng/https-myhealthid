@@ -3,7 +3,7 @@ import { MEDIDAS } from '@/lib/angular/medidas';
 
 // Ícone de cada ferramenta de medida na barra ao lado da foto ou do vídeo.
 export const ICONE_MEDIDA: Record<string, LucideIcon> = {
-  ombros: MoveHorizontal, pelve: GitCommitHorizontal, cabeca: Scan, tronco: PersonStanding, cva: Compass, 'tronco-perfil': Slash,
+  ombros: MoveHorizontal, pelve: GitCommitHorizontal, cabeca: Scan, 'cabeca-ombros': Triangle, tronco: PersonStanding, cva: Compass, 'tronco-perfil': Slash,
   'joelho-d': Bone, 'joelho-e': Bone, joelho: Bone, 'quadril-d': GitCommitHorizontal, 'quadril-e': GitCommitHorizontal,
   'tornozelo-d': Triangle, 'tornozelo-e': Triangle,
   livre: Triangle, reta: MoveDiagonal, cobb: Spline, regua: Ruler, nivel: Gauge, escala: Scaling,

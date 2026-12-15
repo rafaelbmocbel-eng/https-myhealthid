@@ -149,6 +149,7 @@ describe('o lado de fora do membro na imagem e o desvio de um segmento', () => {
     expect(Object.values(SENTIDO)).toEqual([
       'valgo', 'varo', 'flexão', 'hiperextensão', 'afastado do tronco', 'junto do tronco',
       'cotovelo à frente', 'cotovelo atrás', 'joelho à frente', 'joelho atrás', 'mão para fora', 'mão para dentro',
+      'cabeça para o lado direito', 'cabeça para o lado esquerdo',
     ]);
   });
 });
@@ -639,13 +640,14 @@ describe('ângulo craniovertebral com o tragus sugerido e o C7 à mão', () => {
 describe('sugerirPontos: de frente e de costas', () => {
   it('de frente, usa os 33 pontos: ombros, cotovelos, braços, quadris, cabeça, tronco, joelhos e linhas, na ordem do catálogo', () => {
     const s = sugerirPontos(corpo('frente'), 'frente', W, H);
-    expect(Object.keys(s.sugeridos)).toEqual(['ombros', 'cotovelos', 'braco-d', 'braco-e', 'quadris', 'cabeca', 'tronco', 'joelho-d', 'joelho-e', 'linha-joelhos', 'linha-tornozelos']);
+    expect(Object.keys(s.sugeridos)).toEqual(['ombros', 'cotovelos', 'braco-d', 'braco-e', 'quadris', 'cabeca', 'cabeca-ombros', 'tronco', 'joelho-d', 'joelho-e', 'linha-joelhos', 'linha-tornozelos']);
     expect(s.sugeridos.ombros).toEqual([P(384, 512), P(640, 512)]);
     expect(s.sugeridos.cotovelos).toEqual([P(320, 768), P(704, 768)]);
     expect(s.sugeridos['braco-d']).toEqual([P(384, 512), P(320, 768)]);
     expect(s.sugeridos['braco-e']).toEqual([P(640, 512), P(704, 768)]);
     expect(s.sugeridos.quadris).toEqual([P(448, 1024), P(576, 1024)]);
     expect(s.sugeridos.cabeca).toEqual([P(448, 128), P(576, 128)]);
+    expect(s.sugeridos['cabeca-ombros']).toEqual([P(448, 128), P(576, 128), P(384, 512), P(640, 512)]);
     expect(s.sugeridos.tronco).toEqual([P(512, 512), P(512, 1024)]);
     expect(s.sugeridos['joelho-d']).toEqual([P(448, 1024), P(448, 1536), P(448, 1792)]);
     expect(s.sugeridos['joelho-e']).toEqual([P(576, 1024), P(576, 1536), P(576, 1792)]);
@@ -674,12 +676,14 @@ describe('sugerirPontos: de frente e de costas', () => {
     const s = sugerirPontos(corpo('frente'), 'frente', W, H);
     expect(s.origens.ombros).toBe('centro do ombro (modelo); arraste cada ponto até a margem superior do ombro');
     expect(s.origens.quadris).toBe('centro do quadril (modelo)');
-    expect(s.origens.cabeca).toBe('orelha (modelo)');
+    expect(s.origens.cabeca).toBe('orelha (modelo); arraste cada ponto até o lóbulo da orelha');
+    expect(s.origens['cabeca-ombros']).toBe('orelha (modelo); arraste cada ponto até o lóbulo da orelha e centro do ombro (modelo); arraste cada ponto até o lóbulo e até a margem superior do ombro');
     expect(s.origens['linha-joelhos']).toMatch(/não a interlinha/);
     expect(s.origens['linha-tornozelos']).toMatch(/não o maléolo/);
     const semOrelhas = sugerirPontos(corpo('frente', ['orelhaD', 'orelhaE']), 'frente', W, H);
     expect(semOrelhas.sugeridos.cabeca).toEqual([P(480, 128), P(544, 128)]);
-    expect(semOrelhas.origens.cabeca).toMatch(/olho \(modelo\), porque as orelhas não apareceram/);
+    expect(semOrelhas.origens.cabeca).toMatch(/olho \(modelo\), porque as orelhas não apareceram; arraste cada ponto até o lóbulo da orelha/);
+    expect(semOrelhas.sugeridos['cabeca-ombros']?.slice(0, 2)).toEqual([P(480, 128), P(544, 128)]);
   });
 
   it('o que falta vira motivo legível em vez de sumir', () => {
@@ -696,6 +700,7 @@ describe('sugerirPontos: de frente e de costas', () => {
     expect(motivo('linha-joelhos')).toBe('não achei o joelho direito');
     expect(motivo('linha-tornozelos')).toBe('não achei o tornozelo direito');
     expect(motivo('cabeca')).toBe('não achei as orelhas nem os olhos');
+    expect(motivo('cabeca-ombros')).toBe('não achei as orelhas nem os olhos');
     expect(motivo('joelho-e')).toBeUndefined();
   });
 
@@ -1075,7 +1080,8 @@ describe('medidas novas: catálogo, ordem, ícones e cautela', () => {
   it('as medidas que o modelo sugere dizem na definição o que ele realmente marca (centro, não o ponto ósseo)', () => {
     expect(med('ombros').definicao).toMatch(/sugere o centro da articulação do ombro, que fica abaixo da margem superior/);
     expect(med('ombros').definicao).toMatch(/diferença de altura em cm/);
-    expect(med('cabeca').definicao).toMatch(/orelha, não o tragus/);
+    expect(med('cabeca').definicao).toMatch(/sugere a orelha .*que fica acima do lóbulo: arraste cada ponto até o lóbulo/);
+    expect(med('cabeca-ombros').definicao).toMatch(/sugere a orelha .* e o centro do ombro, que ficam acima do lóbulo e abaixo da margem do ombro/);
     expect(med('tronco').definicao).toMatch(/não marca o C7/);
     expect(med('tronco-perfil').definicao).toMatch(/não o acrômio nem o trocânter/);
     expect(med('braco-d').definicao).toMatch(/centro da articulação, não o acrômio nem o epicôndilo/);
@@ -1179,5 +1185,157 @@ describe('ombros e pelve pela margem superior: pontos, definição, desnível em
     expect(nivelada[1].valor).not.toBeCloseTo(sem[1].valor, 3);
     const rotulo = de(itensDaAnalise(base({ pontos, cmPorPx: 0.5, giro: 3 }), ESTILO_PADRAO), 'rotulo')[0].texto;
     expect(rotulo).toBe(`${nivelada[1].valor.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} cm · ${nivelada[0].valor.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}°`);
+  });
+});
+
+describe('cabeça em relação aos ombros: lóbulos × margem superior dos ombros', () => {
+  const m = () => med('cabeca-ombros');
+  // Pontos na ordem da medida: lóbulo D, lóbulo E, ombro D, ombro E (de frente, o direito do paciente fica à esquerda da imagem).
+  const nivelados = [P(400, 200), P(600, 200), P(380, 400), P(620, 400)];
+  const calc = (p: Ponto[], vista: Vista = 'frente') => m().calcular(p, ctx({ vista }))!;
+
+  it('a medida pede os lóbulos e a margem superior dos ombros, e liga a reta da cabeça e a dos ombros', () => {
+    expect(m().nome).toBe('Cabeça em relação aos ombros');
+    expect(m().vistas).toEqual(['frente', 'costas']);
+    expect(m().desenho).toBe('paralela');
+    expect(m().pontos).toEqual(['Lóbulo da orelha direita do paciente', 'Lóbulo da orelha esquerda do paciente', 'Margem superior do ombro direito do paciente', 'Margem superior do ombro esquerdo do paciente']);
+    expect(m().segmentos).toEqual([[0, 1], [2, 3]]);
+    expect(m().definicao).toMatch(/0° é a cabeça paralela aos ombros, mesmo que os ombros estejam inclinados/);
+  });
+
+  it('a cabeça nivelada sobre ombros nivelados dá 0°, sem lado', () => {
+    const r = calc(nivelados);
+    expect(r).toEqual({ valor: 0, texto: 'Cabeça paralela aos ombros (0,0°).' });
+  });
+
+  it('ombros inclinados e cabeça nivelada: o valor é a inclinação da cabeça em relação aos ombros, para o lado direito do paciente', () => {
+    // Ombro direito 20 px mais alto que o esquerdo em 200 px: 5,71°. A cabeça, nivelada, fica inclinada para o lado direito em relação a eles.
+    const r = calc([P(400, 200), P(600, 200), P(400, 380), P(600, 400)]);
+    expect(r.valor).toBeCloseTo(5.7106, 3);
+    expect(r.sentido).toBe(SENTIDO.cabecaParaDireita);
+    expect(r.texto).toBe('Cabeça em relação aos ombros: a reta dos lóbulos faz 5,7° com a reta dos ombros, cabeça inclinada para o lado direito do paciente (lóbulo direito mais baixo em relação aos ombros).');
+  });
+
+  it('cabeça inclinada para o lado esquerdo sobre ombros nivelados', () => {
+    const r = calc([P(400, 190), P(600, 210), P(380, 400), P(620, 400)]);
+    expect(r.valor).toBeCloseTo(5.7106, 3);
+    expect(r.sentido).toBe(SENTIDO.cabecaParaEsquerda);
+    expect(r.texto).toMatch(/cabeça inclinada para o lado esquerdo do paciente \(lóbulo esquerdo mais baixo em relação aos ombros\)/);
+  });
+
+  it('cabeça e ombros inclinados do mesmo jeito: 0°, porque o que se mede é a diferença entre as retas, não a inclinação da foto', () => {
+    const r = calc([P(400, 180), P(600, 200), P(400, 380), P(600, 400)]);
+    expect(r.valor).toBe(0);
+    expect(r.sentido).toBeUndefined();
+  });
+
+  it('a mesma situação de costas dá o mesmo valor e o mesmo lado do paciente (os pontos do direito ficam à direita da imagem)', () => {
+    const frente = calc([P(400, 200), P(600, 200), P(400, 380), P(600, 400)], 'frente');
+    const costas = calc([P(600, 200), P(400, 200), P(600, 380), P(400, 400)], 'costas');
+    expect(costas.valor).toBeCloseTo(frente.valor, 9);
+    expect(costas.sentido).toBe(frente.sentido);
+    expect(costas.texto).toBe(frente.texto);
+  });
+
+  it('inclinar a foto inteira (giro) não muda o resultado: é a diferença entre duas retas da mesma foto', () => {
+    const pontos = [P(400, 190), P(600, 210), P(380, 380), P(620, 400)];
+    const girados = pontos.map((q) => girar(q, 7));
+    expect(calc(girados).valor).toBeCloseTo(calc(pontos).valor, 6);
+    expect(calc(girados).sentido).toBe(calc(pontos).sentido);
+  });
+
+  it('o valor é sempre o ângulo agudo entre as retas (até 90°), mesmo com retas quase verticais inclinadas para lados opostos', () => {
+    // Retas de direção (20, 200) e (20, -200): 168,6° entre os vetores, 11,4° entre as retas (180° − 2 x 84,29°).
+    const r = calc([P(500, 100), P(520, 300), P(500, 500), P(520, 300)]);
+    expect(r.valor).toBeCloseTo(11.4212, 3);
+    expect(r.valor).toBeLessThanOrEqual(90);
+  });
+
+  it('pontos iguais (lóbulos ou ombros no mesmo lugar) não dão resultado, em vez de NaN', () => {
+    expect(m().calcular([P(400, 200), P(400, 200), P(380, 400), P(620, 400)], ctx({ vista: 'frente' }))).toBeNull();
+    expect(m().calcular([P(400, 200), P(600, 200), P(500, 400), P(500, 400)], ctx({ vista: 'frente' }))).toBeNull();
+  });
+
+  it('sai como uma medida só em graus, sem extras, e o valor salvo é sem sinal com o lado em "sentido"', () => {
+    const a = base({ pontos: { 'cabeca-ombros': [P(400, 200), P(600, 200), P(400, 380), P(600, 400)] } });
+    const r = calcularResultados(a);
+    expect(r.map((x) => x.id)).toEqual(['cabeca-ombros']);
+    expect(r[0].unidade).toBe('graus');
+    expect(medidasSalvas(r)[0]).toMatchObject({ id: 'cabeca-ombros', sentido: 'cabeça para o lado direito' });
+    expect(nomeDoResultado('cabeca-ombros')).toBe('Cabeça em relação aos ombros');
+  });
+
+  it('o desenho mostra a reta dos ombros, a reta da cabeça e uma paralela tracejada aos ombros saindo do lóbulo mais perto deles, com o ângulo', () => {
+    const a = base({ pontos: { 'cabeca-ombros': [P(400, 200), P(600, 200), P(380, 400), P(620, 440)] } });
+    const itens = itensDaAnalise(a, ESTILO_PADRAO);
+    const retas = de(itens, 'reta');
+    const tracejadas = retas.filter((r) => r.tracejado);
+    expect(retas).toHaveLength(3);
+    expect(tracejadas).toHaveLength(1);
+    const t = tracejadas[0];
+    // Sai do lóbulo direito (400, 200), o mais perto da reta dos ombros, na direção dos ombros (240, 40) e com o comprimento da reta da cabeça (200).
+    expect(t.a).toEqual(P(400, 200));
+    expect(Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y)).toBeCloseTo(200, 6);
+    expect((t.b.x - t.a.x) * 40 - (t.b.y - t.a.y) * 240).toBeCloseTo(0, 6);
+    expect(retas.some((r) => !r.tracejado && r.a.x === 380 && r.a.y === 400 && r.b.x === 620 && r.b.y === 440)).toBe(true);
+    expect(retas.some((r) => !r.tracejado && r.a.x === 400 && r.a.y === 200 && r.b.x === 600 && r.b.y === 200)).toBe(true);
+    expect(de(itens, 'ponto')).toHaveLength(4);
+    expect(de(itens, 'arco')).toHaveLength(1);
+    expect(de(itens, 'rotulo').map((r) => r.texto)).toEqual(['9,5°']);
+  });
+
+  it('o lóbulo mais perto dos ombros é o vértice, qualquer que seja o lado inclinado', () => {
+    const a = base({ pontos: { 'cabeca-ombros': [P(400, 190), P(600, 210), P(380, 400), P(620, 400)] } });
+    const t = de(itensDaAnalise(a, ESTILO_PADRAO), 'reta').find((r) => r.tracejado)!;
+    expect(t.a).toEqual(P(600, 210));
+    expect(t.b.x).toBeLessThan(t.a.x);
+    expect(t.b.y).toBeCloseTo(210, 6);
+  });
+
+  it('cabeça paralela aos ombros e inclinação grande desenham sem NaN, com o rótulo em graus', () => {
+    for (const pontos of [nivelados, [P(400, 200), P(600, 300), P(380, 400), P(620, 400)], [P(400, 200), P(600, 200), P(500, 400), P(500, 410)]]) {
+      const itens = itensDaAnalise(base({ pontos: { 'cabeca-ombros': pontos } }), ESTILO_PADRAO);
+      expect(JSON.stringify(itens)).not.toMatch(/NaN|null/);
+      for (const r of de(itens, 'rotulo')) expect(r.texto).toMatch(/^\d+,\d°$/);
+    }
+  });
+
+  it('marcada pela metade, mostra só as retas e os pontos já feitos', () => {
+    for (const n of [1, 2, 3]) {
+      const a = base({ pontos: { 'cabeca-ombros': [P(400, 200), P(600, 200), P(380, 400)].slice(0, n) } });
+      expect(calcularResultados(a)).toEqual([]);
+      const itens = itensDaAnalise(a, ESTILO_PADRAO);
+      expect(de(itens, 'ponto')).toHaveLength(n);
+      expect(de(itens, 'rotulo')).toHaveLength(0);
+      expect(JSON.stringify(itens)).not.toMatch(/NaN/);
+    }
+  });
+
+  it('os pontos do modelo para ela são os mesmos da cabeça e dos ombros, para andarem juntos quando um é arrastado', () => {
+    const s = sugerirPontos(corpo('frente'), 'frente', W, H);
+    expect(s.sugeridos['cabeca-ombros']).toEqual([...s.sugeridos.cabeca, ...s.sugeridos.ombros]);
+    const costas = sugerirPontos(corpo('costas'), 'costas', W, H);
+    expect(costas.sugeridos['cabeca-ombros']).toEqual([...costas.sugeridos.cabeca, ...costas.sugeridos.ombros]);
+  });
+
+  it('sem os ombros, o modelo não sugere a medida e diz por quê; sem as orelhas nem os olhos, também', () => {
+    const semOmbro = sugerirPontos(corpo('frente', ['ombroD']), 'frente', W, H);
+    expect(semOmbro.sugeridos['cabeca-ombros']).toBeUndefined();
+    expect(semOmbro.descartados.find((d) => d.medidaId === 'cabeca-ombros')?.motivo).toBe('não achei o ombro direito');
+    expect(semOmbro.sugeridos.cabeca).toBeDefined();
+  });
+
+  it('a cabeça sozinha também pede o lóbulo e diz que o modelo marca a orelha', () => {
+    expect(med('cabeca').pontos).toEqual(['Lóbulo da orelha direita do paciente', 'Lóbulo da orelha esquerda do paciente']);
+    expect(med('cabeca').origemSugestao).toMatch(/arraste cada ponto até o lóbulo da orelha/);
+  });
+
+  it('a comparação entre avaliações não subtrai valores de lados opostos da cabeça sobre os ombros', () => {
+    const salvar = (graus: number, sentido: string) => ({ id: 'cabeca-ombros', graus, sentido, texto: '' });
+    const [linha] = parearMedidas([salvar(4, 'cabeça para o lado direito')], [salvar(3, 'cabeça para o lado esquerdo')]);
+    expect(linha.diferenca).toBeNull();
+    expect(linha.motivo).toBe('lado-trocado');
+    const [mesmo] = parearMedidas([salvar(4, 'cabeça para o lado direito')], [salvar(3, 'cabeça para o lado direito')]);
+    expect(mesmo.diferenca).toBe(-1);
   });
 });

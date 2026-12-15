@@ -31,7 +31,8 @@ diferente · ❌ sem corte encontrado
 
 | Região (vista) | O que medimos | Referência | Situação |
 |---|---|---|---|
-| Cabeça (anterior) | inclinação lateral | Ferreira 2011: assimetria pequena é normal; sem corte | ❌ critério da clínica |
+| Cabeça (anterior) | inclinação lateral pela linha dos lóbulos das orelhas (desde 15/12/2026; antes, orelha ou olho sugerido pelo modelo) | Ferreira 2011: assimetria pequena é normal; sem corte | ❌ critério da clínica |
+| Cabeça em relação aos ombros (anterior) | ângulo entre a linha dos lóbulos e a linha da margem superior dos ombros (desde 15/12/2026) | não achei estudo com corte para esse ângulo na foto | ❌ critério da clínica |
 | Ombros (anterior) | desnível da margem superior dos ombros (desde 15/12/2026; antes, centro do ombro sugerido pelo modelo) | Ferreira 2011 mediu os acrômios: 68% com ombro direito mais baixo; sem corte | ❌ critério da clínica |
 | Pelve (anterior) | desnível do ponto mais alto da crista ilíaca (desde 15/12/2026; antes, "crista ou espinha") | Ferreira 2011 mediu as EIAS: sem corte | ❌ critério da clínica |
 | Joelhos (anterior) | alinhamento frontal | Heath e Staheli 1993: dos 2 aos 11 anos, valgo de até 12° é normal (média de 8° aos 4 anos, < 6° aos 11). **Atenção:** é o ângulo tibiofemoral clínico, não o ângulo da foto | ⚠️ usar só como orientação |
@@ -204,7 +205,7 @@ Limites que o Rafael precisa saber:
 - Schmid et al., 2026. Sinais de Trendelenburg e Duchenne e paralisia glútea experimental. *Clin Biomech* — https://doi.org/10.1016/j.clinbiomech.2026.106931
 - Kistner F et al., 2012 e 2013. Mochila e ângulo craniovertebral em crianças. *Work* — https://doi.org/10.3233/WOR-2012-1289 · *Pediatr Phys Ther* — https://doi.org/10.1097/PEP.0b013e31827ab2f7
 
-## Pontos dos ombros e da pelve (decisão do Rafael, 15/12/2026)
+## Pontos dos ombros, da pelve e da cabeça (decisão do Rafael, 15/12/2026)
 
 - **Ombros:** o desnível é medido entre a **margem superior** dos dois ombros. O modelo de detecção sugere o centro da
   articulação, que fica abaixo da margem; por isso o app pede para arrastar cada ponto até a margem e conferir com a lupa.
@@ -213,9 +214,18 @@ Limites que o Rafael precisa saber:
   em centímetros quando há escala (a linha dos quadris sugerida pelo modelo continua separada e não é a crista).
 - **Não é o mesmo ponto do estudo:** Ferreira 2011 mediu acrômios e EIAS. Nossos pontos são outros, então os valores do
   estudo (ex.: 68% com ombro direito mais baixo) servem só de contexto, nunca de corte. O app não usa corte numérico.
-- **Marcador de versão:** cada nota nova grava `versao_pontos: 2` em `dados_extras`. Notas antigas (sem o campo) valem
-  como versão 1. Ao comparar sessões de versões diferentes, o app avisa que o desnível dos ombros e da pelve foi marcado
-  com referências diferentes e que a diferença pode não refletir mudança real.
+- **Cabeça (lóbulos):** a inclinação da cabeça passou a ser medida entre o **lóbulo** de cada orelha. O modelo sugere a
+  orelha (ou o olho, se a orelha não aparecer), que fica acima do lóbulo; o app pede para arrastar cada ponto até o lóbulo.
+- **Cabeça em relação aos ombros:** medida nova, com os quatro pontos (lóbulos e margem superior dos ombros). O valor é o
+  ângulo entre a reta dos lóbulos e a reta dos ombros: 0° é a cabeça paralela aos ombros, mesmo com os ombros inclinados, e
+  o app diz para que lado do paciente a cabeça está inclinada em relação a eles. Na foto, a reta dos ombros sai inteira e,
+  do lóbulo mais perto dela, sai uma paralela tracejada aos ombros; o arco entre essa paralela e a reta da cabeça mostra
+  o ângulo. Os pontos coincidem com os da cabeça e dos ombros: arrastar um move o outro. O laudo por regiões não usa
+  essa medida (continua com a inclinação da cabeça pela horizontal).
+- **Marcador de versão:** cada nota nova grava `versao_pontos: 3` em `dados_extras` (1 = notas sem o campo; 2 = ombros e
+  pelve pela margem/crista; 3 = cabeça pelo lóbulo). Ao comparar sessões de versões diferentes, o app avisa, medida por
+  medida, que a referência mudou e que a diferença pode não refletir mudança real. O aviso só aparece quando as duas
+  avaliações têm a medida e a mudança dela fica entre as duas versões.
 
 ## Onde o exame fica guardado (decisão do Rafael, 14/12/2026)
 
