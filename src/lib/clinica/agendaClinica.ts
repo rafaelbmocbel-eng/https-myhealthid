@@ -120,9 +120,18 @@ export function reais(n: number): string {
   return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
+function textoDoErro(err: unknown): string {
+  return err instanceof Error ? err.message : typeof err === 'object' && err && 'message' in err ? String((err as { message: unknown }).message) : String(err);
+}
+
+/** O horário escolhido acabou de ser ocupado por outra marcação. */
+export function erroDeHorarioOcupado(err: unknown): boolean {
+  return /horario_indisponivel/.test(textoDoErro(err));
+}
+
 /** Erros do servidor em português para a tela. */
 export function mensagemDeErro(err: unknown): string {
-  const msg = err instanceof Error ? err.message : typeof err === 'object' && err && 'message' in err ? String((err as { message: unknown }).message) : String(err);
+  const msg = textoDoErro(err);
   if (/cnpj_invalido/.test(msg)) return 'CNPJ inválido: confira os 14 números.';
   if (/cadastro_fiscal_incompleto/.test(msg)) return 'Para ligar a emissão, preencha CNPJ e inscrição municipal.';
   if (/so_o_administrador/.test(msg)) return 'Só o administrador pode fazer isso.';
@@ -131,6 +140,13 @@ export function mensagemDeErro(err: unknown): string {
   if (/sessoes_invalidas/.test(msg)) return 'Informe de 1 a 200 sessões.';
   if (/valor_invalido/.test(msg)) return 'Informe um valor maior que zero.';
   if (/link_invalido/.test(msg)) return 'O link de cartão precisa começar com https://';
+  if (/horario_indisponivel/.test(msg)) return 'Esse horário não está mais livre. Escolha outro.';
+  if (/cliente_ocupado/.test(msg)) return 'Esse cliente já tem outra consulta nesse horário.';
+  if (/local_obrigatorio/.test(msg)) return 'Esta clínica tem mais de um local cadastrado, mas a agenda marca só no endereço da clínica. Peça ao administrador para deixar um endereço só em Minha Clínica.';
+  if (/cliente_invalido/.test(msg)) return 'Esse cliente não é da clínica.';
+  if (/profissional_invalido/.test(msg)) return 'Esse profissional não atende na clínica.';
+  if (/periodo_invalido/.test(msg)) return 'Período inválido: vá até 31 dias depois do dia inicial.';
+  if (/so_administrador_ou_recepcao/.test(msg)) return 'Só o administrador e a recepção usam a agenda da clínica.';
   if (/row-level security|violates row-level|42501|so_administrador/i.test(msg)) {
     return 'Sem permissão para isso. Confira se o profissional atende na clínica e se o cliente é da clínica.';
   }

@@ -15,9 +15,16 @@ Este arquivo guarda o que o Rafael decidiu e o que já existe no servidor. **Ain
   duplicado).
 - **Custo por clínica:** usa a medição que o app já tem (`logUsoIA`, tabela `ai_usage_log`), com teto por clínica.
 
+## Um endereço por clínica
+
+Decisão do Rafael (15/12): cada clínica atende **num endereço só**; as agendas de todos os profissionais são desse mesmo
+endereço. Por isso o assistente **não pergunta local**, não filtra por local e não fala em local nas respostas. O servidor ainda
+aceita local (se uma clínica tiver mais de um local ativo cadastrado, ele é exigido ao marcar), mas é um recurso dormente: a tela
+da agenda só mostra escolha de local quando a clínica tem mais de um local ativo.
+
 ## Etapas
 
-1. **Só leitura:** achar cliente, próximas consultas, horários livres por profissional e por local.
+1. **Só leitura:** achar cliente, próximas consultas, horários livres por profissional.
 2. **Prepara e a pessoa confirma:** marcar, remarcar e cancelar. O assistente monta, mostra o resumo e só grava depois do "ok".
 3. **Mensagem de WhatsApp:** escreve o rascunho, mostra quem vai receber e só envia depois do "ok". Envio em massa continua
    pelo fluxo de campanhas que já existe. WhatsApp **por clínica** é uma entrega posterior.
@@ -26,7 +33,7 @@ Este arquivo guarda o que o Rafael decidiu e o que já existe no servidor. **Ain
 ## Regras de segurança e LGPD
 
 - Roda com o login de quem está usando (as regras de acesso do banco valem; o assistente não vê mais que a pessoa vê).
-- Para a IA vai **só dado administrativo**: nome, telefone, horário, profissional, local. Nada clínico (prontuário, queixa,
+- Para a IA vai **só dado administrativo**: nome, telefone, horário, profissional. Nada clínico (prontuário, queixa,
   exame, medicação).
 - Todo pedido fica registrado: quem pediu, o quê e o que foi gravado.
 - Nada é gravado nem enviado sem confirmação humana (etapas 2 e 3).
@@ -46,7 +53,7 @@ Este arquivo guarda o que o Rafael decidiu e o que já existe no servidor. **Ain
 
 ## Falta
 
-- Agenda da clínica na tela (filtro por profissional e local) usando estas funções.
+- ~~Agenda da clínica na tela~~ — feita: aba "Horários livres" na Agenda da clínica (filtro por profissional e período; marca pela função do servidor).
 - Busca de cliente com aviso de nome parecido (servidor).
 - Endpoint do assistente (função de borda) com a ferramenta de cada etapa, registro de uso e teto por clínica.
 - Tela do assistente.

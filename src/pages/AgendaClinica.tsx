@@ -23,9 +23,12 @@ import { useClinicaContext } from '@/hooks/useClinicaContext';
 import { rotuloPerfil } from '@/lib/chancela';
 import { cn } from '@/lib/utils';
 import {
-  conflitos, FORMAS_PAGAMENTO, lerValor, mensagemDeErro, montarHorario, nomeDoCliente, profissionaisQueAtendem, reais,
-  ROTULO_STATUS, situacaoDaConfirmacao, TIPOS_ATENDIMENTO, type FormaPagamento, type ItemAgendaClinica,
+  conflitos, erroDeHorarioOcupado, FORMAS_PAGAMENTO, lerValor, mensagemDeErro, montarHorario, nomeDoCliente,
+  profissionaisQueAtendem, reais, ROTULO_STATUS, situacaoDaConfirmacao, TIPOS_ATENDIMENTO, type FormaPagamento,
+  type ItemAgendaClinica,
 } from '@/lib/clinica/agendaClinica';
+import { duracaoEmMinutos, type HorarioLivre } from '@/lib/clinica/horariosLivres';
+import HorariosLivres from '@/components/clinica/HorariosLivres';
 import VendaRapidaDialog, { type AlvoDaVenda } from '@/components/clinica/VendaRapidaDialog';
 import CaixaDoDia from '@/components/clinica/CaixaDoDia';
 import VenderPacoteDialog, { type AlvoDoPacote } from '@/components/clinica/VenderPacoteDialog';
@@ -49,6 +52,8 @@ interface Formulario {
   cobranca: 'nenhuma' | 'na_chegada' | 'pago';
   valor: string;
   forma: FormaPagamento;
+  /** Marcação feita por um horário livre da busca: o servidor confere o horário e o cliente ao gravar. */
+  vaga: { inicio: string; fim: string; profissionalNome: string } | null;
 }
 
 const DURACOES = [30, 40, 45, 50, 60, 90];
@@ -83,7 +88,7 @@ export default function AgendaClinica() {
   const [form, setForm] = useState<Formulario | null>(null);
   const [busca, setBusca] = useState('');
   const [salvando, setSalvando] = useState(false);
-  const [aba, setAba] = useState<'agenda' | 'caixa' | 'sem_venda'>('agenda');
+  const [aba, setAba] = useState<'agenda' | 'livres' | 'caixa' | 'sem_venda'>('agenda');
   const [receber, setReceber] = useState<AlvoDaVenda | null>(null);
   const [pacote, setPacote] = useState<AlvoDoPacote | null>(null);
 
@@ -121,6 +126,27 @@ export default function AgendaClinica() {
       cobranca: 'nenhuma',
       valor: '',
       forma: 'pix',
+      vaga: null,
+    });
+  };
+
+  const marcarHorarioLivre = (h: HorarioLivre) => {
+    const ini = new Date(h.inicio);
+    setBusca('');
+    setForm({
+      id: null,
+      terapeutaId: h.profissional_id,
+      cliente: null,
+      nomeAvulso: '',
+      data: format(ini, 'yyyy-MM-dd'),
+      hora: format(ini, 'HH:mm'),
+      duracao: duracaoEmMinutos(h),
+      tipo: 'retorno',
+      observacoes: '',
+      cobranca: 'nenhuma',
+      valor: '',
+      forma: 'pix',
+      vaga: { inicio: h.inicio, fim: h.fim, profissionalNome: h.profissional_nome || 'Profissional' },
     });
   };
 
@@ -140,11 +166,12 @@ export default function AgendaClinica() {
       cobranca: 'nenhuma',
       valor: '',
       forma: 'pix',
+      vaga: null,
     });
   };
 
-  const horario = form ? montarHorario(form.data, form.hora, form.duracao) : null;
-  const choques = form && horario ? conflitos(itens, form.terapeutaId, horario.inicio, horario.fim, form.id) : [];
+  const horario = !form ? null : form.vaga ? { inicio: form.vaga.inicio, fim: form.vaga.fim } : montarHorario(form.data, form.hora, form.duracao);
+  const choques = form && horario && !form.vaga ? conflitos(itens, form.terapeutaId, horario.inicio, horario.fim, form.id) : [];
   const nomeCliente = form?.cliente
     ? [form.cliente.nome, form.cliente.sobrenome].filter(Boolean).join(' ')
     : form?.nomeAvulso.trim() || '';
@@ -152,8 +179,14 @@ export default function AgendaClinica() {
   const valorCobranca = form && form.cobranca !== 'nenhuma' ? lerValor(form.valor) : null;
   const cobrancaIncompleta = !!form && form.cobranca !== 'nenhuma' && valorCobranca === null;
 
+  const atualizar = () => {
+    qc.invalidateQueries({ queryKey: ['clinica-agenda'] });
+    qc.invalidateQueries({ queryKey: ['clinica-horarios-livres'] });
+  };
+
   const salvar = async () => {
     if (!form || !horario || !form.terapeutaId || !nomeCliente || cobrancaIncompleta) return;
+    if (form.vaga && !form.cliente) return;
     setSalvando(true);
     try {
       const dados = {
@@ -169,6 +202,16 @@ export default function AgendaClinica() {
       if (form.id) {
         const { error: e } = await supabase.from('agendamentos').update(dados).eq('id', form.id);
         if (e) throw e;
+      } else if (form.vaga && form.cliente) {
+        const { data: criado, error: e } = await rpc('clinica_agendar_para', {
+          p_profissional: form.terapeutaId,
+          p_cliente: form.cliente.id,
+          p_inicio: form.vaga.inicio,
+          p_tipo: form.tipo,
+          p_observacoes: form.observacoes.trim() || null,
+        });
+        if (e) throw new Error(e.message);
+        agendamentoId = typeof criado === 'string' ? criado : null;
       } else {
         const { data: criado, error: e } = await supabase.from('agendamentos').insert({ ...dados, status: 'confirmado' }).select('id').single();
         if (e) throw e;
@@ -195,9 +238,13 @@ export default function AgendaClinica() {
       }
       toast({ title: form.id ? 'Remarcado ✅' : 'Marcado ✅', description: `${nomeCliente} — ${format(new Date(horario.inicio), "dd/MM 'às' HH:mm")}` });
       setForm(null);
-      qc.invalidateQueries({ queryKey: ['clinica-agenda'] });
+      atualizar();
     } catch (err) {
       toast({ title: 'Não foi possível salvar', description: mensagemDeErro(err), variant: 'destructive' });
+      if (erroDeHorarioOcupado(err)) {
+        setForm(null);
+        atualizar();
+      }
     } finally {
       setSalvando(false);
     }
@@ -210,7 +257,7 @@ export default function AgendaClinica() {
       return;
     }
     toast({ title: status === 'cancelado' ? 'Marcação cancelada' : 'Marcação reativada' });
-    qc.invalidateQueries({ queryKey: ['clinica-agenda'] });
+    atualizar();
   };
 
   if (carregandoPapel || carregandoEquipe) {
@@ -244,7 +291,7 @@ export default function AgendaClinica() {
       </div>
 
       <div className="flex gap-1 rounded-xl bg-muted/50 p-0.5 text-xs w-fit" role="tablist" aria-label="Seção">
-        {([['agenda', 'Agenda'], ['caixa', 'Caixa do dia'], ...(papel === 'dono' ? [['sem_venda', 'Atendidos sem venda']] : [])] as Array<[typeof aba, string]>).map(([id, rotulo]) => (
+        {([['agenda', 'Agenda'], ['livres', 'Horários livres'], ['caixa', 'Caixa do dia'], ...(papel === 'dono' ? [['sem_venda', 'Atendidos sem venda']] : [])] as Array<[typeof aba, string]>).map(([id, rotulo]) => (
           <button key={id} role="tab" aria-selected={aba === id} onClick={() => setAba(id)}
             className={cn('px-3 py-1.5 rounded-lg font-medium', aba === id ? 'bg-background shadow-sm ring-1 ring-border/40' : 'text-muted-foreground')}>
             {rotulo}
@@ -252,6 +299,7 @@ export default function AgendaClinica() {
         ))}
       </div>
 
+      {aba === 'livres' && <HorariosLivres profissionais={profissionais} onEscolher={marcarHorarioLivre} />}
       {aba === 'caixa' && <CaixaDoDia />}
       {aba === 'sem_venda' && <AtendidosSemVenda onReceber={setReceber} />}
 
@@ -417,7 +465,7 @@ export default function AgendaClinica() {
             <div className="space-y-3">
               <div className="space-y-1">
                 <Label>Profissional</Label>
-                <Select value={form.terapeutaId} onValueChange={(v) => setForm({ ...form, terapeutaId: v })}>
+                <Select value={form.terapeutaId} disabled={!!form.vaga} onValueChange={(v) => setForm({ ...form, terapeutaId: v })}>
                   <SelectTrigger aria-label="Profissional"><SelectValue placeholder="Escolha" /></SelectTrigger>
                   <SelectContent>
                     {profissionais.map((p) => <SelectItem key={p.user_id} value={p.user_id}>{p.nome}</SelectItem>)}
@@ -452,12 +500,23 @@ export default function AgendaClinica() {
                         ))}
                       </div>
                     )}
-                    <Input placeholder="Ou só o nome (cliente sem cadastro)" value={form.nomeAvulso} onChange={(e) => setForm({ ...form, nomeAvulso: e.target.value })} aria-label="Nome do cliente sem cadastro" />
+                    {!form.vaga && (
+                      <Input placeholder="Ou só o nome (cliente sem cadastro)" value={form.nomeAvulso} onChange={(e) => setForm({ ...form, nomeAvulso: e.target.value })} aria-label="Nome do cliente sem cadastro" />
+                    )}
+                    {form.vaga && <p className="text-[10px] text-muted-foreground">Para marcar por um horário livre, o cliente precisa estar cadastrado na clínica.</p>}
                   </>
                 )}
               </div>
 
+              {form.vaga && (
+                <div className="rounded-lg border px-3 py-2 text-sm" aria-label="Horário escolhido">
+                  <p className="font-semibold capitalize">{format(new Date(form.vaga.inicio), "EEEE, d 'de' MMMM", { locale: ptBR })}</p>
+                  <p>{format(new Date(form.vaga.inicio), 'HH:mm')}–{format(new Date(form.vaga.fim), 'HH:mm')} · {form.vaga.profissionalNome}</p>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-2">
+                {!form.vaga && (<>
                 <div className="space-y-1">
                   <Label>Dia</Label>
                   <Input type="date" value={form.data} onChange={(e) => setForm({ ...form, data: e.target.value })} aria-label="Dia" />
@@ -475,6 +534,7 @@ export default function AgendaClinica() {
                     </SelectContent>
                   </Select>
                 </div>
+                </>)}
                 <div className="space-y-1">
                   <Label>Tipo</Label>
                   <Select value={form.tipo} onValueChange={(v) => setForm({ ...form, tipo: v })}>
