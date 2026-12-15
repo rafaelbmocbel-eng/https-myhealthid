@@ -1164,6 +1164,7 @@ export type Database = {
           ativa: boolean
           created_at: string
           dono_user_id: string
+          endereco: string | null
           id: string
           limite_profissionais: number
           nome: string
@@ -1173,6 +1174,7 @@ export type Database = {
           ativa?: boolean
           created_at?: string
           dono_user_id: string
+          endereco?: string | null
           id?: string
           limite_profissionais?: number
           nome: string
@@ -1182,6 +1184,7 @@ export type Database = {
           ativa?: boolean
           created_at?: string
           dono_user_id?: string
+          endereco?: string | null
           id?: string
           limite_profissionais?: number
           nome?: string

@@ -142,7 +142,8 @@ export function mensagemDeErro(err: unknown): string {
   if (/link_invalido/.test(msg)) return 'O link de cartão precisa começar com https://';
   if (/horario_indisponivel/.test(msg)) return 'Esse horário não está mais livre. Escolha outro.';
   if (/cliente_ocupado/.test(msg)) return 'Esse cliente já tem outra consulta nesse horário.';
-  if (/local_obrigatorio/.test(msg)) return 'Esta clínica tem mais de um local cadastrado, mas a agenda marca só no endereço da clínica. Peça ao administrador para deixar um endereço só em Minha Clínica.';
+  if (/local_obrigatorio/.test(msg)) return 'Esse profissional atende em mais de um setor: escolha o setor do atendimento.';
+  if (/profissional_fora_do_local/.test(msg)) return 'Esse profissional não atende nesse setor.';
   if (/cliente_invalido/.test(msg)) return 'Esse cliente não é da clínica.';
   if (/profissional_invalido/.test(msg)) return 'Esse profissional não atende na clínica.';
   if (/periodo_invalido/.test(msg)) return 'Período inválido: vá até 31 dias depois do dia inicial.';
@@ -150,7 +151,7 @@ export function mensagemDeErro(err: unknown): string {
   if (/row-level security|violates row-level|42501|so_administrador/i.test(msg)) {
     return 'Sem permissão para isso. Confira se o profissional atende na clínica e se o cliente é da clínica.';
   }
-  if (/local_invalido|local_inativo/i.test(msg)) return 'O local escolhido não vale para esse profissional.';
+  if (/local_invalido|local_inativo/i.test(msg)) return 'O setor escolhido não vale para esse profissional.';
   if (/venda_confirmada_nao_muda/.test(msg)) return 'Venda confirmada não muda de valor, serviço ou forma de pagamento. Cancele com motivo e registre de novo.';
   if (/cancelar_exige_motivo/.test(msg)) return 'Para cancelar, escreva o motivo (pelo menos 5 letras).';
   if (/venda_cancelada_nao_muda/.test(msg)) return 'Venda cancelada não pode ser alterada.';

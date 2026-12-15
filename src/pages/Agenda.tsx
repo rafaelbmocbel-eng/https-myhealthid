@@ -769,7 +769,7 @@ export default function Agenda() {
       return;
     }
     if (precisaEscolherLocal(locaisAgenda, ehBloqueio ? 'bloqueio' : form.tipo_atendimento, form.local_id)) {
-      toast({ title: 'Escolha o local', description: 'A clínica tem mais de um local: diga onde este atendimento acontece.', variant: 'destructive' });
+      toast({ title: 'Escolha o setor', description: 'Você atende em mais de um setor: diga em qual deles este atendimento acontece.', variant: 'destructive' });
       return;
     }
     setSubmitting(true);
@@ -2403,7 +2403,7 @@ export default function Agenda() {
               </div>
             )}
 
-            {/* Local (só clínica com locais cadastrados) */}
+            {/* Setor (só clínica com setores cadastrados) */}
             <SeletorDeLocal
               disponiveis={locaisAgenda}
               todos={todosLocais}

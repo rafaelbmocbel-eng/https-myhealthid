@@ -95,23 +95,23 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-describe('Agenda: campo Local do atendimento', () => {
+describe('Agenda: campo Setor do atendimento', () => {
   it('quem trabalha sozinho não vê o campo e o agendamento não leva local_id', async () => {
     const { dialogo } = await abrirNovoAtendimento();
-    expect(within(dialogo).queryByRole('group', { name: 'Local do atendimento' })).toBeNull();
+    expect(within(dialogo).queryByRole('group', { name: 'Setor do atendimento' })).toBeNull();
     fireEvent.click(within(dialogo).getByRole('button', { name: /^Agendar$/ }));
     await waitFor(() => expect(h.criar).toHaveBeenCalledTimes(1));
     expect(Object.keys(h.criar.mock.calls[0][0])).not.toContain('local_id');
   });
 
-  it('com dois locais, não salva sem escolher e depois grava o local escolhido', async () => {
+  it('com dois setores, não salva sem escolher e depois grava o setor escolhido', async () => {
     h.locais = [local('l1', 'Centro'), local('l2', 'Zona Sul')];
     const { dialogo } = await abrirNovoAtendimento();
-    const grupo = within(dialogo).getByRole('group', { name: 'Local do atendimento' });
+    const grupo = within(dialogo).getByRole('group', { name: 'Setor do atendimento' });
     expect(within(grupo).getByRole('button', { name: 'Centro' })).toBeInTheDocument();
 
     fireEvent.click(within(dialogo).getByRole('button', { name: /^Agendar$/ }));
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Escolha o local' })));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Escolha o setor' })));
     expect(h.criar).not.toHaveBeenCalled();
 
     fireEvent.click(within(grupo).getByRole('button', { name: 'Zona Sul' }));
@@ -120,18 +120,18 @@ describe('Agenda: campo Local do atendimento', () => {
     expect(h.criar.mock.calls[0][0]).toMatchObject({ local_id: 'l2' });
   });
 
-  it('com um único local, o atendimento novo já nasce nele', async () => {
+  it('com um único setor, o atendimento novo já nasce nele', async () => {
     h.locais = [local('l1', 'Centro')];
     const { dialogo } = await abrirNovoAtendimento();
     fireEvent.click(within(dialogo).getByRole('button', { name: /^Agendar$/ }));
     await waitFor(() => expect(h.criar).toHaveBeenCalledTimes(1));
-    expect(h.toast).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'Escolha o local' }));
+    expect(h.toast).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'Escolha o setor' }));
     expect(h.criar.mock.calls[0][0]).toMatchObject({ local_id: 'l1' });
   });
 
-  it('se a lista de locais chega depois de abrir o formulário e há um só, ele entra sozinho', async () => {
+  it('se a lista de setores chega depois de abrir o formulário e há um só, ele entra sozinho', async () => {
     const { dialogo, tela, qc } = await abrirNovoAtendimento();
-    expect(within(dialogo).queryByRole('group', { name: 'Local do atendimento' })).toBeNull();
+    expect(within(dialogo).queryByRole('group', { name: 'Setor do atendimento' })).toBeNull();
     h.locais = [local('l1', 'Centro')];
     tela.rerender(arvore(qc));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Agendar$/ }));
@@ -139,19 +139,19 @@ describe('Agenda: campo Local do atendimento', () => {
     expect(h.criar.mock.calls[0][0]).toMatchObject({ local_id: 'l1' });
   });
 
-  it('bloqueio de horário não exige local, nem o rótulo leva asterisco', async () => {
+  it('bloqueio de horário não exige setor, nem o rótulo leva asterisco', async () => {
     h.locais = [local('l1', 'Centro'), local('l2', 'Zona Sul')];
     const { dialogo } = await abrirNovoAtendimento();
-    expect(within(dialogo).getByText('Local *')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Setor *')).toBeInTheDocument();
 
     fireEvent.click(within(dialogo).getAllByRole('combobox')[0]);
     fireEvent.click(await screen.findByText('— Bloqueio de horário —'));
 
-    await waitFor(() => expect(within(screen.getByRole('dialog')).getByText('Local')).toBeInTheDocument());
-    expect(within(screen.getByRole('dialog')).queryByText('Local *')).toBeNull();
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByText('Setor')).toBeInTheDocument());
+    expect(within(screen.getByRole('dialog')).queryByText('Setor *')).toBeNull();
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Agendar$/ }));
     await waitFor(() => expect(h.criar).toHaveBeenCalledTimes(1));
-    expect(h.toast).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'Escolha o local' }));
+    expect(h.toast).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'Escolha o setor' }));
     expect(Object.keys(h.criar.mock.calls[0][0])).not.toContain('local_id');
   });
 });

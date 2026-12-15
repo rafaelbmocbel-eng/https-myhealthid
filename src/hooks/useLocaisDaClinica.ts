@@ -7,7 +7,7 @@ import { locaisParaAgendar, type LocalClinica, type VinculoLocal } from '@/lib/c
 
 export interface LocaisDaClinica { locais: LocalClinica[]; vinculos: VinculoLocal[] }
 
-/** Locais da clínica e em quais deles cada membro atende. A equipe toda lê; só o administrador altera (regra no banco). */
+/** Setores da clínica (no banco, "locais") e em quais deles cada membro atende. A equipe toda lê; só o administrador altera (regra no banco). */
 export function useLocaisDaClinica(clinicaId: string | undefined) {
   return useQuery<LocaisDaClinica>({
     queryKey: ['clinica-locais', clinicaId ?? null],
@@ -25,7 +25,7 @@ export function useLocaisDaClinica(clinicaId: string | undefined) {
   });
 }
 
-/** Para a Agenda: locais que o login pode escolher ao agendar. Vazio para quem atende sozinho (o campo some). */
+/** Para a Agenda: setores que o login pode escolher ao agendar. Vazio para quem atende sozinho (o campo some). */
 export function useLocaisParaAgenda() {
   const { user } = useAuth();
   const { data: equipe } = useMinhaClinica();
@@ -39,27 +39,27 @@ export function useLocaisParaAgenda() {
 }
 
 function mensagemDoErro(e: { code?: string; message?: string }): string {
-  if (e.code === '23505') return 'Já existe um local com esse nome.';
+  if (e.code === '23505') return 'Já existe um setor com esse nome.';
   if (e.code === '42501') return 'Só o administrador da clínica pode fazer isso.';
   return e.message || 'Não consegui salvar agora. Tente de novo.';
 }
 
-/** Ações do administrador sobre os locais. Cada uma atualiza a lista na tela ao terminar. */
+/** Ações do administrador sobre os setores. Cada uma atualiza a lista na tela ao terminar. */
 export function useGerirLocais(clinicaId: string) {
   const qc = useQueryClient();
   const atualizar = () => qc.invalidateQueries({ queryKey: ['clinica-locais', clinicaId] });
   const falhou = (e: { code?: string; message?: string }) => { throw new Error(mensagemDoErro(e)); };
 
   const criar = useMutation({
-    mutationFn: async (v: { nome: string; endereco: string }) => {
-      const { error } = await supabase.from('clinica_locais').insert({ clinica_id: clinicaId, nome: v.nome.trim(), endereco: v.endereco.trim() || null });
+    mutationFn: async (v: { nome: string }) => {
+      const { error } = await supabase.from('clinica_locais').insert({ clinica_id: clinicaId, nome: v.nome.trim() });
       if (error) falhou(error);
     },
     onSuccess: atualizar,
   });
 
   const mudar = useMutation({
-    mutationFn: async (v: { id: string; nome?: string; endereco?: string | null; ativo?: boolean }) => {
+    mutationFn: async (v: { id: string; nome?: string; ativo?: boolean }) => {
       const { id, ...campos } = v;
       const { error } = await supabase.from('clinica_locais').update(campos).eq('id', id);
       if (error) falhou(error);

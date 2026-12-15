@@ -53,7 +53,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-describe('Minha Clínica: o administrador cuida dos locais', () => {
+describe('Minha Clínica: o administrador cuida dos setores', () => {
   it('o login do dono aparece como Administrador, e só ele', async () => {
     abrir();
     expect(await screen.findByText(/Você é o administrador/)).toBeInTheDocument();
@@ -61,49 +61,40 @@ describe('Minha Clínica: o administrador cuida dos locais', () => {
     expect(screen.queryByText('Dono')).toBeNull();
   });
 
-  it('lista os locais com endereço e deixa cadastrar um novo', async () => {
+  it('lista os setores sem mostrar endereço próprio e deixa cadastrar um novo só com o nome', async () => {
     abrir();
     expect(await within(await listaDeLocais()).findByText('Centro')).toBeInTheDocument();
-    expect(screen.getByText('Rua A, 100')).toBeInTheDocument();
-    const botao = screen.getByRole('button', { name: /Adicionar local/ });
+    expect(screen.queryByText('Rua A, 100')).toBeNull();
+    expect(screen.queryByLabelText('Endereço do novo setor')).toBeNull();
+    const botao = screen.getByRole('button', { name: /Adicionar setor/ });
     expect(botao).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Nome do novo local'), { target: { value: '  Zona Norte ' } });
-    fireEvent.change(screen.getByLabelText('Endereço do novo local'), { target: { value: 'Av. B, 200' } });
+    fireEvent.change(screen.getByLabelText('Nome do novo setor'), { target: { value: '  Hidroterapia ' } });
     fireEvent.click(botao);
     await waitFor(() => expect(escritas('clinica_locais', 'insert')).toHaveLength(1));
-    expect(escritas('clinica_locais', 'insert')[0].payload).toEqual({ clinica_id: 'c1', nome: 'Zona Norte', endereco: 'Av. B, 200' });
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Local adicionado' }));
-    expect(screen.getByLabelText('Nome do novo local')).toHaveValue('');
-  });
-
-  it('endereço em branco é gravado como nulo', async () => {
-    abrir();
-    await within(await listaDeLocais()).findByText('Centro');
-    fireEvent.change(screen.getByLabelText('Nome do novo local'), { target: { value: 'Barra' } });
-    fireEvent.click(screen.getByRole('button', { name: /Adicionar local/ }));
-    await waitFor(() => expect(escritas('clinica_locais', 'insert')).toHaveLength(1));
-    expect(escritas('clinica_locais', 'insert')[0].payload).toEqual({ clinica_id: 'c1', nome: 'Barra', endereco: null });
+    expect(escritas('clinica_locais', 'insert')[0].payload).toEqual({ clinica_id: 'c1', nome: 'Hidroterapia' });
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Setor adicionado' }));
+    expect(screen.getByLabelText('Nome do novo setor')).toHaveValue('');
   });
 
   it('nome repetido mostra o aviso em português, sem mensagem técnica', async () => {
     h.banco.falharEscritaQuando((op) => op.tabela === 'clinica_locais' && op.tipo === 'insert', 'duplicate key value violates unique constraint', '23505');
     abrir();
     await within(await listaDeLocais()).findByText('Centro');
-    fireEvent.change(screen.getByLabelText('Nome do novo local'), { target: { value: 'Centro' } });
-    fireEvent.click(screen.getByRole('button', { name: /Adicionar local/ }));
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Não foi possível adicionar o local', description: 'Já existe um local com esse nome.', variant: 'destructive' }));
+    fireEvent.change(screen.getByLabelText('Nome do novo setor'), { target: { value: 'Centro' } });
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar setor/ }));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Não foi possível adicionar o setor', description: 'Já existe um setor com esse nome.', variant: 'destructive' }));
   });
 
   it('falta de permissão no banco mostra o aviso em português, sem mensagem técnica', async () => {
     h.banco.falharEscritaQuando((op) => op.tabela === 'clinica_locais' && op.tipo === 'insert', 'new row violates row-level security policy', '42501');
     abrir();
     await within(await listaDeLocais()).findByText('Centro');
-    fireEvent.change(screen.getByLabelText('Nome do novo local'), { target: { value: 'Zona Norte' } });
-    fireEvent.click(screen.getByRole('button', { name: /Adicionar local/ }));
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Não foi possível adicionar o local', description: 'Só o administrador da clínica pode fazer isso.', variant: 'destructive' }));
+    fireEvent.change(screen.getByLabelText('Nome do novo setor'), { target: { value: 'Zona Norte' } });
+    fireEvent.click(screen.getByRole('button', { name: /Adicionar setor/ }));
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith({ title: 'Não foi possível adicionar o setor', description: 'Só o administrador da clínica pode fazer isso.', variant: 'destructive' }));
   });
 
-  it('desativa e reativa um local', async () => {
+  it('desativa e reativa um setor', async () => {
     abrir();
     fireEvent.click(await screen.findByRole('button', { name: 'Desativar Centro' }));
     await waitFor(() => expect(escritas('clinica_locais', 'update')).toHaveLength(1));
@@ -113,7 +104,7 @@ describe('Minha Clínica: o administrador cuida dos locais', () => {
     expect(screen.getByText('Desativado')).toBeInTheDocument();
   });
 
-  it('apaga um local só depois de confirmar', async () => {
+  it('apaga um setor só depois de confirmar', async () => {
     abrir();
     vi.mocked(window.confirm).mockReturnValueOnce(false);
     fireEvent.click(await screen.findByRole('button', { name: 'Apagar Centro' }));
@@ -125,7 +116,7 @@ describe('Minha Clínica: o administrador cuida dos locais', () => {
 });
 
 describe('Minha Clínica: onde cada profissional atende', () => {
-  it('liga e desliga um profissional a um local; a recepção não entra nessa lista', async () => {
+  it('liga e desliga um profissional a um setor; a recepção não entra nessa lista', async () => {
     abrir();
     const card = await screen.findByTestId('locais-por-profissional');
     expect(within(card).getByText('Rafael Admin (você)')).toBeInTheDocument();
@@ -147,14 +138,14 @@ describe('Minha Clínica: onde cada profissional atende', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Beatriz atende em Zona Sul' })).toHaveAttribute('aria-pressed', 'false'));
   });
 
-  it('o administrador também pode se ligar aos locais, porque também atende', async () => {
+  it('o administrador também pode se ligar aos setores, porque também atende', async () => {
     abrir();
     fireEvent.click(await screen.findByRole('button', { name: 'Rafael Admin atende em Centro' }));
     await waitFor(() => expect(escritas('clinica_membro_locais', 'insert')).toHaveLength(1));
     expect(escritas('clinica_membro_locais', 'insert')[0].payload).toEqual({ membro_id: 'm-admin', local_id: 'l1', clinica_id: 'c1' });
   });
 
-  it('local desativado não aparece para ligar profissionais', async () => {
+  it('setor desativado não aparece para ligar profissionais', async () => {
     h.banco.tabelas.clinica_locais[1].ativo = false;
     abrir();
     await screen.findByTestId('locais-por-profissional');
@@ -164,13 +155,13 @@ describe('Minha Clínica: onde cada profissional atende', () => {
 });
 
 describe('Minha Clínica: quem não é o administrador só olha', () => {
-  it('o profissional vê os locais, mas não tem como cadastrar, desativar, apagar nem ligar ninguém', async () => {
+  it('o profissional vê os setores, mas não tem como cadastrar, desativar, apagar nem ligar ninguém', async () => {
     h.userId = 'u-b';
     h.equipe = equipe(false);
     abrir();
     expect(await within(await listaDeLocais()).findByText('Centro')).toBeInTheDocument();
     expect(screen.getByText(/Você é membro/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Adicionar local/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Adicionar setor/ })).toBeNull();
     expect(screen.queryByLabelText('Nome do novo local')).toBeNull();
     expect(screen.queryByRole('button', { name: /Desativar/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Apagar/ })).toBeNull();

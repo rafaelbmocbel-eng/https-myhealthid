@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PlanoGate } from '@/components/planos/PlanoGate';
+import { EnderecoDaClinica } from '@/components/clinica/EnderecoDaClinica';
 import { LocaisDaClinica } from '@/components/clinica/LocaisDaClinica';
 import { PassarClientes } from '@/components/clinica/PassarClientes';
 import { useMinhaClinica } from '@/hooks/useMinhaClinica';
@@ -135,7 +136,7 @@ export default function MinhaClinica() {
           feature="multi_profissional"
           liberar={!!equipe}
           title="Plano Clínica"
-          description="Trabalhe com vários profissionais e vários locais na mesma clínica — cada um com seu login e sua agenda, e um único administrador cuidando da equipe. Disponível no plano Clínica."
+          description="Trabalhe com vários profissionais e vários setores na mesma clínica — cada um com seu login e sua agenda, e um único administrador cuidando da equipe. Disponível no plano Clínica."
         >
           {isLoading ? (
             <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
@@ -144,7 +145,7 @@ export default function MinhaClinica() {
             <Card className="p-5 space-y-3">
               <h2 className="font-semibold">Crie sua clínica</h2>
               <p className="text-sm text-muted-foreground">
-                Dê um nome à clínica. Depois você cadastra os locais e convida os outros profissionais (fisioterapeuta, educador físico, nutricionista, médico...) — cada um entra com o próprio login e tem a própria agenda. Só você, que criou a clínica, é o administrador.
+                Dê um nome à clínica. Depois você cadastra o endereço e os setores e convida os outros profissionais (fisioterapeuta, educador físico, nutricionista, médico...) — cada um entra com o próprio login e tem a própria agenda. Só você, que criou a clínica, é o administrador.
               </p>
               <div className="flex items-start gap-3 rounded-lg border border-border/60 p-3" data-testid="escolha-atende">
                 <Switch id="nova-atende" checked={novaAtende} onCheckedChange={setNovaAtende} aria-label="Eu também atendo clientes como profissional" />
@@ -233,6 +234,7 @@ export default function MinhaClinica() {
               {equipe.clinica.sou_dono && <PassarClientes equipe={equipe} meuUserId={user?.id} />}
               {equipe.clinica.sou_dono && <CobrancaDaClinica />}
 
+              <EnderecoDaClinica equipe={equipe} />
               <LocaisDaClinica equipe={equipe} meuUserId={user?.id} />
 
               {/* ── Convidar (só o administrador) ── */}

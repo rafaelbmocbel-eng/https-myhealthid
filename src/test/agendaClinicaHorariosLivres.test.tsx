@@ -303,7 +303,7 @@ describe('um endereço só por clínica e sem alerta falso', () => {
     expect(chamadas('clinica_agendar_para')[0].args).not.toHaveProperty('p_local');
   });
 
-  it('se o servidor pedir local porque a clínica tem vários cadastrados, explica o que o administrador deve fazer', async () => {
+  it('se o servidor pedir o setor, a mensagem explica que o profissional atende em mais de um', async () => {
     h.erroAgendar = 'local_obrigatorio';
     await abrirHorariosLivres();
     fireEvent.click(await screen.findByRole('button', { name: /Marcar Bruno Fisio dia \d\d\/\d\d às 09:00$/ }));
@@ -311,7 +311,7 @@ describe('um endereço só por clínica e sem alerta falso', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Maria Silva/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Marcar' }));
     await waitFor(() => expect(h.avisos).toHaveLength(1));
-    expect(h.avisos[0].description).toMatch(/um endereço só em Minha Clínica/);
+    expect(h.avisos[0].description).toBe('Esse profissional atende em mais de um setor: escolha o setor do atendimento.');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 

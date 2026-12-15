@@ -58,7 +58,9 @@ describe('erros da marcação em português', () => {
   it('traduz os códigos que o servidor devolve', () => {
     expect(mensagemDeErro(new Error('horario_indisponivel'))).toBe('Esse horário não está mais livre. Escolha outro.');
     expect(mensagemDeErro({ message: 'cliente_ocupado' })).toBe('Esse cliente já tem outra consulta nesse horário.');
-    expect(mensagemDeErro(new Error('local_obrigatorio'))).toMatch(/endereço da clínica.*um endereço só em Minha Clínica/);
+    expect(mensagemDeErro(new Error('local_obrigatorio'))).toBe('Esse profissional atende em mais de um setor: escolha o setor do atendimento.');
+    expect(mensagemDeErro(new Error('profissional_fora_do_local'))).toBe('Esse profissional não atende nesse setor.');
+    expect(mensagemDeErro(new Error('local_inativo'))).toBe('O setor escolhido não vale para esse profissional.');
     expect(mensagemDeErro(new Error('cliente_invalido'))).toBe('Esse cliente não é da clínica.');
     expect(mensagemDeErro(new Error('profissional_invalido'))).toBe('Esse profissional não atende na clínica.');
     expect(mensagemDeErro(new Error('periodo_invalido'))).toMatch(/31 dias/);

@@ -1,3 +1,4 @@
+/** No banco e no código é "local"; para a pessoa é "setor": uma divisão dentro do endereço único da clínica. */
 export interface LocalClinica {
   id: string;
   clinica_id: string;
