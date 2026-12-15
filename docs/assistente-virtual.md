@@ -2,7 +2,7 @@
 
 Ajuda quem cuida de uma agenda a achar cliente, ver horário livre, marcar, remarcar, cancelar e preparar mensagem. Existem dois escopos:
 **a clínica** (administrador e Recepção, agenda de todos os profissionais) e **o profissional** (só a própria agenda e os próprios clientes, com ou sem clínica).
-Este arquivo guarda o que o Rafael decidiu e o que já existe. **As etapas 1 e 2 (consultar e preparar marcação, remarcação ou cancelamento para a pessoa confirmar) estão prontas, na tela `/assistente`** (botão "Assistente" na Agenda do profissional e na Agenda da clínica; `/assistente-clinica` continua funcionando).
+Este arquivo guarda o que o Rafael decidiu e o que já existe. **As etapas 1 e 2 (consultar e preparar marcação, remarcação ou cancelamento para a pessoa confirmar) estão prontas.** O assistente aparece como **balão flutuante** (ícone ✨ no canto) em todas as telas do profissional, com conversa por texto ou **por voz**; também existe em tela cheia em `/assistente` (`/assistente-clinica` continua funcionando) e no botão "Assistente" da Agenda.
 
 ## Decisões do Rafael
 
@@ -190,6 +190,20 @@ Recepção falam com a agenda da clínica, qualquer outro profissional fala com 
 - **Testes:** `supabase/tests/database/27_assistente_profissional.test.sql` (estrutura, teto, leituras, propostas, confirmação, remarcar, cancelar, registro);
   os testes 20 e 26 foram ajustados ao novo comportamento (o profissional comum agora abre pedido no escopo próprio, e não confirma proposta da clínica).
 - **Ainda não existe (profissional):** o aviso de série nos cartões do escopo da clínica, rascunho de WhatsApp e autonomia.
+
+## Balão flutuante e voz (pedido do Rafael em 15/12/2026)
+
+- **Onde:** `BalaoDoAssistente`, montado dentro do `AppLayout`. No celular o balão fica **acima** do botão "+" de ações rápidas; no computador fica no canto de baixo à direita.
+  Não aparece em `/crm`, `/pacientes…` e `/configuracoes…` (cobriria o campo de mensagem e as barras de salvar) nem em `/assistente` (a própria conversa).
+- **Painel:** abre uma janela de conversa sem sair da página (celular: quase tela cheia; computador: 400×600). Esc ou X fecham; o botão de setas (⤢) abre em tela cheia;
+  "Conversa nova" limpa a conversa. **A conversa e o painel aberto sobrevivem à troca de página** (a conversa mora em `lib/clinica/balaoDoAssistente.ts`, fora das telas).
+- **Voz:** toca no microfone, fala o pedido e toca no quadrado para enviar. É o mesmo ditado que o app já usa em outras telas (`useSpeechToText`): a gravação é cortada nas pausas e
+  transcrita pela função `transcrever-audio` (Whisper no Groq, com o Gemini de reserva), que **só devolve o texto e não guarda o áudio**. O texto transcrito vai como pedido e aparece
+  na conversa, então a pessoa vê o que foi entendido. Nada muda na agenda sem o clique em Confirmar no cartão, então um erro de transcrição não vira consulta marcada.
+  Sem suporte a gravação no aparelho o microfone some e o texto continua funcionando.
+- **Dado que sai do aparelho por voz:** o áudio, com o que a pessoa falar (nomes de clientes, por exemplo), vai para o Groq/Gemini só para virar texto. A Política de Privacidade ainda não cita isso: texto jurídico só com o OK do Rafael.
+- **Ainda não existe:** a resposta em voz alta (o assistente responde só por escrito).
+- **Testes:** `src/test/balaoDoAssistente.test.tsx` (onde aparece, painel, conversa que continua, voz); a conversa em si é o componente `ConversaDoAssistente`, usado também pela tela cheia.
 
 **Ainda não existe:** rascunho de WhatsApp (precisa do WhatsApp por clínica) e autonomia. Também ainda não existem "concluir" e
 "marcar falta" pelo assistente.

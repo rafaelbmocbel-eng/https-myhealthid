@@ -22,6 +22,7 @@ import { MessageSquare, GitBranch, Zap, BarChart3 } from 'lucide-react';
 import AppSidebar from './AppSidebar';
 import MobileBottomNav from './MobileBottomNav';
 import MobileQuickActionsFab from './MobileQuickActionsFab';
+import BalaoDoAssistente from './assistente/BalaoDoAssistente';
 import QuickActions from './QuickActions';
 import ThemeToggle from './ThemeToggle';
 import NotificationCenter from './NotificationCenter';
@@ -215,6 +216,9 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
       {/* Ações rápidas (FAB) no celular — no desktop elas ficam no header (QuickActions) */}
       {isMobile && !mobileOpen && !hideQuickActionsFab && <MobileQuickActionsFab />}
+
+      {/* Assistente da agenda: balão no canto, por texto ou voz */}
+      {!(isMobile && mobileOpen) && <BalaoDoAssistente acimaDoFab={isMobile && !hideQuickActionsFab} />}
     </div>
   );
 }
