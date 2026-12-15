@@ -172,7 +172,7 @@ export interface ContextoMedida {
 
 /** Como a medida é desenhada com o estilo das linhas. */
 export type TipoDesenho =
-  | 'angulo3' | 'compasso' | 'compasso-ref' | 'horizontal' | 'vertical' | 'retas' | 'paralela' | 'angulo-q' | 'regua' | 'prumo' | 'referencia' | 'segmento-vertical';
+  | 'angulo3' | 'compasso' | 'compasso-ref' | 'horizontal' | 'vertical' | 'retas' | 'triangulo-cabeca' | 'angulo-q' | 'regua' | 'prumo' | 'referencia' | 'segmento-vertical';
 
 /** Um dos resultados de uma medida que informa vários valores (fio de prumo: um desvio por ponto). */
 export interface ResultadoParcial {
@@ -236,6 +236,8 @@ export interface ExtraDaMedida {
   id: string;
   nome: string;
   unidade: UnidadeResultado;
+  /** Vértice onde o valor é escrito na foto (índice do ponto da medida; um índice além dos pontos é um vértice calculado). Sem isso, não é rotulado. */
+  ponto?: number;
   calcular: (p: Ponto[], ctx?: ContextoMedida) => { valor: number; texto: string; sentido?: string } | null;
 }
 
@@ -327,6 +329,18 @@ function sugerirCabeca(lm: Landmark[], c: ContextoSugestao): ResultadoSugestao {
   const olhos = lerPontos(lm, c, [['olho', 'D'], ['olho', 'E']]);
   if ('pontos' in olhos) return { pontos: olhos.pontos, origem: `olho (modelo), porque as orelhas não apareceram${arraste}` };
   return { motivo: 'não achei as orelhas nem os olhos' };
+}
+
+/** Vértice do triângulo do pescoço: um ombro, ou o topo (centro entre os dois lóbulos). */
+type VerticeDoTriangulo = 'ombro-dir' | 'ombro-esq' | 'topo';
+
+/** Ângulo interno do triângulo (centro dos lóbulos, ombro direito, ombro esquerdo) no vértice pedido; p = lóbulo D, lóbulo E, ombro D, ombro E. */
+function anguloDoTriangulo([lobuloD, lobuloE, ombroD, ombroE]: Ponto[], vertice: VerticeDoTriangulo) {
+  const topo = pontoMedio(lobuloD, lobuloE);
+  const graus = vertice === 'ombro-dir' ? anguloEm(ombroE, ombroD, topo) : vertice === 'ombro-esq' ? anguloEm(ombroD, ombroE, topo) : anguloEm(ombroD, topo, ombroE);
+  if (graus === null) return null;
+  const onde = vertice === 'topo' ? 'no topo (centro dos lóbulos)' : vertice === 'ombro-dir' ? 'no ombro direito' : 'no ombro esquerdo';
+  return { valor: graus, texto: `Triângulo cabeça–ombros: ${f1(graus)}° ${onde}.` };
 }
 
 /**
@@ -577,10 +591,10 @@ export const MEDIDAS: Medida[] = [
     calcular: ([d, e]) => desnivel('Linha da cabeça', d, e),
   },
   {
-    id: 'cabeca-ombros', nome: 'Cabeça em relação aos ombros', vistas: ['frente', 'costas'], grupo: 'postura', desenho: 'paralela',
+    id: 'cabeca-ombros', nome: 'Cabeça em relação aos ombros', vistas: ['frente', 'costas'], grupo: 'postura', desenho: 'triangulo-cabeca',
     pontos: ['Lóbulo da orelha direita do paciente', 'Lóbulo da orelha esquerda do paciente', 'Margem superior do ombro direito do paciente', 'Margem superior do ombro esquerdo do paciente'],
     segmentos: [[0, 1], [2, 3]],
-    definicao: 'Ângulo entre a reta dos lóbulos das orelhas e a reta da margem superior dos ombros: 0° é a cabeça paralela aos ombros, mesmo que os ombros estejam inclinados. O app diz para que lado do paciente a cabeça está inclinada em relação aos ombros. O modelo sugere a orelha (ou o olho) e o centro do ombro, que ficam acima do lóbulo e abaixo da margem do ombro: arraste cada ponto até o lóbulo e até a margem do ombro e confira com a lupa. É uma estimativa no plano da foto, sem classificação.',
+    definicao: 'Triângulo do pescoço: o topo é o centro entre os dois lóbulos das orelhas e a base é a reta da margem superior dos ombros. O app mostra os três ângulos do triângulo (no ombro direito, no ombro esquerdo e no topo). Com o centro dos lóbulos exatamente sobre o meio dos ombros, os dois ângulos da base são iguais; quando a cabeça fica deslocada para um lado, o ângulo desse lado aumenta e o do outro diminui. Na lista de resultados vem também o ângulo entre a reta dos lóbulos e a reta dos ombros: 0° é a cabeça paralela aos ombros, mesmo que os ombros estejam inclinados, com o lado para onde a cabeça está inclinada. O modelo sugere a orelha (ou o olho) e o centro do ombro, que ficam acima do lóbulo e abaixo da margem do ombro: arraste cada ponto até o lóbulo e até a margem do ombro e confira com a lupa. É uma estimativa no plano da foto, sem classificação.',
     origemSugestao: 'orelha e centro do ombro (modelo); arraste cada ponto até o lóbulo e até a margem superior do ombro',
     sugerir: (lm, c) => {
       const cabeca = sugerirCabeca(lm, c);
@@ -599,6 +613,11 @@ export const MEDIDAS: Medida[] = [
       const lado = dif > 0 ? 'esquerdo' : 'direito';
       return { valor: ang, sentido: dif > 0 ? SENTIDO.cabecaParaEsquerda : SENTIDO.cabecaParaDireita, texto: `${base}, cabeça inclinada para o lado ${lado} do paciente (lóbulo ${lado} mais baixo em relação aos ombros).` };
     },
+    extras: [
+      { id: 'ombro-dir', nome: 'Triângulo cabeça–ombros: ângulo no ombro direito', unidade: 'graus', ponto: 2, calcular: (p) => anguloDoTriangulo(p, 'ombro-dir') },
+      { id: 'ombro-esq', nome: 'Triângulo cabeça–ombros: ângulo no ombro esquerdo', unidade: 'graus', ponto: 3, calcular: (p) => anguloDoTriangulo(p, 'ombro-esq') },
+      { id: 'topo', nome: 'Triângulo cabeça–ombros: ângulo no topo (centro dos lóbulos)', unidade: 'graus', ponto: 4, calcular: (p) => anguloDoTriangulo(p, 'topo') },
+    ],
   },
   {
     id: 'tronco', nome: 'Alinhamento do tronco', vistas: ['frente', 'costas'], grupo: 'postura', desenho: 'vertical',

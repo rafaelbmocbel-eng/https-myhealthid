@@ -53,7 +53,7 @@ export function papeisDaMedida(tipo?: TipoDesenho): PapelPonto[] {
     case 'angulo3': case 'angulo-q': return ['a', 'v', 'b'];
     case 'compasso': return ['v', 'a', 'b'];
     case 'compasso-ref': case 'segmento-vertical': return ['v', 'a'];
-    case 'retas': case 'paralela': return ['a', 'a', 'b', 'b'];
+    case 'retas': case 'triangulo-cabeca': return ['a', 'a', 'b', 'b'];
     case 'prumo': return ['v', 'a', 'a', 'a', 'a'];
     default: return ['a', 'b', 'b', 'b'];
   }
@@ -127,14 +127,21 @@ export function blocoAngular(v: Ponto, a: Ponto, b: Ponto, c: ContextoDesenho, o
   const itens: ItemDesenho[] = [];
   if (!o.semBracoA) itens.push(itemReta(v, a, c, { grupo: o.grupo }));
   itens.push(itemReta(v, b, c, { tracejada: o.tracejadoB, grupo: o.grupo }));
+  itens.push(...arcoERotulo(v, a, b, c, o.texto, o.grupo));
+  return itens;
+}
+
+/** O arco do ângulo a–v–b e o rótulo, sem os braços (quem desenha já traçou as retas). */
+function arcoERotulo(v: Ponto, a: Ponto, b: Ponto, c: ContextoDesenho, textoDoRotulo: string | undefined, grupo: string | undefined): ItemDesenho[] {
+  const itens: ItemDesenho[] = [];
   const braco = Math.min(dist(v, a), dist(v, b));
   const raio = Math.min(c.estilo.raioArco * c.k, braco * 0.6);
   const comArco = raio > espessuraPx(c) * 1.2 && braco > 0;
-  const texto = c.estilo.mostrarRotulo ? o.texto : undefined;
+  const texto = c.estilo.mostrarRotulo ? textoDoRotulo : undefined;
   const caixa = texto ? caixaDoRotulo(texto, c) : undefined;
   const arco = comArco ? arcoDoAngulo(v, a, b, raio, caixa) : null;
   if (arco && c.estilo.mostrarArco && arco.path) {
-    itens.push({ tipo: 'arco', path: arco.path, centro: v, raio, inicio: arco.inicio, delta: arco.delta, largura: larguraArcoPx(c), cor: c.estilo.cor, halo: haloDe(c, larguraArcoPx(c)), grupo: o.grupo });
+    itens.push({ tipo: 'arco', path: arco.path, centro: v, raio, inicio: arco.inicio, delta: arco.delta, largura: larguraArcoPx(c), cor: c.estilo.cor, halo: haloDe(c, larguraArcoPx(c)), grupo });
   }
   if (texto && caixa) {
     let pos: Ponto;
@@ -150,7 +157,7 @@ export function blocoAngular(v: Ponto, a: Ponto, b: Ponto, c: ContextoDesenho, o
     } else {
       pos = { x: v.x, y: v.y - caixa.h };
     }
-    itens.push(itemRotulo(texto, pos.x, pos.y, c, o.grupo));
+    itens.push(itemRotulo(texto, pos.x, pos.y, c, grupo));
   }
   return itens;
 }
@@ -263,29 +270,21 @@ function retasComAngulo(m: Medida, p: Ponto[], c: ContextoDesenho, texto: string
 }
 
 /**
- * A reta dos dois primeiros pontos contra a reta dos dois últimos (cabeça contra ombros). A segunda reta sai inteira; do ponto da
- * primeira que fica mais perto dela parte uma paralela tracejada à segunda, do mesmo comprimento da primeira, e o arco entre as duas
- * mostra o ângulo. Não depende de as retas se cruzarem dentro da foto, que com ângulo pequeno quase nunca acontece.
+ * Triângulo do pescoço: o topo é o centro entre os dois lóbulos (p[0] e p[1]) e a base é a reta dos ombros (p[2] e p[3]). Os três lados
+ * saem cheios; a reta dos lóbulos sai tracejada, passando pelo topo. Cada ângulo é escrito no seu vértice, com o valor do resultado
+ * (`rot.porPonto`: 2 = ombro direito, 3 = ombro esquerdo, 4 = topo); sem resultado, o vértice fica só com o arco.
  */
-function retaContraReta(m: Medida, p: Ponto[], c: ContextoDesenho, texto: string | undefined, g: string): ItemDesenho[] {
-  const [a, b, cc, d] = p;
+function trianguloDaCabeca(m: Medida, p: Ponto[], c: ContextoDesenho, rot: RotulosDaMedida, g: string): ItemDesenho[] {
+  const [lobuloD, lobuloE, ombroD, ombroE] = p;
+  const topo = { x: (lobuloD.x + lobuloE.x) / 2, y: (lobuloD.y + lobuloE.y) / 2 };
   const papeis = papeisDaMedida(m.desenho);
-  const dir = unit(sub(d, cc));
-  const itens: ItemDesenho[] = [itemReta(cc, d, c, { grupo: g })];
-  if (dir.x !== 0 || dir.y !== 0) {
-    // "Para baixo" é o sentido da reta de referência (ombros) a partir do meio da primeira (cabeça).
-    const normal = { x: -dir.y, y: dir.x };
-    const meioA = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, meioRef = { x: (cc.x + d.x) / 2, y: (cc.y + d.y) / 2 };
-    const baixo = dot(normal, sub(meioRef, meioA)) >= 0 ? normal : mult(normal, -1);
-    const aMaisPerto = dot(a, baixo) >= dot(b, baixo);
-    const v = aMaisPerto ? a : b, o = aMaisPerto ? b : a;
-    const sentido = dot(dir, sub(o, v)) >= 0 ? 1 : -1;
-    const fim = soma(v, mult(dir, sentido * dist(v, o)));
-    itens.push(...blocoAngular(v, o, fim, c, { texto, tracejadoB: true, grupo: g }));
-  } else {
-    itens.push(itemReta(a, b, c, { grupo: g }));
-  }
-  [a, b, cc, d].forEach((q, i) => itens.push(itemPonto(q, papeis[i], c, { grupo: g })));
+  const itens: ItemDesenho[] = [
+    itemReta(ombroD, ombroE, c, { grupo: g }), itemReta(ombroD, topo, c, { grupo: g }), itemReta(ombroE, topo, c, { grupo: g }),
+    itemReta(lobuloD, lobuloE, c, { tracejada: true, grupo: g }),
+  ];
+  const vertices: [Ponto, Ponto, Ponto, number][] = [[ombroD, ombroE, topo, 2], [ombroE, ombroD, topo, 3], [topo, ombroD, ombroE, 4]];
+  for (const [v, a, b, i] of vertices) itens.push(...arcoERotulo(v, a, b, c, rot.porPonto?.[i], g));
+  p.forEach((q, i) => itens.push(itemPonto(q, papeis[i], c, { grupo: g })));
   return itens;
 }
 
@@ -366,8 +365,8 @@ export function itensDaMedida(m: Medida, p: Ponto[], rot: RotulosDaMedida, c: Co
       return horizontalOuVertical(m, p, c, texto, g);
     case 'retas':
       return retasComAngulo(m, p, c, texto, g);
-    case 'paralela':
-      return retaContraReta(m, p, c, texto, g);
+    case 'triangulo-cabeca':
+      return trianguloDaCabeca(m, p, c, rot, g);
     case 'regua':
       return [itemReta(p[0], p[1], c, { grupo: g }), ...rotuloNoMeio(texto, p[0], p[1], c, g), itemPonto(p[0], 'a', c, { grupo: g }), itemPonto(p[1], 'b', c, { grupo: g })];
     case 'prumo':

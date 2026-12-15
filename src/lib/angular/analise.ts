@@ -138,7 +138,7 @@ export function calcularResultados(a: AnaliseFotoJson): ResultadoAnalise[] {
     // Os extras (ex.: desnível dos ombros em cm) vêm depois do principal: é o principal que o desenho rotula.
     const extras = (m.extras ?? []).flatMap((e): ResultadoAnalise[] => {
       const x = e.calcular(pts, ctx);
-      return x ? [{ id: `${m.id}-${e.id}`, medidaId: m.id, nome: e.nome, valor: x.valor, unidade: e.unidade, texto: x.texto, sentido: x.sentido }] : [];
+      return x ? [{ id: `${m.id}-${e.id}`, medidaId: m.id, nome: e.nome, valor: x.valor, unidade: e.unidade, texto: x.texto, sentido: x.sentido, ...(e.ponto !== undefined ? { ponto: e.ponto } : {}) }] : [];
     });
     return [principal, ...extras];
   });
@@ -218,6 +218,12 @@ export function itensDaAnalise(a: AnaliseFotoJson, estilo: EstiloMarcacao, o: Op
       // Desnível entre dois lados (ombros, pelve): com escala, a diferença de altura em cm vai antes do ângulo, no mesmo rótulo.
       const emCm = m.desenho === 'horizontal' && meus[0].unidade !== 'cm' ? meus.find((r) => r.unidade === 'cm') : undefined;
       if (emCm) rot.principal = `${formatarResultado(emCm, casas)} · ${rot.principal}`;
+      // Extras com vértice (triângulo da cabeça) são rotulados cada um no seu vértice.
+      for (const r of meus) {
+        if (r.ponto === undefined) continue;
+        rot.porPonto ??= {};
+        rot.porPonto[r.ponto] = formatarResultado(r, casas);
+      }
     }
     return itensDaMedida(m, p, rot, c, { olhaPara: a.opcoes.olhaPara, refCompasso: a.opcoes.compassoRef });
   });
