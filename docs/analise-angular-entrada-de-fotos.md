@@ -113,6 +113,39 @@ de recusa não mandam "usar Tirar a foto" (o botão da câmera é o que falhou).
 **Na Análise livre e no Comparador o diálogo é diferente:** ele fecha assim que entrega a foto, e o aviso com a causa aparece depois. Se a foto
 não abrir, o profissional precisa tocar em "Tirar a foto" de novo. Não aparece "guardada." nessas telas e nenhuma frase cita botão ausente.
 
+## Guia da câmera: nível, distância e altura
+
+A câmera do app (`CameraNivel`) mostra três conferências antes de fotografar, cada uma com uma frase do que fazer (regras em
+`src/lib/angular/guiaDeCaptura.ts`, tela em `CameraNivel.tsx` e `NivelDaCamera.tsx`). Nenhuma trava o botão "Tirar foto".
+
+- **Nível.** O sensor do celular dá duas leituras (`useInclinometro`): a inclinação **de lado** (a que já era gravada e corrige o giro
+  da foto depois) e a **elevação da câmera**, para onde ela aponta, para cima ou para baixo (`elevacaoDaCamera`). Esta segunda é nova
+  e não tem como ser corrigida depois: câmera apontando para cima ou para baixo entorta as retas verticais (fio de prumo) e muda as
+  proporções. Limites: 1° de lado e 2° para cima ou para baixo. As frases dizem a direção ("Gire o celular para a esquerda",
+  "Aponte a câmera um pouco para baixo"). Na tela: uma linha colorida que é o horizonte de verdade e gira quando o celular está torto, e uma régua
+  com uma bolinha na direita (chega ao fim com 10°). A leitura aparece em passos de 0,2° para o texto não tremer; a inclinação gravada
+  na foto continua sem arredondar.
+- **Distância.** É a regra de enquadramento que já existia (`avaliarEnquadramento`): corpo inteiro, cabeça e pés sem corte, ocupando de
+  55% a 90% da altura do quadro e no centro. Passou a ser dita como distância ("Afaste-se um pouco"). Não há metros: o app não sabe o campo
+  de visão da câmera, então a distância é medida pelo tamanho do corpo no quadro. A dica fixa é "a 2 a 3 m do paciente".
+- **Altura.** Com a câmera reta, o centro do quadro é a altura dela (a linha branca "câmera"). O quadril do paciente (pontos 23 e 24 do
+  modelo, os que ele enxerga bem) deve ficar nessa linha, e uma marca "quadril" mostra onde ele está. Fora de 10% da altura do corpo no quadro (cerca de
+  17 cm em 1,70 m) diz "Suba o celular" ou "Desça o celular", "um pouco" até 20% e "bastante" acima. A altura **só é conferida com o nível
+  bom**: com a câmera inclinada, o centro do quadro não é a altura dela.
+
+Quando as três estão certas aparece "Tudo certo. Pode fotografar." e a moldura fica verde. Sem o modelo do corpo (sem internet) a distância mostra só a dica
+e a altura não opina; sem o sensor (computador, permissão negada, celular deitado) o nível diz a causa e a altura não opina. Se a
+permissão do sensor for negada (iPhone), aparece o botão "Ativar o nível", que pede a leitura de um toque.
+
+**Os limites são escolhas de projeto, não valores publicados.** O estudo de validação do SAPO (Ferreira et al., 2010, PMID 20668624,
+https://doi.org/10.1590/S1807-59322010000700005) usou câmera reta em tripé fixo a 1,63 m, a 1,9 e a 2,52 m do paciente, com a câmera
+perpendicular aos planos do corpo e cerca de 0,5 m de folga acima e abaixo do corpo. Ele **não** diz para pôr a câmera na altura do quadril
+e não dá tolerância de inclinação. A altura no quadril, a faixa de 55% a 90%, o "2 a 3 m" e os limites de 1°, 2° e 10% são decisão do projeto.
+
+**Sinal do sensor.** O iPhone e o Android trocam o sinal dos três eixos da aceleração. A elevação usa o eixo z com o sinal do eixo da tela
+mais alinhado com a gravidade, e o sinal do produto não muda (testado com as duas convenções e com o celular deitado de lado). Isso foi
+provado em conta e em teste, **não num celular de verdade**: se num aparelho a bolinha andar para o lado errado, é o primeiro lugar a olhar.
+
 ## Marcação automática (pose)
 
 O modelo vem de endereços externos. Passados 20 s o app desiste, avisa "demorou demais" e o botão Automático volta (antes
@@ -132,7 +165,8 @@ iPhone e do Android (galeria, Fotos, Arquivos, Drive); Safari, PWA instalado, We
 repositório: permissões nativas de câmera e de fotos continuam sem conferência); que `File.type` cada origem entrega; se o iOS
 converte HEIC; tempo e memória de fotos de 12 a 48 MP em celular; se o `File` fica legível depois de zerar o campo no celular
 (a cópia na memória protege disso, mas a hipótese não foi reproduzida); `requestPermission` do sensor de inclinação do iPhone sendo pedido
-fora de um toque (`CameraNivel`), que segue como estava; se algum seletor informa `File.size` 0 para um arquivo legível (por isso o
+fora de um toque (`CameraNivel`; se falhar, o botão "Ativar o nível" pede de um toque); o guia de nível, distância e altura (sinal da elevação, bolinha e
+horizonte no sentido certo, altura do quadril com um paciente de verdade, legibilidade das marcas ao ar livre); se algum seletor informa `File.size` 0 para um arquivo legível (por isso o
 tamanho zero deixou de recusar antes da leitura); se os limites de 25% e de 90% de faixa lisa servem para fotos reais de pacientes
 (o de 90% recusa a foto; os dois são valores de projeto, sem medida em fotos reais); e se o toque duplo em "Tirar foto" (duas fotos
 em 100 a 300 ms) guarda duas posições: o app só ignora a captura que chega enquanto a anterior ainda está sendo preparada.

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Camera, CheckCircle2, ImagePlus, Loader2, SkipForward, TriangleAlert, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, CheckCircle2, CircleHelp, ImagePlus, Loader2, SkipForward, TriangleAlert, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -9,9 +9,26 @@ import { useInclinometro } from '@/hooks/useInclinometro';
 import { detectarPose } from '@/lib/angular/detector';
 import { SEM_SUPORTE_DE_CAMERA, mensagemDaCamera } from '@/lib/angular/erroDaCamera';
 import { LADO_MAX_FOTO, landmarksParaGuia } from '@/lib/angular/fotoSessao';
-import { avaliarEnquadramento, type Enquadramento } from '@/lib/angular/pose';
+import { avaliarGuiaDeCaptura, type ItemDoGuia } from '@/lib/angular/guiaDeCaptura';
+import type { Landmark } from '@/lib/angular/pose';
+import { NivelDaCamera } from '@/components/angular/NivelDaCamera';
 
-const DICAS = 'Fique a cerca de 2 a 3 m do paciente, com o celular na vertical e na altura do quadril, e o corpo inteiro dentro da moldura.';
+const DICAS = 'A 2 a 3 m do paciente, celular em pé e na altura do quadril. Um tripé ajuda.';
+
+const DEGRAU_DA_LEITURA = 5;
+/** Leituras do sensor em passos de 0,2°: o texto não fica tremendo a cada 1/60 de segundo. */
+const arredondar = (v: number | null) => (v === null ? null : Math.round(v * DEGRAU_DA_LEITURA) / DEGRAU_DA_LEITURA);
+
+function LinhaDoGuia({ rotulo, item, children }: { rotulo: string; item: ItemDoGuia; children?: React.ReactNode }) {
+  const Icone = item.estado === 'ok' ? CheckCircle2 : item.estado === 'ajustar' ? TriangleAlert : CircleHelp;
+  return (
+    <li className={cn('flex items-start gap-2 rounded-lg border px-2.5 py-1.5 text-xs', item.estado === 'ok' ? 'border-emerald-500/50 bg-emerald-500/10' : item.estado === 'ajustar' ? 'border-amber-500/60 bg-amber-500/10' : 'border-border/60')}>
+      <Icone className={cn('mt-0.5 h-3.5 w-3.5 shrink-0', item.estado === 'ok' ? 'text-emerald-600' : item.estado === 'ajustar' ? 'text-amber-600' : 'text-muted-foreground')} aria-hidden />
+      <span className="min-w-0 flex-1"><span className="font-semibold">{rotulo}:</span> {item.mensagem}</span>
+      {children}
+    </li>
+  );
+}
 
 interface Props {
   /** Foto tirada. A câmera continua aberta: quem usa decide se fecha (uma foto só) ou segue para a próxima posição. */
@@ -29,17 +46,22 @@ interface Props {
   ocupado?: boolean;
 }
 
-// Câmera dentro do app que orienta a distância e o enquadramento. A inclinação do celular na hora da foto
-// é gravada em silêncio e usada depois pela função Nível, sem nada a mais na tela. Na sessão, depois de cada foto
-// a mesma câmera segue para a próxima posição, sem reabrir.
+// Câmera dentro do app que guia o nível (de lado e para cima ou para baixo), a distância e a altura da câmera. A inclinação de lado
+// na hora da foto também é gravada e usada depois pela função Nível. Na sessão, depois de cada foto a mesma câmera segue
+// para a próxima posição, sem reabrir.
 export default function CameraNivel({ onCapturar, onFechar, progresso, posicao, instrucao, ultima, onPular, ocupado = false }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [pronta, setPronta] = useState(false);
   const [erro, setErro] = useState('');
-  const [guia, setGuia] = useState<Enquadramento | null>(null);
-  const { graus, ativar } = useInclinometro();
+  // undefined = o modelo do corpo não respondeu (sem internet); null = respondeu e não achou ninguém.
+  const [corpo, setCorpo] = useState<Landmark[] | null | undefined>(undefined);
+  const { estado: estadoDoSensor, graus, elevacao = null, ativar } = useInclinometro();
   const grausRef = useRef<number | null>(null);
   grausRef.current = graus;
+  const guia = useMemo(
+    () => avaliarGuiaDeCaptura({ lm: corpo, lado: arredondar(graus), elevacao: arredondar(elevacao), sensor: estadoDoSensor }),
+    [corpo, graus, elevacao, estadoDoSensor],
+  );
 
   useEffect(() => {
     let fluxo: MediaStream | null = null;
@@ -71,10 +93,10 @@ export default function CameraNivel({ onCapturar, onFechar, progresso, posicao, 
       ocupado = true;
       try {
         const lm = await detectarPose(v);
-        if (vivo) setGuia(avaliarEnquadramento(landmarksParaGuia(lm)));
+        if (vivo) setCorpo(landmarksParaGuia(lm));
       } catch {
         // Modelo indisponível (sem internet): segue só com a moldura e as dicas.
-        if (vivo) setGuia(null);
+        if (vivo) setCorpo(undefined);
       } finally {
         ocupado = false;
       }
@@ -104,19 +126,26 @@ export default function CameraNivel({ onCapturar, onFechar, progresso, posicao, 
         </DialogHeader>
         {instrucao && <p className="text-sm font-medium" data-testid="instrucao-camera">{instrucao}</p>}
         <div className="relative overflow-hidden rounded-xl bg-black">
-          <video ref={videoRef} playsInline muted className={cn("block w-full object-contain", instrucao ? "max-h-[48dvh]" : "max-h-[62dvh]")} />
+          <video ref={videoRef} playsInline muted className={cn("block w-full object-contain", instrucao ? "max-h-[42dvh]" : "max-h-[56dvh]")} />
           {pronta && (
             <svg viewBox="0 0 100 160" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
-              <rect x="22" y="6" width="56" height="148" rx="6" fill="none" stroke={guia?.ok ? '#22c55e' : '#fff'} strokeOpacity={guia?.ok ? 0.9 : 0.6} strokeWidth="0.8" strokeDasharray="3 2" vectorEffect="non-scaling-stroke" />
+              <rect x="22" y="6" width="56" height="148" rx="6" fill="none" stroke={guia.distancia.estado === 'ok' ? '#22c55e' : '#fff'} strokeOpacity={guia.distancia.estado === 'ok' ? 0.9 : 0.6} strokeWidth="0.8" strokeDasharray="3 2" vectorEffect="non-scaling-stroke" />
               <line x1="50" x2="50" y1="6" y2="154" stroke="#fff" strokeOpacity="0.25" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
             </svg>
           )}
+          {pronta && <NivelDaCamera lado={arredondar(graus)} elevacao={arredondar(elevacao)} nivel={guia.nivel.estado} altura={guia.altura.estado} quadrilY={guia.quadrilY} />}
           {erro && <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-white">{erro}</p>}
         </div>
-        <div className={cn('flex items-start gap-2 rounded-xl border px-3 py-2 text-sm', guia?.ok ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-border/60')} role="status">
-          {guia?.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> : <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
-          <span className="font-medium">{guia ? guia.mensagem : DICAS}</span>
-        </div>
+        {!erro && (
+        <ul className="grid gap-1" aria-label="Conferência antes da foto">
+          <LinhaDoGuia rotulo="Nível" item={guia.nivel}>
+            {estadoDoSensor === 'negado' && <Button size="sm" variant="outline" className="h-7 shrink-0 px-2 text-xs" onClick={() => { void ativar(); }}>Ativar o nível</Button>}
+          </LinhaDoGuia>
+          <LinhaDoGuia rotulo="Distância" item={guia.distancia} />
+          <LinhaDoGuia rotulo="Altura" item={guia.altura} />
+        </ul>
+        )}
+        {guia.pronto && <p className="flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400" role="status"><CheckCircle2 className="h-4 w-4" aria-hidden /> Tudo certo. Pode fotografar.</p>}
         {ocupado && <p className="flex items-center gap-1.5 text-xs font-medium" role="status"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Preparando a foto…</p>}
         {ultima && !ocupado && <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400" role="status"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> {ultima}</p>}
         {erro && (
@@ -129,7 +158,7 @@ export default function CameraNivel({ onCapturar, onFechar, progresso, posicao, 
           {onPular && <Button variant="outline" className="gap-1.5" onClick={onPular} disabled={ocupado}><SkipForward className="h-4 w-4" /> Pular</Button>}
           <Button variant="outline" onClick={onFechar} aria-label={progresso ? 'Terminar as fotos' : 'Fechar'}><X className="h-4 w-4" /></Button>
         </div>
-        {guia && <p className="text-[11px] text-muted-foreground">{DICAS}</p>}
+        <p className="text-[11px] text-muted-foreground">{DICAS}</p>
       </DialogContent>
     </Dialog>
   );

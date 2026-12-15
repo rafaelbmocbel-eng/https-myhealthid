@@ -8,11 +8,13 @@ import ComparadorFotos from '../components/angular/ComparadorFotos';
 import { SentidoDoOlhar } from '../components/angular/SessaoVistas';
 import type { Landmark } from '../lib/angular/pose';
 
-const camera = vi.hoisted(() => ({ lm: null as null | unknown[], graus: null as null | number }));
+const camera = vi.hoisted(() => ({
+  lm: null as null | unknown[], graus: null as null | number, elevacao: null as null | number, estado: 'ativo' as 'inativo' | 'ativo' | 'negado' | 'indisponivel', ativar: vi.fn(async () => {}),
+}));
 vi.mock('@/lib/angular/detector', () => ({ detectarPose: async () => camera.lm }));
 // `ativar` é estável no hook de verdade: se mudasse a cada render, a câmera pediria o fluxo de novo.
-const ativarSensor = async () => {};
-vi.mock('@/hooks/useInclinometro', () => ({ useInclinometro: () => ({ graus: camera.graus, ativar: ativarSensor }) }));
+const ativarSensor = async () => { await camera.ativar(); };
+vi.mock('@/hooks/useInclinometro', () => ({ useInclinometro: () => ({ estado: camera.estado, graus: camera.graus, elevacao: camera.elevacao, ativar: ativarSensor }) }));
 const avisosDaTela = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn(), success: vi.fn() }));
 vi.mock('sonner', () => ({ toast: avisosDaTela }));
 
@@ -109,6 +111,9 @@ describe('câmera do app na sessão (CameraNivel)', () => {
   beforeEach(() => {
     camera.lm = null;
     camera.graus = null;
+    camera.elevacao = null;
+    camera.estado = 'ativo';
+    camera.ativar.mockClear();
     desenhos = [];
     getUserMedia = vi.fn(async () => ({ getTracks: () => [{ stop: vi.fn() }] }));
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
@@ -205,7 +210,99 @@ describe('câmera do app na sessão (CameraNivel)', () => {
     lm[27] = ponto(0.46, 0.92); lm[28] = ponto(0.54, 0.92);
     camera.lm = lm;
     abrir({ posicao: 'Costas', instrucao: 'x' });
-    await waitFor(() => expect(screen.getByText('Enquadramento bom. Pode fotografar.')).toBeInTheDocument(), { timeout: 4000 });
+    await waitFor(() => expect(screen.getByText(/Corpo inteiro e centralizado/)).toBeInTheDocument(), { timeout: 4000 });
+  });
+
+  const corpoDeFrente = (quadrilY: number): Landmark[] => {
+    const ponto = (x: number, y: number, visibility = 0.9): Landmark => ({ x, y, visibility });
+    const lm = Array.from({ length: 33 }, () => ponto(0.5, 0.5));
+    lm[0] = ponto(0.5, 0.12);
+    lm[11] = ponto(0.42, 0.26); lm[12] = ponto(0.58, 0.26); lm[23] = ponto(0.45, quadrilY); lm[24] = ponto(0.55, quadrilY);
+    lm[27] = ponto(0.46, 0.92); lm[28] = ponto(0.54, 0.92);
+    return lm;
+  };
+  const linha = (rotulo: string) => screen.getByText(`${rotulo}:`).closest('li') as HTMLElement;
+
+  it('mostra as três conferências (nível, distância e altura) e a linha da câmera por cima do vídeo', async () => {
+    camera.graus = 0.1; camera.elevacao = 0.3; camera.lm = corpoDeFrente(0.5);
+    abrir({ posicao: 'Frente' });
+    await waitFor(() => expect(linha('Altura')).toHaveTextContent('Câmera na altura do quadril.'), { timeout: 4000 });
+    expect(linha('Nível')).toHaveTextContent('Celular reto.');
+    expect(linha('Distância')).toHaveTextContent('Corpo inteiro e centralizado.');
+    expect(screen.getByText('Tudo certo. Pode fotografar.')).toBeInTheDocument();
+    expect(screen.getByTestId('nivel-da-camera')).toBeInTheDocument();
+    expect(screen.getByTestId('marca-do-quadril').style.top).toBe('50%');
+    expect(screen.getByTestId('bolinha').style.top).toBe('49.12%');
+  });
+
+  it('celular torto: o nível diz para onde girar e o horizonte da tela gira no sentido contrário', async () => {
+    camera.graus = 4; camera.elevacao = 5; camera.lm = corpoDeFrente(0.5);
+    abrir({ posicao: 'Frente' });
+    await waitFor(() => expect(linha('Distância')).toHaveTextContent('Corpo inteiro e centralizado'), { timeout: 4000 });
+    expect(linha('Nível')).toHaveTextContent('Gire o celular para a esquerda (4,0°). Aponte a câmera um pouco para baixo (5,0°).');
+    expect(linha('Altura')).toHaveTextContent('só é conferida com o celular em pé e reto');
+    expect(screen.queryByText('Tudo certo. Pode fotografar.')).toBeNull();
+    expect(screen.getByTestId('horizonte').style.transform).toContain('rotate(-4deg)');
+    // câmera apontando para cima: a bolinha sobe (50% − 5/10 do curso de 22% = 39%)
+    expect(screen.getByTestId('bolinha').style.top).toBe('39%');
+  });
+
+  it('quadril abaixo do centro: manda descer o celular', async () => {
+    camera.graus = 0; camera.elevacao = 0; camera.lm = corpoDeFrente(0.75);
+    abrir({ posicao: 'Frente' });
+    await waitFor(() => expect(linha('Altura')).toHaveTextContent('Desça o celular bastante: a câmera está acima do quadril.'), { timeout: 4000 });
+    expect(screen.queryByText('Tudo certo. Pode fotografar.')).toBeNull();
+    expect(screen.getByTestId('marca-do-quadril').style.top).toBe('75%');
+  });
+
+  it('sem o modelo do corpo (sem internet) a distância e a altura não opinam, e o nível continua', async () => {
+    camera.graus = 0; camera.elevacao = 0; camera.lm = null;
+    abrir({ posicao: 'Frente' });
+    expect(linha('Nível')).toHaveTextContent('Celular reto');
+    expect(linha('Distância')).toHaveTextContent('2 a 3 m');
+    expect(linha('Altura')).toHaveTextContent('quando o corpo aparecer');
+    expect(screen.queryByTestId('marca-do-quadril')).toBeNull();
+  });
+
+  it('sem o nariz, os ombros nem as orelhas fora do quadro: a distância usa as orelhas como cabeça (landmarksParaGuia)', async () => {
+    const lm = corpoDeFrente(0.5);
+    lm[0] = { x: 0.5, y: 0.1, visibility: 0.1 };
+    lm[11] = { x: 0.42, y: 0.26, visibility: 0.1 }; lm[12] = { x: 0.58, y: 0.26, visibility: 0.1 };
+    lm[7] = { x: 0.47, y: 0.1, visibility: 0.9 }; lm[8] = { x: 0.53, y: 0.1, visibility: 0.9 };
+    camera.graus = 0; camera.elevacao = 0; camera.lm = lm;
+    abrir({ posicao: 'Costas' });
+    await waitFor(() => expect(linha('Distância')).toHaveTextContent('Corpo inteiro e centralizado'), { timeout: 4000 });
+  });
+
+  it('sensor negado: a conferência avisa e o botão "Ativar o nível" pede a leitura de novo', async () => {
+    camera.estado = 'negado';
+    abrir({ posicao: 'Frente' });
+    expect(linha('Nível')).toHaveTextContent('não deixou ler a inclinação');
+    camera.ativar.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Ativar o nível' }));
+    expect(camera.ativar).toHaveBeenCalledTimes(1);
+  });
+
+  it('com o sensor funcionando não aparece o botão de ativar', () => {
+    camera.graus = 0; camera.elevacao = 0;
+    abrir({ posicao: 'Frente' });
+    expect(screen.queryByRole('button', { name: 'Ativar o nível' })).toBeNull();
+  });
+
+  it('câmera que não abre: só a frase da causa, sem as conferências', async () => {
+    getUserMedia.mockRejectedValueOnce(Object.assign(new Error('x'), { name: 'NotAllowedError' }));
+    abrir({ posicao: 'Frente' });
+    await waitFor(() => expect(screen.getByText(/câmera/i, { selector: 'p.absolute' })).toBeInTheDocument());
+    expect(screen.queryByLabelText('Conferência antes da foto')).toBeNull();
+  });
+
+  it('a foto entregue continua levando a inclinação de lado do sensor (sem arredondar)', async () => {
+    camera.graus = 1.234; camera.elevacao = 0.4; camera.lm = null;
+    const { onCapturar } = abrir({ posicao: 'Frente' });
+    await waitFor(() => expect(botaoFoto()).not.toBeDisabled());
+    fireEvent.click(botaoFoto());
+    await waitFor(() => expect(onCapturar).toHaveBeenCalled());
+    expect(onCapturar.mock.calls[0][1]).toBe(1.234);
   });
 });
 

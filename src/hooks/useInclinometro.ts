@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { inclinacaoDoAparelho, suavizarLeitura } from '@/lib/angular/sensor';
+import { elevacaoDaCamera, inclinacaoDoAparelho, suavizarLeitura } from '@/lib/angular/sensor';
 
 export type EstadoSensor = 'inativo' | 'ativo' | 'negado' | 'indisponivel';
 
@@ -10,14 +10,18 @@ type MotionComPermissao = typeof DeviceMotionEvent & { requestPermission?: () =>
 export function useInclinometro() {
   const [estado, setEstado] = useState<EstadoSensor>('inativo');
   const [graus, setGraus] = useState<number | null>(null);
+  const [elevacao, setElevacao] = useState<number | null>(null);
   const suave = useRef<number | null>(null);
+  const suaveElevacao = useRef<number | null>(null);
   const ouvinte = useRef<((e: DeviceMotionEvent) => void) | null>(null);
 
   const parar = useCallback(() => {
     if (ouvinte.current) window.removeEventListener('devicemotion', ouvinte.current);
     ouvinte.current = null;
     suave.current = null;
+    suaveElevacao.current = null;
     setGraus(null);
+    setElevacao(null);
     setEstado('inativo');
   }, []);
 
@@ -36,12 +40,17 @@ export function useInclinometro() {
     const fn = (e: DeviceMotionEvent) => {
       const a = e.accelerationIncludingGravity;
       if (!a || a.x == null || a.y == null || a.z == null) return;
-      const ang = inclinacaoDoAparelho({ x: a.x, y: a.y, z: a.z });
-      if (ang === null) { suave.current = null; setGraus(null); return; }
+      const leitura = { x: a.x, y: a.y, z: a.z };
+      const ang = inclinacaoDoAparelho(leitura);
+      const elev = elevacaoDaCamera(leitura);
+      if (ang === null || elev === null) { suave.current = null; suaveElevacao.current = null; setGraus(null); setElevacao(null); return; }
       // Perto de ±180° a média móvel pularia; o ângulo aqui fica sempre dentro de ±45°.
       suave.current = suavizarLeitura(suave.current, ang);
+      suaveElevacao.current = suavizarLeitura(suaveElevacao.current, elev);
       setGraus(suave.current);
+      setElevacao(suaveElevacao.current);
     };
+    if (ouvinte.current) window.removeEventListener('devicemotion', ouvinte.current);
     ouvinte.current = fn;
     window.addEventListener('devicemotion', fn);
     setEstado('ativo');
@@ -49,5 +58,5 @@ export function useInclinometro() {
 
   useEffect(() => () => { if (ouvinte.current) window.removeEventListener('devicemotion', ouvinte.current); }, []);
 
-  return { estado, graus, ativar, parar };
+  return { estado, graus, elevacao, ativar, parar };
 }

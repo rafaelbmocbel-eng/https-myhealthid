@@ -191,15 +191,16 @@ export interface Enquadramento { ok: boolean; mensagem: string }
 /** Os ombros ficam a cerca de 82% da altura do corpo: a cabeça sobe uns 22% da distância dos ombros aos pés acima deles. */
 const CABECA_ACIMA_DOS_OMBROS = 0.22;
 
+export type ExtremosDoCorpo = { topo: number; base: number } | { mensagem: string };
+
 /**
- * Diz se o corpo está inteiro, centralizado e com bom tamanho no quadro, para guiar a distância da foto. Sem nariz visível
- * (de costas, com cabelo cobrindo as orelhas) o topo da cabeça é estimado pelos ombros; sem eles não dá para opinar.
+ * Topo e base do corpo no quadro (0 a 1, de cima para baixo). Sem nariz visível (de costas, com cabelo cobrindo as orelhas)
+ * o topo da cabeça é estimado pelos ombros; sem eles, ou sem os pés, não dá para opinar e a resposta é a frase para o profissional.
  */
-export function avaliarEnquadramento(lm: Landmark[] | null): Enquadramento {
-  if (!lm) return { ok: false, mensagem: 'Não achei o corpo. Posicione o paciente no centro do quadro.' };
+export function extremosDoCorpo(lm: Landmark[]): ExtremosDoCorpo {
   const vis = (i: number) => (lm[i]?.visibility ?? 0) >= 0.5;
   const pes = [28, 27].filter(vis).map((i) => lm[i]);
-  if (!pes.length) return { ok: false, mensagem: 'Afaste-se: o corpo precisa aparecer inteiro, da cabeça aos pés.' };
+  if (!pes.length) return { mensagem: 'Afaste-se: o corpo precisa aparecer inteiro, da cabeça aos pés.' };
   const base = Math.max(...pes.map((p) => p.y));
   const ombros = [11, 12].filter(vis).map((i) => lm[i].y);
   let topo: number;
@@ -209,8 +210,18 @@ export function avaliarEnquadramento(lm: Landmark[] | null): Enquadramento {
     const alturaDosOmbros = ombros.reduce((s, v) => s + v, 0) / ombros.length;
     topo = alturaDosOmbros - CABECA_ACIMA_DOS_OMBROS * (base - alturaDosOmbros);
   } else {
-    return { ok: false, mensagem: 'Não achei a cabeça nem os ombros. Posicione o paciente no centro do quadro.' };
+    return { mensagem: 'Não achei a cabeça nem os ombros. Posicione o paciente no centro do quadro.' };
   }
+  return { topo, base };
+}
+
+/** Diz se o corpo está inteiro, centralizado e com bom tamanho no quadro, para guiar a distância da foto. */
+export function avaliarEnquadramento(lm: Landmark[] | null): Enquadramento {
+  if (!lm) return { ok: false, mensagem: 'Não achei o corpo. Posicione o paciente no centro do quadro.' };
+  const extremos = extremosDoCorpo(lm);
+  if ('mensagem' in extremos) return { ok: false, mensagem: extremos.mensagem };
+  const vis = (i: number) => (lm[i]?.visibility ?? 0) >= 0.5;
+  const { topo, base } = extremos;
   if (topo < 0.02 || base > 0.985) return { ok: false, mensagem: 'Afaste-se: a cabeça ou os pés estão cortados.' };
   const altura = base - topo;
   if (altura < 0.55) return { ok: false, mensagem: 'Aproxime-se um pouco: o corpo está pequeno no quadro.' };
