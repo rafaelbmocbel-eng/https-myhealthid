@@ -38,6 +38,7 @@ import { exportToCsv } from '@/utils/exportCsv';
 import { shareBoasVindas, shareLembreteRetorno, sharePosAlta, waUrl } from '@/utils/whatsapp';
 import { useEquipe } from '@/hooks/useEquipe';
 import { useConvenios } from '@/hooks/useConvenios';
+import { useAvisoClientesParecidos } from '@/hooks/useAvisoClientesParecidos';
 import PainelAcompanhamento from '@/components/paciente/PainelAcompanhamento';
 import { getBaseUrl } from '@/utils/linkUrls';
 import EnviarPortalDialog from '@/components/paciente/EnviarPortalDialog';
@@ -260,6 +261,7 @@ export default function Pacientes() {
   const [shareModal, setShareModal] = useState<{ open: boolean; nome?: string; telefone?: string; url?: string }>({ open: false });
   const [form, setForm] = useState<FormData>(emptyForm);
   const [submitting, setSubmitting] = useState(false);
+  const { conferir: conferirParecidos, aviso: avisoParecidos } = useAvisoClientesParecidos();
   const [fabOpen, setFabOpen] = useState(false);
   const [recentlyAddedIds, setRecentlyAddedIds] = useState<string[]>([]);
   const pinRecent = (id: string) => {
@@ -550,6 +552,7 @@ export default function Pacientes() {
     if (!quickForm.lgpd_aceite) return toast({ title: 'Confirme o aceite LGPD do paciente', variant: 'destructive' });
     setSubmitting(true);
     try {
+      if (!(await conferirParecidos(quickForm.nome.trim(), quickForm.sobrenome.trim()))) return;
       const token = gerarPortalToken();
       const payload: any = {
         nome: quickForm.nome.trim(),
@@ -639,6 +642,7 @@ export default function Pacientes() {
     try {
       let pacienteId = modal.paciente?.id;
       const validated = parsed.data;
+      if (!modal.paciente && !(await conferirParecidos(validated.nome!, validated.sobrenome!))) return;
       const convenioSel = form.tipo_pagamento === 'plano' ? convenios.find((c: any) => c.id === form.convenio_id) : null;
       const payload: any = {
         nome: validated.nome!,
@@ -1775,6 +1779,7 @@ export default function Pacientes() {
         />
       )}
 
+      {avisoParecidos}
     </AppLayout>
   );
 }

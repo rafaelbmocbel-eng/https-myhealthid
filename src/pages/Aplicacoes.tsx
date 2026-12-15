@@ -16,6 +16,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { gerarPortalToken } from '@/lib/portalToken';
 import { traduzirErroCadastroPaciente } from '@/lib/erroCadastroPaciente';
+import { useAvisoClientesParecidos } from '@/hooks/useAvisoClientesParecidos';
 
 interface Aplicacao {
   id: string;
@@ -83,6 +84,7 @@ export default function Aplicacoes() {
   const [busca, setBusca] = useState('');
   const [novo, setNovo] = useState<null | { nome: string; telefone: string; nascimento: string; sexo: string; lgpd: boolean }>(null);
   const [salvando, setSalvando] = useState(false);
+  const { conferir: conferirParecidos, aviso: avisoParecidos } = useAvisoClientesParecidos();
 
   // Cadastro rápido para quem vem só fazer o exame: mesmos campos e regras do
   // cadastro rápido da tela Pacientes, mais nascimento e sexo (usados nas normas).
@@ -94,6 +96,7 @@ export default function Aplicacoes() {
     if (!novo.lgpd) { toast.error('Confirme o aceite LGPD do cliente.'); return; }
     setSalvando(true);
     try {
+      if (!(await conferirParecidos(partes[0], partes.slice(1).join(' ')))) return;
       const token = gerarPortalToken();
       const { data, error } = await (supabase as any).from('pacientes').insert({
         nome: partes[0],
@@ -238,6 +241,7 @@ export default function Aplicacoes() {
           </Card>
         )}
       </div>
+      {avisoParecidos}
     </AppLayout>
   );
 }

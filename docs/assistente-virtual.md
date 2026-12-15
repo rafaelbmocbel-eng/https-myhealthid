@@ -51,10 +51,26 @@ da agenda só mostra escolha de local quando a clínica tem mais de um local ati
   mais de um (a mesma regra da tela da agenda). Avisa o profissional.
 - Quem chama: administrador ou Recepção (`clinica_que_agendo()`). Profissional comum, quem atende sozinho e visitante são barrados.
 
+## Nome igual ou parecido (migração `20261215110000`)
+
+- `clinica_clientes_parecidos(nome, sobrenome, ignorar, limite)`: lista os clientes **da clínica de quem chama** com nome igual ou
+  parecido, até 20 por consulta. Quem chama: administrador, Recepção ou profissional que atende (quem atende sozinho e visitante
+  são barrados). Devolve só cadastro administrativo: nome, telefone, nascimento, profissional, ativo/inativo, situação do cadastro.
+- A comparação tira acento e "da/de/do/das/dos/e" e diz o motivo: `igual`, `grafia_parecida` (uma letra errada, nome com 4+
+  letras), `nome_a_mais_ou_a_menos` (o menor tem 2+ nomes), `iniciais` ("Maria A Silva") e `outra_ordem`. Um nome só ("Ana") só casa
+  com outro igual, para não listar todas as Anas. Ordem do resultado: igual, escrita parecida, nome a mais ou a menos, inicial,
+  outra ordem.
+- Na tela: ao cadastrar cliente novo (cadastro completo e rápido em Pacientes, e o cadastro rápido em Aplicações) abre o aviso
+  "Já existe cliente com esse nome / Existe cliente com nome parecido", com os dados para reconhecer a pessoa. O profissional escolhe
+  "Voltar e conferir" ou "É outra pessoa, cadastrar". O aviso nunca trava o cadastro: quem atende sozinho, falha de rede ou
+  espera maior que 4 segundos seguem sem aviso. Editar cliente que já existe não confere nome.
+- O assistente vai usar a mesma função para perguntar "qual destes?" antes de marcar.
+
 ## Falta
 
+
 - ~~Agenda da clínica na tela~~ — feita: aba "Horários livres" na Agenda da clínica (filtro por profissional e período; marca pela função do servidor).
-- Busca de cliente com aviso de nome parecido (servidor).
+- ~~Busca de cliente com aviso de nome parecido~~ — feita (servidor e aviso no cadastro).
 - Endpoint do assistente (função de borda) com a ferramenta de cada etapa, registro de uso e teto por clínica.
 - Tela do assistente.
 - O bot de WhatsApp do cliente (`whatsapp-bot-reply`) tem a conferência de horário mais fraca (olha só o início, marca sempre 60
