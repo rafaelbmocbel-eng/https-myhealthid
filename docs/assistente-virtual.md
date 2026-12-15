@@ -119,8 +119,14 @@ consulta, telefone inteiro nem nada clínico. Erro técnico desconhecido não va
 - `clinica_assistente_acoes`: cada proposta, com os parâmetros, o resumo, o estado (`proposta`, `executada`, `cancelada`, `falhou`, `expirada`).
 - Cada um vê as próprias linhas; o administrador da clínica vê as da clínica. Ninguém grava direto: só pelas funções do banco.
 - O uso de IA também entra em `ai_usage_log` (`logUsoIA("assistente-clinica", …)`).
-- **Decisão pendente do Rafael:** a mensagem guardada pode conter nome de cliente. Sugestão: apagar pedidos com mais de 12 meses.
-  Ainda não existe rotina de limpeza.
+- **Prazo de guarda: 12 meses** (decisão do Rafael, 15/12/2026). A mensagem do pedido pode conter nome de cliente, e o resumo de cada
+  proposta guarda o nome do cliente. Todo dia, às 03:17 de Brasília (06:17 UTC), o agendador do banco (`pg_cron`, job
+  `assistente-apagar-registros-antigos`) chama `assistente_apagar_registros_antigos()`, que apaga os pedidos e as propostas com mais de
+  12 meses (dia contado a partir de agora, não do início do dia). A consulta que uma proposta marcou continua na agenda: a proposta só
+  aponta para ela. Uma proposta recente de um pedido apagado fica, só sem o vínculo com o pedido. A função devolve quantos pedidos e
+  propostas apagou e só roda pelo agendador ou pelo administrador do sistema; nem o administrador da clínica nem o app a chamam.
+  Teste: `supabase/tests/database/21_assistente_limpeza.test.sql`. Para mudar o prazo, é uma nova migração trocando o `interval '12 months'`.
+  O texto da Política de Privacidade ainda não cita o assistente nem esse prazo: texto jurídico só com o OK do Rafael.
 
 **O que a tela faz**
 
@@ -141,7 +147,7 @@ clínica) e autonomia.
 - ~~Endpoint do assistente com ferramentas, registro de uso e teto por clínica~~ — feito (etapas 1 e 2, só "marcar").
 - ~~Tela do assistente~~ — feita.
 - Remarcar e cancelar pelo assistente (novas funções no banco, mesmo desenho: o assistente propõe, a pessoa confirma).
-- Rotina para apagar pedidos antigos do registro (depende da decisão de prazo).
+- ~~Rotina para apagar pedidos antigos do registro~~ — feita (12 meses, todo dia às 03:17 de Brasília).
 - Rascunho de mensagem de WhatsApp com aprovação (etapa 3, depende do WhatsApp por clínica).
 - O bot de WhatsApp do cliente (`whatsapp-bot-reply`) tem a conferência de horário mais fraca (olha só o início, marca sempre 60
   min e não confere de novo na hora de gravar). Vale trocar pela função do servidor quando o WhatsApp por clínica entrar.
