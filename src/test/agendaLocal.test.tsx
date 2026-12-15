@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 const h = vi.hoisted(() => ({
+  usuario: { id: 'u1' },
   criar: vi.fn(),
   toast: vi.fn(),
   locais: [] as Array<{ id: string; clinica_id: string; nome: string; endereco: string | null; ativo: boolean }>,
@@ -33,7 +34,7 @@ vi.mock('@/integrations/supabase/client', () => {
     },
   };
 });
-vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' }, loading: false, authReady: true }) }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: h.usuario, loading: false, authReady: true }) }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: h.toast }) }));
 vi.mock('@/components/AppLayout', () => ({ default: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock('@/hooks/useAgendamentoNotifications', () => ({
