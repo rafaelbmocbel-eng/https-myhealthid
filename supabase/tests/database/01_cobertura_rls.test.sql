@@ -74,17 +74,15 @@ select is(
     where p.pronamespace = 'public'::regnamespace and p.prosecdef and p.prorettype <> 'trigger'::regtype
       and has_function_privilege('anon', p.oid, 'execute')),
   array[
-    'aceitar_convite_clinica', 'aceitar_solicitacao_conexao', 'cancelar_convite_clinica', 'convidar_clinica', 'count_evento_inscricoes', 'criar_paciente_wellness',
-    'excluir_paciente_completo', 'ganhar_xp', 'get_active_inscricao_ids', 'get_agenda_disponibilidade',
+    'count_evento_inscricoes', 'criar_paciente_wellness', 'get_active_inscricao_ids', 'get_agenda_disponibilidade',
     'get_agenda_link_by_token', 'get_ausencias_by_token', 'get_config_agenda_by_funil_slug', 'get_config_agenda_by_token',
     'get_evento_pagamento', 'get_funil_pagamento', 'get_funil_publico', 'get_myid_concluido_publico',
-    'get_myid_em_andamento', 'get_paciente_completar_publico', 'get_public_tracking_config',
-    'get_terapeuta_by_agenda_token', 'get_treino_por_token', 'get_turnos_by_token', 'get_wellness_status',
-    'has_clinica_role', 'has_module_access', 'incrementar_clique_link', 'is_clinica_dono',
-    'link_agenda_ativo_para', 'link_agenda_valido_por_token', 'link_avaliacao_valido', 'link_patient_user_by_email',
-    'link_patient_user_by_token', 'meu_plano_atual', 'minha_clinica_equipe', 'minhas_solicitacoes_conexao',
-    'pode_chancelar', 'remover_membro_clinica',
-    'salvar_cadastro_paciente_publico', 'salvar_fase_myid', 'track_agenda_link_access'
+    'get_myid_em_andamento', 'get_paciente_completar_publico', 'get_public_tracking_config', 'get_terapeuta_by_agenda_token',
+    'get_treino_por_token', 'get_turnos_by_token', 'get_wellness_status', 'has_clinica_role', 'has_module_access',
+    'incrementar_clique_link', 'is_clinica_dono', 'link_agenda_ativo_para', 'link_agenda_valido_por_token',
+    'link_avaliacao_valido', 'link_patient_user_by_email', 'link_patient_user_by_token', 'meu_plano_atual',
+    'minha_clinica_equipe', 'pode_chancelar', 'salvar_cadastro_paciente_publico', 'salvar_fase_myid',
+    'track_agenda_link_access'
   ]::text[],
   'as funções privilegiadas executáveis sem login são exatamente as conhecidas');
 

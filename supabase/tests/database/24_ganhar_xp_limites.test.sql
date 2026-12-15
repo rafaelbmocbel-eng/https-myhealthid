@@ -50,7 +50,7 @@ select is(public.ganhar_xp('c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1', 'diario:2026-
 reset role;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
 set local role anon;
-select is(public.ganhar_xp('c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1', 'diario:2026-12-18', 10)->>'erro', 'nao_autorizado', 'visitante sem login não credita');
+select throws_ok($$select public.ganhar_xp('c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1', 'diario:2026-12-18', 10)$$, '42501', null, 'visitante sem login nem consegue chamar a função');
 reset role;
 
 -- ── Terapeuta dono ──
