@@ -223,6 +223,9 @@ export function ladoDaMedida(id: string): 'direito' | 'esquerdo' | null {
 function chaveDoCatalogo(id: string): string | undefined {
   if (id === 'joelho') return 'joelho-perfil';
   if (id === 'joelho-perfil') return undefined;
+  // Curvas da coluna (5 pontos) usam o texto da cifose e o da lordose, que já descrevem a mesma estimativa de superfície.
+  if (id === 'curvas-coluna') return 'cifose';
+  if (id === 'curvas-coluna-lordose') return 'lordose';
   return baseDaMedida(id);
 }
 

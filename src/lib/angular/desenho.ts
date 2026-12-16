@@ -54,6 +54,7 @@ export function papeisDaMedida(tipo?: TipoDesenho): PapelPonto[] {
     case 'compasso': return ['v', 'a', 'b'];
     case 'compasso-ref': case 'segmento-vertical': return ['v', 'a'];
     case 'retas': case 'eixo-cabeca': return ['a', 'a', 'b', 'b'];
+    case 'curvas-coluna': return ['a', 'v', 'a', 'v', 'a'];
     case 'prumo': return ['v', 'a', 'a', 'a', 'a'];
     default: return ['a', 'b', 'b', 'b'];
   }
@@ -165,7 +166,7 @@ export function posicaoDoRotuloDoAngulo(v: Ponto, a: Ponto, b: Ponto, caixa: { w
   const tentativas: { p: Ponto; custo: number }[] = [];
   for (let i = -18; i <= 18; i++) {
     const desvio = i * (Math.PI / 18);
-    for (const mais of [0, 0.35, 0.7, 1.1, 1.6, 2.2]) tentativas.push({ p: centro(preferida + desvio, mais * caixa.h), custo: (mais + Math.abs(desvio) * 1.1) * caixa.h });
+    for (const mais of [0, 0.35, 0.7, 1.1, 1.6, 2.2]) tentativas.push({ p: centro(preferida + desvio, mais * caixa.h), custo: (mais * 2 + Math.abs(desvio) * 1.1) * caixa.h });
   }
   tentativas.sort((x, y) => x.custo - y.custo);
   return (tentativas.find((t) => livre(t.p)) ?? tentativas[0]).p;
@@ -331,6 +332,27 @@ function eixoDaCabeca(m: Medida, p: Ponto[], c: ContextoDesenho, rot: RotulosDaM
   return itens;
 }
 
+/**
+ * Curvas da coluna: a linha que passa pelos cinco pontos e, em cada ápice (cifose no 2º ponto, lordose no 4º), o quanto a curva dobra:
+ * a reta que chega ao ápice é prolongada (tracejada) e o arco mede o ângulo entre esse prolongamento e a reta que sai. O número da
+ * cifose é o resultado principal (`rot.principal`) e o da lordose vem em `rot.porPonto[3]`.
+ */
+function curvasDaColuna(m: Medida, p: Ponto[], c: ContextoDesenho, rot: RotulosDaMedida, g: string): ItemDesenho[] {
+  const papeis = papeisDaMedida(m.desenho);
+  const itens: ItemDesenho[] = [];
+  for (let i = 0; i < 4; i++) itens.push(itemReta(p[i], p[i + 1], c, { grupo: g }));
+  const textos: [number, string | undefined][] = [[1, rot.principal], [3, rot.porPonto?.[3]]];
+  for (const [i, texto] of textos) {
+    const comprimento = dist(p[i], p[i + 1]);
+    if (comprimento === 0 || dist(p[i - 1], p[i]) === 0) continue;
+    const prolongado = soma(p[i], mult(unit(sub(p[i], p[i - 1])), comprimento));
+    itens.push(itemReta(p[i], prolongado, c, { tracejada: true, grupo: g }));
+    itens.push(...arcoERotulo(p[i], prolongado, p[i + 1], c, texto, g, [prolongado, p[i + 1], p[i - 1]]));
+  }
+  p.forEach((q, i) => itens.push(itemPonto(q, papeis[i], c, { grupo: g })));
+  return itens;
+}
+
 function prumo(m: Medida, p: Ponto[], c: ContextoDesenho, rot: RotulosDaMedida, olhaPara: OlharPara | undefined, g: string): ItemDesenho[] {
   const apoio = p[0];
   const baixo = direcaoNaImagem({ x: 0, y: 1 }, c.giro);
@@ -410,6 +432,8 @@ export function itensDaMedida(m: Medida, p: Ponto[], rot: RotulosDaMedida, c: Co
       return retasComAngulo(m, p, c, texto, g);
     case 'eixo-cabeca':
       return eixoDaCabeca(m, p, c, rot, g);
+    case 'curvas-coluna':
+      return curvasDaColuna(m, p, c, rot, g);
     case 'regua':
       return [itemReta(p[0], p[1], c, { grupo: g }), ...rotuloNoMeio(texto, p[0], p[1], c, g), itemPonto(p[0], 'a', c, { grupo: g }), itemPonto(p[1], 'b', c, { grupo: g })];
     case 'prumo':

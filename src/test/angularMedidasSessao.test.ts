@@ -9,6 +9,8 @@ import {
 } from '@/lib/angular/analise';
 import { conferirDireitaEsquerda, escolherLadoDoPerfil, pontosAutomaticos, pontosDoPrumo, sugerirPontos, trocarDireitaEsquerda, type Landmark } from '@/lib/angular/pose';
 import { parearMedidas } from '@/lib/angular/comparar';
+import { catalogoDa } from '@/lib/angular/laudoPostural';
+import { ehMedidaParaConfirmar } from '@/lib/angular/sessao';
 import { ICONE_MEDIDA, LADO_MEDIDA } from '@/components/angular/iconesMedida';
 import { ESTILO_PADRAO } from '@/lib/angular/estilo';
 import type { ItemDesenho } from '@/lib/angular/desenho';
@@ -149,7 +151,7 @@ describe('o lado de fora do membro na imagem e o desvio de um segmento', () => {
     expect(Object.values(SENTIDO)).toEqual([
       'valgo', 'varo', 'flexão', 'hiperextensão', 'afastado do tronco', 'junto do tronco',
       'cotovelo à frente', 'cotovelo atrás', 'joelho à frente', 'joelho atrás', 'mão para fora', 'mão para dentro',
-      'cabeça para o lado direito', 'cabeça para o lado esquerdo',
+      'cabeça para o lado direito', 'cabeça para o lado esquerdo', 'cabeça à frente do ombro', 'cabeça atrás do ombro',
     ]);
   });
 });
@@ -846,7 +848,8 @@ describe('sugerirPontos: perfil com o lado informado', () => {
 
   it('usa o lado informado: o braço, o cotovelo, o tronco, o joelho e a perna do lado da foto', () => {
     const s = sugerirPontos(perfilE(), 'perfil', W, H, 'E');
-    expect(Object.keys(s.sugeridos)).toEqual(['braco-e', 'cotovelo-perfil', 'cva', 'tronco-perfil', 'joelho', 'perna-vertical']);
+    expect(Object.keys(s.sugeridos)).toEqual(['braco-e', 'cotovelo-perfil', 'cabeca-anterior', 'cva', 'tronco-perfil', 'joelho', 'perna-vertical']);
+    expect(s.sugeridos['cabeca-anterior']).toEqual([P(512, 128), P(512, 512)]);
     expect(s.sugeridos['braco-e']).toEqual([P(512, 512), P(576, 768)]);
     expect(s.sugeridos['cotovelo-perfil']).toEqual([P(512, 512), P(576, 768), P(512, 1024)]);
     expect(s.sugeridos['tronco-perfil']).toEqual([P(512, 512), P(512, 1024)]);
@@ -861,7 +864,8 @@ describe('sugerirPontos: perfil com o lado informado', () => {
   it('sem a orelha do lado da foto, o ângulo craniovertebral vira motivo de descarte (o olho não substitui o tragus)', () => {
     const s = sugerirPontos(perfilE({ [I.orelhaE]: [0.5, 0.0625, 0.2], [I.olhoE]: [0.46875, 0.0625, 0.9] }), 'perfil', W, H, 'E');
     expect(s.sugeridos.cva).toBeUndefined();
-    expect(s.descartados).toEqual([{ medidaId: 'cva', motivo: 'não achei a orelha esquerda' }]);
+    expect(s.sugeridos['cabeca-anterior']).toBeUndefined();
+    expect(s.descartados).toEqual([{ medidaId: 'cabeca-anterior', motivo: 'não achei a orelha esquerda' }, { medidaId: 'cva', motivo: 'não achei a orelha esquerda' }]);
   });
 
   it('cada medida chama sua própria sugestão com o contexto da foto: a do braço do outro lado no perfil devolve null, a que falta devolve o motivo', () => {
@@ -948,7 +952,8 @@ describe('sugerirPontos: perfil com o lado informado', () => {
     }, 0.1);
     const s = sugerirPontos(lm, 'perfil', W, H, 'D');
     expect(s.avisos).toEqual([]);
-    expect(Object.keys(s.sugeridos)).toEqual(['braco-d', 'cotovelo-perfil', 'cva', 'tronco-perfil', 'joelho', 'perna-vertical']);
+    expect(Object.keys(s.sugeridos)).toEqual(['braco-d', 'cotovelo-perfil', 'cabeca-anterior', 'cva', 'tronco-perfil', 'joelho', 'perna-vertical']);
+    expect(s.sugeridos['cabeca-anterior']).toEqual([P(512, 128), P(512, 512)]);
     expect(s.sugeridos['braco-d']).toEqual([P(512, 512), P(448, 768)]);
     expect(s.sugeridos['cotovelo-perfil']).toEqual([P(512, 512), P(448, 768), P(448, 1024)]);
     expect(s.sugeridos['tronco-perfil']).toEqual([P(512, 512), P(512, 1024)]);
@@ -1467,5 +1472,239 @@ describe('cabeça em relação aos ombros: lóbulos × margem superior dos ombro
     expect(linha.motivo).toBe('lado-trocado');
     const [mesmo] = parearMedidas([salvar(4, 'cabeça para o lado direito')], [salvar(3, 'cabeça para o lado direito')]);
     expect(mesmo.diferenca).toBe(-1);
+  });
+});
+
+describe('anteriorização da cabeça (perfil): orelha × ombro contra a vertical', () => {
+  const m = () => med('cabeca-anterior');
+  const fmt = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  // Pontos na ordem da medida: orelha, ombro. Perfil D: o paciente olha para a direita da imagem; perfil E, para a esquerda.
+  const calc = (p: Ponto[], lado?: 'D' | 'E') => m().calcular(p, ctx({ vista: 'perfil', ...(lado ? { lado } : {}) }))!;
+
+  it('a medida existe só no perfil, é sugerida pelo modelo (orelha e ombro do lado da foto) e pede para arrastar até o tragus e o acrômio', () => {
+    expect(m().vistas).toEqual(['perfil']);
+    expect(m().desenho).toBe('vertical');
+    expect(m().pontos).toEqual(['Tragus (orelha)', 'Ombro (acrômio)']);
+    expect(m().semAuto).toBeUndefined();
+    expect(m().origemSugestao).toMatch(/arraste até o tragus e o acrômio/);
+    expect(m().definicao).toMatch(/0° é a orelha bem em cima do ombro/);
+    const lm = pontosDoModelo({ [I.orelhaD]: [0.5, 0.0625], [I.ombroD]: [0.4375, 0.25] });
+    expect(m().sugerir!(lm, { w: W, h: H, vista: 'perfil', lado: 'D' })).toEqual({ pontos: [P(512, 128), P(448, 512)] });
+  });
+
+  it('orelha bem em cima do ombro: 0°, sem lado', () => {
+    const r = calc([P(500, 200), P(500, 500)], 'D');
+    expect(r.valor).toBe(0);
+    expect(r.sentido).toBeUndefined();
+    expect(r.texto).toBe('Cabeça: a reta ombro–orelha faz 0,0° com a vertical.');
+  });
+
+  it('olhando para a direita: orelha à direita do ombro é cabeça à frente; à esquerda, atrás', () => {
+    const frente = calc([P(600, 200), P(500, 500)], 'D');
+    expect(frente.valor).toBeCloseTo(Math.atan2(100, 300) * 180 / Math.PI, 9);
+    expect(frente.sentido).toBe(SENTIDO.cabecaAFrente);
+    expect(frente.texto).toBe(`Cabeça: a reta ombro–orelha faz ${fmt(frente.valor)}° com a vertical, orelha à frente do ombro.`);
+    const atras = calc([P(400, 200), P(500, 500)], 'D');
+    expect(atras.sentido).toBe(SENTIDO.cabecaAtras);
+    expect(atras.texto).toMatch(/orelha atrás do ombro\.$/);
+  });
+
+  it('olhando para a esquerda os lados se invertem, e o lado do perfil basta quando não há "olha para"', () => {
+    expect(calc([P(400, 200), P(500, 500)], 'E').sentido).toBe(SENTIDO.cabecaAFrente);
+    expect(calc([P(600, 200), P(500, 500)], 'E').sentido).toBe(SENTIDO.cabecaAtras);
+    // O "olha para" do contexto manda sobre o lado.
+    const r = m().calcular([P(600, 200), P(500, 500)], ctx({ vista: 'perfil', lado: 'D', olhaPara: 'esquerda' }))!;
+    expect(r.sentido).toBe(SENTIDO.cabecaAtras);
+  });
+
+  it('sem lado nem "olha para" mede e não diz o lado; o valor é o mesmo de qualquer jeito', () => {
+    const r = calc([P(600, 200), P(500, 500)]);
+    expect(r.sentido).toBeUndefined();
+    expect(r.texto).toBe(`Cabeça: a reta ombro–orelha faz ${fmt(r.valor)}° com a vertical.`);
+    expect(r.valor).toBeCloseTo(calc([P(600, 200), P(500, 500)], 'D').valor, 9);
+  });
+
+  it('pontos iguais não dão resultado, em vez de NaN', () => {
+    expect(m().calcular([P(500, 500), P(500, 500)], ctx({ vista: 'perfil', lado: 'D' }))).toBeNull();
+  });
+
+  it('o valor é o desvio da vertical em até 90°, também com a orelha mais baixa que o ombro', () => {
+    expect(calc([P(600, 700), P(500, 500)], 'D').valor).toBeCloseTo(Math.atan2(100, 200) * 180 / Math.PI, 9);
+    expect(calc([P(900, 500), P(500, 500)], 'D').valor).toBeCloseTo(90, 9);
+  });
+
+  const analisar = (pontos: Ponto[], o: Partial<AnaliseFoto> = {}) => base({ vista: 'perfil', lado: 'D', pontos: { 'cabeca-anterior': pontos }, ...o });
+
+  it('com a escala marcada sai também a distância horizontal em cm; sem escala, só os graus', () => {
+    const sem = calcularResultados(analisar([P(600, 200), P(500, 500)]));
+    expect(sem.map((x) => x.id)).toEqual(['cabeca-anterior']);
+    const com = calcularResultados(analisar([P(600, 200), P(500, 500)], { cmPorPx: 0.1 }));
+    expect(com.map((x) => x.id)).toEqual(['cabeca-anterior', 'cabeca-anterior-cm']);
+    const cm = com[1];
+    expect(cm.unidade).toBe('cm');
+    expect(cm.valor).toBeCloseTo(10, 9);
+    expect(cm.texto).toBe('Distância horizontal entre a orelha e o ombro: 10,0 cm (estimativa pela escala marcada; vale para pontos à mesma distância da câmera).');
+    expect(unidadeDoResultadoId('cabeca-anterior-cm')).toBe('cm');
+    expect(nomeDoResultado('cabeca-anterior-cm')).toBe('Orelha à frente ou atrás do ombro (cm)');
+    expect(medidasSalvas(com)[1]).toMatchObject({ id: 'cabeca-anterior-cm', graus: 10, unidade: 'cm' });
+  });
+
+  it('o ângulo não depende da inclinação da foto (giro corrige os pontos)', () => {
+    const pontos = [P(600, 200), P(500, 500)];
+    const certo = calcularResultados(analisar(pontos))[0].valor;
+    const girados = pontos.map((q) => girar(q, 8));
+    expect(calcularResultados(analisar(girados, { giro: 8 }))[0].valor).toBeCloseTo(certo, 6);
+  });
+
+  it('o desenho: a reta ombro–orelha, a vertical tracejada do ponto de cima, um arco e o número (com os cm antes, se houver escala)', () => {
+    const itens = itensDaAnalise(analisar([P(600, 200), P(500, 500)]), ESTILO_PADRAO);
+    expect(de(itens, 'reta').filter((r) => !r.tracejado)).toHaveLength(1);
+    expect(de(itens, 'reta').filter((r) => r.tracejado)).toHaveLength(1);
+    expect(de(itens, 'arco')).toHaveLength(1);
+    expect(de(itens, 'ponto')).toHaveLength(2);
+    const graus = calcularResultados(analisar([P(600, 200), P(500, 500)]))[0].valor;
+    expect(de(itens, 'rotulo').map((r) => r.texto)).toEqual([`${fmt(graus)}°`]);
+    const comEscala = itensDaAnalise(analisar([P(600, 200), P(500, 500)], { cmPorPx: 0.1 }), ESTILO_PADRAO);
+    expect(de(comEscala, 'rotulo').map((r) => r.texto)).toEqual([`10,0 cm · ${fmt(graus)}°`]);
+  });
+
+  it('pede "estimativa: confirme", tanto o ângulo quanto os centímetros', () => {
+    expect(ehMedidaParaConfirmar('cabeca-anterior')).toBe(true);
+    expect(ehMedidaParaConfirmar('cabeca-anterior-cm')).toBe(true);
+  });
+
+  it('o lado trocado entre duas avaliações não é subtraído, e os cm vêm logo depois da própria medida', () => {
+    const salvar = (sentido: string) => ({ id: 'cabeca-anterior', graus: 5, sentido, texto: '' });
+    const [linha] = parearMedidas([salvar('cabeça à frente do ombro')], [salvar('cabeça atrás do ombro')]);
+    expect(linha.diferenca).toBeNull();
+    expect(linha.motivo).toBe('lado-trocado');
+    const ordem = parearMedidas([], ['tronco-perfil', 'cabeca-anterior', 'cabeca-anterior-cm', 'cva'].map((id) => ({ id, graus: 1, texto: '' })));
+    expect(ordem.map((l) => l.id)).toEqual(['cabeca-anterior', 'cabeca-anterior-cm', 'cva', 'tronco-perfil']);
+  });
+});
+
+describe('curvas da coluna (perfil): cifose e lordose em cinco pontos', () => {
+  const m = () => med('curvas-coluna');
+  const fmt = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const graus = (rad: number) => rad * 180 / Math.PI;
+  // C7, ápice da cifose, T12/L1, ápice da lordose, S1. Perfil D: o paciente olha para a direita, então as costas ficam à esquerda da imagem.
+  const certos = [P(500, 200), P(460, 400), P(500, 600), P(540, 750), P(500, 900)];
+  const KIFOSE = graus(2 * Math.atan(40 / 200)), LORDOSE = graus(2 * Math.atan(40 / 150));
+  const analisar = (pontos: Ponto[], o: Partial<AnaliseFoto> = {}) => base({ vista: 'perfil', lado: 'D', pontos: { 'curvas-coluna': pontos }, ...o });
+  const resultado = (a: AnaliseFoto, id: string) => calcularResultados(a).find((x) => x.id === id)!;
+
+  it('a medida pede cinco pontos, só à mão (o modelo não marca a coluna) e diz que é estimativa de superfície, não Cobb', () => {
+    expect(m().vistas).toEqual(['perfil']);
+    expect(m().desenho).toBe('curvas-coluna');
+    expect(m().pontos).toHaveLength(5);
+    expect(m().segmentos).toEqual([[0, 1], [1, 2], [2, 3], [3, 4]]);
+    expect(m().semAuto).toBe(true);
+    expect(m().motivoSemAuto).toBe('só à mão: o modelo não marca a coluna');
+    expect(m().nome).toMatch(/estimativa de superfície, não é Cobb/);
+    expect(m().definicao).toMatch(/Estimativa de superfície, não é Cobb/);
+    expect(m().definicao).toMatch(/0° é a coluna reta/);
+  });
+
+  it('cifose no primeiro ápice e lordose no segundo: quanto a curva dobra em cada um', () => {
+    const r = calcularResultados(analisar(certos));
+    expect(r.map((x) => x.id)).toEqual(['curvas-coluna', 'curvas-coluna-lordose']);
+    expect(r[0].valor).toBeCloseTo(KIFOSE, 9);
+    expect(r[1].valor).toBeCloseTo(LORDOSE, 9);
+    expect(r.every((x) => x.unidade === 'graus' && x.medidaId === 'curvas-coluna')).toBe(true);
+    expect(r[0].texto).toBe(`Cifose torácica (estimativa de superfície): ${fmt(KIFOSE)}° de desvio entre as duas retas que passam pelo ápice marcado. Não é o ângulo de Cobb da radiografia.`);
+    expect(r[1].texto).toBe(`Lordose lombar (estimativa de superfície): ${fmt(LORDOSE)}° de desvio entre as duas retas que passam pelo ápice marcado. Não é o ângulo de Cobb da radiografia.`);
+    expect(nomeDoResultado('curvas-coluna-lordose')).toBe('Lordose lombar (estimativa de superfície, não é Cobb)');
+    expect(unidadeDoResultadoId('curvas-coluna-lordose')).toBe('graus');
+  });
+
+  it('coluna reta dá 0° nas duas curvas; curva mais funda dá ângulo maior', () => {
+    const reta = calcularResultados(analisar([P(500, 200), P(500, 400), P(500, 600), P(500, 750), P(500, 900)]));
+    expect(reta[0].valor).toBeCloseTo(0, 9);
+    expect(reta[1].valor).toBeCloseTo(0, 9);
+    const funda = calcularResultados(analisar([P(500, 200), P(420, 400), P(500, 600), P(580, 750), P(500, 900)]));
+    expect(funda[0].valor).toBeGreaterThan(KIFOSE);
+    expect(funda[1].valor).toBeGreaterThan(LORDOSE);
+  });
+
+  it('as duas curvas não mudam com o espelhamento da foto nem com o giro (são diferenças entre retas da mesma foto)', () => {
+    const base0 = calcularResultados(analisar(certos));
+    const espelhados = calcularResultados(analisar(certos.map((q) => P(1000 - q.x, q.y)), { lado: 'E' }));
+    expect(espelhados[0].valor).toBeCloseTo(base0[0].valor, 9);
+    expect(espelhados[1].valor).toBeCloseTo(base0[1].valor, 9);
+    const girados = calcularResultados(analisar(certos.map((q) => girar(q, -7)), { giro: 7 }));
+    expect(girados[0].valor).toBeCloseTo(base0[0].valor, 6);
+  });
+
+  it('o ápice do lado errado da reta avisa para conferir o ponto, só quando se sabe para onde o paciente olha', () => {
+    const trocados = [P(500, 200), P(540, 400), P(500, 600), P(460, 750), P(500, 900)];
+    const r = calcularResultados(analisar(trocados));
+    expect(r[0].texto).toMatch(/O ápice ficou do lado contrário ao da curva esperada: confira se o ponto está sobre o ápice da curva\.$/);
+    expect(r[1].texto).toMatch(/O ápice ficou do lado contrário/);
+    expect(r[0].valor).toBeCloseTo(KIFOSE, 9);
+    expect(calcularResultados(analisar(certos))[0].texto).not.toMatch(/contrário/);
+    // Olhando para a esquerda (perfil E), os mesmos pontos "certos" ficam do lado errado e os trocados, do lado certo.
+    const esquerda = { lado: 'E' as const, opcoes: opcoesPadraoDoLado('E') };
+    expect(calcularResultados(analisar(certos, esquerda))[0].texto).toMatch(/contrário/);
+    expect(calcularResultados(analisar(trocados, esquerda))[0].texto).not.toMatch(/contrário/);
+    // Com a coluna deitada na foto (reta C7–T12 a 45° ou mais da vertical), não dá para saber de que lado fica a curva: mede e não avisa.
+    const deitada = [P(100, 500), P(300, 420), P(500, 500), P(700, 580), P(900, 500)];
+    expect(calcularResultados(analisar(deitada))[0].texto).not.toMatch(/contrário/);
+  });
+
+  it('pontos repetidos não dão resultado, em vez de NaN', () => {
+    expect(calcularResultados(analisar([P(500, 200), P(500, 200), P(500, 600), P(540, 750), P(500, 900)]))).toEqual([]);
+  });
+
+  it('o desenho: a linha pelos cinco pontos, um prolongamento tracejado e um arco em cada ápice, e o número de cada curva ao lado do seu ápice', () => {
+    const a = analisar(certos);
+    const itens = itensDaAnalise(a, ESTILO_PADRAO);
+    const retas = de(itens, 'reta');
+    expect(retas.filter((r) => !r.tracejado)).toHaveLength(4);
+    expect(retas.filter((r) => r.tracejado)).toHaveLength(2);
+    expect(de(itens, 'arco')).toHaveLength(2);
+    expect(de(itens, 'ponto')).toHaveLength(5);
+    const rotulos = de(itens, 'rotulo');
+    expect(rotulos.map((r) => r.texto).sort()).toEqual([`${fmt(KIFOSE)}°`, `${fmt(LORDOSE)}°`].sort());
+    for (const [texto, apice] of [[`${fmt(KIFOSE)}°`, certos[1]], [`${fmt(LORDOSE)}°`, certos[3]]] as [string, Ponto][]) {
+      const r = rotulos.find((x) => x.texto === texto)!;
+      const dx = Math.max(Math.abs(apice.x - r.x) - r.largura / 2, 0), dy = Math.max(Math.abs(apice.y - r.y) - r.altura / 2, 0);
+      expect(Math.hypot(dx, dy), texto).toBeLessThan(r.altura * 3.5);
+      // E nenhuma das quatro retas da coluna passa por dentro do número.
+      for (let i = 0; i < 4; i++) {
+        for (let t = 0; t <= 1; t += 0.005) {
+          const x = certos[i].x + (certos[i + 1].x - certos[i].x) * t, y = certos[i].y + (certos[i + 1].y - certos[i].y) * t;
+          expect(Math.abs(x - r.x) < r.largura / 2 && Math.abs(y - r.y) < r.altura / 2, `${texto} sobre a reta ${i}`).toBe(false);
+        }
+      }
+    }
+    expect(JSON.stringify(itens)).not.toMatch(/NaN|null/);
+  });
+
+  it('marcada pela metade, mostra só a linha e os pontos já feitos, sem rótulo', () => {
+    for (const n of [1, 2, 3, 4]) {
+      const itens = itensDaAnalise(analisar(certos.slice(0, n)), ESTILO_PADRAO);
+      expect(de(itens, 'ponto')).toHaveLength(n);
+      expect(de(itens, 'reta')).toHaveLength(Math.max(n - 1, 0));
+      expect(de(itens, 'rotulo')).toHaveLength(0);
+      expect(de(itens, 'arco')).toHaveLength(0);
+    }
+  });
+
+  it('com o rótulo desligado no estilo, sai sem os números e com os arcos', () => {
+    const itens = itensDaAnalise(analisar(certos), { ...ESTILO_PADRAO, mostrarRotulo: false });
+    expect(de(itens, 'rotulo')).toHaveLength(0);
+    expect(de(itens, 'arco')).toHaveLength(2);
+  });
+
+  it('o laudo por regiões lê a cifose e a lordose destas curvas com o mesmo texto das medidas de quatro pontos', () => {
+    expect(catalogoDa('curvas-coluna')).toBe(catalogoDa('cifose'));
+    expect(catalogoDa('curvas-coluna-lordose')).toBe(catalogoDa('lordose'));
+    expect(catalogoDa('curvas-coluna')?.regiao).toBe('Curva torácica');
+    expect(catalogoDa('curvas-coluna-lordose')?.regiao).toBe('Curva lombar');
+  });
+
+  it('na comparação, a lordose entra logo depois da cifose destas curvas', () => {
+    const linhas = parearMedidas([], ['cva', 'curvas-coluna', 'curvas-coluna-lordose', 'cifose'].map((id) => ({ id, graus: 1, texto: '' })));
+    expect(linhas.map((l) => l.id).slice(0, 3)).toEqual(['curvas-coluna', 'curvas-coluna-lordose', 'cva']);
   });
 });

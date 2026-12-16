@@ -134,6 +134,7 @@ export const SENTIDO = {
   joelhoAFrente: 'joelho à frente', joelhoAtras: 'joelho atrás',
   maoParaFora: 'mão para fora', maoParaDentro: 'mão para dentro',
   cabecaParaDireita: 'cabeça para o lado direito', cabecaParaEsquerda: 'cabeça para o lado esquerdo',
+  cabecaAFrente: 'cabeça à frente do ombro', cabecaAtras: 'cabeça atrás do ombro',
 } as const;
 
 /** Abaixo disto (graus) a medida é tratada como alinhada: não há lado a dizer. */
@@ -172,7 +173,7 @@ export interface ContextoMedida {
 
 /** Como a medida é desenhada com o estilo das linhas. */
 export type TipoDesenho =
-  | 'angulo3' | 'compasso' | 'compasso-ref' | 'horizontal' | 'vertical' | 'retas' | 'eixo-cabeca' | 'angulo-q' | 'regua' | 'prumo' | 'referencia' | 'segmento-vertical';
+  | 'angulo3' | 'compasso' | 'compasso-ref' | 'horizontal' | 'vertical' | 'retas' | 'eixo-cabeca' | 'curvas-coluna' | 'angulo-q' | 'regua' | 'prumo' | 'referencia' | 'segmento-vertical';
 
 /** Um dos resultados de uma medida que informa vários valores (fio de prumo: um desvio por ponto). */
 export interface ResultadoParcial {
@@ -320,6 +321,32 @@ const sugerirDoLadoNoPerfil = (partes: ParteDoCorpo[], lado: LadoPerfil) => (lm:
 };
 
 const f1 = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/**
+ * A curva da coluna (ápice) está do lado certo da reta que liga as pontas? De perfil, a cifose tem o ápice para trás (do lado oposto
+ * ao de onde o paciente olha) e a lordose para a frente. Sem "olha para", ou com a reta deitada, não há resposta.
+ */
+function apiceParaTras(inicio: Ponto, apice: Ponto, fim: Ponto, olha?: OlharPara): boolean | null {
+  const u = { x: fim.x - inicio.x, y: fim.y - inicio.y }, w = { x: apice.x - inicio.x, y: apice.y - inicio.y };
+  const cruz = u.x * w.y - u.y * w.x;
+  if (!olha || u.y <= Math.abs(u.x) || Math.abs(cruz) < 1e-9) return null;
+  return (cruz > 0) === (olha === 'direita');
+}
+
+/** Desvio entre a reta início→ápice e a reta ápice→fim (0° = as duas retas seguem juntas): quanto a curva "dobra" no ápice. */
+function dobraDaCurva(inicio: Ponto, apice: Ponto, fim: Ponto): number | null {
+  return anguloEntreVetores({ x: apice.x - inicio.x, y: apice.y - inicio.y }, { x: fim.x - apice.x, y: fim.y - apice.y });
+}
+
+function curvaDaColuna(nome: 'Cifose torácica' | 'Lordose lombar', pontos: Ponto[], i: number, ctx: ContextoMedida | undefined, esperadaParaTras: boolean) {
+  const [inicio, apice, fim] = [pontos[i - 1], pontos[i], pontos[i + 1]];
+  const graus = dobraDaCurva(inicio, apice, fim);
+  if (graus === null) return null;
+  const olha = ctx?.vista === 'perfil' ? olhaParaDoContexto(ctx) : undefined;
+  const atras = apiceParaTras(inicio, apice, fim, olha);
+  const aviso = atras !== null && atras !== esperadaParaTras ? ' O ápice ficou do lado contrário ao da curva esperada: confira se o ponto está sobre o ápice da curva.' : '';
+  return { valor: graus, texto: `${nome} (estimativa de superfície): ${f1(graus)}° de desvio entre as duas retas que passam pelo ápice marcado. Não é o ângulo de Cobb da radiografia.${aviso}` };
+}
 
 /** Orelhas do modelo; sem elas, os olhos. O lóbulo e o centro do olho não são o que o modelo marca: a frase manda arrastar. */
 function sugerirCabeca(lm: Landmark[], c: ContextoSugestao): ResultadoSugestao {
@@ -667,6 +694,38 @@ export const MEDIDAS: Medida[] = [
       return r ? { valor: r.valor, texto: r.texto, sentido: r.sentido } : null;
     },
     calcularVarios: (p, ctx) => desviosDoPrumo('prumo-frente', p, ctx),
+  },
+  {
+    id: 'cabeca-anterior', nome: 'Anteriorização da cabeça (orelha × ombro)', vistas: ['perfil'], grupo: 'postura', desenho: 'vertical',
+    pontos: ['Tragus (orelha)', 'Ombro (acrômio)'],
+    definicao: 'Reta do ombro à orelha contra a vertical, em foto de perfil: 0° é a orelha bem em cima do ombro; quanto maior o ângulo, mais a cabeça está para a frente (ou para trás) do ombro. O app diz de que lado a orelha está, a partir de para onde o paciente olha, e, com a escala marcada, a distância horizontal entre a orelha e o ombro em centímetros. O modelo marca o centro da orelha e do ombro, não o tragus nem o acrômio: arraste os pontos e confira com a lupa. O app mostra só o valor medido, sem classificar.',
+    origemSugestao: 'centro da orelha e do ombro (modelo), no lugar do tragus e do acrômio; arraste até o tragus e o acrômio', sugerir: sugerirDoLado(['orelha', 'ombro']),
+    calcular: ([orelha, ombro], ctx) => {
+      const dev = desvioDaVertical(ombro, orelha);
+      if (dev === null) return null;
+      const base = `Cabeça: a reta ombro–orelha faz ${f1(dev)}° com a vertical`;
+      const olha = ctx?.vista === 'perfil' ? olhaParaDoContexto(ctx) : undefined;
+      if (!olha || dev < LIMITE_SENTIDO) return { valor: dev, texto: `${base}.` };
+      const aFrente = (orelha.x > ombro.x) === (olha === 'direita');
+      return { valor: dev, sentido: aFrente ? SENTIDO.cabecaAFrente : SENTIDO.cabecaAtras, texto: `${base}, orelha ${aFrente ? 'à frente' : 'atrás'} do ombro.` };
+    },
+    extras: [{
+      id: 'cm', nome: 'Orelha à frente ou atrás do ombro (cm)', unidade: 'cm',
+      calcular: ([orelha, ombro], ctx) => {
+        if (!ctx?.cmPorPx) return null;
+        const cm = Math.abs(orelha.x - ombro.x) * ctx.cmPorPx;
+        return { valor: cm, texto: `Distância horizontal entre a orelha e o ombro: ${f1(cm)} cm (estimativa pela escala marcada; vale para pontos à mesma distância da câmera).` };
+      },
+    }],
+  },
+  {
+    id: 'curvas-coluna', nome: 'Curvas da coluna: cifose e lordose (estimativa de superfície, não é Cobb)', vistas: ['perfil'], grupo: 'postura', desenho: 'curvas-coluna',
+    pontos: ['C7 (base do pescoço)', 'Ápice da cifose (ponto mais para trás da curva do tórax)', 'Transição toracolombar (T12/L1)', 'Ápice da lordose (ponto mais para dentro da curva lombar)', 'S1 (início do sacro)'],
+    segmentos: [[0, 1], [1, 2], [2, 3], [3, 4]],
+    semAuto: true, motivoSemAuto: 'só à mão: o modelo não marca a coluna',
+    definicao: 'Estimativa de superfície, não é Cobb: cinco pontos marcados sobre a pele, de preferência com marcadores (C7, ápice da cifose, T12/L1, ápice da lordose e S1). Em cada ápice o app mostra quanto a curva dobra: o ângulo entre a reta que chega ao ápice e a reta que sai dele (0° é a coluna reta). O resultado principal é a cifose torácica e o resultado a mais é a lordose lombar. O Cobb de referência vem da radiografia. O app mostra só o valor medido, sem classificar.',
+    calcular: (p, ctx) => curvaDaColuna('Cifose torácica', p, 1, ctx, true),
+    extras: [{ id: 'lordose', nome: 'Lordose lombar (estimativa de superfície, não é Cobb)', unidade: 'graus', ponto: 3, calcular: (p, ctx) => curvaDaColuna('Lordose lombar', p, 3, ctx, false) }],
   },
   {
     id: 'cva', nome: 'Ângulo craniovertebral', vistas: ['perfil'], grupo: 'postura', desenho: 'horizontal',

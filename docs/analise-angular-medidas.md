@@ -136,6 +136,7 @@ Estão em `SENTIDO` (`medidas.ts`) e há teste que trava a lista.
 | `afastado do tronco` / `junto do tronco` | alinhamento do braço (frente e costas) | cotovelo para fora ou para dentro do ombro na imagem, pelo lado do paciente. |
 | `cotovelo à frente` / `cotovelo atrás` | alinhamento do braço (perfil) | cotovelo à frente ou atrás do ombro, conforme para onde o paciente olha. |
 | `joelho à frente` / `joelho atrás` | perna contra a vertical (perfil) | joelho à frente ou atrás do tornozelo. |
+| `cabeça à frente do ombro` / `cabeça atrás do ombro` | anteriorização da cabeça (perfil) | orelha à frente ou atrás do ombro, conforme para onde o paciente olha. |
 | `mão para fora` / `mão para dentro` | alinhamento antebraço-mão | mão desviada para fora ou para dentro do prolongamento do antebraço. |
 
 Como o lado do corpo aparece na imagem (`ladoLateralNaImagem`): **de frente** o lado direito do paciente fica à
@@ -194,6 +195,8 @@ Cautelas desta região:
 | `cva` | Ângulo craniovertebral | perfil | **tragus**, C7 (ordem trocada: o tragus vem primeiro) | Parcial: só o tragus, pela orelha (7/8) do lado do perfil; o C7 é à mão | orelha no lugar do tragus | ângulo da reta C7–tragus com a horizontal |
 | `protracao-ombro` | Protração do ombro (C7–acrômio) | perfil | C7, acrômio | À mão (pontos ósseos) | — | ângulo da reta C7–acrômio com a horizontal |
 | `tronco-perfil` | Inclinação do tronco | perfil | ombro, quadril | Auto (lado do perfil) | centro do ombro e do quadril, não o acrômio nem o trocânter | desvio da vertical |
+| `cabeca-anterior` | Anteriorização da cabeça (orelha × ombro) | perfil | tragus (orelha), ombro (acrômio) | Auto (centro da orelha e do ombro do lado do perfil; o profissional arrasta até o tragus e o acrômio) | centro da orelha e do ombro, não o tragus nem o acrômio | ângulo da reta ombro–orelha com a vertical + `cabeça à frente/atrás do ombro` (só com o ângulo a partir do limite de sentido); mais `-cm`, a distância horizontal orelha–ombro, só com a escala marcada |
+| `curvas-coluna` | Curvas da coluna: cifose e lordose (estimativa de superfície, não é Cobb) | perfil | 5 pontos sobre a pele: C7, ápice da cifose, T12/L1, ápice da lordose, S1 | À mão (o modelo não marca a coluna) | — | cifose: ângulo de dobra no ápice marcado (entre a reta que chega e a que sai; 0° é reta); mais `-lordose`, o mesmo no ápice lombar |
 | `cifose` | Cifose torácica (estimativa de superfície, não é Cobb) | perfil | 4 pontos: 2 por reta, nas pontas da curva torácica | À mão (o modelo não marca a coluna) | — | ângulo agudo entre as duas retas (0 a 90°) |
 | `lordose` | Lordose lombar (estimativa de superfície, não é Cobb) | perfil | 4 pontos: 2 por reta, nas pontas da curva lombar | À mão | — | ângulo agudo entre as duas retas (0 a 90°) |
 | `pelve-perfil` | Inclinação pélvica (perfil) | perfil | EIPS, EIAS | À mão (o modelo não marca EIAS nem EIPS) | — | ângulo com a horizontal, `anterior` ou `posterior` |
@@ -207,6 +210,16 @@ mesmo valor do resultado principal (por isso um teste confere os dois). Sem enco
 paralelas, pontos iguais), sai só a inclinação e o desenho fica com as retas, sem inventar ângulos. O desenho antigo, o triângulo do
 pescoço (ângulos nos ombros e no topo), foi retirado em 16/12/2026 a pedido do Rafael: os ids `cabeca-ombros-ombro-dir`,
 `-ombro-esq` e `-topo` não existem mais (ver §8).
+
+**Anteriorização da cabeça e curvas da coluna (perfil).** A anteriorização usa só a orelha e o ombro, que o modelo marca; ela mede
+o quanto a reta ombro–orelha se afasta da vertical, com o lado dito pela palavra de `SENTIDO` e, com escala, a distância em cm
+(o rótulo na foto fica "10,3 cm · 19,8°"). Não entra no laudo postural: o laudo só tem texto para o que já tinha (CVA, cifose,
+lordose). As **curvas da coluna** não têm marcação automática: o MediaPipe não tem pontos da coluna, então o profissional marca cinco
+pontos na pele (de preferência com marcadores) e o app desenha a linha quebrada, prolonga a reta que chega a cada ápice
+(tracejada) e escreve o ângulo de dobra ali. Se o ápice marcado cair do lado contrário ao da curva esperada (cifose para trás,
+lordose para a frente, conforme para onde o paciente olha), o texto avisa para conferir o ponto. Com a cifose e a lordose desta
+medida, o laudo reaproveita o texto de `cifose` e `lordose` (`chaveDoCatalogo`). Os dois valores continuam sendo estimativa de
+superfície, não o Cobb da radiografia.
 
 Cautelas: **cifose e lordose** dizem "estimativa de superfície, não é Cobb" no nome, na definição e no texto do
 resultado; o Cobb de referência é o da radiografia; usar marcadores na pele. A inclinação lateral do tronco e da
@@ -324,6 +337,12 @@ nenhum estudo de ângulo de carregamento por foto de celular contra goniômetro;
   trocados por `-angulo-dir` e `-angulo-esq` (linha da cabeça × ombros). O id da medida e o resultado principal (inclinação da
   cabeça sobre os ombros e o lado) não mudaram. Uma nota gravada com os ids do triângulo continua lida; o comparador só não sabe
   o nome desses três valores e não os pareia com os novos.
+- `cifose` e `lordose` (4 pontos, ângulo agudo entre duas retas) continuam no catálogo e lidas como antes; `curvas-coluna`
+  (5 pontos, ângulo de dobra em cada ápice) é uma medida nova ao lado delas, com ids próprios (`curvas-coluna`,
+  `curvas-coluna-lordose`). Como o cálculo é outro, os valores das duas famílias **não são comparáveis entre si**: o comparador
+  só pareia id com id.
+- `cabeca-anterior` e `curvas-coluna` entram no catálogo depois de `cotovelo-perfil` e antes de `cva`; a ordem do array é a
+  ordem da tela e do comparador, e as notas antigas não mudam.
 - Contrato aditivo: nenhuma nota antiga deixa de ser lida.
 
 ## 9. A validar com foto real

@@ -215,8 +215,8 @@ export function itensDaAnalise(a: AnaliseFotoJson, estilo: EstiloMarcacao, o: Op
       for (const r of meus) if (r.ponto !== undefined) rot.porPonto[r.ponto] = `${r.curto ?? ''} ${formatarResultado(r, casas)}`.trim();
     } else if (meus[0]) {
       rot.principal = formatarResultado(meus[0], casas);
-      // Desnível entre dois lados (ombros, pelve): com escala, a diferença de altura em cm vai antes do ângulo, no mesmo rótulo.
-      const emCm = m.desenho === 'horizontal' && meus[0].unidade !== 'cm' ? meus.find((r) => r.unidade === 'cm') : undefined;
+      // Medida com resultado em cm (desnível dos ombros e da pelve, orelha à frente do ombro): com escala, o valor em cm vai antes do ângulo, no mesmo rótulo.
+      const emCm = meus[0].unidade !== 'cm' ? meus.find((r) => r.unidade === 'cm' && r.ponto === undefined) : undefined;
       if (emCm) rot.principal = `${formatarResultado(emCm, casas)} · ${rot.principal}`;
       // Extras com vértice (triângulo da cabeça) são rotulados cada um no seu vértice.
       for (const r of meus) {

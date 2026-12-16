@@ -1,4 +1,4 @@
-import { Anchor, ArrowDownToLine, ArrowDownUp, Bone, ChevronsUpDown, Compass, CornerDownRight, CornerRightDown, DraftingCompass, Equal, Footprints, GitCommitHorizontal, Gauge, Hand, Minus, MoveDiagonal, MoveDown, MoveDownRight, MoveHorizontal, MoveVertical, PersonStanding, Ruler, Scaling, Scan, Slash, Spline, Triangle, TriangleRight, Waves, type LucideIcon } from 'lucide-react';
+import { Anchor, ArrowDownToLine, ArrowDownUp, Bone, ChevronsUpDown, Compass, CornerDownRight, CornerRightDown, DraftingCompass, Equal, Footprints, GitCommitHorizontal, Gauge, Hand, Minus, MoveDiagonal, MoveDown, MoveDownRight, MoveHorizontal, MoveRight, MoveVertical, PersonStanding, Ruler, Scaling, Scan, Slash, Spline, Triangle, TriangleRight, Waves, type LucideIcon } from 'lucide-react';
 import { MEDIDAS } from '@/lib/angular/medidas';
 
 // Ícone de cada ferramenta de medida na barra ao lado da foto ou do vídeo.
@@ -12,7 +12,7 @@ export const ICONE_MEDIDA: Record<string, LucideIcon> = {
   // Membros superiores, linhas de apoio e coluna.
   cotovelos: ChevronsUpDown, 'braco-d': MoveDownRight, 'braco-e': MoveDownRight, 'cotovelo-perfil': CornerDownRight,
   'carregamento-d': CornerRightDown, 'carregamento-e': CornerRightDown, 'punho-d': Hand, 'punho-e': Hand, escapulas: ArrowDownUp,
-  quadris: Minus, 'linha-joelhos': Equal, 'linha-tornozelos': Equal, 'perna-vertical': MoveDown, cifose: Spline, lordose: Waves,
+  quadris: Minus, 'linha-joelhos': Equal, 'linha-tornozelos': Equal, 'perna-vertical': MoveDown, cifose: Spline, lordose: Waves, 'cabeca-anterior': MoveRight, 'curvas-coluna': Spline,
 };
 
 // Letra do lado (direito/esquerdo) mostrada sobre o ícone.

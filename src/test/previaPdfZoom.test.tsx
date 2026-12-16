@@ -30,6 +30,8 @@ const menos = () => screen.getByRole('button', { name: 'Diminuir zoom' }) as HTM
 const ajustar = () => screen.getByRole('button', { name: 'Ajustar à tela' }) as HTMLButtonElement;
 const larguraDasPaginas = () => (screen.getByTestId('paginas-da-previa') as HTMLElement).style.width;
 const rolador = () => screen.getByTestId('rolador-da-previa') as HTMLElement;
+// O bloqueio de rolagem do diálogo (react-remove-scroll) lê changedTouches[0]; sem ele o jsdom acusa erro a cada toque.
+const toques = (t: { clientX: number; clientY: number }[]) => ({ touches: t, changedTouches: t });
 
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
@@ -140,14 +142,14 @@ describe('prévia do PDF: zoom na tela', () => {
   it('a pinça com dois dedos acompanha a distância entre eles, de 100% a 400%', async () => {
     await abrir();
     const dedos = (a: number, b: number) => [{ clientX: a, clientY: 100 }, { clientX: b, clientY: 100 }];
-    fireEvent.touchStart(rolador(), { touches: dedos(100, 200) });
-    fireEvent.touchMove(rolador(), { touches: dedos(75, 225) });
+    fireEvent.touchStart(rolador(), toques(dedos(100, 200)));
+    fireEvent.touchMove(rolador(), toques(dedos(75, 225)));
     expect(pct()).toBe('150%');
-    fireEvent.touchMove(rolador(), { touches: dedos(0, 300) });
+    fireEvent.touchMove(rolador(), toques(dedos(0, 300)));
     expect(pct()).toBe('300%');
-    fireEvent.touchMove(rolador(), { touches: dedos(-400, 700) });
+    fireEvent.touchMove(rolador(), toques(dedos(-400, 700)));
     expect(pct()).toBe('400%');
-    fireEvent.touchMove(rolador(), { touches: dedos(95, 105) });
+    fireEvent.touchMove(rolador(), toques(dedos(95, 105)));
     expect(pct()).toBe('100%');
   });
 
@@ -158,8 +160,8 @@ describe('prévia do PDF: zoom na tela', () => {
     Object.defineProperty(el, 'scrollLeft', { get: () => esq, set: (v: number) => { esq = v; }, configurable: true });
     Object.defineProperty(el, 'scrollTop', { get: () => topo, set: (v: number) => { topo = v; }, configurable: true });
     const dedos = (a: number, b: number) => [{ clientX: a, clientY: 100 }, { clientX: b, clientY: 100 }];
-    fireEvent.touchStart(el, { touches: dedos(100, 200) });
-    fireEvent.touchMove(el, { touches: dedos(50, 250) });
+    fireEvent.touchStart(el, toques(dedos(100, 200)));
+    fireEvent.touchMove(el, toques(dedos(50, 250)));
     expect(pct()).toBe('200%');
     // Ponto entre os dedos em (150, 100): 1 → 2 leva a rolagem de (50, 0) para ((50+150)·2−150, (0+100)·2−100).
     expect(esq).toBeCloseTo(250, 6);
@@ -168,19 +170,19 @@ describe('prévia do PDF: zoom na tela', () => {
 
   it('com um dedo só (rolar a página) o zoom não muda', async () => {
     await abrir();
-    fireEvent.touchStart(rolador(), { touches: [{ clientX: 10, clientY: 10 }] });
-    fireEvent.touchMove(rolador(), { touches: [{ clientX: 10, clientY: 300 }] });
+    fireEvent.touchStart(rolador(), toques([{ clientX: 10, clientY: 10 }]));
+    fireEvent.touchMove(rolador(), toques([{ clientX: 10, clientY: 300 }]));
     expect(pct()).toBe('100%');
   });
 
   it('largar um dos dedos encerra a pinça: o dedo que sobra não muda mais o zoom', async () => {
     await abrir();
     const dedos = (a: number, b: number) => [{ clientX: a, clientY: 100 }, { clientX: b, clientY: 100 }];
-    fireEvent.touchStart(rolador(), { touches: dedos(100, 200) });
-    fireEvent.touchMove(rolador(), { touches: dedos(50, 250) });
+    fireEvent.touchStart(rolador(), toques(dedos(100, 200)));
+    fireEvent.touchMove(rolador(), toques(dedos(50, 250)));
     expect(pct()).toBe('200%');
-    fireEvent.touchEnd(rolador(), { touches: [{ clientX: 50, clientY: 100 }] });
-    fireEvent.touchMove(rolador(), { touches: [{ clientX: 10, clientY: 100 }] });
+    fireEvent.touchEnd(rolador(), toques([{ clientX: 50, clientY: 100 }]));
+    fireEvent.touchMove(rolador(), toques([{ clientX: 10, clientY: 100 }]));
     expect(pct()).toBe('200%');
   });
 
