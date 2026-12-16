@@ -29,10 +29,21 @@ Para cada **lado** (joelho direito, joelho esquerdo; nas outras articulações, 
   simetria adequada ≥ 90%, a folga é de 10 pontos e a mudança real começa em 5 pontos);
 - um resumo no topo (quantos músculos aumentaram / ficaram iguais / diminuíram, maior ganho, maior queda).
 
-O PDF traz, por articulação: resumo, um quadro por lado, "O que mudou" em frases com as datas, dois gráficos (um por
-grupo muscular, direito × esquerdo em cada avaliação), a tabela de todas as avaliações (valor e % desde a anterior, e a
-simetria de cada exame) e "Diferença entre os lados". Fecha com o texto "O que isso significa para você" e o aviso de que
-não substitui a consulta. O nome do cliente segue a regra dos documentos (maiúsculo e sem acento).
+O PDF traz, por articulação: resumo, **"Avaliações comparadas"** (uma etiqueta com a data de cada exame, em ordem; quebra
+de linha quando são muitas), um quadro por lado (cada músculo mostra a data do valor de agora, a data da primeira
+avaliação e, quando é outro, o melhor resultado com a data), "O que mudou" em frases com as datas, dois gráficos (um por
+grupo muscular, direito × esquerdo em cada avaliação; o eixo marca as datas com o ano, `dd/mm/aa`, no máximo umas 6 e
+sempre a última), a tabela de todas as avaliações (valor e % desde a anterior, e a simetria de cada exame) e "Diferença
+entre os lados". Fecha com o texto "O que isso significa para você" e o aviso de que não substitui a consulta. O nome do
+cliente segue a regra dos documentos (maiúsculo e sem acento).
+
+## Zoom na prévia do PDF
+
+A janela de prévia (`PreviaPdfDialog`, a mesma dos relatórios técnico, do cliente e comparativo) dá zoom de **100% a 400%**:
+botões **+** e **−** (de 25% em 25%), **Ajustar à tela** (volta a 100%), **pinça com dois dedos** no celular e
+**Ctrl + roda do mouse** no computador. Ampliada, a prévia rola para os lados e para baixo; o ponto que estava no centro
+(ou entre os dedos) fica parado. Abrir outro arquivo volta para 100%. As páginas são desenhadas com 3× a resolução
+(`scale: 3` no pdfjs) para o texto continuar nítido ampliado. As contas do zoom ficam em `src/lib/dinamometria/zoomPrevia.ts`.
 
 ## O que não entra (de propósito, por enquanto)
 
@@ -45,5 +56,6 @@ que o cliente entende de primeira.
 - `src/lib/dinamometria/comparacao.ts`: período, escolha dos exames, comparação e frases (só cálculo e texto).
 - `src/lib/dinamometria/relatorioComparativo.ts`: o PDF (reaproveita as peças de `relatorio.ts`).
 - `src/components/dinamometria/SeletorDeExames.tsx` e `ComparacaoDosLados.tsx`: a tela.
+- `src/components/dinamometria/PreviaPdfDialog.tsx` e `src/lib/dinamometria/zoomPrevia.ts`: a prévia e o zoom.
 - Testes: `dinamometriaComparacao.test.ts` (cálculo), `dinamometriaComparativoPdf.test.ts` (PDF), `dinamometriaComparacaoTela.test.tsx`
-  (aba Evolução).
+  (aba Evolução), `previaPdfZoom.test.tsx` (zoom da prévia).

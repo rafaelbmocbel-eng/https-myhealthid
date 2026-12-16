@@ -253,6 +253,7 @@ describe('dinamometria: frases para o cliente', () => {
   it('os rótulos de data dos gráficos só trazem o ano quando a comparação passa de um ano para outro', () => {
     expect(rotulosDeData(['2026-03-10', '2026-11-15'])).toEqual(['10/03', '15/11']);
     expect(rotulosDeData(['2025-12-20', '2026-03-10'])).toEqual(['20/12/25', '10/03/26']);
+    expect(rotulosDeData(['2026-03-10', '2026-11-15'], true)).toEqual(['10/03/26', '15/11/26']);
   });
 });
 

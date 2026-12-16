@@ -217,8 +217,8 @@ function resumoDaComparacao(comp: ComparacaoRegiao): string[] {
   return out;
 }
 
-// Rótulo curto da data para os gráficos: sem o ano, a não ser que a comparação passe de um ano para outro.
-export function rotulosDeData(datas: string[]): string[] {
+// Rótulo curto da data para os gráficos: sem o ano, a não ser que a comparação passe de um ano para outro (ou `comAno`).
+export function rotulosDeData(datas: string[], comAno = false): string[] {
   const anos = new Set(datas.map((d) => d.slice(0, 4)));
-  return datas.map((d) => { const br = dataBR(d); return anos.size > 1 ? `${br.slice(0, 6)}${br.slice(8)}` : br.slice(0, 5); });
+  return datas.map((d) => { const br = dataBR(d); return comAno || anos.size > 1 ? `${br.slice(0, 6)}${br.slice(8)}` : br.slice(0, 5); });
 }

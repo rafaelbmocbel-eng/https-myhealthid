@@ -69,13 +69,15 @@ const tem = (re: RegExp) => textos().some((t) => re.test(t));
 // O PDF quebra as frases longas em linhas; juntas, voltam a ser a frase. O ponto do meio vira hífen no PDF (fonte padrão).
 const corpo = () => textos().join(' ');
 
+// Textos que o gráfico escreveria no canvas (rótulos dos eixos): o jsdom não desenha, então anotamos o que seria escrito.
+const textosDoCanvas: string[] = [];
 function canvasFalso() {
-  const ctx = new Proxy({}, { get: () => () => ({ width: 10 }), set: () => true });
+  const ctx = new Proxy({}, { get: (_, nome) => (nome === 'fillText' ? (txt: string) => { textosDoCanvas.push(String(txt)); } : () => ({ width: 10 })), set: () => true });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
   vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,AAAA');
 }
 
-beforeEach(() => { escritas.length = 0; imagens.length = 0; retangulos.length = 0; vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); });
+beforeEach(() => { escritas.length = 0; imagens.length = 0; retangulos.length = 0; textosDoCanvas.length = 0; vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null); });
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe('dinamometria: PDF "Comparação da sua força"', () => {
@@ -112,6 +114,75 @@ describe('dinamometria: PDF "Comparação da sua força"', () => {
     expect(grande('15,0', 112)).toBe(true); // posteriores E
   });
 
+  it('lista as datas de todas as avaliações comparadas, em ordem, antes dos quadros', async () => {
+    await gerar(dados([joelho()]));
+    const lista = textos();
+    const i = lista.indexOf('Avaliações comparadas');
+    expect(i).toBeGreaterThan(-1);
+    expect(lista.slice(i + 1, i + 4)).toEqual(['10/03/2026', '10/06/2026', '15/11/2026']);
+    expect(i).toBeLessThan(lista.indexOf('Joelho direito'));
+  });
+
+  it('com muitas avaliações as datas quebram de linha e nenhuma passa da margem', async () => {
+    const muitas = Array.from({ length: 14 }, (_, i) => exame(`m${i}`, `2026-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 27) + 1).padStart(2, '0')}`, { agD: 30 + i, agE: 28 + i }));
+    await gerar(dados([joelho(muitas)]));
+    const i = textos().indexOf('Avaliações comparadas');
+    const datas = escritas.slice(i + 1, i + 15);
+    expect(datas.every((e) => /^\d{2}\/\d{2}\/\d{4}$/.test(e.txt))).toBe(true);
+    expect(datas).toHaveLength(14);
+    expect(new Set(datas.map((e) => e.y)).size).toBeGreaterThan(1);
+    // Cada etiqueta (data + 2,4 mm de folga de cada lado) fica dentro dos 194 mm da margem direita.
+    for (const e of datas) expect(e.x).toBeLessThanOrEqual(194 - 2.4 * 2 - 15);
+    const ordenadas = [...datas].sort((a, b) => a.y - b.y || a.x - b.x).map((e) => e.txt);
+    expect(ordenadas).toEqual(datas.map((e) => e.txt));
+  });
+
+  it('o bloco das datas fica inteiro na mesma página, esteja a seção da articulação no começo ou no fim dela', async () => {
+    const datas = (n: number, ano: number) => Array.from({ length: n }, (_, i) => `${ano}-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 27) + 1).padStart(2, '0')}`);
+    for (const n of [2, 9, 15, 16, 17, 18, 24]) {
+      escritas.length = 0;
+      const ombro = compararRegiao('ombro', datas(20, 2025).map((d, i) => exame(`o${i}`, d, { agD: 10 + i, agE: 9 + i }, 'ombro')), CRITERIOS_PADRAO) as ComparacaoRegiao;
+      await gerar(dados([joelho(datas(n, 2024).map((d, i) => exame(`j${i}`, d, { agD: 30 + i, agE: 28 + i, anD: 20 + i / 2, anE: 19 + i / 2 }))), ombro]));
+      const titulos = escritas.filter((e) => e.txt === 'Avaliações comparadas');
+      expect(titulos).toHaveLength(2);
+      for (const tit of titulos) {
+        const i = escritas.indexOf(tit);
+        const etiquetas = escritas.slice(i + 1).filter((e) => /^\d{2}\/\d{2}\/\d{4}$/.test(e.txt)).slice(0, tit === titulos[0] ? n : 20);
+        expect(etiquetas.every((e) => e.pagina === tit.pagina && e.y <= 284), `n=${n}`).toBe(true);
+      }
+    }
+  });
+
+  it('cada quadro diz a data do valor de agora e a data da primeira avaliação', async () => {
+    await gerar(dados([joelho()]));
+    expect(escritas.filter((e) => e.txt === 'em 15/11/2026' && e.align === 'right')).toHaveLength(4);
+    expect(textos().filter((t) => t === 'Primeira avaliação: 30,0 kgf em 10/03/2026')).toHaveLength(1);
+    expect(textos().filter((t) => t === 'Primeira avaliação: 24,0 kgf em 10/03/2026')).toHaveLength(1);
+    expect(textos().filter((t) => t === 'Primeira avaliação: 20,0 kgf em 10/03/2026')).toHaveLength(1);
+    expect(textos().filter((t) => t === 'Primeira avaliação: 18,0 kgf em 10/03/2026')).toHaveLength(1);
+  });
+
+  it('os gráficos marcam as datas das avaliações, com o ano', async () => {
+    canvasFalso();
+    await gerar(dados([joelho()]));
+    const rotulos = textosDoCanvas.filter((t) => /^\d{2}\/\d{2}\/\d{2}$/.test(t));
+    // Dois gráficos, três avaliações cada.
+    expect(rotulos).toEqual(['10/03/26', '10/06/26', '15/11/26', '10/03/26', '10/06/26', '15/11/26']);
+  });
+
+  it('com muitas avaliações o gráfico mostra poucas datas, sempre a última e nunca duas coladas', async () => {
+    canvasFalso();
+    const muitas = Array.from({ length: 14 }, (_, i) => exame(`m${i}`, `2026-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 27) + 1).padStart(2, '0')}`, { agD: 30 + i, agE: 28 + i }));
+    const comp = joelho(muitas);
+    await gerar(dados([comp]));
+    const rotulos = textosDoCanvas.filter((t) => /^\d{2}\/\d{2}\/\d{2}$/.test(t));
+    const ultima = comp.exames[comp.exames.length - 1].data;
+    const br = ultima.slice(8, 10) + '/' + ultima.slice(5, 7) + '/' + ultima.slice(2, 4);
+    expect(rotulos.length).toBeLessThanOrEqual(6 + 1);
+    expect(rotulos[rotulos.length - 1]).toBe(br);
+    expect(new Set(rotulos).size).toBe(rotulos.length);
+  });
+
   it('o "melhor resultado" só aparece quando o melhor não é o último', async () => {
     await gerar(dados([joelho()]));
     // Posteriores E: melhor foi o primeiro exame (18,0); os outros músculos terminaram no melhor valor.
@@ -132,7 +203,8 @@ describe('dinamometria: PDF "Comparação da sua força"', () => {
 
   it('a tabela lista toda avaliação, na ordem das datas, com a mudança desde a anterior', async () => {
     await gerar(dados([joelho()]));
-    const datas = escritas.filter((e) => /^\d{2}\/\d{2}\/\d{4}$/.test(e.txt));
+    // As linhas da tabela começam na margem esquerda (x = 16); as etiquetas das datas, mais acima, começam um pouco depois.
+    const datas = escritas.filter((e) => /^\d{2}\/\d{2}\/\d{4}$/.test(e.txt) && e.x === 16);
     expect(datas.map((e) => e.txt)).toEqual(['10/03/2026', '10/06/2026', '15/11/2026']);
     expect(datas[0].y).toBeLessThan(datas[1].y);
     expect(datas[1].y).toBeLessThan(datas[2].y);
@@ -187,7 +259,7 @@ describe('dinamometria: PDF "Comparação da sua força"', () => {
     const comp = joelho(muitas);
     await gerar(dados([comp]));
     expect(paginasDoUltimo.n).toBeGreaterThan(1);
-    const linhasDeData = escritas.filter((e) => /^\d{2}\/\d{2}\/\d{4}$/.test(e.txt) && e.align == null);
+    const linhasDeData = escritas.filter((e) => /^\d{2}\/\d{2}\/\d{4}$/.test(e.txt) && e.x === 16);
     expect(linhasDeData).toHaveLength(30);
     const paginasComTabela = new Set(linhasDeData.map((e) => e.pagina));
     expect(paginasComTabela.size).toBeGreaterThan(1);

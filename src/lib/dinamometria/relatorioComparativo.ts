@@ -51,9 +51,34 @@ function pilulaDireita(x: Ctx, txt: string, v: Veredito, xDir: number, yBase: nu
   doc.setTextColor(20); doc.setFont('helvetica', 'normal');
 }
 
+// As datas de todas as avaliações comparadas, em ordem, cada uma numa etiqueta; quebram de linha quando não cabem.
+function avaliacoesComparadas(x: Ctx, comp: ComparacaoRegiao) {
+  const { doc } = x, h = 5.4, gap = 2, pad = 2.4, alturaLinha = h + 1.8;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.8);
+  const larguras = comp.exames.map((e) => doc.getTextWidth(seguro(dataBR(e.data))) + 2 * pad);
+  const posicoes: { px: number; linha: number }[] = [];
+  let px = M, linha = 0;
+  larguras.forEach((w) => {
+    if (px > M && px + w > M + LARG) { px = M; linha++; }
+    posicoes.push({ px, linha });
+    px += w + gap;
+  });
+  tituloDeBloco(x, 'Avaliações comparadas', 6 + (linha + 1) * alturaLinha + 4);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.8);
+  const y0 = x.y - 1.6;
+  comp.exames.forEach((e, i) => {
+    const { px: ex, linha: ln } = posicoes[i];
+    const yy = y0 + ln * alturaLinha;
+    doc.setFillColor(...hexRgb('#EEF2F7')); doc.roundedRect(ex, yy, larguras[i], h, h / 2, h / 2, 'F');
+    doc.setTextColor(...hexRgb(AZUL)); t(x, dataBR(e.data), ex + pad, yy + h - 1.5);
+  });
+  doc.setTextColor(20); doc.setFont('helvetica', 'normal');
+  x.y = y0 + (linha + 1) * alturaLinha + 3;
+}
+
 // Um quadro por lado (joelho direito, joelho esquerdo): a força de agora de cada músculo e quanto mudou desde a primeira avaliação.
 function cartoesPorLado(x: Ctx, lados: MudancaDoLado[]) {
-  const { doc, u } = x, gap = 6, larg = (LARG - gap) / 2, altMusculo = 21, topo = 9;
+  const { doc, u } = x, gap = 6, larg = (LARG - gap) / 2, altMusculo = 25, topo = 9;
   const altura = topo + Math.max(...lados.map((l) => l.musculos.length)) * altMusculo + 1;
   cabe(x, altura + 3);
   lados.forEach((lado, i) => {
@@ -64,13 +89,15 @@ function cartoesPorLado(x: Ctx, lados: MudancaDoLado[]) {
     lado.musculos.forEach((m, k) => {
       const yy = y0 + topo + k * altMusculo;
       doc.setFont('helvetica', 'bold'); doc.setFontSize(9.2); doc.setTextColor(80); t(x, m.musculo, x0 + 4, yy);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(110); t(x, `em ${dataBR(m.ultimo.data)}`, x0 + larg - 3, yy, { align: 'right' });
       doc.setFontSize(16); doc.setTextColor(20); t(x, fmt(m.ultimo.valor, 1), x0 + 4, yy + 8.6);
       const wNum = doc.getTextWidth(seguro(fmt(m.ultimo.valor, 1)));
       doc.setFontSize(8.6); doc.setFont('helvetica', 'normal'); doc.setTextColor(100); t(x, ` ${u}`, x0 + 4 + wNum, yy + 8.6);
       pilulaDireita(x, `${ROTULO_VEREDITO[m.veredito]} ${pctTxt(m.pct)}`, m.veredito, x0 + larg - 3, yy + 8.2);
+      doc.setFontSize(7.8); doc.setTextColor(110);
+      t(x, `Primeira avaliação: ${fmt(m.primeiro.valor, 1)} ${u} em ${dataBR(m.primeiro.data)}`, x0 + 4, yy + 13.4);
       if (m.melhor.id !== m.ultimo.id && m.melhor.valor > m.ultimo.valor) {
-        doc.setFontSize(7.8); doc.setTextColor(110);
-        t(x, `Melhor resultado: ${fmt(m.melhor.valor, 1)} ${u} em ${dataBR(m.melhor.data)}`, x0 + 4, yy + 13.4);
+        t(x, `Melhor resultado: ${fmt(m.melhor.valor, 1)} ${u} em ${dataBR(m.melhor.data)}`, x0 + 4, yy + 17.2);
       }
     });
   });
@@ -106,9 +133,10 @@ function oQueMudou(x: Ctx, comp: ComparacaoRegiao) {
 function graficos(x: Ctx, comp: ComparacaoRegiao) {
   const { doc, u } = x;
   const R = REGIOES[comp.regiao] || REGIOES.joelho;
-  const rotulos = rotulosDeData(comp.exames.map((e) => e.data));
-  const passo = Math.max(1, Math.ceil(rotulos.length / 7));
-  const xTicks: [number, string][] = rotulos.map((r, i) => [i, i % passo === 0 || i === rotulos.length - 1 ? r : '']);
+  const rotulos = rotulosDeData(comp.exames.map((e) => e.data), true);
+  // Datas com ano em letra legível: no máximo ~6 por gráfico, sempre com a última, sem encostar a penúltima nela.
+  const passo = Math.max(1, Math.ceil(rotulos.length / 6)), ultimo = rotulos.length - 1;
+  const xTicks: [number, string][] = rotulos.map((r, i) => [i, i === ultimo || (i % passo === 0 && ultimo - i >= passo) ? r : '']);
   const grupos = (['ag', 'an'] as const).flatMap((g) => {
     const series: Serie[] = (['D', 'E'] as Lado[]).map((lado) => ({
       nome: lado === 'D' ? 'Direito' : 'Esquerdo', cor: COR[lado],
@@ -117,7 +145,7 @@ function graficos(x: Ctx, comp: ComparacaoRegiao) {
     return series.some((s) => s.pts.length >= 2) ? [{ nome: g === 'ag' ? R.ag : R.an, series }] : [];
   });
   if (!grupos.length) return;
-  const gap = 6, larg = (LARG - gap) / 2, Wpx = 560, Hpx = 300, alt = (larg * Hpx) / Wpx;
+  const gap = 6, larg = (LARG - gap) / 2, Wpx = 380, Hpx = 204, alt = (larg * Hpx) / Wpx;
   tituloDeBloco(x, 'Como a força andou em cada avaliação', alt + 14);
   const y0 = x.y;
   grupos.forEach((g, i) => {
@@ -250,6 +278,7 @@ export async function gerarRelatorioComparativo(d: DadosComparativo, apenasGerar
     }
     x.y += 3;
 
+    avaliacoesComparadas(x, comp);
     cartoesPorLado(x, comp.lados);
     oQueMudou(x, comp);
     graficos(x, comp);
