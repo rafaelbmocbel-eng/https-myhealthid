@@ -193,7 +193,7 @@ Recepção falam com a agenda da clínica, qualquer outro profissional fala com 
 
 ## Balão flutuante e voz (pedido do Rafael em 15/12/2026)
 
-- **Onde:** `BalaoDoAssistente`, montado dentro do `AppLayout`. No celular o balão fica **acima** do botão "+" de ações rápidas; no computador fica no canto de baixo à direita.
+- **Onde:** `BalaoDoAssistente`, montado dentro do `AppLayout`. No celular o balão fica no canto de baixo à direita, logo acima da barra de navegação; no computador fica no canto de baixo à direita. O botão "+" de ações rápidas do celular (Novo Paciente, Nova Avaliação, Agenda Hoje, Eventos) foi retirado a pedido do Rafael em 16/12/2026; no computador as ações rápidas continuam no topo da tela.
   Não aparece em `/crm`, `/pacientes…` e `/configuracoes…` (cobriria o campo de mensagem e as barras de salvar) nem em `/assistente` (a própria conversa).
 - **Painel:** abre uma janela de conversa sem sair da página (celular: quase tela cheia; computador: 400×600). Esc ou X fecham; o botão de setas (⤢) abre em tela cheia;
   "Conversa nova" limpa a conversa. **A conversa e o painel aberto sobrevivem à troca de página** (a conversa mora em `lib/clinica/balaoDoAssistente.ts`, fora das telas).

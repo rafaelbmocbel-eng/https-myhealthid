@@ -21,7 +21,6 @@ import {
 import { MessageSquare, GitBranch, Zap, BarChart3 } from 'lucide-react';
 import AppSidebar from './AppSidebar';
 import MobileBottomNav from './MobileBottomNav';
-import MobileQuickActionsFab from './MobileQuickActionsFab';
 import BalaoDoAssistente from './assistente/BalaoDoAssistente';
 import QuickActions from './QuickActions';
 import ThemeToggle from './ThemeToggle';
@@ -45,9 +44,6 @@ export default function AppLayout({ children }: AppLayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  // Esconde o "+" de ações rápidas onde ele atrapalha: em Pacientes e no CRM/Zap
-  // (o FAB cobre o campo de mensagem do chat e suas ações não servem ali).
-  const hideQuickActionsFab = location.pathname.startsWith('/pacientes') || location.pathname.startsWith('/crm');
   const isHomePage = useMemo(() => location.pathname === '/hoje', [location.pathname]);
   // Páginas "imersivas" (estilo app/WhatsApp): ocupam toda a altura útil, sem
   // rodapé nem respiro ocioso. O conteúdo controla a própria rolagem.
@@ -214,11 +210,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
       {/* Mobile bottom navigation */}
       {isMobile && !mobileOpen && !isHomePage && <MobileBottomNav />}
 
-      {/* Ações rápidas (FAB) no celular — no desktop elas ficam no header (QuickActions) */}
-      {isMobile && !mobileOpen && !hideQuickActionsFab && <MobileQuickActionsFab />}
-
       {/* Assistente da agenda: balão no canto, por texto ou voz */}
-      {!(isMobile && mobileOpen) && <BalaoDoAssistente acimaDoFab={isMobile && !hideQuickActionsFab} />}
+      {!(isMobile && mobileOpen) && <BalaoDoAssistente />}
     </div>
   );
 }

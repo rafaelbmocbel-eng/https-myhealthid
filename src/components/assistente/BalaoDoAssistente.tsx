@@ -81,13 +81,8 @@ function PainelDoAssistente() {
   );
 }
 
-interface Props {
-  /** No celular, o botão "+" de ações rápidas fica no canto: o balão sobe para ficar acima dele. */
-  acimaDoFab?: boolean;
-}
-
 /** O assistente da agenda como balão no canto da tela: abre a conversa (por texto ou voz) sem sair da página em que a pessoa está. */
-export default function BalaoDoAssistente({ acimaDoFab }: Props) {
+export default function BalaoDoAssistente() {
   const { pathname } = useLocation();
   const { aberto } = useBalaoDoAssistente();
 
@@ -105,7 +100,7 @@ export default function BalaoDoAssistente({ acimaDoFab }: Props) {
         'fixed right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl shadow-primary/30',
         'bottom-[var(--balao-embaixo)] transition-transform active:scale-90 md:bottom-6 md:right-6 md:h-14 md:w-14',
       )}
-      style={{ '--balao-embaixo': `calc(env(safe-area-inset-bottom) + ${acimaDoFab ? 144 : 76}px)` } as React.CSSProperties}
+      style={{ '--balao-embaixo': 'calc(env(safe-area-inset-bottom) + 76px)' } as React.CSSProperties}
     >
       <Sparkles className="h-5 w-5 md:h-6 md:w-6" aria-hidden />
     </button>

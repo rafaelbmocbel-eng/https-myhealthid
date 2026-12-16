@@ -31,11 +31,11 @@ import BalaoDoAssistente from '@/components/assistente/BalaoDoAssistente';
 import { abrirBalao, balaoEscondidoNaRota, limparBalao } from '@/lib/clinica/balaoDoAssistente';
 import { limparEscopoEscolhido } from '@/lib/clinica/escopoEscolhido';
 
-function abrirTela(caminho = '/agenda', acimaDoFab = false) {
+function abrirTela(caminho = '/agenda') {
   const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={consultas}>
-      <MemoryRouter initialEntries={[caminho]}><BalaoDoAssistente acimaDoFab={acimaDoFab} /></MemoryRouter>
+      <MemoryRouter initialEntries={[caminho]}><BalaoDoAssistente /></MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -75,11 +75,8 @@ describe('onde o balão aparece', () => {
     expect(screen.queryByRole('button', { name: 'Abrir o assistente' })).toBeNull();
   });
 
-  it('no celular o balão sobe para ficar acima do botão "+", e sem ele fica no lugar dele', () => {
-    abrirTela('/agenda', true);
-    expect(botao().style.getPropertyValue('--balao-embaixo')).toContain('144px');
-    cleanup();
-    abrirTela('/agenda', false);
+  it('no celular o balão fica logo acima da barra de baixo, no canto onde ficava o antigo botão "+"', () => {
+    abrirTela('/agenda');
     expect(botao().style.getPropertyValue('--balao-embaixo')).toContain('76px');
   });
 });
