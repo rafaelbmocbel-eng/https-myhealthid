@@ -32,7 +32,7 @@ diferente · ❌ sem corte encontrado
 | Região (vista) | O que medimos | Referência | Situação |
 |---|---|---|---|
 | Cabeça (anterior) | inclinação lateral pela linha dos lóbulos das orelhas (desde 15/12/2026; antes, orelha ou olho sugerido pelo modelo) | Ferreira 2011: assimetria pequena é normal; sem corte | ❌ critério da clínica |
-| Cabeça em relação aos ombros (anterior) | triângulo do pescoço (centro dos lóbulos e margem superior dos ombros) e ângulo entre a linha dos lóbulos e a dos ombros (desde 15/12/2026) | não achei estudo com corte para esse ângulo na foto | ❌ critério da clínica |
+| Cabeça em relação aos ombros (anterior) | linha da cabeça (do centro dos lóbulos, perpendicular a eles) contra a reta dos ombros, dois ângulos para fora, e ângulo entre a linha dos lóbulos e a dos ombros (desde 16/12/2026; antes, triângulo do pescoço) | não achei estudo com corte para esse ângulo na foto | ❌ critério da clínica |
 | Ombros (anterior) | desnível da margem superior dos ombros (desde 15/12/2026; antes, centro do ombro sugerido pelo modelo) | Ferreira 2011 mediu os acrômios: 68% com ombro direito mais baixo; sem corte | ❌ critério da clínica |
 | Pelve (anterior) | desnível do ponto mais alto da crista ilíaca (desde 15/12/2026; antes, "crista ou espinha") | Ferreira 2011 mediu as EIAS: sem corte | ❌ critério da clínica |
 | Joelhos (anterior) | alinhamento frontal | Heath e Staheli 1993: dos 2 aos 11 anos, valgo de até 12° é normal (média de 8° aos 4 anos, < 6° aos 11). **Atenção:** é o ângulo tibiofemoral clínico, não o ângulo da foto | ⚠️ usar só como orientação |
@@ -216,13 +216,14 @@ Limites que o Rafael precisa saber:
   estudo (ex.: 68% com ombro direito mais baixo) servem só de contexto, nunca de corte. O app não usa corte numérico.
 - **Cabeça (lóbulos):** a inclinação da cabeça passou a ser medida entre o **lóbulo** de cada orelha. O modelo sugere a
   orelha (ou o olho, se a orelha não aparecer), que fica acima do lóbulo; o app pede para arrastar cada ponto até o lóbulo.
-- **Cabeça em relação aos ombros (triângulo do pescoço):** medida nova, com os quatro pontos (lóbulos e margem superior dos
-  ombros). O topo do triângulo é o centro entre os dois lóbulos e a base é a reta dos ombros; o app escreve os três
-  ângulos nos vértices (ombro direito, ombro esquerdo e topo). Com o centro dos lóbulos sobre o meio dos ombros, os dois
-  ângulos da base são iguais; com a cabeça deslocada para um lado, o ângulo desse lado aumenta e o do outro diminui. Na
-  lista de resultados vem também o ângulo entre a reta dos lóbulos e a reta dos ombros (0° = cabeça paralela aos ombros,
-  mesmo com os ombros inclinados), com o lado para onde a cabeça está inclinada; esse valor não aparece desenhado na foto.
-  Os pontos coincidem com os da cabeça e dos ombros: arrastar um move o outro. O laudo por regiões não usa essa medida
+- **Cabeça em relação aos ombros (linha da cabeça × ombros):** medida com os quatro pontos (lóbulos e margem superior dos
+  ombros). Primeiro desenho (15/12), um triângulo do pescoço com os ângulos nos ombros e no topo; o Rafael pediu outra coisa
+  (16/12): o **espaço entre a cabeça e o ombro, para fora**, com o ângulo exato entre a linha da cabeça (vertical) e a linha
+  dos ombros (horizontal). Hoje a linha da cabeça sai do centro dos lóbulos, perpendicular à reta deles, desce até a reta dos
+  ombros, e o app escreve os dois ângulos do encontro, um para cada ombro (somam 180°; cabeça paralela aos ombros e centrada
+  dá 90° e 90°). Na lista de resultados vem também o ângulo entre a reta dos lóbulos e a reta dos ombros (0° = cabeça paralela
+  aos ombros, mesmo com os ombros inclinados), com o lado para onde a cabeça está inclinada, e é o desvio de 90° dos dois
+  ângulos. Os pontos coincidem com os da cabeça e dos ombros: arrastar um move o outro. O laudo por regiões não usa essa medida
   (continua com a inclinação da cabeça pela horizontal). Não achei corte publicado para esses ângulos: só valor medido.
 - **Marcador de versão:** cada nota nova grava `versao_pontos: 3` em `dados_extras` (1 = notas sem o campo; 2 = ombros e
   pelve pela margem/crista; 3 = cabeça pelo lóbulo). Ao comparar sessões de versões diferentes, o app avisa, medida por

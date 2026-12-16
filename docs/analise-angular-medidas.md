@@ -29,6 +29,11 @@ devolve, a cautela de uso e o que a evidência sustenta. Código: `src/lib/angul
   trocânter, crista ilíaca, tragus, C7 ou escápula, o modelo dá o centro da articulação (ou a orelha). Por isso toda
   sugestão é só ponto de partida: o profissional confere e arrasta. (Premissa do repositório; o erro do modelo
   *lite* nesses pontos não foi medido.)
+- **O número fica no ponto.** O número de cada ângulo é posto logo depois do arco, perto do vértice, e nunca sobre as retas que saem
+  dele (`posicaoDoRotuloDoAngulo`, em `desenho.ts`). O afastamento vem do marcador e do arco, não do tamanho da foto, então o número
+  acompanha o ponto em qualquer zoom. Ângulo aberto: dentro dele, na bissetriz. Ângulo estreito (menos de 28°) ou de quase 180°: do
+  outro lado do vértice ou ao lado das retas, onde houver lugar. Quando dois números de medidas diferentes se batem,
+  `separarRotulos` afasta o segundo o mínimo (passos de 12% da largura ou 20% da altura primeiro).
 - **Só medida e lado.** Texto neutro, sem "normal", "alterado", "melhora" ou "piora". Pequenas assimetrias são
   frequentes em adultos jovens (PMID 21807260) e não devem ser tratadas como alteração por si só.
 - **Para comparar avaliações:** mesma distância e altura da câmera, mesma roupa, mesma posição e, de preferência, o
@@ -183,6 +188,7 @@ Cautelas desta região:
 | id | Nome | Vistas | Pontos (ordem) | Sugestão | O que o modelo marca | Devolve |
 |---|---|---|---|---|---|---|
 | `cabeca` | Inclinação da cabeça | frente, costas | orelha (ou olho) D, E | Auto (orelhas 7/8; olhos 2/5 se a orelha não aparecer) | orelha, não o tragus; olho como alternativa | ângulo com a horizontal e lado mais alto |
+| `cabeca-ombros` | Cabeça em relação aos ombros | frente, costas | lóbulo D, lóbulo E, margem superior do ombro D, do E | Auto (orelha e centro do ombro; o profissional arrasta até o lóbulo e a margem) | orelha e centro do ombro, não o lóbulo nem a margem | ângulo agudo entre a reta dos lóbulos e a dos ombros e o lado; mais os dois ângulos, para fora, entre a **linha da cabeça** e a reta dos ombros (`-angulo-dir` e `-angulo-esq`, somam 180°) |
 | `tronco` | Alinhamento do tronco | frente, costas | C7, ponto médio entre os pés ou da pelve | Auto, com troca: ponto médio dos ombros no lugar do C7 e ponto médio dos quadris | não marca o C7 | desvio da vertical e lado do pescoço (esquerda ou direita da imagem) |
 | `prumo-frente` | Fio de prumo (frente e costas) | frente, costas | apoio, cabeça, C7, pelve | por `pontosDoPrumo` (tornozelos, orelhas, ombros, quadris) | centros articulares | desvio de cada ponto até o fio (graus, cm ou % da altura) |
 | `cva` | Ângulo craniovertebral | perfil | **tragus**, C7 (ordem trocada: o tragus vem primeiro) | Parcial: só o tragus, pela orelha (7/8) do lado do perfil; o C7 é à mão | orelha no lugar do tragus | ângulo da reta C7–tragus com a horizontal |
@@ -192,6 +198,15 @@ Cautelas desta região:
 | `lordose` | Lordose lombar (estimativa de superfície, não é Cobb) | perfil | 4 pontos: 2 por reta, nas pontas da curva lombar | À mão | — | ângulo agudo entre as duas retas (0 a 90°) |
 | `pelve-perfil` | Inclinação pélvica (perfil) | perfil | EIPS, EIAS | À mão (o modelo não marca EIAS nem EIPS) | — | ângulo com a horizontal, `anterior` ou `posterior` |
 | `prumo-perfil` | Fio de prumo (perfil) | perfil | apoio, orelha, ombro, quadril, joelho | por `pontosDoPrumo` (lado informado) | centros articulares | desvio de cada ponto, positivo à frente do fio |
+
+**Cabeça em relação aos ombros.** A linha da cabeça é a vertical da cabeça: passa pelo centro dos dois lóbulos e é perpendicular à
+reta que os une. Ela desce até a reta da margem superior dos ombros (`encontroCabecaOmbros`, em `medidas.ts`) e, nesse encontro, o app
+escreve os dois ângulos que ficam **para fora**, entre a linha da cabeça e cada ombro (o espaço entre a cabeça e o ombro). Cabeça
+paralela aos ombros: 90° e 90°; a cabeça inclinada leva um lado a 90° menos o desvio e o outro a 90° mais o desvio, e o desvio é o
+mesmo valor do resultado principal (por isso um teste confere os dois). Sem encontro entre os ombros (cabeça fora deles, linhas
+paralelas, pontos iguais), sai só a inclinação e o desenho fica com as retas, sem inventar ângulos. O desenho antigo, o triângulo do
+pescoço (ângulos nos ombros e no topo), foi retirado em 16/12/2026 a pedido do Rafael: os ids `cabeca-ombros-ombro-dir`,
+`-ombro-esq` e `-topo` não existem mais (ver §8).
 
 Cautelas: **cifose e lordose** dizem "estimativa de superfície, não é Cobb" no nome, na definição e no texto do
 resultado; o Cobb de referência é o da radiografia; usar marcadores na pele. A inclinação lateral do tronco e da
@@ -305,6 +320,10 @@ nenhum estudo de ângulo de carregamento por foto de celular contra goniômetro;
   `ombros` em graus; o rótulo desenhado na foto continua sendo o dos graus.
 - A análise livre acrescenta só campos opcionais (`vista: 'livre'`, `nome_livre`, `sessao.previstas: ['livre']`): as notas sem eles, de
   qualquer época, continuam lidas do mesmo jeito e `lerDadosExtras` só devolve `nomeLivre` quando a vista é `livre`.
+- `cabeca-ombros`: os resultados a mais `-ombro-dir`, `-ombro-esq` e `-topo` (triângulo do pescoço, de 15 a 16/12/2026) foram
+  trocados por `-angulo-dir` e `-angulo-esq` (linha da cabeça × ombros). O id da medida e o resultado principal (inclinação da
+  cabeça sobre os ombros e o lado) não mudaram. Uma nota gravada com os ids do triângulo continua lida; o comparador só não sabe
+  o nome desses três valores e não os pareia com os novos.
 - Contrato aditivo: nenhuma nota antiga deixa de ser lida.
 
 ## 9. A validar com foto real
