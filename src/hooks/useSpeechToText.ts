@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { toast } from '@/hooks/use-toast';
 import { transcreverAudio } from '@/lib/transcreverAudio';
-import { PERFIL_DITADO, TranscritorAoVivo, semInvencao } from '@/lib/transcricaoAoVivo';
+import { PERFIL_DITADO, TranscritorAoVivo, semInvencao, type PerfilDeCorte } from '@/lib/transcricaoAoVivo';
 
 interface UseSpeechToTextReturn {
   isListening: boolean;
@@ -20,7 +20,9 @@ interface UseSpeechToTextReturn {
 //
 // AO VIVO: enquanto grava, o áudio é cortado nas pausas e cada trecho é transcrito na hora (`liveText`). Ao parar, só
 // falta o último trecho. Se algum trecho falhar, a transcrição do áudio inteiro (como antes) cobre: nada se perde.
-export function useSpeechToText(): UseSpeechToTextReturn {
+export function useSpeechToText(opcoes?: { perfil?: PerfilDeCorte }): UseSpeechToTextReturn {
+  const perfilRef = useRef(opcoes?.perfil ?? PERFIL_DITADO);
+  perfilRef.current = opcoes?.perfil ?? PERFIL_DITADO;
   const [isListening, setIsListening] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [liveText, setLiveText] = useState('');
@@ -114,7 +116,7 @@ export function useSpeechToText(): UseSpeechToTextReturn {
       // O ao vivo é um complemento: se o navegador não tiver Web Audio, segue só com a gravação inteira.
       const aoVivo = new TranscritorAoVivo({
         transcrever: transcreverAudio,
-        perfil: PERFIL_DITADO,
+        perfil: perfilRef.current,
         aoAtualizar: (estado) => { setLiveText(estado.texto); setLiveIndisponivel(estado.indisponivel); },
       });
       aoVivoRef.current = aoVivo;

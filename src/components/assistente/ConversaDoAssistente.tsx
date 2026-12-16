@@ -6,9 +6,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import CartaoDaProposta from '@/components/clinica/CartaoDaProposta';
 import { useSpeechToText } from '@/hooks/useSpeechToText';
+import { PERFIL_PEDIDO } from '@/lib/transcricaoAoVivo';
 import { perguntarAoAssistente } from '@/lib/clinica/assistenteApi';
-import { historicoParaEnviar, MAX_LETRAS_DO_PEDIDO, textosDaPagina, type EscopoDoAssistente, type MensagemDoChat } from '@/lib/clinica/assistente';
-import { semFraseDeEnvio, temFraseDeEnvio } from '@/lib/clinica/fraseDeEnvio';
+import { historicoParaEnviar, MAX_LETRAS_DO_PEDIDO, opcoesDaResposta, pedidoDaOpcao, textosDaPagina, type EscopoDoAssistente, type MensagemDoChat } from '@/lib/clinica/assistente';
+import { ESPERA_DA_FRASE_ESCRITA_MS, semFraseDeEnvio, temFraseDeEnvio } from '@/lib/clinica/fraseDeEnvio';
 
 interface Props {
   escopo: EscopoDoAssistente;
@@ -37,7 +38,7 @@ export default function ConversaDoAssistente({ escopo, enviarEscopo, mensagens: 
   const proximoId = useRef(Math.max(1, ...mensagens.map((m) => m.id + 1)));
   const fimDaConversa = useRef<HTMLDivElement | null>(null);
   const caixaRef = useRef<HTMLTextAreaElement | null>(null);
-  const voz = useSpeechToText();
+  const voz = useSpeechToText({ perfil: PERFIL_PEDIDO });
   const textos = textosDaPagina(escopo);
 
   useEffect(() => {
@@ -75,6 +76,15 @@ export default function ConversaDoAssistente({ escopo, enviarEscopo, mensagens: 
   const falando = voz.isListening;
   const transcrevendo = voz.isTranscribing;
   const ocupado = enviando || falando || transcrevendo;
+
+  // O mesmo vale para o que foi escrito ou ditado pelo teclado do celular: terminar com "por favor, faça isso" envia, sem tocar em Enviar.
+  useEffect(() => {
+    if (!temFraseDeEnvio(texto)) return;
+    const pedido = semFraseDeEnvio(texto);
+    if (!pedido) return;
+    const espera = window.setTimeout(() => { void enviarRef.current(pedido); }, ESPERA_DA_FRASE_ESCRITA_MS);
+    return () => window.clearTimeout(espera);
+  }, [texto]);
 
   // Dizer "por favor, faça isso" no fim do pedido faz o mesmo que tocar no quadrado: para de gravar e envia.
   const jaParouPelaFrase = useRef(false);
@@ -125,7 +135,7 @@ export default function ConversaDoAssistente({ escopo, enviarEscopo, mensagens: 
         {mensagens.length === 0 && (
           <div className="rounded-xl border border-dashed p-4 space-y-3">
             <p className="text-sm text-muted-foreground">{textos.introducao}</p>
-            {voz.isSupported && <p className="text-sm text-muted-foreground">Prefere falar? Toque no microfone, diga o que precisa e termine com “por favor, faça isso” para enviar sem tocar em mais nada. Se preferir, toque de novo no microfone.</p>}
+            {voz.isSupported && <p className="text-sm text-muted-foreground">Prefere falar? Toque no microfone, diga o que precisa e termine com “por favor, faça isso” para enviar sem tocar em mais nada. Se preferir, toque de novo no microfone. Digitando, a mesma frase no fim também envia.</p>}
             <div className="flex flex-wrap gap-2">
               {textos.exemplos.map((e) => (
                 <button key={e} type="button" onClick={() => setTexto(e)} className="rounded-full border px-3 py-1 text-xs hover:bg-muted">{e}</button>
@@ -133,18 +143,40 @@ export default function ConversaDoAssistente({ escopo, enviarEscopo, mensagens: 
             </div>
           </div>
         )}
-        {mensagens.map((m) => (
-          <div key={m.id} className={cn('flex flex-col gap-2', m.role === 'user' ? 'items-end' : 'items-start')}>
-            <div className={cn(
-              'rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap max-w-[90%]',
-              m.role === 'user' ? 'bg-primary text-primary-foreground' : m.erro ? 'bg-destructive/10 text-destructive' : 'bg-muted',
-            )}>
-              <span className="sr-only">{m.role === 'user' ? 'Você: ' : 'Assistente: '}</span>
-              {m.texto}
+        {mensagens.map((m, i) => {
+          // Só a última resposta oferece possibilidades: as de antes já foram respondidas ou perderam o sentido.
+          const possibilidades = i === mensagens.length - 1 && m.role === 'assistant' && !m.erro && !enviando ? opcoesDaResposta(m.texto) : [];
+          return (
+            <div key={m.id} className={cn('flex flex-col gap-2', m.role === 'user' ? 'items-end' : 'items-start')}>
+              <div className={cn(
+                'rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap max-w-[90%]',
+                m.role === 'user' ? 'bg-primary text-primary-foreground' : m.erro ? 'bg-destructive/10 text-destructive' : 'bg-muted',
+              )}>
+                <span className="sr-only">{m.role === 'user' ? 'Você: ' : 'Assistente: '}</span>
+                {m.texto}
+              </div>
+              {possibilidades.length > 0 && (
+                <div role="group" aria-label="Possibilidades" className="flex max-w-[90%] flex-col gap-1.5">
+                  <p className="text-[11px] text-muted-foreground">Toque na que você quer, ou diga o número.</p>
+                  <div className="flex flex-wrap gap-2">
+                    {possibilidades.map((o) => (
+                      <button
+                        key={o.numero}
+                        type="button"
+                        disabled={ocupado}
+                        onClick={() => void enviar(pedidoDaOpcao(o))}
+                        className="rounded-2xl border px-3 py-1.5 text-left text-xs hover:bg-muted disabled:opacity-50"
+                      >
+                        <span className="font-semibold">{o.numero}.</span> {o.texto}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {m.acoes?.map((a) => <CartaoDaProposta key={a.id} proposta={a} onExecutada={depoisDeExecutar} />)}
             </div>
-            {m.acoes?.map((a) => <CartaoDaProposta key={a.id} proposta={a} onExecutada={depoisDeExecutar} />)}
-          </div>
-        ))}
+          );
+        })}
         {enviando && (
           <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />O assistente está pensando…</p>
         )}

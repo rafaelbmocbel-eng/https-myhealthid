@@ -212,6 +212,23 @@ Recepção falam com a agenda da clínica, qualquer outro profissional fala com 
 **Ainda não existe:** rascunho de WhatsApp (precisa do WhatsApp por clínica) e autonomia. Também ainda não existem "concluir" e
 "marcar falta" pelo assistente.
 
+## Voz que começa logo e respostas com as possibilidades (pedido do Rafael em 16/12/2026)
+
+- **Por que a voz parecia não começar:** o ditado só cortava o primeiro trecho depois de 4 s de áudio (`PERFIL_DITADO`). Um pedido curto ("cancele o João, por favor, faça isso") dura uns 3 s, então a frase final
+  só era ouvida depois de vários segundos de espera, com a gravação ainda ligada. O assistente passou a usar `PERFIL_PEDIDO` (`lib/transcricaoAoVivo.ts`: corta na primeira pausa a partir de 1,5 s), e o `useSpeechToText`
+  aceita o perfil como opção (sem opção continua o do ditado, que as outras telas usam).
+- **Frase de envio mais larga** (`lib/clinica/fraseDeEnvio.ts`): além de "por favor, faça isso" e "faça isso, por favor", vale "faça isto", "faça isso aí", "faça isso agora", "poderia fazer isso" e fechar com "obrigado(a)".
+  Continua valendo só no **fim**: "para fazer isso por favor" (sem "pode/poderia") e a frase no meio do pedido não enviam.
+- **Frase escrita ou ditada pelo teclado do celular:** terminar o texto da caixa com a frase também envia, depois de 1,2 s sem mudar o texto (`ESPERA_DA_FRASE_ESCRITA_MS`), para não cortar quem ainda escreve
+  ("…por favor, faça isso amanhã às 9h" não envia). O pedido sai sem a frase; só a frase, sem pedido, não envia nada. Enviar pelo botão ou pelo Enter continua igual e cancela essa espera.
+- **Possibilidades:** quando o pedido está incompleto ou tem mais de um caminho, o assistente **não responde só com uma pergunta**: consulta as ferramentas e lista as possibilidades reais, numeradas, no formato `1. texto`
+  (regra "POSSIBILIDADES" em `_shared/assistente-clinica.ts`, regra 13 na clínica e 14 do profissional): horários livres do dia quando falta a hora, clientes com nome igual ou parecido, profissionais com horário livre
+  (só na clínica), setores, consultas possíveis ao remarcar ou cancelar, e o que ele sabe fazer quando o pedido é vago ou algo que ele não faz. No máximo 6 por resposta.
+- **Botões:** a tela transforma essa lista em botões (`opcoesDaResposta`, em `lib/clinica/assistente.ts`: só vale lista numerada a partir do 1, em ordem, com 2 ou mais linhas; no máximo 8). Tocar envia
+  `Opção N: texto`. Só a **última** resposta mostra botões. Por voz, a pessoa diz o número ("a 2", "a segunda"): a lista vai no histórico da conversa e a instrução manda entender pela lista anterior.
+- **O que não dá para testar daqui:** o comportamento real do modelo (se ele sempre segue o formato). Os testes automáticos cobrem o texto das instruções e a tela; ver o modelo respondendo exige um login de verdade.
+- **Testes:** `src/test/assistentePossibilidades.test.tsx` (lista, botões, frase escrita, perfil de voz), `fraseDeEnvio.test.ts`, `useSpeechToText.test.tsx` (perfil) e `assistenteClinicaServidor.test.ts` (instruções).
+
 ## O administrador que também atende escolhe a agenda (migração `20261216090000`)
 
 Caso real (16/12/2026): a cliente antiga do Rafael (termo 1.0) não aparecia no assistente. Pela regra de 14/12 (`20261214160000`), só ganhava o carimbo da clínica quem tinha aceitado o termo atual (1.1), e o

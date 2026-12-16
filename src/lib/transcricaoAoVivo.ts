@@ -51,6 +51,11 @@ export interface PerfilDeCorte {
 
 /** Ditado curto (botão "Ditar"): texto aparece a cada frase. */
 export const PERFIL_DITADO: PerfilDeCorte = { minSeg: 4, maxSeg: 14, pausaMs: 450 };
+/**
+ * Pedido ao assistente: frases curtas ("cancele o João, por favor, faça isso" tem uns 3 s). Com o corte do ditado (4 s) o assistente só ouvia a frase
+ * final depois de vários segundos de espera; aqui o primeiro trecho sai na primeira pausa, para o pedido começar logo.
+ */
+export const PERFIL_PEDIDO: PerfilDeCorte = { minSeg: 1.5, maxSeg: 12, pausaMs: 500 };
 /** Consulta (avaliação por voz): trechos um pouco maiores que o ditado, para o texto acompanhar a conversa sem uma chamada a cada frase. */
 export const PERFIL_CONSULTA: PerfilDeCorte = { minSeg: 6, maxSeg: 18, pausaMs: 500, primeiroMinSeg: 4 };
 

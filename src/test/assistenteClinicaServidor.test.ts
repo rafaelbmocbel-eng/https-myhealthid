@@ -1049,6 +1049,35 @@ describe('assistente do profissional (escopo próprio)', () => {
     expect(texto).toMatch(/Máximo|no máximo 3 propostas/i);
   });
 
+  it('as duas instruções mandam mostrar as possibilidades numeradas em vez de só perguntar, no formato que a tela reconhece', () => {
+    const clinica = montarInstrucoes(contexto);
+    const profissional = montarInstrucoes({ ...meu, equipe: [], setores: [] });
+    for (const texto of [clinica, profissional]) {
+      expect(texto).toMatch(/POSSIBILIDADES: quando o pedido estiver incompleto/);
+      expect(texto).toMatch(/NÃO responda só com uma pergunta/);
+      expect(texto).toContain('número, ponto, espaço e o texto (exemplo: "1. Quinta, 17/12, às 09:00")');
+      expect(texto).toMatch(/No máximo 6 possibilidades/);
+      expect(texto).toMatch(/chame horarios_livres para o dia e liste os horários livres/);
+      expect(texto).toMatch(/Mais de um cliente com nome igual ou parecido: liste cada um/);
+      expect(texto).toMatch(/Remarcar ou cancelar com mais de uma consulta possível: liste cada consulta/);
+      expect(texto).toMatch(/Pedido vago \("o que você faz\?", "me ajuda"\)/);
+      expect(texto).toMatch(/"a 2", "a segunda", "essa", "Opção 2: …"/);
+    }
+    expect(clinica).toMatch(/\n13\. POSSIBILIDADES/);
+    expect(profissional).toMatch(/\n14\. POSSIBILIDADES/);
+    expect(clinica).toMatch(/siga a regra 13 \(POSSIBILIDADES\)/);
+    expect(profissional).toMatch(/siga a regra 14 \(POSSIBILIDADES\)/);
+  });
+
+  it('só a clínica lista profissionais com horário livre e cita o profissional ao listar clientes; o profissional não', () => {
+    const clinica = montarInstrucoes(contexto);
+    const profissional = montarInstrucoes({ ...meu, equipe: [], setores: [] });
+    expect(clinica).toMatch(/Falta o profissional: liste os profissionais que têm horário livre/);
+    expect(clinica).toMatch(/nome completo, o profissional e o final do telefone/);
+    expect(profissional).not.toMatch(/Falta o profissional: liste/);
+    expect(profissional).toMatch(/nome completo e o final do telefone/);
+  });
+
   it('as instruções da clínica continuam as de antes', () => {
     const texto = montarInstrucoes(contexto);
     expect(texto).toMatch(/administrador e a recepção/);

@@ -270,6 +270,36 @@ export function mensagemDaConfirmacao(codigoOuErro: unknown): string {
   return achado ? achado[1] : 'Não consegui concluir agora. Tente de novo.';
 }
 
+export interface OpcaoDaResposta {
+  numero: number;
+  texto: string;
+}
+
+const LINHA_NUMERADA = /^\s*(?:[-*•]\s+)?\**(\d{1,2})[.)]\**\s+(\S.*?)\s*$/;
+const MAX_OPCOES = 8;
+const MAX_LETRAS_DA_OPCAO = 200;
+
+/**
+ * As possibilidades que o assistente listou na resposta ("1. Quinta, 17/12, às 09:00", "2. …"), para a pessoa tocar em vez de digitar.
+ * Só vale uma lista de verdade: numerada a partir do 1, em ordem, com pelo menos duas linhas. Qualquer outra coisa não vira botão.
+ */
+export function opcoesDaResposta(texto: string): OpcaoDaResposta[] {
+  const achadas: OpcaoDaResposta[] = [];
+  for (const linha of texto.split('\n')) {
+    const m = LINHA_NUMERADA.exec(linha);
+    if (!m) continue;
+    const limpo = m[2].replace(/\*\*|__|`/g, '').trim().slice(0, MAX_LETRAS_DA_OPCAO);
+    if (limpo) achadas.push({ numero: Number(m[1]), texto: limpo });
+  }
+  if (achadas.length < 2 || achadas.some((o, i) => o.numero !== i + 1)) return [];
+  return achadas.slice(0, MAX_OPCOES);
+}
+
+/** O que o toque numa possibilidade envia: o número e o texto, para o pedido ser entendido sozinho. */
+export function pedidoDaOpcao(o: OpcaoDaResposta): string {
+  return `Opção ${o.numero}: ${o.texto}`;
+}
+
 /** O que vai junto do pedido: só falas de pessoa e respostas de verdade do assistente, nunca os avisos de erro. */
 export function historicoParaEnviar(mensagens: MensagemDoChat[]): { role: 'user' | 'assistant'; content: string }[] {
   return mensagens
