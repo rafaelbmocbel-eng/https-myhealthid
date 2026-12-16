@@ -2,10 +2,11 @@ import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Loader2, Maximize2, RotateCcw, Sparkles, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useClinicaContext } from '@/hooks/useClinicaContext';
-import { escopoDoAssistente, textosDaPagina } from '@/lib/clinica/assistente';
+import { textosDaPagina } from '@/lib/clinica/assistente';
+import { useEscopoDoAssistente } from '@/lib/clinica/escopoEscolhido';
 import { abrirBalao, balaoEscondidoNaRota, trocarMensagensDoBalao, useBalaoDoAssistente } from '@/lib/clinica/balaoDoAssistente';
 import ConversaDoAssistente from '@/components/assistente/ConversaDoAssistente';
+import SeletorDoEscopo from '@/components/assistente/SeletorDoEscopo';
 
 const ID_DO_BOTAO = 'balao-do-assistente';
 
@@ -16,9 +17,8 @@ function fechar() {
 }
 
 function PainelDoAssistente() {
-  const { papel, loading } = useClinicaContext();
+  const { escopo, escopos, podeEscolher, escolher, carregando: loading } = useEscopoDoAssistente();
   const { mensagens } = useBalaoDoAssistente();
-  const escopo = escopoDoAssistente(papel);
   const textos = textosDaPagina(escopo);
 
   useEffect(() => {
@@ -71,10 +71,11 @@ function PainelDoAssistente() {
           <X className="h-4 w-4" aria-hidden />
         </button>
       </header>
+      {podeEscolher && <SeletorDoEscopo escopos={escopos} escopo={escopo} aoEscolher={escolher} className="mx-3 mt-2 shrink-0" />}
       {loading ? (
         <div className="flex flex-1 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden /></div>
       ) : (
-        <ConversaDoAssistente escopo={escopo} compacto focoAoAbrir mensagens={mensagens} aoMudarMensagens={trocarMensagensDoBalao} />
+        <ConversaDoAssistente escopo={escopo} enviarEscopo={podeEscolher} compacto focoAoAbrir mensagens={mensagens} aoMudarMensagens={trocarMensagensDoBalao} />
       )}
     </section>
   );

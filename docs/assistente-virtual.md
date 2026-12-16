@@ -197,7 +197,11 @@ Recepção falam com a agenda da clínica, qualquer outro profissional fala com 
   Não aparece em `/crm`, `/pacientes…` e `/configuracoes…` (cobriria o campo de mensagem e as barras de salvar) nem em `/assistente` (a própria conversa).
 - **Painel:** abre uma janela de conversa sem sair da página (celular: quase tela cheia; computador: 400×600). Esc ou X fecham; o botão de setas (⤢) abre em tela cheia;
   "Conversa nova" limpa a conversa. **A conversa e o painel aberto sobrevivem à troca de página** (a conversa mora em `lib/clinica/balaoDoAssistente.ts`, fora das telas).
-- **Voz:** toca no microfone, fala o pedido e toca no quadrado para enviar. É o mesmo ditado que o app já usa em outras telas (`useSpeechToText`): a gravação é cortada nas pausas e
+- **Voz:** toca no microfone e fala o pedido. Para enviar sem tocar em mais nada, a pessoa **termina com "por favor, faça isso"** (também vale "faça isso, por favor", "por favor, pode fazer isso" e variações com "faz");
+  tocar de novo no microfone (o quadrado) continua enviando. A frase só vale no **fim** do que foi dito (`lib/clinica/fraseDeEnvio.ts`): no meio do pedido ela é parte do pedido. Enquanto grava, a tela olha o texto
+  que já foi transcrito ao vivo; ao ver a frase no fim, para a gravação, e o pedido segue **sem** a frase. Sem a transcrição ao vivo (navegador sem Web Audio) só vale o quadrado, e a tela avisa só isso.
+  Se a pessoa disser apenas a frase, nada é enviado e o assistente explica. A frase só **envia o pedido**: confirmar a marcação continua sendo o clique em Confirmar no cartão (confirmar por voz não existe).
+  É o mesmo ditado que o app já usa em outras telas (`useSpeechToText`): a gravação é cortada nas pausas e
   transcrita pela função `transcrever-audio` (Whisper no Groq, com o Gemini de reserva), que **só devolve o texto e não guarda o áudio**. O texto transcrito vai como pedido e aparece
   na conversa, então a pessoa vê o que foi entendido. Nada muda na agenda sem o clique em Confirmar no cartão, então um erro de transcrição não vira consulta marcada.
   Sem suporte a gravação no aparelho o microfone some e o texto continua funcionando.
@@ -207,6 +211,21 @@ Recepção falam com a agenda da clínica, qualquer outro profissional fala com 
 
 **Ainda não existe:** rascunho de WhatsApp (precisa do WhatsApp por clínica) e autonomia. Também ainda não existem "concluir" e
 "marcar falta" pelo assistente.
+
+## O administrador que também atende escolhe a agenda (migração `20261216090000`)
+
+Caso real (16/12/2026): a cliente antiga do Rafael (termo 1.0) não aparecia no assistente. Pela regra de 14/12 (`20261214160000`), cliente antigo só entra na equipe, e ganha o carimbo da clínica,
+depois de aceitar o termo atual (1.1); até lá ele continua só do profissional. O assistente do administrador usava só a agenda da clínica, que lê só cliente carimbado. **Essa regra não mudou.**
+
+- `assistente_iniciar_pedido(p_mensagem, p_escopo default null)`: o escopo pode ser escolhido. `'clinica'` exige ser administrador ou recepção; `'proprio'` exige perfil de profissional; outro valor dá `escopo_invalido`.
+  Sem escolha vale o critério de antes (administrador e recepção na clínica, os demais na agenda própria). A assinatura antiga (só a mensagem) saiu; a função de borda continua chamando só com a mensagem quando não há escolha.
+- Só o **administrador que atende** (`clinicas.dono_atende`) tem as duas opções na tela: um seletor **Minha agenda | Clínica toda** no balão e na tela cheia. Abre em **Minha agenda**. A escolha fica guardada no aparelho
+  (`lib/clinica/escopoEscolhido.ts`) e trocar começa uma conversa nova. Recepção, profissional e administrador que não atende não veem seletor e o pedido nem leva o escopo.
+- Em **Minha agenda** o administrador acha os clientes dele (inclusive os antigos), com a mesma comparação de nomes do escopo da clínica ("Letícia Martins" acha "Letícia Saraiva Martins"), e marca na agenda dele.
+  A consulta recebe o carimbo da clínica pelo gatilho de sempre (aparece na agenda da clínica); **o cliente não ganha o carimbo** e continua fora da equipe até aceitar o termo.
+- Os tetos são separados: a agenda própria conta 100 pedidos por dia por pessoa; o teto da clínica só conta pedidos do escopo da clínica.
+- Limite conhecido: em Minha agenda a consulta do administrador sai sem setor (ele não é profissional com setores); para marcar com setor, use Clínica toda.
+- Testes: `supabase/tests/database/28_assistente_escolha_de_escopo.test.sql` e o bloco "administrador que também atende" em `src/test/balaoDoAssistente.test.tsx`.
 
 ## Falta
 

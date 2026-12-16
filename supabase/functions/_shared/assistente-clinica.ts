@@ -857,6 +857,8 @@ export function recusaDoPedido(erro: ErroDoBanco | null): { status: number; mens
       return { status: 403, codigo, mensagem: 'O assistente é para profissionais, para o administrador e para a recepção da clínica.' };
     case 'mensagem_invalida':
       return { status: 400, codigo, mensagem: 'Escreva o que você precisa, com até 2.000 letras.' };
+    case 'escopo_invalido':
+      return { status: 400, codigo, mensagem: 'Escolha entre a sua agenda e a agenda da clínica e tente de novo.' };
     case 'nao_autenticado':
       return { status: 401, codigo, mensagem: 'Entre de novo para usar o assistente.' };
     default:

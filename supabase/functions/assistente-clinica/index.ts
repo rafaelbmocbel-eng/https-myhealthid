@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
   let token: string;
   try { ({ token } = await requireUser(req)); } catch (r) { return r as Response; }
 
-  let corpo: { mensagem?: unknown; historico?: unknown };
+  let corpo: { mensagem?: unknown; historico?: unknown; escopo?: unknown };
   try {
     corpo = await req.json();
   } catch {
@@ -98,7 +98,9 @@ Deno.serve(async (req) => {
   };
 
   // O pedido é aberto antes de qualquer chamada à IA: é ele que confere o papel, aplica o teto da clínica e deixa o registro.
-  const aberto = await db.rpc("assistente_iniciar_pedido", { p_mensagem: mensagem });
+  // Quem pode usar os dois escopos (o administrador que também atende) escolhe na tela; sem escolha vale o padrão do banco.
+  const escolhido = corpo.escopo === "clinica" || corpo.escopo === "proprio" ? corpo.escopo : null;
+  const aberto = await db.rpc("assistente_iniciar_pedido", { p_mensagem: mensagem, p_escopo: escolhido });
   if (aberto.error) {
     const recusa = recusaDoPedido({ code: aberto.error.code, message: aberto.error.message });
     if (recusa.status >= 500) console.error("[assistente-clinica] abrir pedido:", aberto.error.message);

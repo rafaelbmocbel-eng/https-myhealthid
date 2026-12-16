@@ -5,20 +5,21 @@ import { MemoryRouter } from 'react-router-dom';
 
 const h = vi.hoisted(() => ({
   papel: 'profissional' as string | null,
+  donoAtende: false,
   carregando: false,
-  convites: [] as Array<{ mensagem: string; historico: Array<{ role: string; content: string }> }>,
+  convites: [] as Array<{ mensagem: string; historico: Array<{ role: string; content: string }>; escopo?: string }>,
   voz: { isListening: false, isTranscribing: false, isSupported: true, liveText: '', liveIndisponivel: false },
   comecar: vi.fn(),
   parar: vi.fn(),
 }));
 
-vi.mock('@/hooks/useClinicaContext', () => ({ useClinicaContext: () => ({ papel: h.papel, loading: h.carregando }) }));
+vi.mock('@/hooks/useClinicaContext', () => ({ useClinicaContext: () => ({ papel: h.papel, loading: h.carregando, clinica: { dono_atende: h.donoAtende } }) }));
 vi.mock('@/hooks/useSpeechToText', () => ({ useSpeechToText: () => ({ ...h.voz, startListening: h.comecar, stopListening: h.parar }) }));
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
     rpc: () => Promise.resolve({ data: null, error: null }),
     functions: {
-      invoke: async (_nome: string, opcoes: { body: { mensagem: string; historico: Array<{ role: string; content: string }> } }) => {
+      invoke: async (_nome: string, opcoes: { body: { mensagem: string; historico: Array<{ role: string; content: string }>; escopo?: string } }) => {
         h.convites.push(opcoes.body);
         return { data: { resposta: `Entendi: ${opcoes.body.mensagem}`, acoes: [] }, error: null };
       },
@@ -28,6 +29,7 @@ vi.mock('@/integrations/supabase/client', () => ({
 
 import BalaoDoAssistente from '@/components/assistente/BalaoDoAssistente';
 import { abrirBalao, balaoEscondidoNaRota, limparBalao } from '@/lib/clinica/balaoDoAssistente';
+import { limparEscopoEscolhido } from '@/lib/clinica/escopoEscolhido';
 
 function abrirTela(caminho = '/agenda', acimaDoFab = false) {
   const consultas = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -42,12 +44,14 @@ const caixa = () => screen.getByRole('textbox', { name: 'O que você precisa?' }
 
 beforeEach(() => {
   h.papel = 'profissional';
+  h.donoAtende = false;
   h.carregando = false;
   h.convites = [];
   h.voz = { isListening: false, isTranscribing: false, isSupported: true, liveText: '', liveIndisponivel: false };
   h.comecar.mockReset();
   h.parar.mockReset();
   limparBalao();
+  limparEscopoEscolhido();
 });
 afterEach(() => cleanup());
 
@@ -222,5 +226,142 @@ describe('pedido por voz', () => {
     abrirTela();
     fireEvent.click(botao());
     expect(screen.getByText(/Prefere falar\? Toque no microfone/)).toBeInTheDocument();
+    expect(screen.getByText(/termine com “por favor, faça isso”/)).toBeInTheDocument();
+  });
+
+  it('enquanto grava, ensina a frase que envia o pedido; sem o ao vivo, só o quadrado', () => {
+    h.voz = { ...h.voz, isListening: true };
+    abrirTela();
+    fireEvent.click(botao());
+    expect(screen.getByRole('status')).toHaveTextContent('termine com “por favor, faça isso”');
+    cleanup();
+    limparBalao();
+    h.voz = { ...h.voz, isListening: true, liveIndisponivel: true };
+    abrirTela();
+    fireEvent.click(botao());
+    expect(screen.getByRole('status')).toHaveTextContent('toque no quadrado para enviar');
+    expect(screen.getByRole('status')).not.toHaveTextContent('por favor');
+  });
+});
+
+describe('frase que envia o pedido falado', () => {
+  it('ouvir "por favor, faça isso" no fim para a gravação, sem tocar em botão', () => {
+    h.voz = { ...h.voz, isListening: true, liveText: 'Letícia Martins, segunda-feira, às quatro horas. Por favor, faça isso.' };
+    abrirTela();
+    fireEvent.click(botao());
+    expect(h.parar).toHaveBeenCalledTimes(1);
+  });
+
+  it('a frase no meio do pedido não envia, nem o pedido ainda sem a frase', () => {
+    h.voz = { ...h.voz, isListening: true, liveText: 'por favor faça isso e depois marcar a Maria na quarta' };
+    abrirTela();
+    fireEvent.click(botao());
+    expect(h.parar).not.toHaveBeenCalled();
+    cleanup();
+    limparBalao();
+    h.voz = { ...h.voz, isListening: true, liveText: 'marcar a Maria na quarta' };
+    abrirTela();
+    fireEvent.click(botao());
+    expect(h.parar).not.toHaveBeenCalled();
+  });
+
+  it('só olha o que é falado enquanto grava', () => {
+    h.voz = { ...h.voz, isListening: false, liveText: 'marcar a Maria, por favor faça isso' };
+    abrirTela();
+    fireEvent.click(botao());
+    expect(h.parar).not.toHaveBeenCalled();
+  });
+
+  it('o pedido sai sem a frase', async () => {
+    abrirTela();
+    fireEvent.click(botao());
+    fireEvent.click(screen.getByRole('button', { name: 'Falar o pedido' }));
+    const aoTranscrever = h.comecar.mock.calls[0][0] as (texto: string) => void;
+    await act(async () => { aoTranscrever('Letícia Saraiva Martins, próxima segunda às quatro horas, por favor, faça isso.'); });
+    await waitFor(() => expect(h.convites).toHaveLength(1));
+    expect(h.convites[0].mensagem).toBe('Letícia Saraiva Martins, próxima segunda às quatro horas');
+  });
+
+  it('só a frase, sem pedido: não envia nada e explica', async () => {
+    abrirTela();
+    fireEvent.click(botao());
+    fireEvent.click(screen.getByRole('button', { name: 'Falar o pedido' }));
+    const aoTranscrever = h.comecar.mock.calls[0][0] as (texto: string) => void;
+    await act(async () => { aoTranscrever('Por favor, faça isso.'); });
+    expect(h.convites).toHaveLength(0);
+    expect(screen.getByText(/Não entendi o pedido/)).toBeInTheDocument();
+  });
+});
+
+describe('administrador que também atende: escolhe a agenda', () => {
+  beforeEach(() => {
+    h.papel = 'dono';
+    h.donoAtende = true;
+  });
+
+  it('abre na agenda própria e mostra as duas opções', () => {
+    abrirTela();
+    fireEvent.click(botao());
+    expect(screen.getByRole('dialog', { name: 'Assistente da agenda' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Minha agenda' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: 'Clínica toda' })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('o pedido leva a agenda escolhida; trocar para a clínica começa conversa nova', async () => {
+    abrirTela();
+    fireEvent.click(botao());
+    fireEvent.change(caixa(), { target: { value: 'marcar a Letícia' } });
+    fireEvent.submit(caixa().closest('form') as HTMLFormElement);
+    await waitFor(() => expect(h.convites).toHaveLength(1));
+    expect(h.convites[0].escopo).toBe('proprio');
+    expect(screen.getByText('Entendi: marcar a Letícia')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Clínica toda' }));
+    expect(screen.getByRole('dialog', { name: 'Assistente da clínica' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Clínica toda' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByText('Entendi: marcar a Letícia')).toBeNull();
+
+    fireEvent.change(caixa(), { target: { value: 'quem atende amanhã?' } });
+    fireEvent.submit(caixa().closest('form') as HTMLFormElement);
+    await waitFor(() => expect(h.convites).toHaveLength(2));
+    expect(h.convites[1].escopo).toBe('clinica');
+    expect(h.convites[1].historico).toEqual([]);
+  });
+
+  it('a escolha fica guardada para a próxima vez', () => {
+    abrirTela();
+    fireEvent.click(botao());
+    fireEvent.click(screen.getByRole('radio', { name: 'Clínica toda' }));
+    cleanup();
+    abrirTela();
+    expect(screen.getByRole('dialog', { name: 'Assistente da clínica' })).toBeInTheDocument();
+  });
+
+  it('administrador que não atende, recepção e profissional não escolhem nada e o pedido não leva escopo', async () => {
+    for (const [papel, donoAtende] of [['dono', false], ['recepcao', false], ['profissional', false]] as const) {
+      h.papel = papel;
+      h.donoAtende = donoAtende;
+      h.convites = [];
+      limparBalao();
+      abrirTela();
+      fireEvent.click(botao());
+      expect(screen.queryByRole('radiogroup')).toBeNull();
+      fireEvent.change(caixa(), { target: { value: 'oi' } });
+      fireEvent.submit(caixa().closest('form') as HTMLFormElement);
+      await waitFor(() => expect(h.convites).toHaveLength(1));
+      expect(h.convites[0]).not.toHaveProperty('escopo');
+      cleanup();
+    }
+  });
+
+  it('uma escolha antiga que a pessoa não tem mais é ignorada', () => {
+    abrirTela();
+    fireEvent.click(botao());
+    fireEvent.click(screen.getByRole('radio', { name: 'Clínica toda' }));
+    cleanup();
+    h.papel = 'profissional';
+    h.donoAtende = false;
+    abrirTela();
+    expect(screen.getByRole('dialog', { name: 'Assistente da agenda' })).toBeInTheDocument();
   });
 });

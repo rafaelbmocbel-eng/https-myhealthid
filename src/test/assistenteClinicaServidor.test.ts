@@ -556,6 +556,12 @@ describe('limites do papel da IA', () => {
     expect(fonte).toMatch(/assistente_iniciar_pedido/);
     expect(fonte).toMatch(/assistente_finalizar_pedido/);
   });
+
+  it('o escopo escolhido na tela só passa se for um dos dois; qualquer outro valor vira "sem escolha" (o banco decide pelo papel)', () => {
+    const fonte = readFileSync(resolve(__dirname, '../../supabase/functions/assistente-clinica/index.ts'), 'utf8');
+    expect(fonte).toMatch(/corpo\.escopo === "clinica" \|\| corpo\.escopo === "proprio" \? corpo\.escopo : null/);
+    expect(fonte).toMatch(/p_escopo: escolhido/);
+  });
 });
 
 describe('instruções do assistente', () => {
@@ -636,6 +642,7 @@ describe('recusas ao abrir o pedido', () => {
     ['limite_por_hora_do_assistente', 429, /muitos pedidos na última hora/],
     ['so_administrador_ou_recepcao', 403, /só para o administrador e a recepção/],
     ['mensagem_invalida', 400, /até 2\.000 letras/],
+    ['escopo_invalido', 400, /Escolha entre a sua agenda e a agenda da clínica/],
     ['nao_autenticado', 401, /Entre de novo/],
   ])('%s vira %i com texto em português', (codigo, status, texto) => {
     const r = recusaDoPedido({ code: 'P0001', message: codigo });

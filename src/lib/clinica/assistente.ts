@@ -26,6 +26,20 @@ export function escopoDoAssistente(papel: string | null | undefined): EscopoDoAs
   return papel === 'dono' || papel === 'recepcao' ? 'clinica' : 'proprio';
 }
 
+/**
+ * Com quais agendas a pessoa pode falar, a primeira é a que abre sozinha. O administrador que também atende tem as duas: os clientes antigos dele
+ * (que ainda não aceitaram o termo da equipe) só aparecem na agenda própria, e a clínica toda só na agenda da clínica.
+ */
+export function escoposDoAssistente(papel: string | null | undefined, donoAtende: boolean | null | undefined): EscopoDoAssistente[] {
+  if (papel === 'dono' && donoAtende === true) return ['proprio', 'clinica'];
+  return [escopoDoAssistente(papel)];
+}
+
+export const ROTULO_DO_ESCOPO: Record<EscopoDoAssistente, string> = {
+  proprio: 'Minha agenda',
+  clinica: 'Clínica toda',
+};
+
 export const AVISO_DA_SERIE = 'Consulta de uma série: muda só esta sessão, as outras continuam como estão.';
 
 /** O cartão avisa quando remarcar ou cancelar mexe numa sessão de série (as outras ficam como estão). */

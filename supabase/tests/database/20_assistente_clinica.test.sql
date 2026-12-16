@@ -86,12 +86,12 @@ insert into public.pacientes (id, terapeuta_id, nome, sobrenome, ativo, lgpd_ver
 select ok((select relrowsecurity from pg_class where oid = 'public.clinica_assistente_pedidos'::regclass), 'os pedidos do assistente têm RLS ligada');
 select ok((select relrowsecurity from pg_class where oid = 'public.clinica_assistente_acoes'::regclass), 'as propostas do assistente têm RLS ligada');
 select is((select assistente_limite_diario from public.clinicas where id = 'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1'), 300, 'o teto padrão é de 300 pedidos por dia por clínica');
-select ok(not has_function_privilege('anon', 'public.assistente_iniciar_pedido(text)', 'execute'), 'visitante não abre pedido');
+select ok(not has_function_privilege('anon', 'public.assistente_iniciar_pedido(text, text)', 'execute'), 'visitante não abre pedido');
 select ok(not has_function_privilege('anon', 'public.assistente_propor_marcacao(uuid, uuid, uuid, timestamptz, uuid, text, text)', 'execute'), 'visitante não propõe marcação');
 select ok(not has_function_privilege('anon', 'public.assistente_confirmar_acao(uuid)', 'execute'), 'visitante não confirma');
 select ok(not has_function_privilege('anon', 'public.assistente_cancelar_acao(uuid)', 'execute'), 'visitante não descarta');
 select ok(not has_function_privilege('anon', 'public.assistente_finalizar_pedido(uuid, text, text[], integer, integer, text)', 'execute'), 'visitante não fecha pedido');
-select ok(has_function_privilege('authenticated', 'public.assistente_iniciar_pedido(text)', 'execute'), 'quem entrou chama a função (o banco confere o papel)');
+select ok(has_function_privilege('authenticated', 'public.assistente_iniciar_pedido(text, text)', 'execute'), 'quem entrou chama a função (o banco confere o papel)');
 select ok(not has_function_privilege('authenticated', 'public.clinicas_protege_limite_assistente()', 'execute'), 'a função do gatilho do teto não é chamável');
 
 -- ═════════════════════════════════════════════════════════════════════════════════════════════

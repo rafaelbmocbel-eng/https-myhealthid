@@ -11,6 +11,8 @@ export interface ClinicaContext {
     ativa: boolean;
     dono_user_id: string;
     limite_profissionais: number;
+    /** Só vem para quem é o administrador: ele também atende clientes. */
+    dono_atende?: boolean;
   };
   papel: ClinicaPapel;
   permissoes: {

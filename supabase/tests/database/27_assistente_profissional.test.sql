@@ -112,7 +112,7 @@ select ok((select bool_and(not has_function_privilege('anon', f, 'execute')) fro
   'public.assistente_minha_agenda(timestamptz, timestamptz)', 'public.assistente_meus_horarios(date, date, int)',
   'public.assistente_propor_marcacao_propria(uuid, uuid, timestamptz, uuid, text)',
   'public.assistente_propor_remarcacao_propria(uuid, uuid, timestamptz, uuid)', 'public.assistente_propor_cancelamento_propria(uuid, uuid)',
-  'public.assistente_iniciar_pedido(text)', 'public.assistente_confirmar_acao(uuid)']) f), 'visitante não chama nenhuma função do assistente');
+  'public.assistente_iniciar_pedido(text, text)', 'public.assistente_confirmar_acao(uuid)']) f), 'visitante não chama nenhuma função do assistente');
 select ok((select bool_and(has_function_privilege('authenticated', f, 'execute')) from unnest(array[
   'public.assistente_meus_clientes(text, int)', 'public.assistente_meus_parecidos(text, text, int)',
   'public.assistente_minha_agenda(timestamptz, timestamptz)', 'public.assistente_meus_horarios(date, date, int)',

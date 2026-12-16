@@ -1,14 +1,16 @@
 import { supabase } from '@/integrations/supabase/client';
 import { bancoDaClinica } from '@/lib/clinica/banco';
 import { erroDaFuncao } from '@/lib/fnError';
-import { erroDeConfirmacaoConhecido, mensagemDaConfirmacao, type PropostaDoAssistente, type RespostaDoAssistente } from '@/lib/clinica/assistente';
+import { erroDeConfirmacaoConhecido, mensagemDaConfirmacao, type EscopoDoAssistente, type PropostaDoAssistente, type RespostaDoAssistente } from '@/lib/clinica/assistente';
 
 /** Pergunta ao assistente. Quem responde é a função do servidor, que usa o login de quem pediu; ela só prepara propostas. */
 export async function perguntarAoAssistente(
   mensagem: string,
   historico: { role: 'user' | 'assistant'; content: string }[],
+  escopo?: EscopoDoAssistente,
 ): Promise<RespostaDoAssistente> {
-  const { data, error } = await supabase.functions.invoke('assistente-clinica', { body: { mensagem, historico } });
+  // O escopo só vai quando a pessoa pode escolher (administrador que atende); para os demais o banco decide pelo papel.
+  const { data, error } = await supabase.functions.invoke('assistente-clinica', { body: { mensagem, historico, ...(escopo ? { escopo } : {}) } });
   if (error) throw await erroDaFuncao(error);
   const r = (data ?? {}) as Partial<RespostaDoAssistente>;
   const acoes = Array.isArray(r.acoes)

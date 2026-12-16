@@ -8,9 +8,12 @@ import CartaoDaProposta from '@/components/clinica/CartaoDaProposta';
 import { useSpeechToText } from '@/hooks/useSpeechToText';
 import { perguntarAoAssistente } from '@/lib/clinica/assistenteApi';
 import { historicoParaEnviar, MAX_LETRAS_DO_PEDIDO, textosDaPagina, type EscopoDoAssistente, type MensagemDoChat } from '@/lib/clinica/assistente';
+import { semFraseDeEnvio, temFraseDeEnvio } from '@/lib/clinica/fraseDeEnvio';
 
 interface Props {
   escopo: EscopoDoAssistente;
+  /** A pessoa tem mais de uma agenda e escolheu esta: o servidor usa a escolhida em vez do padrão do papel. */
+  enviarEscopo?: boolean;
   /** Conversa guardada fora do componente (o balão mantém a conversa ao trocar de página). Sem isto, a conversa vive só enquanto a tela estiver aberta. */
   mensagens?: MensagemDoChat[];
   aoMudarMensagens?: (atualizar: (anteriores: MensagemDoChat[]) => MensagemDoChat[]) => void;
@@ -24,7 +27,7 @@ interface Props {
  * Quem fala pelo microfone tem a fala transcrita (o mesmo ditado do resto do app) e enviada como pedido; o que aparece na conversa
  * é o texto que o servidor ouviu, e nada muda na agenda sem o clique em Confirmar no cartão.
  */
-export default function ConversaDoAssistente({ escopo, mensagens: mensagensDeFora, aoMudarMensagens, focoAoAbrir, compacto }: Props) {
+export default function ConversaDoAssistente({ escopo, enviarEscopo, mensagens: mensagensDeFora, aoMudarMensagens, focoAoAbrir, compacto }: Props) {
   const qc = useQueryClient();
   const [locais, setLocais] = useState<MensagemDoChat[]>([]);
   const mensagens = mensagensDeFora ?? locais;
@@ -53,7 +56,7 @@ export default function ConversaDoAssistente({ escopo, mensagens: mensagensDeFor
     setTexto('');
     setEnviando(true);
     try {
-      const r = await perguntarAoAssistente(t, historico);
+      const r = await perguntarAoAssistente(t, historico, enviarEscopo ? escopo : undefined);
       mudarMensagens((m) => [...m, {
         id: proximoId.current++, role: 'assistant', texto: r.resposta || 'O assistente não respondeu. Tente de novo.', erro: r.falhou || !r.resposta, acoes: r.acoes,
       }]);
@@ -73,13 +76,36 @@ export default function ConversaDoAssistente({ escopo, mensagens: mensagensDeFor
   const transcrevendo = voz.isTranscribing;
   const ocupado = enviando || falando || transcrevendo;
 
+  // Dizer "por favor, faça isso" no fim do pedido faz o mesmo que tocar no quadrado: para de gravar e envia.
+  const jaParouPelaFrase = useRef(false);
+  const { liveText, stopListening } = voz;
+  useEffect(() => {
+    if (!falando) {
+      jaParouPelaFrase.current = false;
+      return;
+    }
+    if (jaParouPelaFrase.current || !temFraseDeEnvio(liveText)) return;
+    jaParouPelaFrase.current = true;
+    stopListening();
+  }, [falando, liveText, stopListening]);
+
   const alternarMicrofone = () => {
     if (falando) {
       voz.stopListening();
       return;
     }
     if (ocupado) return;
-    voz.startListening((fala) => { void enviarRef.current(fala); });
+    voz.startListening((fala) => {
+      const pedido = semFraseDeEnvio(fala);
+      if (pedido) {
+        void enviarRef.current(pedido);
+        return;
+      }
+      mudarMensagens((m) => [...m, {
+        id: proximoId.current++, role: 'assistant', erro: true,
+        texto: 'Não entendi o pedido. Diga o que precisa e termine com “por favor, faça isso”.',
+      }]);
+    });
   };
 
   // Atualiza só a agenda da clínica (em cache); a Agenda do profissional busca tudo de novo ao abrir.
@@ -99,7 +125,7 @@ export default function ConversaDoAssistente({ escopo, mensagens: mensagensDeFor
         {mensagens.length === 0 && (
           <div className="rounded-xl border border-dashed p-4 space-y-3">
             <p className="text-sm text-muted-foreground">{textos.introducao}</p>
-            {voz.isSupported && <p className="text-sm text-muted-foreground">Prefere falar? Toque no microfone, diga o que precisa e toque de novo para enviar.</p>}
+            {voz.isSupported && <p className="text-sm text-muted-foreground">Prefere falar? Toque no microfone, diga o que precisa e termine com “por favor, faça isso” para enviar sem tocar em mais nada. Se preferir, toque de novo no microfone.</p>}
             <div className="flex flex-wrap gap-2">
               {textos.exemplos.map((e) => (
                 <button key={e} type="button" onClick={() => setTexto(e)} className="rounded-full border px-3 py-1 text-xs hover:bg-muted">{e}</button>
@@ -133,7 +159,9 @@ export default function ConversaDoAssistente({ escopo, mensagens: mensagensDeFor
           <p role="status" className="flex items-start gap-2 rounded-lg bg-primary/10 px-3 py-2 text-xs text-foreground">
             <span className={cn('mt-1 h-2 w-2 shrink-0 rounded-full bg-red-500', falando && 'animate-pulse')} aria-hidden />
             <span>
-              {falando ? 'Estou ouvindo. Fale o pedido e toque no quadrado para enviar.' : 'Transcrevendo o que você disse…'}
+              {falando
+                ? (voz.liveIndisponivel ? 'Estou ouvindo. Fale o pedido e toque no quadrado para enviar.' : 'Estou ouvindo. Diga o pedido e termine com “por favor, faça isso” (ou toque no quadrado) para enviar.')
+                : 'Transcrevendo o que você disse…'}
               {voz.liveText && <span className="mt-0.5 block text-muted-foreground">{voz.liveText}</span>}
             </span>
           </p>
