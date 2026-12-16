@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { User, Mail, Phone, Calendar, Pencil } from 'lucide-react';
 import PacienteAvatarUpload from '@/components/paciente/PacienteAvatarUpload';
 import PacienteSenhaCard from '@/components/paciente/PacienteSenhaCard';
+import BaixarMeuHistorico from '@/components/paciente/BaixarMeuHistorico';
 import ExcluirContaCliente from '@/components/paciente/ExcluirContaCliente';
 import { usePacientePortal } from '@/hooks/usePacientePortal';
 
@@ -94,6 +95,8 @@ export default function PacientePerfil() {
           </Card>
 
           <PacienteSenhaCard />
+
+          {paciente?.id && <BaixarMeuHistorico />}
 
           {paciente?.id && paciente?.terapeuta_id && (
             <PacienteConsentimentoLGPD

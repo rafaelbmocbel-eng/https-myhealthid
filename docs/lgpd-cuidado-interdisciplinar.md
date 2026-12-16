@@ -113,3 +113,23 @@ Esta seção **substitui** a regra de 14/12 acima no ponto do carimbo; o resto (
   `pacientes` conferem `termo_lgpd_atual_aceito`. O profissional que atende o cliente lê sempre o dele.
 - Para abrir o prontuário à equipe: o cliente aceita pelo portal, ou o profissional registra "Aceitou comigo agora" no perfil do cliente (cartão "Atendimento em equipe").
 - Isto não muda o texto jurídico (termo, política de privacidade): nada novo foi publicado. A Política ainda precisa do OK do Rafael para citar o assistente, a retenção de 12 meses e o áudio da voz.
+
+## O cliente leva o histórico dele (decisão do Rafael, 16/12/2026)
+
+"O histórico clínico é muito importante: o cliente pode levar para onde quiser, mesmo onde não usam o My Health ID."
+
+- **Portal do cliente, em Perfil → "Levar meu histórico"**: PDF (para ler e imprimir) e arquivo JSON (para computador). Quem gera é o banco
+  (`meu_historico_clinico()`, migração `20261216110000_meu_historico_clinico.sql`): só devolve o cadastro ligado à própria conta
+  (`pacientes.user_id = auth.uid()`), sem parâmetro. Cada registro leva a data e o autor (nome, profissão e registro no conselho).
+- É **cópia**: o original continua guardado onde o cliente foi atendido (guarda legal do prontuário).
+- **Entra**: cadastro e o que o cliente declarou de saúde, notas do prontuário, diagnósticos, atestados, prescrições, documentos emitidos,
+  história de vida, testes funcionais, sinais vitais, medidas do corpo, exames (valores lidos), evolução do MyID e termos aceitos.
+- **Não entra**: campos internos (token do portal, pontos, tipo de conta, observações internas do cadastro), financeiro, mensagens, agenda,
+  e arquivos (fotos e PDFs de exames). O PDF e a tela avisam o cliente sobre os arquivos.
+- Não depende do aceite do termo de equipe nem de o cliente continuar na clínica: é o dado do próprio cliente.
+- **Ainda falta**: cópia para o cliente que não tem acesso ao portal (o profissional gera depois de confirmar quem é); link temporário para
+  outro profissional ler sem conta; registro de cada cópia gerada; e o advogado conferir o que exatamente entra (por exemplo, anotações
+  pessoais do profissional) e como identificar o cliente.
+- **Exportar dados do profissional** (`/configuracoes/exportar`) leva só o que é dele: os clientes que atende e o que ele mesmo escreveu.
+  O histórico de cliente de colega da clínica, que a equipe pode ler no aplicativo depois do aceite, não vai nesse arquivo.
+

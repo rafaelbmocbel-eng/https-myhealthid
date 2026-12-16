@@ -9,7 +9,7 @@ import { Progress } from '@/components/ui/progress';
 import { Download, Loader2, CheckCircle2, AlertCircle, FileArchive, Database } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { PageHeader } from '@/components/ui/page-header';
-import { linhasParaExportar } from '@/lib/exportarLinhas';
+import { linhasParaExportar, soDoProfissional } from '@/lib/exportarLinhas';
 
 // Tables to export. Supabase RLS already scopes rows to the logged-in user (terapeuta_id),
 // so a plain SELECT * returns only what the user owns.
@@ -103,11 +103,22 @@ export default function ExportarDados() {
     const folder = zip.folder('myhealthid-export')!;
     const localResults: RowResult[] = [];
 
+    // Os clientes primeiro: o restante só leva o que é deles (ou o que o próprio profissional escreveu).
+    let pacientesLidos: Array<Record<string, unknown>> = [];
+    try {
+      pacientesLidos = await fetchAll('pacientes');
+    } catch {
+      // Sem a lista de clientes não dá para separar o que é do profissional; cada tabela abaixo acusa o erro dela.
+    }
+    const meuId = user?.id ?? '';
+    const meusClientes = new Set<string>(pacientesLidos.filter(p => p.terapeuta_id === meuId).map(p => String(p.id)));
+
     for (let i = 0; i < TABLES.length; i++) {
       const table = TABLES[i];
       setCurrent(table);
       try {
-        const rows = linhasParaExportar(table, await fetchAll(table));
+        const lidas = table === 'pacientes' ? pacientesLidos : await fetchAll(table);
+        const rows = soDoProfissional(table, linhasParaExportar(table, lidas), meuId, meusClientes);
         if (rows.length > 0) {
           folder.file(`${table}.csv`, toCsv(rows));
         }
@@ -127,7 +138,8 @@ export default function ExportarDados() {
       tables: localResults,
       total_rows: localResults.reduce((s, r) => s + r.rows, 0),
       note:
-        'Export gerado pelo My Health ID. Inclui apenas dados aos quais este usuário tem acesso (RLS). ' +
+        'Export gerado pelo My Health ID. Inclui os clientes que este profissional atende e o que ele mesmo registrou. ' +
+        'O histórico de clientes de outros profissionais da clínica não entra neste arquivo. ' +
         'Não inclui auth.users (senhas) nem arquivos de Storage.',
     };
     folder.file('_manifest.json', JSON.stringify(manifest, null, 2));
@@ -170,8 +182,9 @@ export default function ExportarDados() {
               O que está incluído
             </CardTitle>
             <CardDescription>
-              {TABLES.length} tabelas — pacientes, agendamentos, MyID, prontuário, pagamentos,
-              eventos, CRM, WhatsApp, exercícios, evolução, etc.
+              {TABLES.length} tabelas — os seus clientes, agendamentos, MyID, prontuário, pagamentos,
+              eventos, CRM, WhatsApp, exercícios, evolução, etc. Só o que é seu: clientes que você atende e o que você registrou.
+              O histórico de clientes de colegas da clínica não vai neste arquivo.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">

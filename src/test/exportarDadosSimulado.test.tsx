@@ -98,9 +98,45 @@ describe('ExportarDados e as linhas simuladas de agente_disparos', () => {
 
   it('outras tabelas seguem inteiras, mesmo com a palavra "simulado" no status', async () => {
     h.tabelas.agente_broadcasts = [{ id: 'b1', status: 'simulado', titulo: 'Campanha' }];
-    h.tabelas.pacientes = [{ id: 'p1', nome: 'Marina' }];
+    h.tabelas.pacientes = [{ id: 'p1', nome: 'Marina', terapeuta_id: 'T1' }];
     await exportar();
     expect(h.arquivos['agente_broadcasts.csv']).toContain('Campanha');
     expect(h.arquivos['pacientes.csv']).toContain('Marina');
+  });
+});
+
+describe('ExportarDados leva só o que é do profissional', () => {
+  beforeEach(() => {
+    h.tabelas.pacientes = [
+      { id: 'p1', nome: 'CLIENTE-MEU', terapeuta_id: 'T1' },
+      { id: 'p2', nome: 'CLIENTE-DO-COLEGA', terapeuta_id: 'T2' },
+    ];
+    h.tabelas.notas_prontuario = [
+      { id: 'n1', paciente_id: 'p1', terapeuta_id: 'T1', titulo: 'NOTA-MINHA-NO-MEU' },
+      { id: 'n2', paciente_id: 'p1', terapeuta_id: 'T2', titulo: 'NOTA-DO-COLEGA-NO-MEU' },
+      { id: 'n3', paciente_id: 'p2', terapeuta_id: 'T2', titulo: 'NOTA-DO-COLEGA-NO-DELE' },
+      { id: 'n4', paciente_id: 'p2', terapeuta_id: 'T1', titulo: 'NOTA-MINHA-NO-DO-COLEGA' },
+    ];
+  });
+
+  it('os clientes do colega não entram no arquivo', async () => {
+    await exportar();
+    expect(h.arquivos['pacientes.csv']).toContain('CLIENTE-MEU');
+    expect(h.arquivos['pacientes.csv']).not.toContain('CLIENTE-DO-COLEGA');
+  });
+
+  it('o histórico do cliente do colega fica de fora, e o que o próprio profissional escreveu fica', async () => {
+    await exportar();
+    const csv = h.arquivos['notas_prontuario.csv'];
+    expect(csv).toContain('NOTA-MINHA-NO-MEU');
+    expect(csv).toContain('NOTA-DO-COLEGA-NO-MEU');
+    expect(csv).toContain('NOTA-MINHA-NO-DO-COLEGA');
+    expect(csv).not.toContain('NOTA-DO-COLEGA-NO-DELE');
+  });
+
+  it('o manifesto diz que o histórico de outros profissionais não entra', async () => {
+    await exportar();
+    const manifesto = JSON.parse(h.arquivos['_manifest.json']) as { note: string };
+    expect(manifesto.note).toMatch(/outros profissionais da clínica não entra/);
   });
 });
