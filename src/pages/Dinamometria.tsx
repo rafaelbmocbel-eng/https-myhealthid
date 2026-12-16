@@ -4,7 +4,7 @@ import { lerDadosAvaliacao } from '@/lib/dinamometria/dadosAvaliacao';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { invalidarFontesClinicas } from '@/hooks/useFontesClinicas';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Legend } from 'recharts';
-import { Dumbbell, FileUp, Loader2, Trash2, Copy, Save, FlaskConical, X, Bluetooth, Eye } from 'lucide-react';
+import { Dumbbell, FileUp, Loader2, Trash2, Copy, Save, FlaskConical, X, Bluetooth, Eye, GitCompare } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '@/components/AppLayout';
 import { Card } from '@/components/ui/card';
@@ -25,6 +25,8 @@ import BancadaTeste, { type EtapaBancada } from '@/components/dinamometria/Banca
 import BarraDinamometria from '@/components/dinamometria/BarraDinamometria';
 import SeletorRegioes from '@/components/dinamometria/SeletorRegioes';
 import PreviaPdfDialog from '@/components/dinamometria/PreviaPdfDialog';
+import SeletorDeExames from '@/components/dinamometria/SeletorDeExames';
+import ComparacaoDosLados from '@/components/dinamometria/ComparacaoDosLados';
 import { celula, type StatusCelula } from '@/lib/dinamometria/celulaBle';
 import {
   type Avaliacao, type Analise, type Criterios, type Inspecao, type Mapa, type Movimento, type ResultadoCurva, type Sessao, type Slot, type Status, type Unidade, type Lado, type Sujeito,
@@ -32,6 +34,8 @@ import {
   resumoCurtoAnalise, stLSI, stDesvio, simetriaSlot, SLOTS_HOMOLOGOS, espacosDaRazao, falhaPlato, stFadiga, stOsc, stZ, curvaSimulada, clamp, movimentosDaAnalise, metricasDePico,
 } from '@/lib/dinamometria/analise';
 import { gerarRelatorioDinamometria, gerarRelatorioCliente, gruposBarras, type GrupoBarras, type ItemRelatorio } from '@/lib/dinamometria/relatorio';
+import { gerarRelatorioComparativo } from '@/lib/dinamometria/relatorioComparativo';
+import { FILTRO_TODOS, compararTodasAsRegioes, examesEscolhidos, rotulosDeData, type FiltroPeriodo } from '@/lib/dinamometria/comparacao';
 import { mapaMuscularSVG, itensAvatar, COR_STATUS, aneisRazao } from '@/lib/dinamometria/anatomia';
 import { achadosDor, AVISO_DOR } from '@/lib/dinamometria/dor';
 import { REFERENCIAS, REF, linkPubMed } from '@/lib/dinamometria/referencias';
@@ -197,7 +201,8 @@ export default function Dinamometria() {
   const [regVer, setRegVer] = useState<string | null>(null);
   const [regEvo, setRegEvo] = useState<string | null>(null);
   const [confirmaExcluir, setConfirmaExcluir] = useState(false);
-  const [gerando, setGerando] = useState<'tecnico' | 'cliente' | null>(null);
+  const [gerando, setGerando] = useState<'tecnico' | 'cliente' | 'comparativo' | null>(null);
+  const [filtroEvo, setFiltroEvo] = useState<FiltroPeriodo>(FILTRO_TODOS);
   const [detalhes, setDetalhes] = useState(false);
 
   const [dataAv, setDataAv] = useState(() => new Date().toISOString().slice(0, 10));
@@ -816,13 +821,42 @@ export default function Dinamometria() {
   const regioesHist = useMemo(() => Array.from(new Set(registros.flatMap(r => r.movs.map(m => m.regiao)))), [registros]);
   const regEvoAtual = regEvo && regioesHist.includes(regEvo) ? regEvo : regioesHist[0] || 'joelho';
   const REvo = REGIOES[regEvoAtual] || REGIOES.joelho;
-  const evolucao = useMemo(() => registros.flatMap(r => {
-    const m = r.movs.find(x => x.regiao === regEvoAtual);
-    if (!m) return [];
-    const a = analisar(m, crit);
-    const p = (k: Slot) => { const v = m.slots[k]?.metricas.pico; return v == null ? null : +(v / UF[crit.unidade]).toFixed(1); };
-    return [{ data: dataBR(r.data).slice(0, 5), dataFull: r.data, agD: p('agD'), agE: p('agE'), anD: p('anD'), anE: p('anE'), lsiAg: a.lsiAg?.v ?? null, lsiAn: a.lsiAn?.v ?? null }];
-  }), [registros, crit, regEvoAtual]);
+  // Só os exames escolhidos no período entram nos gráficos, na tabela e no laudo comparativo.
+  const registrosEvo = useMemo(() => examesEscolhidos(registros, filtroEvo), [registros, filtroEvo]);
+  const evolucao = useMemo(() => {
+    const itens = registrosEvo.flatMap(r => { const m = r.movs.find(x => x.regiao === regEvoAtual); return m ? [{ r, m }] : []; });
+    const rotulos = rotulosDeData(itens.map(x => x.r.data));
+    return itens.map(({ r, m }, i) => {
+      const a = analisar(m, crit);
+      const p = (k: Slot) => { const v = m.slots[k]?.metricas.pico; return v == null ? null : +(v / UF[crit.unidade]).toFixed(1); };
+      return { data: rotulos[i], dataFull: r.data, agD: p('agD'), agE: p('agE'), anD: p('anD'), anE: p('anE'), lsiAg: a.lsiAg?.v ?? null, lsiAn: a.lsiAn?.v ?? null };
+    });
+  }, [registrosEvo, crit, regEvoAtual]);
+  const comparacoes = useMemo(() => compararTodasAsRegioes(registrosEvo, crit), [registrosEvo, crit]);
+  const comparacaoAtual = comparacoes.find(x => x.regiao === regEvoAtual) ?? null;
+
+  const dadosComparativo = () => {
+    if (!comparacoes.length) return null;
+    const ultimo = registrosEvo[registrosEvo.length - 1];
+    return {
+      paciente: nomePaciente,
+      profissional: profile ? `${profile.nome} ${profile.sobrenome || ''}`.trim() + (profile.crefito ? ` · CREFITO ${profile.crefito}` : '') : undefined,
+      c: crit, sujeito: ultimo?.movs[0]?.sujeito ?? null, comparacoes,
+    };
+  };
+  const verLaudoComparativo = async () => {
+    const d = dadosComparativo();
+    if (!d) return;
+    setGerando('comparativo');
+    try {
+      const r = await gerarRelatorioComparativo(d, true);
+      if (r) setPreviaPdf({ ...r, titulo: 'Prévia · comparação da força' });
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? e.message : 'Erro ao montar o laudo comparativo');
+    } finally {
+      setGerando(null);
+    }
+  };
 
   const camposCrit: [keyof Criterios, string, string?][] = [
     ['lsiAdequado', 'Simetria adequada a partir de (%)', 'Grindem 2016: ≥ 90%'], ['lsiImportante', 'Déficit importante abaixo de (%)'],
@@ -1268,10 +1302,35 @@ export default function Dinamometria() {
                 ))}
               </div>
             )}
+            {registros.length > 1 && (
+              <SeletorDeExames
+                exames={registros.map(r => ({ id: r.id, data: r.data, regioes: r.movs.map(m => m.regiao) }))}
+                filtro={filtroEvo}
+                onChange={setFiltroEvo}
+                rodape={(
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">Laudo comparativo para o cliente</p>
+                      <p className="text-[11px] text-muted-foreground">{comparacoes.length ? `No PDF: ${comparacoes.map(x => x.nome).join(', ')}` : 'Marque pelo menos dois exames da mesma articulação para gerar o laudo.'}</p>
+                    </div>
+                    <Button size="sm" onClick={verLaudoComparativo} disabled={!!gerando || !comparacoes.length}>{gerando === 'comparativo' ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <GitCompare className="h-3.5 w-3.5 mr-1" />}Ver laudo comparativo</Button>
+                  </div>
+                )}
+              />
+            )}
             {evolucao.length < 2 ? (
-              <Card className="p-8 text-center text-sm text-muted-foreground">A evolução aparece a partir da segunda avaliação da mesma articulação.</Card>
+              <Card className="p-8 text-center text-sm text-muted-foreground">{registros.length > 1 ? 'Marque pelo menos dois exames desta articulação para comparar.' : 'A evolução aparece a partir da segunda avaliação da mesma articulação.'}</Card>
             ) : (
               <>
+                {comparacaoAtual && (
+                  <Card className="p-4 space-y-3">
+                    <div>
+                      <p className="font-semibold text-sm">Comparação · {REvo.l}</p>
+                      <p className="text-xs text-muted-foreground">Lado direito e lado esquerdo, do primeiro ao último exame marcado.</p>
+                    </div>
+                    <ComparacaoDosLados comp={comparacaoAtual} c={crit} />
+                  </Card>
+                )}
                 <Card className="p-4 space-y-2">
                   <p className="font-semibold text-sm">Simetria entre lados · {REvo.l}</p>
                   <div className="h-56">

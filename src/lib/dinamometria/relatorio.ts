@@ -13,10 +13,10 @@ import { REFERENCIAS, citar, citarCurto } from './referencias';
 
 const COR = { D: '#2A78D6', E: '#EB6834', ink: '#141922', ink2: '#4A5262', grade: '#E6E8EC', eixo: '#C3C6CE', fundo: '#FFFFFF' };
 
-interface Serie { nome: string; cor: string; pts: [number, number][] }
+export interface Serie { nome: string; cor: string; pts: [number, number][] }
 
 // Gráfico de linhas desenhado em canvas só para o PDF (a tela usa Recharts).
-function graficoPNG(series: Serie[], o: { xFmt: (v: number) => string; yFmt: (v: number) => string; xTicks?: [number, string][]; pontos?: boolean; yMin100?: boolean; W?: number; H?: number }): string {
+export function graficoPNG(series: Serie[], o: { xFmt: (v: number) => string; yFmt: (v: number) => string; xTicks?: [number, string][]; pontos?: boolean; yMin100?: boolean; W?: number; H?: number }): string {
   const W = o.W ?? 760, H = o.H ?? 260, esc = 2;
   const cv = document.createElement('canvas');
   cv.width = W * esc; cv.height = H * esc;
@@ -179,8 +179,8 @@ async function blocoVisual(doc: jsPDF, av: Avaliacao, A: Analise, c: Criterios, 
 export const LINK_REFERENCIAS = 'https://www.myhealthid.com.br/referencias/dinamometria';
 
 // ───────── Peças de layout do relatório técnico ─────────
-const hexRgb = (h: string): [number, number, number] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const AZUL = '#1E3A5F';
+export const hexRgb = (h: string): [number, number, number] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+export const AZUL = '#1E3A5F';
 // Fundo claro + texto escuro de cada status (pílulas e cartões).
 const TOM: Record<string, { bg: string; fg: string }> = {
   ok: { bg: '#E3F5EA', fg: '#15803D' }, warn: { bg: '#FFF3D1', fg: '#A16207' },
@@ -189,7 +189,7 @@ const TOM: Record<string, { bg: string; fg: string }> = {
 const tomDe = (st: Status) => TOM[st?.[0] ?? 'info'];
 
 // Pílula colorida com o valor; devolve a largura usada.
-function pilula(doc: jsPDF, txt: string, st: Status, x: number, yBase: number, fonte = 7.6, h = 4.6): number {
+export function pilula(doc: jsPDF, txt: string, st: Status, x: number, yBase: number, fonte = 7.6, h = 4.6): number {
   const tm = tomDe(st);
   doc.setFont('helvetica', 'bold'); doc.setFontSize(fonte);
   const w = doc.getTextWidth(seguro(txt)) + 3.6;
@@ -200,7 +200,7 @@ function pilula(doc: jsPDF, txt: string, st: Status, x: number, yBase: number, f
 }
 
 // Título de seção com barra de destaque.
-function secao(doc: jsPDF, titulo: string, sub: string | null, x: number, y: number): number {
+export function secao(doc: jsPDF, titulo: string, sub: string | null, x: number, y: number): number {
   doc.setFillColor(...hexRgb(AZUL)); doc.roundedRect(x, y - 3.6, 1.4, 5, 0.7, 0.7, 'F');
   doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(...hexRgb(AZUL));
   doc.text(seguro(titulo), x + 3.4, y);
@@ -255,24 +255,24 @@ function par2(doc: jsPDF, txt: string, x: number, y: number, larg: number, alt =
   return y + ls.length * alt;
 }
 
-const seguro = (s: string) => String(s)
+export const seguro = (s: string) => String(s)
   .replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≈/g, '~').replace(/−/g, '-').replace(/–/g, '-')
   .replace(/·/g, '-').replace(/×/g, 'x').replace(/÷/g, '/');
 
-const nomeArquivo = (paciente: string, sufixo: string, data: string) => `${sufixo}_${paciente.replace(/[^\wÀ-ú]+/g, '_')}_${data}.pdf`;
+export const nomeArquivo = (paciente: string, sufixo: string, data: string) => `${sufixo}_${paciente.replace(/[^\wÀ-ú]+/g, '_')}_${data}.pdf`;
 
 function corStatus(doc: jsPDF, st: Status) {
   const hex = COR_STATUS[st?.[0] ?? 'info'];
   doc.setTextColor(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16));
 }
 
-function bolinha(doc: jsPDF, st: Status, x: number, y: number, r = 1.5) {
+export function bolinha(doc: jsPDF, st: Status, x: number, y: number, r = 1.5) {
   const hex = COR_STATUS[st?.[0] ?? 'info'];
   doc.setFillColor(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16));
   doc.circle(x, y, r, 'F');
 }
 
-function linhaSujeito(s: Sujeito) {
+export function linhaSujeito(s: Sujeito) {
   return [s.sexo === 'M' ? 'Masculino' : 'Feminino', s.idade != null ? `${s.idade} anos` : '', s.peso ? `${s.peso} kg` : '', s.modalidade || '', `dominante ${s.dominante === 'E' ? 'esquerdo' : 'direito'}`].filter(Boolean).join(', ');
 }
 
