@@ -212,11 +212,15 @@ Recepção falam com a agenda da clínica, qualquer outro profissional fala com 
 **Ainda não existe:** rascunho de WhatsApp (precisa do WhatsApp por clínica) e autonomia. Também ainda não existem "concluir" e
 "marcar falta" pelo assistente.
 
-## Voz que começa logo e respostas com as possibilidades (pedido do Rafael em 16/12/2026)
+## Frase de envio, respostas com as possibilidades e nomes mal ouvidos (pedidos do Rafael em 16/12/2026)
 
-- **Por que a voz parecia não começar:** o ditado só cortava o primeiro trecho depois de 4 s de áudio (`PERFIL_DITADO`). Um pedido curto ("cancele o João, por favor, faça isso") dura uns 3 s, então a frase final
-  só era ouvida depois de vários segundos de espera, com a gravação ainda ligada. O assistente passou a usar `PERFIL_PEDIDO` (`lib/transcricaoAoVivo.ts`: corta na primeira pausa a partir de 1,5 s), e o `useSpeechToText`
-  aceita o perfil como opção (sem opção continua o do ditado, que as outras telas usam).
+- **Erro meu, desfeito no mesmo dia (16/12/2026):** achando que a frase final demorava a ser ouvida, o assistente passou a cortar a fala em trechos curtos (`PERFIL_PEDIDO`, primeira pausa a partir de 1,5 s).
+  Os registros da função `transcrever-audio` mostraram o efeito: os trechos enviados ao Whisper caíram de 4–6 s para cerca de 1 s e os textos viraram palavras soltas e inventadas
+  (um pedido falado chegou ao assistente como "Póntumar, kata. E Todo mundo voou…"). Trecho curto não dá contexto ao Whisper: ele erra nome próprio e inventa. **O assistente volta a gravar como o ditado do resto do app**
+  (`PERFIL_DITADO`: trechos de 4 s ou mais, cortados na pausa), e há um teste que impede o corte curto de voltar. A espera até a frase ser ouvida é de, no máximo, uns 4 s mais a ida ao servidor.
+- **Voz errando nome:** a transcrição pode trocar, cortar ou separar nomes em palavras comuns. A instrução do assistente (regra 14 na clínica, 15 do profissional) manda **tentar cada parte do nome** (`buscar_cliente`), usar `clientes_parecidos`,
+  listar candidatos como possibilidades e, se não achar, dizer o que entendeu e pedir para repetir só o nome ou digitar. Nunca prepara marcação para nome que não bateu com certeza.
+  **Não foi feito** (de propósito): passar nomes de clientes ao Whisper como "vocabulário" para ele acertar os nomes. Isso mandaria dados de clientes ao serviço de transcrição, além do áudio, e precisa do OK do Rafael (e da Política de Privacidade).
 - **Frase de envio mais larga** (`lib/clinica/fraseDeEnvio.ts`): além de "por favor, faça isso" e "faça isso, por favor", vale "faça isto", "faça isso aí", "faça isso agora", "poderia fazer isso" e fechar com "obrigado(a)".
   Continua valendo só no **fim**: "para fazer isso por favor" (sem "pode/poderia") e a frase no meio do pedido não enviam.
 - **Frase escrita ou ditada pelo teclado do celular:** terminar o texto da caixa com a frase também envia, depois de 1,2 s sem mudar o texto (`ESPERA_DA_FRASE_ESCRITA_MS`), para não cortar quem ainda escreve
@@ -227,7 +231,7 @@ Recepção falam com a agenda da clínica, qualquer outro profissional fala com 
 - **Botões:** a tela transforma essa lista em botões (`opcoesDaResposta`, em `lib/clinica/assistente.ts`: só vale lista numerada a partir do 1, em ordem, com 2 ou mais linhas; no máximo 8). Tocar envia
   `Opção N: texto`. Só a **última** resposta mostra botões. Por voz, a pessoa diz o número ("a 2", "a segunda"): a lista vai no histórico da conversa e a instrução manda entender pela lista anterior.
 - **O que não dá para testar daqui:** o comportamento real do modelo (se ele sempre segue o formato). Os testes automáticos cobrem o texto das instruções e a tela; ver o modelo respondendo exige um login de verdade.
-- **Testes:** `src/test/assistentePossibilidades.test.tsx` (lista, botões, frase escrita, perfil de voz), `fraseDeEnvio.test.ts`, `useSpeechToText.test.tsx` (perfil) e `assistenteClinicaServidor.test.ts` (instruções).
+- **Testes:** `src/test/assistentePossibilidades.test.tsx` (lista, botões, frase escrita, corte da voz), `fraseDeEnvio.test.ts` e `assistenteClinicaServidor.test.ts` (instruções).
 
 ## O administrador que também atende escolhe a agenda (migração `20261216090000`)
 

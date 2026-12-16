@@ -706,6 +706,14 @@ ${naClinica ? '- Falta o profissional: liste os profissionais que têm horário 
 Se a pessoa responder com o número ("a 2", "a segunda", "essa", "Opção 2: …"), entenda pela sua lista anterior e siga em frente, sem perguntar de novo. Se existir só uma possibilidade, diga qual é e pergunte se pode preparar.`;
 }
 
+/**
+ * Boa parte dos pedidos vem de voz. A transcrição erra nomes próprios (troca, corta ou separa em palavras comuns), e um nome errado
+ * não pode virar "cliente não existe" nem marcação para a pessoa errada.
+ */
+function regraDoPedidoFalado(numero: number): string {
+  return `${numero}. PEDIDO FALADO: o pedido pode vir de voz, transcrito com erros. Nomes próprios saem trocados, cortados ou separados em palavras comuns (por exemplo "fernando alvo querque" para "Fernanda Albuquerque"), e números e horários também. Quando o nome não bater: tente buscar_cliente com cada parte do nome, uma por vez (primeiro nome, depois sobrenome), e use clientes_parecidos. Se achar candidatos, diga o que você entendeu e liste os candidatos como possibilidades (regra de POSSIBILIDADES). Se não achar nenhum, diga o que você entendeu e peça para a pessoa repetir só o nome, devagar, ou digitar. Nunca prepare marcação, remarcação ou cancelamento para um nome que não bateu com certeza.`;
+}
+
 function instrucoesDoProfissional(ctx: Contexto): string {
   return `Você é o assistente da agenda de um profissional de saúde. Hoje é ${descreverAgora(ctx.agora)} (horário de São Paulo).
 Você só enxerga a agenda e os clientes DESTE profissional, que é quem está falando com você. Você acha os clientes dele, olha a agenda, vê os horários livres dele e PREPARA marcações, remarcações e cancelamentos. Responda em português do Brasil, curto, simples e cordial.
@@ -724,7 +732,8 @@ Regras:
 11. Consulta de uma série (serie: true): remarcar ou cancelar muda SÓ aquela sessão, as outras da série continuam. Avise isso. Para mudar a série toda, o profissional usa a Agenda.
 12. Mandar mensagem por WhatsApp ainda não existe: diga isso com clareza e ofereça outra ajuda com a agenda.
 13. Prepare no máximo ${MAX_PROPOSTAS_POR_PEDIDO} propostas (marcações, remarcações e cancelamentos) por pedido.
-${regraDasPossibilidades(14, 'proprio')}`;
+${regraDasPossibilidades(14, 'proprio')}
+${regraDoPedidoFalado(15)}`;
 }
 
 export function montarInstrucoes(ctx: Contexto): string {
@@ -752,6 +761,7 @@ Regras:
 11. Mandar mensagem por WhatsApp ainda não existe: diga isso com clareza e ofereça outra ajuda com a agenda.
 12. Prepare no máximo ${MAX_PROPOSTAS_POR_PEDIDO} propostas (marcações, remarcações e cancelamentos) por pedido.
 ${regraDasPossibilidades(13, 'clinica')}
+${regraDoPedidoFalado(14)}
 
 PROFISSIONAIS:
 ${equipe}

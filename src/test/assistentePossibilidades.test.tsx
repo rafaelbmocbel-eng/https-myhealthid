@@ -30,7 +30,7 @@ vi.mock('@/integrations/supabase/client', () => ({
 import ConversaDoAssistente from '@/components/assistente/ConversaDoAssistente';
 import { opcoesDaResposta, pedidoDaOpcao } from '@/lib/clinica/assistente';
 import { ESPERA_DA_FRASE_ESCRITA_MS } from '@/lib/clinica/fraseDeEnvio';
-import { PERFIL_DITADO, PERFIL_PEDIDO } from '@/lib/transcricaoAoVivo';
+import { PERFIL_DITADO } from '@/lib/transcricaoAoVivo';
 
 const HORARIOS = [
   'Tenho estes horários livres na quinta, 17/12:',
@@ -222,11 +222,10 @@ describe('pedido escrito ou ditado pelo teclado, terminado com "por favor, faça
 });
 
 describe('voz do assistente', () => {
-  it('grava com o corte curto de pedido, para a frase final ser ouvida logo (e não só depois de vários segundos)', () => {
+  it('grava com o corte do ditado (trechos de 4 s ou mais) e não com trechos curtos, que fazem o Whisper errar nomes e inventar palavras', () => {
     abrir();
     expect(h.opcoesDaVoz.length).toBeGreaterThan(0);
-    expect(h.opcoesDaVoz[0]?.perfil).toBe(PERFIL_PEDIDO);
-    expect(PERFIL_PEDIDO.minSeg).toBeLessThan(PERFIL_DITADO.minSeg);
-    expect(PERFIL_PEDIDO.primeiroMinSeg ?? PERFIL_PEDIDO.minSeg).toBeLessThanOrEqual(2);
+    for (const opcoes of h.opcoesDaVoz) expect(opcoes?.perfil).toBeUndefined();
+    expect(PERFIL_DITADO.minSeg).toBeGreaterThanOrEqual(4);
   });
 });

@@ -1069,6 +1069,20 @@ describe('assistente do profissional (escopo próprio)', () => {
     expect(profissional).toMatch(/siga a regra 14 \(POSSIBILIDADES\)/);
   });
 
+  it('as duas instruções avisam que o pedido pode vir de voz com o nome errado e mandam tentar partes do nome antes de desistir', () => {
+    const clinica = montarInstrucoes(contexto);
+    const profissional = montarInstrucoes({ ...meu, equipe: [], setores: [] });
+    for (const texto of [clinica, profissional]) {
+      expect(texto).toMatch(/PEDIDO FALADO: o pedido pode vir de voz, transcrito com erros/);
+      expect(texto).toMatch(/tente buscar_cliente com cada parte do nome, uma por vez/);
+      expect(texto).toMatch(/use clientes_parecidos/);
+      expect(texto).toMatch(/peça para a pessoa repetir só o nome, devagar, ou digitar/);
+      expect(texto).toMatch(/Nunca prepare marcação, remarcação ou cancelamento para um nome que não bateu com certeza/);
+    }
+    expect(clinica).toMatch(/\n14\. PEDIDO FALADO/);
+    expect(profissional).toMatch(/\n15\. PEDIDO FALADO/);
+  });
+
   it('só a clínica lista profissionais com horário livre e cita o profissional ao listar clientes; o profissional não', () => {
     const clinica = montarInstrucoes(contexto);
     const profissional = montarInstrucoes({ ...meu, equipe: [], setores: [] });

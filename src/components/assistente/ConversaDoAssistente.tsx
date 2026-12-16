@@ -6,7 +6,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import CartaoDaProposta from '@/components/clinica/CartaoDaProposta';
 import { useSpeechToText } from '@/hooks/useSpeechToText';
-import { PERFIL_PEDIDO } from '@/lib/transcricaoAoVivo';
 import { perguntarAoAssistente } from '@/lib/clinica/assistenteApi';
 import { historicoParaEnviar, MAX_LETRAS_DO_PEDIDO, opcoesDaResposta, pedidoDaOpcao, textosDaPagina, type EscopoDoAssistente, type MensagemDoChat } from '@/lib/clinica/assistente';
 import { ESPERA_DA_FRASE_ESCRITA_MS, semFraseDeEnvio, temFraseDeEnvio } from '@/lib/clinica/fraseDeEnvio';
@@ -38,7 +37,8 @@ export default function ConversaDoAssistente({ escopo, enviarEscopo, mensagens: 
   const proximoId = useRef(Math.max(1, ...mensagens.map((m) => m.id + 1)));
   const fimDaConversa = useRef<HTMLDivElement | null>(null);
   const caixaRef = useRef<HTMLTextAreaElement | null>(null);
-  const voz = useSpeechToText({ perfil: PERFIL_PEDIDO });
+  // Sem perfil de corte próprio, de propósito: trechos curtos (1 a 2 s) fazem o Whisper errar nomes e inventar palavras. O ditado, com trechos de 4 s ou mais, acerta bem mais.
+  const voz = useSpeechToText();
   const textos = textosDaPagina(escopo);
 
   useEffect(() => {

@@ -80,23 +80,6 @@ const parar = async (hook: Awaited<ReturnType<typeof gravar>>) => {
   await waitFor(() => expect(hook.result.current.isTranscribing).toBe(false));
 };
 
-describe('useSpeechToText: perfil de corte', () => {
-  const perfilDoMotor = () => (h.motores[0].opcoes as unknown as { perfil: unknown }).perfil;
-
-  it('sem pedir nada, corta como no ditado', async () => {
-    await gravar();
-    expect(perfilDoMotor()).toEqual({ minSeg: 4, maxSeg: 14, pausaMs: 450 });
-  });
-
-  it('quem pede outro perfil (o assistente, com frases curtas) grava com ele', async () => {
-    const curto = { minSeg: 1.5, maxSeg: 12, pausaMs: 500 };
-    const hook = renderHook(() => useSpeechToText({ perfil: curto }));
-    await act(async () => { hook.result.current.startListening(vi.fn()); });
-    await waitFor(() => expect(hook.result.current.isListening).toBe(true));
-    expect(perfilDoMotor()).toBe(curto);
-  });
-});
-
 describe('useSpeechToText: ao vivo', () => {
   it('mostra o texto aparecendo enquanto grava, entrega o texto do ao vivo ao parar e NÃO manda o áudio inteiro de novo', async () => {
     const hook = await gravar();
