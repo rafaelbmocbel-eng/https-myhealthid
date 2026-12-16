@@ -108,6 +108,13 @@ describe('montarDadosExtras (esquema 2)', () => {
     });
   });
 
+  it('a foto guardada entra como `foto` e só quando existe (sem foto, nulo ou vazio a chave nem aparece)', () => {
+    const entrada = { vista: 'frente', medidas, metodo: 'marcacao_manual', nivelGraus: null, escalaCmPorPx: null, opcoes: OPCOES, sessao: SESSAO } as const;
+    const caminho = `p1/postural/${ID_SESSAO}/frente.jpg`;
+    expect(montarDadosExtras({ ...entrada, foto: caminho }).foto).toBe(caminho);
+    for (const vazio of [undefined, null, '']) expect(Object.keys(montarDadosExtras({ ...entrada, foto: vazio }))).not.toContain('foto');
+  });
+
   it('a vista continua frente, perfil ou costas (o filtro do histórico antigo compara com essa palavra)', () => {
     const d = montarDadosExtras({ vista: 'perfil', lado: 'E', medidas, metodo: 'marcacao_manual', nivelGraus: null, escalaCmPorPx: null, opcoes: OPCOES, sessao: SESSAO });
     expect(d.vista).toBe('perfil');
@@ -198,6 +205,13 @@ describe('montarDadosExtras (esquema 2)', () => {
 // ---------------------------------------------------------------------------
 
 describe('lerDadosExtras (tolerante)', () => {
+  it('lê o caminho da foto guardada e ignora o que não é caminho (nota sem foto, vazio ou de outro tipo)', () => {
+    const base = { vista: 'frente', medidas: [m('ombros', 3)] };
+    const caminho = `p1/postural/${ID_SESSAO}/frente.jpg`;
+    expect(lerDadosExtras({ ...base, foto: caminho }).foto).toBe(caminho);
+    for (const ruim of [undefined, null, '', '   ', 7, {}, ['a']]) expect(Object.keys(lerDadosExtras({ ...base, foto: ruim }))).not.toContain('foto');
+  });
+
   it('nunca lança e devolve tudo vazio para o que não é objeto', () => {
     for (const x of [null, undefined, 'texto', 42, true, [], [1, 2], () => 1]) {
       expect(lerDadosExtras(x)).toStrictEqual(DADOS_VAZIOS);
@@ -532,6 +546,15 @@ describe('agruparPorSessao', () => {
     expect(posicoesDaSessao(s).map((p) => p.posicao)).toEqual(['frente', 'perfil_d', 'perfil_e', 'costas']);
     expect(posicoesDaSessao(s).map((p) => p.notaId)).toEqual(['n-frente', 'n-perfil-d', 'n-perfil-e', 'n-costas']);
     expect(posicoesDaSessao(s).map((p) => p.ordem)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('a foto guardada na nota vai para a posição certa e só ela a tem', () => {
+    const caminho = `p1/postural/${ID_SESSAO}/perfil_d.jpg`;
+    const comFoto = todas.map((n) => (n.id === 'n-perfil-d' ? { ...n, dados_extras: { ...(n.dados_extras as object), foto: caminho } } : n));
+    const [s] = agruparPorSessao(comFoto);
+    expect(s.posicoes.perfil_d?.foto).toBe(caminho);
+    expect(Object.keys(s.posicoes.frente ?? {})).not.toContain('foto');
+    expect(Object.keys(s.posicoes.costas ?? {})).not.toContain('foto');
   });
 
   it('cada posição guarda as medidas, o nível, o método e os pontos ajustados da sua nota', () => {

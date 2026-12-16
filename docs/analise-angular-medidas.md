@@ -104,6 +104,29 @@ retropé tem 4 pontos e o calcanhar seria só o de baixo do calcâneo, o que nã
   `inverterDE: true` (usa `trocarDireitaEsquerda`) refaz a sugestão com os lados trocados. Não há teste com foto real
   de costas: a troca nas costas é risco **não confirmado**.
 
+### Onde a avaliação por foto fica guardada (exames do paciente)
+
+Pedido do Rafael em 16/12/2026: guardar a avaliação nos exames do cliente, como a dinamometria.
+
+- **Entrada com o paciente primeiro.** Em Aplicações, o azulejo "Análise angular" pede o paciente antes de abrir (busca, ou "Cadastrar
+  novo cliente"), como a dinamometria. A saída "Medir sem paciente" abre a ferramenta solta: medir, ver o resultado e baixar o PDF
+  continuam funcionando sem paciente, só que nada fica guardado. Dentro da tela, a barra do paciente diz onde fica guardado.
+- **O que é gravado ao "Salvar esta posição"** (só com paciente): a nota `analise_angular` de sempre (medidas, método, sessão; nenhum
+  ponto) **e** a foto com as marcações, em JPEG de 900 px de largura, na pasta privada `exames-clientes`, no caminho
+  `{paciente}/postural/{sessão}/{posição}.jpg` (o mesmo do laudo; salvar de novo substitui a foto). O caminho vai para
+  `dados_extras.foto` da nota (campo opcional, esquema continua 2). A foto sobe antes da nota; se não subir, a posição é salva
+  sem `foto` e a tela avisa para salvar de novo. A análise livre não guarda foto.
+- **Onde aparece.** No perfil do paciente, no bloco de exames presenciais, o cartão "Avaliação postural (biofotogrametria)" lista cada
+  avaliação (a sessão, da mais recente para a mais antiga): posições salvas com a foto marcada e as medidas, mais o laudo por região
+  da mesma sessão (em revisão ou liberado). "Nova avaliação" abre a análise já ligada ao paciente. Fica separado da lista de exames
+  presenciais (`exames_presenciais`) de propósito: a biofotogrametria **não alimenta** a avaliação nem os planos por IA; o que importar
+  o profissional leva, achado por achado, para a avaliação presencial.
+- **O que o cliente vê.** Igual a antes: só o laudo que o profissional liberou, com as fotos das posições liberadas. O cliente não lê as
+  notas de análise nem as fotos de posições sem achado liberado. A permissão da pasta continua a do laudo (equipe do paciente lê e
+  escreve; o cliente só lê uma sessão de laudo liberado).
+- **Aviso de privacidade.** A foto do corpo agora fica guardada (antes só o laudo salvo levava a foto). Antes de a Política de Privacidade
+  citar isso, o Rafael precisa dar o OK do texto (regra do repositório: nada de texto jurídico sem o OK dele).
+
 ## 3. Perfil: lado, para onde o paciente olha e avisos
 
 - `ContextoMedida.lado`, `AnaliseFoto.lado` e `AnaliseFotoJson.lado` (`'D' | 'E'`) existem **só no perfil**. É o

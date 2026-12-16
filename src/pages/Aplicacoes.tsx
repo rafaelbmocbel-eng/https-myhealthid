@@ -31,6 +31,8 @@ interface Aplicacao {
   rota: (pacienteId: string) => string;
   /** Abre direto, sem escolher paciente antes; o paciente é opcional dentro da ferramenta. */
   rotaDireta?: string;
+  /** Pede o paciente antes de abrir (como a dinamometria); `rotaDireta` vira a saída "sem paciente" da escolha. */
+  pacientePrimeiro?: boolean;
 }
 
 // Ferramentas de avaliação que trabalham sobre um paciente. Para incluir uma
@@ -59,11 +61,12 @@ const APLICACOES: Aplicacao[] = [
     id: 'analise-angular',
     nome: 'Análise angular',
     curto: 'Análise angular',
-    descricao: 'Ângulos e desníveis do corpo em foto e análise da marcha em vídeo, com comparação e PDF.',
+    descricao: 'Ângulos e desníveis do corpo em foto e análise da marcha em vídeo, com comparação e PDF. Cada avaliação por foto fica guardada nos exames do paciente.',
     icone: Ruler,
     cor: 'from-violet-500/20 to-violet-500/5 text-violet-700 ring-violet-500/25 dark:text-violet-300',
     rota: id => `/analise-angular?paciente=${id}`,
     rotaDireta: '/analise-angular',
+    pacientePrimeiro: true,
   },
   {
     id: 'eletromiografia',
@@ -160,7 +163,7 @@ export default function Aplicacoes() {
             {APLICACOES.map(a => {
               const Icone = a.icone;
               const abrir = () => {
-                if (a.rotaDireta) navigate(a.rotaDireta);
+                if (a.rotaDireta && !a.pacientePrimeiro) navigate(a.rotaDireta);
                 else { setEscolhida(a); setBusca(''); }
               };
               return (
@@ -170,7 +173,7 @@ export default function Aplicacoes() {
                     <span className={`flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl bg-gradient-to-br ring-1 ${a.cor}`}><Icone className="h-10 w-10" strokeWidth={1.75} /></span>
                     <span lang="pt-BR" className="w-full break-words text-center text-[13px] font-semibold leading-snug text-foreground [hyphens:auto]">{a.nome.replace('eletrotermofototerapia', 'eletrotermo\u00ADfototerapia')}</span>
                   </button>
-                  {a.rotaDireta && (
+                  {a.rotaDireta && !a.pacientePrimeiro && (
                     <button type="button" onClick={() => { setEscolhida(a); setBusca(''); }} aria-label={`${a.curto} com paciente`} title="Abrir com um paciente"
                       className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full border border-border/60 bg-background/80 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       <UserRound className="h-4 w-4" />
@@ -216,6 +219,12 @@ export default function Aplicacoes() {
                   <Button variant="ghost" onClick={() => setNovo(null)}>Cancelar</Button>
                 </div>
                 <p className="text-[11px] text-muted-foreground">O cliente entra na sua lista de pacientes. Os demais dados podem ser completados depois no cadastro.</p>
+              </div>
+            )}
+            {escolhida.pacientePrimeiro && escolhida.rotaDireta && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 p-3 text-sm">
+                <span className="min-w-0 flex-1 text-muted-foreground">A avaliação fica guardada nos exames do paciente. Só quer medir, sem guardar?</span>
+                <Button variant="outline" size="sm" onClick={() => navigate(escolhida.rotaDireta!)}>Medir sem paciente</Button>
               </div>
             )}
             <div className="relative">

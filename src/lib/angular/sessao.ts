@@ -36,6 +36,8 @@ export interface DadosExtrasFoto {
   versao_pontos?: number;
   /** Só na análise livre (`vista: 'livre'`): o que o profissional disse estar analisando, texto limpo de até NOME_LIVRE_MAX caracteres. */
   nome_livre?: string;
+  /** Caminho, na pasta privada dos exames do cliente, da foto com as marcações desta posição. Só existe se a foto subiu ao salvar. */
+  foto?: string;
 }
 
 /** Tamanho máximo do nome da análise livre. */
@@ -69,6 +71,8 @@ export interface EntradaDadosExtras {
   pontosAjustados?: readonly string[] | null;
   /** Nome da análise livre; só vai para a nota quando a vista é "livre" e sobra texto depois de limpo. */
   nomeLivre?: string | null;
+  /** Caminho da foto marcada guardada na pasta privada do cliente; só vai para a nota quando a foto subiu. */
+  foto?: string | null;
 }
 
 const hex2 = (n: number) => n.toString(16).padStart(2, '0');
@@ -126,6 +130,7 @@ export function montarDadosExtras(e: EntradaDadosExtras): DadosExtrasFoto {
     ...(e.sessao ? { sessao: { id: e.sessao.id, ordem: e.sessao.ordem, previstas: [...e.sessao.previstas], iniciadaEm: e.sessao.iniciadaEm } } : {}),
     ...(e.pontosAjustados ? { pontos_ajustados: [...e.pontosAjustados] } : {}),
     ...(nomeLivre ? { nome_livre: nomeLivre } : {}),
+    ...(e.foto ? { foto: e.foto } : {}),
   };
 }
 
@@ -153,6 +158,8 @@ export interface DadosLidos {
   versaoDosPontos: number;
   /** Nome da análise livre; só existe quando a vista é "livre" e a nota traz um nome. */
   nomeLivre?: string;
+  /** Caminho da foto marcada desta posição na pasta privada do cliente; só existe quando a nota traz um. */
+  foto?: string;
 }
 
 const ehObjeto = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -228,6 +235,7 @@ export function lerDadosExtras(bruto: unknown): DadosLidos {
     pontosAjustados: Array.isArray(o.pontos_ajustados) ? o.pontos_ajustados.filter((p): p is string => typeof p === 'string') : null,
     versaoDosPontos: versaoPontos !== null && versaoPontos >= 1 ? Math.trunc(versaoPontos) : 1,
     ...(nomeLivre ? { nomeLivre } : {}),
+    ...(typeof o.foto === 'string' && o.foto.trim() ? { foto: o.foto } : {}),
   };
 }
 
@@ -339,6 +347,8 @@ export interface PosicaoNaSessao extends PosicaoParaComparar {
   pontosAjustados: string[] | null;
   /** Ordem gravada na nota (1, 2, 3...); null em nota sem sessão. */
   ordem: number | null;
+  /** Foto marcada guardada ao salvar a posição (caminho na pasta privada do cliente); ausente em nota sem foto. */
+  foto?: string;
 }
 
 export interface SessaoAgrupada extends SessaoParaComparar {
@@ -367,6 +377,7 @@ function montarSessao(id: string, itens: Item[]): SessaoAgrupada {
     posicoes[posicao] = {
       posicao, notaId: nota.id, criadaEm: nota.created_at, medidas: dados.medidas, nivelGraus: dados.nivelGraus,
       metodo: dados.metodo, pontosAjustados: dados.pontosAjustados, ordem: dados.sessao?.ordem ?? null, versaoDosPontos: dados.versaoDosPontos,
+      ...(dados.foto ? { foto: dados.foto } : {}),
     };
   }
   let inicio: { iso: string; t: number } | null = null;

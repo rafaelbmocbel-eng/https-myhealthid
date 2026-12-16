@@ -85,12 +85,12 @@ export default function AnaliseAngular() {
   const marcacao = useMarcacaoAutomatica({ estadoRef, acoes }, confirmar);
   const preparo = usePreparoDeFotos(() => estadoRef.current.id);
   const { sessoes: historico } = useHistoricoDeSessoes(pacienteId);
-  const { salvando, salvar } = useGravarPosicao({ estadoRef, acoes, paciente, userId: user?.id });
+  const [estilo, setEstiloLocal] = useState<EstiloMarcacao>(() => lerEstilo());
+  const { salvando, salvar } = useGravarPosicao({ estadoRef, acoes, paciente, userId: user?.id, estilo });
 
   const [anteriorId, setAnteriorId] = useState('');
   const [comFoto, setComFoto] = useState(true);
   const [modoVideo, setModoVideo] = useState<ModoDeVideo>('ponto');
-  const [estilo, setEstiloLocal] = useState<EstiloMarcacao>(() => lerEstilo());
   const visao = useVisaoDaFoto();
   const visaoLivre = useVisaoDaFoto();
   const livre = useAnaliseLivre({ paciente, userId: user?.id, profile, estilo, confirmar });
@@ -286,14 +286,23 @@ export default function AnaliseAngular() {
       <div className="container max-w-6xl space-y-5 px-0 py-6 sm:px-8">
         <PageHeader back="/aplicacoes" title="Análise angular" subtitle="Meça ângulos e desníveis em uma foto, ou ponto a ponto em um vídeo." icon={<Ruler className="icon-md" />} />
 
-        <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-card p-3 sm:flex-row sm:items-center">
-          <span className="shrink-0 text-sm font-medium">Paciente <span className="text-xs font-normal text-muted-foreground">(opcional)</span></span>
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <PacienteSelect pacientes={lista} value={pacienteId} onValueChange={mudarPaciente} placeholder="Escolher para salvar no prontuário…" />
+        <div className={cn('space-y-2 rounded-2xl border p-3', pacienteId ? 'border-border/60 bg-card' : 'border-primary/40 bg-primary/5')} data-testid="barra-do-paciente">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <span className="shrink-0 text-sm font-medium">Paciente</span>
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <PacienteSelect pacientes={lista} value={pacienteId} onValueChange={mudarPaciente} placeholder="Escolher o paciente desta avaliação…" />
+              </div>
+              {pacienteId && <Button variant="ghost" size="icon" aria-label="Tirar paciente" onClick={() => mudarPaciente('')}><X className="h-4 w-4" /></Button>}
             </div>
-            {pacienteId && <Button variant="ghost" size="icon" aria-label="Tirar paciente" onClick={() => mudarPaciente('')}><X className="h-4 w-4" /></Button>}
           </div>
+          {modoAnalise === 'foto' && (
+            <p className="text-xs text-foreground/80" data-testid="aviso-do-paciente">
+              {pacienteId
+                ? 'As posições que você salvar ficam nos exames deste paciente, com a foto marcada e as medidas.'
+                : 'Escolha o paciente para guardar a avaliação nos exames dele. Sem paciente você mede e baixa o PDF, mas nada fica guardado.'}
+            </p>
+          )}
         </div>
 
         <div role="tablist" aria-label="Tipo de análise" className="grid grid-cols-3 gap-1.5 rounded-2xl bg-muted/60 p-1.5">
@@ -345,7 +354,7 @@ export default function AnaliseAngular() {
                         <p className="text-sm font-semibold">Tirar ou escolher a foto ({ROTULO_VISTA_SESSAO[posicao].toLowerCase()})</p>
                         <BotoesDeFoto nome={ROTULO_VISTA_SESSAO[posicao]} aoEscolherArquivo={(arquivo) => void escolherFoto(posicao, arquivo)} aoLer={(lendo) => preparo.lendo(posicao, lendo)} aoTirarFoto={() => abrirCamera(posicao, true)} preparando={preparo.preparando(posicao)} />
                         <span className="max-w-sm text-sm font-medium" data-testid="instrucao-posicao">{INSTRUCAO_DA_POSICAO[posicao]}</span>
-                        <span className="max-w-sm text-xs text-foreground/80">Câmera parada na altura do meio do corpo, paciente inteiro no quadro, boa luz e roupa justa. A foto fica só neste aparelho.</span>
+                        <span className="max-w-sm text-xs text-foreground/80">Câmera parada na altura do meio do corpo, paciente inteiro no quadro, boa luz e roupa justa. A foto fica neste aparelho até você salvar a posição no paciente: aí ela vai, com as marcações, para os exames dele.</span>
                         <span className="max-w-sm text-xs text-foreground/80" data-testid="aviso-galeria">{AVISO_FOTO_DA_GALERIA}</span>
                         {item.pulada && <span className="text-xs font-medium text-muted-foreground">Esta posição foi pulada. Se quiser, fotografe agora.</span>}
                       </div>
@@ -448,7 +457,8 @@ export default function AnaliseAngular() {
                         </Button>
                         <label className="flex items-center gap-1.5 text-xs text-muted-foreground"><input type="checkbox" checked={comFoto} onChange={(e) => setComFoto(e.target.checked)} /> Incluir a foto com as marcações</label>
                       </div>
-                      {!paciente && temResultado && <p className="text-[11px] text-muted-foreground">Escolha um paciente no topo para salvar no prontuário. A análise e o PDF funcionam sem paciente.</p>}
+                      {!paciente && temResultado && <p className="text-[11px] text-muted-foreground">Escolha um paciente no topo para guardar nos exames dele. A análise e o PDF funcionam sem paciente.</p>}
+                      {paciente && temResultado && !outroPaciente && <p className="text-[11px] text-muted-foreground" data-testid="aviso-do-salvar">Ao salvar, as medidas e a foto com as marcações ficam nos exames de {paciente.nome}.</p>}
                       {paciente && !temResultado && <p className="text-[11px] text-muted-foreground">Complete uma medida para poder salvar.</p>}
                       {outroPaciente && (
                         <p className="rounded-lg bg-amber-500/10 p-2 text-[11px] text-amber-800 dark:text-amber-300">

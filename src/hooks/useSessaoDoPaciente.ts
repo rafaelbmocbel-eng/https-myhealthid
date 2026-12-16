@@ -10,36 +10,16 @@ import {
   agruparPorSessao, classificarPontos, dataDaSessao, descricaoDaNota, limparNomeLivre, montarDadosExtras, novaSessaoId, tituloDaAnaliseLivre, tituloDaNota,
   type DadosExtrasFoto, type MetodoAnalise, type NotaDeAnalise, type PontosDaPosicao, type SessaoAgrupada,
 } from '@/lib/angular/sessao';
-import { ESQUEMA_ANALISE_FOTO, ROTULO_VISTA_SESSAO, VERSAO_DOS_PONTOS, VISTAS_DA_SESSAO, vistaBaseDaSessao, type VistaSessao } from '@/lib/angular/tiposSessao';
+import { ESQUEMA_ANALISE_FOTO, ROTULO_VISTA_SESSAO, VERSAO_DOS_PONTOS, VISTAS_DA_SESSAO, vistaBaseDaSessao, type PosicaoPostural, type VistaSessao } from '@/lib/angular/tiposSessao';
 import { compararSessoes, type ComparacaoSessoes, type SessaoParaComparar } from '@/lib/angular/comparar';
 import { tabela } from '@/lib/dosagem/db';
+import { LARGURA_DA_FOTO_GUARDADA, guardarFotoPostural } from '@/lib/angular/fotosPosturais';
+import { chaveDoHistorico, LIMITE_DO_HISTORICO, useHistoricoDeSessoes } from '@/hooks/useHistoricoDeSessoes';
 import {
   ordemNaSessao, pacienteDaSessao, previstasEfetivas, resumoDoItem, type AcoesDaSessao, type EstadoSessao, type ItemPosicao, type ResumoDoItem,
 } from '@/hooks/useSessaoPostural';
 
-export const chaveDoHistorico = (pacienteId: string) => ['analise-angular-historico', pacienteId];
-
-/** Quantas notas de análise angular o histórico pede: a lista mistura vídeo e foto, e cada sessão usa até quatro notas. */
-export const LIMITE_DO_HISTORICO = 300;
-
-/**
- * Sessões anteriores do paciente, da mais recente para a mais antiga. A consulta é só por tipo; o agrupamento por sessão
- * (e o descarte das notas de vídeo, que não têm vista) acontece aqui no navegador.
- */
-export function useHistoricoDeSessoes(pacienteId: string) {
-  const { data = [], isLoading } = useQuery({
-    queryKey: chaveDoHistorico(pacienteId),
-    enabled: !!pacienteId,
-    queryFn: async () => {
-      const { data: linhas, error } = await tabela('notas_prontuario').select('id, created_at, dados_extras')
-        .eq('paciente_id', pacienteId).eq('tipo', 'analise_angular').order('created_at', { ascending: false }).limit(LIMITE_DO_HISTORICO);
-      if (error) throw error;
-      return (linhas ?? []) as NotaDeAnalise[];
-    },
-  });
-  const sessoes = useMemo(() => agruparPorSessao(data), [data]);
-  return { sessoes, carregando: isLoading };
-}
+export { chaveDoHistorico, LIMITE_DO_HISTORICO, useHistoricoDeSessoes };
 
 export interface NotaMontada {
   titulo: string;
@@ -62,9 +42,10 @@ function pontosDoItem(item: ItemPosicao, r: ResumoDoItem): { metodo: MetodoAnali
  * A nota do prontuário de uma posição: título com a posição, texto, `dados_extras` do esquema 2 e a sessão. Null sem nenhuma medida pronta.
  * Na análise livre ('livre') o título leva o nome da análise e o `dados_extras` leva `vista: 'livre'` e `nome_livre`, numa sessão de uma posição só.
  * "Método automático" quer dizer que algum ponto veio da sugestão do modelo; a nota diz quantas medidas foram ajustadas à mão,
- * e não afirma que o profissional conferiu, porque o aplicativo não verifica isso.
+ * e não afirma que o profissional conferiu, porque o aplicativo não verifica isso. `foto` é o caminho da foto marcada já guardada
+ * na pasta privada do cliente (ausente quando a foto não subiu).
  */
-export function montarNotaDaPosicao(e: EstadoSessao, posicao: VistaSessao): NotaMontada | null {
+export function montarNotaDaPosicao(e: EstadoSessao, posicao: VistaSessao, foto?: string | null): NotaMontada | null {
   const item = e.itens[posicao];
   const r = resumoDoItem(item, posicao, e.compassoRef, e.unidadePrumo);
   if (!r.temResultado) return null;
@@ -80,9 +61,18 @@ export function montarNotaDaPosicao(e: EstadoSessao, posicao: VistaSessao): Nota
       sessao: { id: e.id, ordem, previstas: previstasEfetivas(e), iniciadaEm: e.iniciadaEm },
       pontosAjustados: automatico ? pontos.ajustadas : null,
       nomeLivre: e.nomeLivre,
+      foto,
     }),
     referencia_id: e.id,
   };
+}
+
+/** A foto da posição com as marcações, em JPEG reduzido; null sem foto ou quando o navegador não consegue desenhar. */
+function fotoMarcadaDaPosicao(e: EstadoSessao, posicao: PosicaoPostural, estilo: EstiloMarcacao): string | null {
+  const item = e.itens[posicao];
+  if (!item.foto) return null;
+  const r = resumoDoItem(item, posicao, e.compassoRef, e.unidadePrumo);
+  return imagemParaPdf(r.analise, estilo, LARGURA_DA_FOTO_GUARDADA)?.url ?? null;
 }
 
 interface Destino { id: string; nome: string }
@@ -95,8 +85,8 @@ const TEXTOS_DA_GRAVACAO = {
     regravada: 'A nota anterior desta posição não foi encontrada no prontuário; gravei de novo.',
     bloqueada: 'Não consegui atualizar esta posição: a nota anterior existe, mas você não pode alterá-la.',
     outroPaciente: 'Esta sessão já tem posições salvas de outro paciente. Reinicie a sessão para salvar neste paciente.',
-    salva: (nome: string) => `Posição salva no prontuário de ${nome}.`,
-    atualizada: (nome: string) => `Posição atualizada no prontuário de ${nome}.`,
+    salva: (nome: string) => `Posição salva nos exames de ${nome}.`,
+    atualizada: (nome: string) => `Posição atualizada nos exames de ${nome}.`,
   },
   livre: {
     regravada: 'A nota anterior desta análise não foi encontrada no prontuário; gravei de novo.',
@@ -134,8 +124,12 @@ type Desfecho = 'salva' | 'atualizada' | 'regravada';
  * chegou ao servidor e a resposta se perdeu, a nova tentativa cai em conflito de chave e segue para o update da mesma nota.
  * Update que não casa nenhuma linha (a nota foi excluída no prontuário) grava a posição de novo com o mesmo id.
  */
-export function useGravarPosicao(o: { estadoRef: MutableRefObject<EstadoSessao>; acoes: AcoesDaSessao; paciente: Destino | null | undefined; userId: string | undefined }) {
-  const { estadoRef, acoes, paciente, userId } = o;
+export function useGravarPosicao(o: {
+  estadoRef: MutableRefObject<EstadoSessao>; acoes: AcoesDaSessao; paciente: Destino | null | undefined; userId: string | undefined;
+  /** Estilo das marcações da foto que fica guardada nos exames do paciente. Sem ele (análise livre) nenhuma foto é guardada. */
+  estilo?: EstiloMarcacao;
+}) {
+  const { estadoRef, acoes, paciente, userId, estilo } = o;
   const qc = useQueryClient();
   const [salvando, setSalvando] = useState<VistaSessao | null>(null);
   const emAndamento = useRef(new Set<VistaSessao>());
@@ -150,14 +144,23 @@ export function useGravarPosicao(o: { estadoRef: MutableRefObject<EstadoSessao>;
       toast.error(textos.outroPaciente);
       return false;
     }
-    const nota = montarNotaDaPosicao(e, posicao);
-    if (!nota) return false;
+    if (!montarNotaDaPosicao(e, posicao)) return false;
     const item = e.itens[posicao];
     const existente = item.notaId && item.notaPaciente === paciente.id ? item.notaId : null;
     const chaveDoId = `${e.id}|${paciente.id}|${posicao}`;
     emAndamento.current.add(posicao);
     setSalvando(posicao);
     try {
+      // A foto sobe antes da nota para o caminho entrar nela. Se não subir, a posição é salva sem foto e o aviso diz como tentar de novo.
+      // A análise livre é uma foto avulsa, não um exame postural: nunca guarda foto.
+      let fotoMarcada: string | null = null;
+      let caminhoDaFoto: string | null = null;
+      if (estilo && posicao !== 'livre') {
+        fotoMarcada = fotoMarcadaDaPosicao(e, posicao, estilo);
+        if (fotoMarcada) caminhoDaFoto = await guardarFotoPostural(paciente.id, e.id, posicao, fotoMarcada);
+      }
+      const nota = montarNotaDaPosicao(e, posicao, caminhoDaFoto);
+      if (!nota) return false;
       let notaId: string;
       let desfecho: Desfecho;
       if (existente) {
@@ -183,6 +186,7 @@ export function useGravarPosicao(o: { estadoRef: MutableRefObject<EstadoSessao>;
       acoes.marcarSalva({ posicao, notaId, pacienteId: paciente.id, sessaoId: e.id, item });
       if (desfecho === 'regravada') toast.warning(textos.regravada);
       else toast.success(desfecho === 'atualizada' ? textos.atualizada(paciente.nome) : textos.salva(paciente.nome));
+      if (fotoMarcada && !caminhoDaFoto) toast.warning('As medidas foram salvas, mas a foto com as marcações não subiu. Salve de novo para tentar outra vez.');
       void qc.invalidateQueries({ queryKey: chaveDoHistorico(paciente.id) });
       return true;
     } catch (erro) {
@@ -192,7 +196,7 @@ export function useGravarPosicao(o: { estadoRef: MutableRefObject<EstadoSessao>;
       emAndamento.current.delete(posicao);
       setSalvando((s) => (s === posicao ? null : s));
     }
-  }, [acoes, estadoRef, paciente, qc, userId]);
+  }, [acoes, estadoRef, estilo, paciente, qc, userId]);
 
   return { salvando, salvar };
 }

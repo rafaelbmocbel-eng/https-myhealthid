@@ -20,6 +20,7 @@ const h = vi.hoisted(() => ({
   limites: [] as number[],
   perderRespostaDoInsert: false,
   rlsBloqueiaUpdate: false,
+  upload: vi.fn(),
 }));
 
 vi.mock('@/integrations/supabase/client', () => ({
@@ -63,6 +64,7 @@ vi.mock('@/integrations/supabase/client', () => ({
       return q;
     },
     rpc: (n: string, a?: Record<string, unknown>) => h.banco.rpc(n, a),
+    storage: { from: (bucket: string) => ({ upload: (...a: unknown[]) => h.upload(bucket, ...a) }) },
   },
 }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'prof-1' }, profile: { nome: 'Rafael', sobrenome: 'Lima', crefito: '1234-F' } }) }));
@@ -248,6 +250,7 @@ async function comecarNovaSessao() {
 beforeEach(() => {
   h.sucesso.mockReset(); h.erro.mockReset(); h.aviso.mockReset(); h.info.mockReset(); h.entregar.mockReset(); h.limites = []; h.perderRespostaDoInsert = false; h.rlsBloqueiaUpdate = false;
   h.corpo = corpoFrente();
+  h.upload.mockReset().mockResolvedValue({ error: null });
   let n = 0;
   h.preparar.mockReset().mockImplementation(async () => ({ url: `blob:foto-${++n}`, w: 1000, h: 1500, img: document.createElement('img') }));
   h.detectar.mockReset().mockImplementation(async () => h.corpo);
@@ -502,6 +505,89 @@ describe('marcação automática', () => {
   });
 });
 
+describe('foto marcada guardada nos exames do paciente', () => {
+  // O jsdom não desenha: com contexto e toDataURL falsos a foto marcada existe e a subida para a pasta privada acontece.
+  const fazerOCanvasDesenhar = () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ctxFalso() as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(() => 'data:image/jpeg;base64,AAAA');
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({ blob: async () => new Blob(['jpeg']) } as Response);
+  };
+  const salvarAPosicao = async () => {
+    fireEvent.click(screen.getByTestId('salvar-posicao'));
+    await waitFor(() => expect(notasGravadas()).toHaveLength(1));
+  };
+
+  it('salvar sobe a foto marcada para a pasta privada do paciente ANTES da nota e grava o caminho na nota', async () => {
+    fazerOCanvasDesenhar();
+    let notasQuandoSubiu = -1;
+    h.upload.mockImplementation(async () => { notasQuandoSubiu = notasGravadas().length; return { error: null }; });
+    renderizar('p1');
+    await carregarFoto();
+    await salvarAPosicao();
+    const nota = notasGravadas()[0];
+    const caminho = `p1/postural/${nota.referencia_id}/frente.jpg`;
+    expect(h.upload).toHaveBeenCalledTimes(1);
+    expect(h.upload).toHaveBeenCalledWith('exames-clientes', caminho, expect.any(Blob), { contentType: 'image/jpeg', upsert: true });
+    expect(notasQuandoSubiu).toBe(0);
+    expect(nota.dados_extras.foto).toBe(caminho);
+    expect(h.aviso).not.toHaveBeenCalled();
+  });
+
+  it('salvar de novo (Atualizar) sobe a foto outra vez no mesmo caminho e a nota continua apontando para ele', async () => {
+    fazerOCanvasDesenhar();
+    renderizar('p1');
+    await carregarFoto();
+    await salvarAPosicao();
+    const caminho = notasGravadas()[0].dados_extras.foto as string;
+    fireEvent.click(screen.getByTestId('salvar-posicao'));
+    await waitFor(() => expect(operacoes('update')).toHaveLength(1));
+    expect(h.upload).toHaveBeenCalledTimes(2);
+    expect(h.upload.mock.calls.map((c) => c[1])).toEqual([caminho, caminho]);
+    expect((operacoes('update')[0].payload as { dados_extras: { foto: string } }).dados_extras.foto).toBe(caminho);
+  });
+
+  it.each([
+    ['a pasta recusa a foto', () => h.upload.mockResolvedValue({ error: { message: 'sem permissão' } })],
+    ['a rede cai na subida', () => h.upload.mockRejectedValue(new Error('Failed to fetch'))],
+  ])('%s: as medidas são salvas sem foto e o aviso diz como tentar de novo', async (_nome, falhar) => {
+    fazerOCanvasDesenhar();
+    falhar();
+    renderizar('p1');
+    await carregarFoto();
+    await salvarAPosicao();
+    expect(Object.keys(notasGravadas()[0].dados_extras)).not.toContain('foto');
+    expect(h.sucesso).toHaveBeenCalledWith('Posição salva nos exames de Mateus.');
+    expect(h.aviso).toHaveBeenCalledWith('As medidas foram salvas, mas a foto com as marcações não subiu. Salve de novo para tentar outra vez.');
+  });
+
+  it('quando o navegador não consegue desenhar a foto marcada, nada sobe e nenhum aviso aparece (só as medidas)', async () => {
+    renderizar('p1');
+    await carregarFoto();
+    await salvarAPosicao();
+    expect(h.upload).not.toHaveBeenCalled();
+    expect(Object.keys(notasGravadas()[0].dados_extras)).not.toContain('foto');
+    expect(h.aviso).not.toHaveBeenCalled();
+  });
+
+  it('sem paciente nada é guardado: o salvar fica desligado e nenhuma foto sobe', async () => {
+    fazerOCanvasDesenhar();
+    renderizar();
+    await carregarFoto();
+    expect(screen.getByTestId('salvar-posicao')).toBeDisabled();
+    expect(h.upload).not.toHaveBeenCalled();
+  });
+
+  it('a barra do paciente diz onde fica guardado: nos exames do paciente escolhido, ou nada sem paciente', async () => {
+    renderizar();
+    expect(screen.getByTestId('aviso-do-paciente')).toHaveTextContent('Escolha o paciente para guardar a avaliação nos exames dele. Sem paciente você mede e baixa o PDF, mas nada fica guardado.');
+    cleanup();
+    renderizar('p1');
+    expect(screen.getByTestId('aviso-do-paciente')).toHaveTextContent('As posições que você salvar ficam nos exames deste paciente, com a foto marcada e as medidas.');
+    await carregarFoto();
+    expect(screen.getByTestId('aviso-do-salvar')).toHaveTextContent('Ao salvar, as medidas e a foto com as marcações ficam nos exames de Mateus.');
+  });
+});
+
 describe('salvar no prontuário', () => {
   it('salvar duas vezes grava UMA nota: a segunda vez atualiza a mesma nota, e o botão passa a dizer "Atualizar"', async () => {
     renderizar('p1');
@@ -520,8 +606,8 @@ describe('salvar no prontuário', () => {
     expect(notasGravadas()).toHaveLength(1);
     const id = notasGravadas()[0].id;
     expect(operacoes('update')[0].filtros).toContainEqual(['eq', 'id', id]);
-    expect(h.sucesso).toHaveBeenCalledWith('Posição salva no prontuário de Mateus.');
-    expect(h.sucesso).toHaveBeenCalledWith('Posição atualizada no prontuário de Mateus.');
+    expect(h.sucesso).toHaveBeenCalledWith('Posição salva nos exames de Mateus.');
+    expect(h.sucesso).toHaveBeenCalledWith('Posição atualizada nos exames de Mateus.');
   });
 
   it('a nota leva título com a posição, o esquema 2, a sessão, o id da sessão em referencia_id e só as medidas (nada da foto)', async () => {
@@ -605,7 +691,7 @@ describe('salvar no prontuário', () => {
     await carregarFoto();
     expect(screen.getByTestId('salvar-posicao')).toBeDisabled();
     expect(screen.getByTestId('salvar-e-proxima')).toBeDisabled();
-    expect(screen.getByText(/Escolha um paciente no topo para salvar no prontuário/)).toBeInTheDocument();
+    expect(screen.getByText(/Escolha um paciente no topo para guardar nos exames dele/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /PDF desta posição/ }));
     await waitFor(() => expect(h.gerarPosicao).toHaveBeenCalledTimes(1));
     expect(h.gerarPosicao.mock.calls[0][0]).toMatchObject({ paciente: 'Paciente', vistaNome: 'frente', metodo: 'automatica_conferida', anterior: null, posicaoDoLaudo: 'frente', idadeAnos: null });
@@ -690,7 +776,7 @@ describe('salvar no prontuário', () => {
 });
 
 describe('salvar sem enganar: nota sumida, resposta perdida e edição durante a gravação', () => {
-  const ATUALIZADA = 'Posição atualizada no prontuário de Mateus.';
+  const ATUALIZADA = 'Posição atualizada nos exames de Mateus.';
   const REGRAVADA = 'A nota anterior desta posição não foi encontrada no prontuário; gravei de novo.';
 
   it('nota excluída no prontuário: "Atualizar" não diz que atualizou, grava a posição de novo com o mesmo id e avisa', async () => {
@@ -762,7 +848,7 @@ describe('salvar sem enganar: nota sumida, resposta perdida e edição durante a
     expect(ids).toHaveLength(2);
     expect(ids[1]).toBe(ids[0]);
     expect(operacoes('update')).toHaveLength(1);
-    expect(h.sucesso).toHaveBeenCalledWith('Posição salva no prontuário de Mateus.');
+    expect(h.sucesso).toHaveBeenCalledWith('Posição salva nos exames de Mateus.');
     expect(h.aviso).not.toHaveBeenCalled();
   });
 
@@ -808,7 +894,7 @@ describe('salvar sem enganar: nota sumida, resposta perdida e edição durante a
     await waitFor(() => expect(escrita.estaPreso()).toBe(true));
     arrastarUmPonto();
     escrita.liberar();
-    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith('Posição salva no prontuário de Mateus.'));
+    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith('Posição salva nos exames de Mateus.'));
     expect(notasGravadas()).toHaveLength(1);
     expect(estadoDaAba(/Frente/)).toBe('marcando');
     expect(fecharAPagina()).toBe(true);
@@ -831,7 +917,7 @@ describe('salvar sem enganar: nota sumida, resposta perdida e edição durante a
     await comecarNovaSessao();
     escrita.liberar();
     await waitFor(() => expect(notasGravadas()).toHaveLength(1));
-    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith('Posição salva no prontuário de Mateus.'));
+    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith('Posição salva nos exames de Mateus.'));
     expect(estadoDaAba(/Frente/)).toBe('sem_foto');
 
     await carregarFoto();

@@ -5,17 +5,14 @@ import { FILTRO_SO_PROFISSIONAL } from '@/utils/voiceAssessment/origemAvaliacao'
 import { novaSessaoId } from '@/lib/angular/sessao';
 import type { PosicaoPostural } from '@/lib/angular/tiposSessao';
 import {
-  BUCKET_EXAMES, TIPO_NOTA_LAUDO, acrescentarNaAvaliacao, caminhoDaFotoPostural, lerDadosDoLaudo,
+  BUCKET_EXAMES, TIPO_NOTA_LAUDO, acrescentarNaAvaliacao, lerDadosDoLaudo,
   type DadosDoLaudo, type LaudoLiberado, type RevisaoDoLaudo,
 } from '@/lib/angular/laudoPostural';
+import { guardarFotoPostural } from '@/lib/angular/fotosPosturais';
 
 export type FotosDaSessao = Partial<Record<PosicaoPostural, string | null>>;
 
 interface NotaDoLaudo { id: string; dados: DadosDoLaudo; criadaEm?: string }
-
-async function dataUrlParaBlob(url: string): Promise<Blob> {
-  return (await fetch(url)).blob();
-}
 
 /**
  * Guarda na pasta privada do cliente as fotos marcadas que ainda não foram guardadas. Uma foto que falha não impede salvar
@@ -25,14 +22,8 @@ async function guardarFotos(pacienteId: string, sessaoId: string, locais: FotosD
   const fotos: NonNullable<DadosDoLaudo['fotos']> = { ...(jaGuardadas ?? {}) };
   for (const [posicao, url] of Object.entries(locais) as [PosicaoPostural, string | null][]) {
     if (!url || fotos[posicao]) continue;
-    const caminho = caminhoDaFotoPostural(pacienteId, sessaoId, posicao);
-    try {
-      const { error } = await supabase.storage.from(BUCKET_EXAMES)
-        .upload(caminho, await dataUrlParaBlob(url), { contentType: 'image/jpeg', upsert: true });
-      if (!error) fotos[posicao] = caminho;
-    } catch {
-      // Sem rede ou foto inválida: tenta de novo no próximo salvamento.
-    }
+    const caminho = await guardarFotoPostural(pacienteId, sessaoId, posicao, url);
+    if (caminho) fotos[posicao] = caminho;
   }
   return Object.keys(fotos).length ? fotos : undefined;
 }
