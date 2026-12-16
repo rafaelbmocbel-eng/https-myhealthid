@@ -102,3 +102,14 @@ atendimento, conforme a LGPD."
 - Passar um cliente para outro profissional exige o termo atual (`clinica_passar_clientes`).
 - **Clientes novos** já entram aceitando o termo atual e vão direto para a equipe.
 - Mudar a versão do termo exige mudar também `termo_lgpd_atual_aceito` no banco (o teste `lgpdTermo` confere).
+
+## Cliente na clínica x equipe ler o prontuário (decisão do Rafael, 16/12/2026)
+
+Esta seção **substitui** a regra de 14/12 acima no ponto do carimbo; o resto (aceite do termo atual, passar cliente) continua.
+
+- **Todo cliente de quem atende na clínica pertence à clínica** (`pacientes.clinica_id`), tenha ou não aceitado o termo atual. Os clientes antigos do administrador que atende foram trazidos de uma vez (migração
+  `20261216100000_clientes_na_clinica_e_aceite_para_a_equipe.sql`). A clínica enxerga só o cadastro administrativo (nome, contato, convênio), por funções próprias (`clinica_clientes` e a busca de nomes parecidos).
+- **Outro profissional só lê o prontuário** (cadastro completo e histórico clínico) **depois de o cliente aceitar o termo atual (1.1)**. Quem decide é o banco: `ids_clientes_da_minha_clinica()` e a política de leitura de
+  `pacientes` conferem `termo_lgpd_atual_aceito`. O profissional que atende o cliente lê sempre o dele.
+- Para abrir o prontuário à equipe: o cliente aceita pelo portal, ou o profissional registra "Aceitou comigo agora" no perfil do cliente (cartão "Atendimento em equipe").
+- Isto não muda o texto jurídico (termo, política de privacidade): nada novo foi publicado. A Política ainda precisa do OK do Rafael para citar o assistente, a retenção de 12 meses e o áudio da voz.

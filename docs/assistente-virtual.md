@@ -214,18 +214,32 @@ Recepção falam com a agenda da clínica, qualquer outro profissional fala com 
 
 ## O administrador que também atende escolhe a agenda (migração `20261216090000`)
 
-Caso real (16/12/2026): a cliente antiga do Rafael (termo 1.0) não aparecia no assistente. Pela regra de 14/12 (`20261214160000`), cliente antigo só entra na equipe, e ganha o carimbo da clínica,
-depois de aceitar o termo atual (1.1); até lá ele continua só do profissional. O assistente do administrador usava só a agenda da clínica, que lê só cliente carimbado. **Essa regra não mudou.**
+Caso real (16/12/2026): a cliente antiga do Rafael (termo 1.0) não aparecia no assistente. Pela regra de 14/12 (`20261214160000`), só ganhava o carimbo da clínica quem tinha aceitado o termo atual (1.1), e o
+assistente do administrador usava só a agenda da clínica, que lê só cliente carimbado. **Depois disso o Rafael decidiu que todo cliente de quem atende pertence à clínica** (migração `20261216100000`, abaixo): os clientes
+antigos dele foram trazidos para a clínica, e a escolha de agenda continua valendo (ex.: profissional que entrou depois e ainda não incluiu os clientes dele).
 
 - `assistente_iniciar_pedido(p_mensagem, p_escopo default null)`: o escopo pode ser escolhido. `'clinica'` exige ser administrador ou recepção; `'proprio'` exige perfil de profissional; outro valor dá `escopo_invalido`.
   Sem escolha vale o critério de antes (administrador e recepção na clínica, os demais na agenda própria). A assinatura antiga (só a mensagem) saiu; a função de borda continua chamando só com a mensagem quando não há escolha.
 - Só o **administrador que atende** (`clinicas.dono_atende`) tem as duas opções na tela: um seletor **Minha agenda | Clínica toda** no balão e na tela cheia. Abre em **Minha agenda**. A escolha fica guardada no aparelho
   (`lib/clinica/escopoEscolhido.ts`) e trocar começa uma conversa nova. Recepção, profissional e administrador que não atende não veem seletor e o pedido nem leva o escopo.
 - Em **Minha agenda** o administrador acha os clientes dele (inclusive os antigos), com a mesma comparação de nomes do escopo da clínica ("Letícia Martins" acha "Letícia Saraiva Martins"), e marca na agenda dele.
-  A consulta recebe o carimbo da clínica pelo gatilho de sempre (aparece na agenda da clínica); **o cliente não ganha o carimbo** e continua fora da equipe até aceitar o termo.
+  A consulta recebe o carimbo da clínica pelo gatilho de sempre (aparece na agenda da clínica); marcar consulta não muda o carimbo do cliente.
 - Os tetos são separados: a agenda própria conta 100 pedidos por dia por pessoa; o teto da clínica só conta pedidos do escopo da clínica.
 - Limite conhecido: em Minha agenda a consulta do administrador sai sem setor (ele não é profissional com setores); para marcar com setor, use Clínica toda.
 - Testes: `supabase/tests/database/28_assistente_escolha_de_escopo.test.sql` e o bloco "administrador que também atende" em `src/test/balaoDoAssistente.test.tsx`.
+
+## Todos os clientes na clínica, prontuário só com o aceite (migração `20261216100000`)
+
+Decisão do Rafael (16/12/2026): "todos os clientes serão da clínica, eles podem ter origem de profissionais, porém uma vez que entrarem no aplicativo da clínica eles serão todos da clínica. Quando outro profissional
+entrar no prontuário, o cliente deve dar o aceite do LGPD."
+
+- **Pertencer à clínica** (`pacientes.clinica_id`) vale para todo cliente de quem atende na clínica, tenha ou não aceitado o termo atual. O carimbo não espera mais o aceite (cadastro novo, troca de profissional).
+  É isso que o assistente do escopo **Clínica toda**, a lista de clientes da clínica, a busca de nomes parecidos e a recepção enxergam: só cadastro administrativo.
+- **Ler o prontuário** (cadastro completo e histórico clínico) por outro profissional continua exigindo o aceite do termo 1.1: `ids_clientes_da_minha_clinica()` e a política de leitura de `pacientes` ganharam essa condição.
+  O próprio profissional lê sempre os clientes dele; o aceite abre a leitura da equipe (pelo portal, ou "Aceitou comigo agora" no perfil do cliente).
+- A carga única: a migração trouxe para a clínica os clientes e as consultas futuras do administrador que atende (`clinica_trazer_clientes_do_administrador`, função interna, que pula e conta quem der erro em vez de derrubar a migração).
+  Para quem entrar depois, `incluir_meus_clientes_na_clinica()` faz o mesmo e devolve `{clientes, atendimentos, sem_termo}` (`sem_termo` = clientes que ainda precisam do aceite para a equipe ler).
+- Testes: `supabase/tests/database/29_clientes_na_clinica_aceite_equipe.test.sql`.
 
 ## Falta
 

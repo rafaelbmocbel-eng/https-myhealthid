@@ -28,6 +28,13 @@ describe('Atendimento em equipe no perfil do cliente', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('cliente que já está na clínica mas não aceitou o termo atual ainda pede o aceite', () => {
+    montar({ id: 'p1', nome: 'Ana', clinica_id: 'c1', lgpd_versao: '1.0' });
+    expect(screen.getByText(/Só você vê o prontuário/)).toBeInTheDocument();
+    expect(screen.queryByText(/Atendimento em equipe\./)).toBeNull();
+    expect(screen.getByRole('button', { name: /Aceitou comigo agora/ })).toBeInTheDocument();
+  });
+
   it('cliente antigo: registrar o aceite exige a confirmação e grava o termo atual', async () => {
     h.insert.mockResolvedValue({ error: null });
     const aoAtualizar = montar({ id: 'p1', nome: 'Ana Souza', clinica_id: null, lgpd_versao: '1.0', user_id: null });

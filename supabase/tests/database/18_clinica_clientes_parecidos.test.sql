@@ -34,7 +34,7 @@ insert into public.clinica_membros (id, clinica_id, user_id, papel, status) valu
   ('e2000000-0000-4000-8000-0000000000e1', 'f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f2f2', 'e0e0e0e0-e0e0-4e0e-8e0e-e0e0e0e0e0e0', 'dono', 'ativo'),
   ('e2000000-0000-4000-8000-0000000000f1', 'f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f2f2', 'f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0', 'profissional', 'ativo');
 
--- Clientes da clínica 1. O gatilho põe os nomes em maiúsculo e sem acento; só quem aceitou o termo atual entra na clínica.
+-- Clientes da clínica 1. O gatilho põe os nomes em maiúsculo e sem acento; todo cliente de quem atende entra na clínica, tenha aceitado o termo atual ou não.
 insert into public.pacientes (id, terapeuta_id, nome, sobrenome, ativo, lgpd_versao, telefone, data_nascimento) values
   ('10000000-0000-4000-8000-000000000001', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Maria', 'Silva', true, '1.1', '61999990001', '1980-05-10'),
   ('10000000-0000-4000-8000-000000000002', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Maria', 'da Silva', true, '1.1', null, null),
@@ -158,9 +158,9 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1","role":"authenticated"}', true);
 set local role authenticated;
 select is(array(select right(id::text, 2) from public.clinica_clientes_parecidos('Maria', 'Silva')),
-  array['02', '01', '0c', '06', '08', '03', '09', '04', '05'],
+  array['02', '01', '0c', '0d', '06', '08', '03', '09', '04', '05'],
   'Maria Silva: os iguais primeiro, depois escrita parecida, nome a mais ou a menos e outra ordem (cada grupo por nome)');
-select is((select count(*)::int from public.clinica_clientes_parecidos('Maria', 'Silva') where id = '10000000-0000-4000-8000-00000000000d'), 0, 'cliente que não aceitou o termo atual (sem clínica) não aparece');
+select is((select count(*)::int from public.clinica_clientes_parecidos('Maria', 'Silva') where id = '10000000-0000-4000-8000-00000000000d'), 1, 'cliente que ainda não aceitou o termo atual também está na clínica e aparece (o aceite só abre o prontuário para a equipe)');
 select is((select count(*)::int from public.clinica_clientes_parecidos('Maria', 'Silva') where id in ('10000000-0000-4000-8000-000000000020', '10000000-0000-4000-8000-000000000030')), 0, 'cliente de outra clínica e cliente de quem atende sozinho não aparecem');
 select is((select count(*)::int from public.clinica_clientes_parecidos('Maria', 'Silva') where id = '10000000-0000-4000-8000-000000000007'), 0, 'sobrenome diferente (Souza) não aparece');
 select is((select motivo from public.clinica_clientes_parecidos('Maria', 'Silva') where id = '10000000-0000-4000-8000-000000000002'), 'igual', '"Maria da Silva" é igual a "Maria Silva"');
@@ -177,7 +177,7 @@ select is(array(select right(id::text, 2) from public.clinica_clientes_parecidos
 select is(array(select right(id::text, 2) from public.clinica_clientes_parecidos('  maría ', ' SÍLVA ')),
   array(select right(id::text, 2) from public.clinica_clientes_parecidos('Maria', 'Silva')), 'maiúsculas, acentos e espaços não mudam o resultado');
 select is(array(select right(id::text, 2) from public.clinica_clientes_parecidos('Maria', 'Silva', '10000000-0000-4000-8000-000000000001')),
-  array['02', '0c', '06', '08', '03', '09', '04', '05'], 'ignorar o próprio cliente (ao editar) tira só ele');
+  array['02', '0c', '0d', '06', '08', '03', '09', '04', '05'], 'ignorar o próprio cliente (ao editar) tira só ele');
 select is(array(select right(id::text, 2) from public.clinica_clientes_parecidos('Maria', 'Silva', null, 3)), array['02', '01', '0c'], 'o limite corta no número pedido');
 select is((select count(*)::int from public.clinica_clientes_parecidos('Maria', 'Silva', null, 0)), 1, 'limite zero vale um');
 select is((select count(*)::int from public.clinica_clientes_parecidos('Zelia', 'Clamp', null, null)), 10, 'limite nulo vale o padrão (10)');
@@ -203,13 +203,13 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"d0d0d0d0-d0d0-4d0d-8d0d-d0d0d0d0d0d0","role":"authenticated"}', true);
 set local role authenticated;
 select is(array(select right(id::text, 2) from public.clinica_clientes_parecidos('Maria', 'Silva')),
-  array['02', '01', '0c', '06', '08', '03', '09', '04', '05'], 'a recepção também usa a busca');
+  array['02', '01', '0c', '0d', '06', '08', '03', '09', '04', '05'], 'a recepção também usa a busca');
 reset role;
 
 select set_config('request.jwt.claims', '{"sub":"b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1","role":"authenticated"}', true);
 set local role authenticated;
 select is(array(select right(id::text, 2) from public.clinica_clientes_parecidos('Maria', 'Silva')),
-  array['02', '01', '0c', '06', '08', '03', '09', '04', '05'], 'o profissional da clínica vê os mesmos, inclusive o "Mário Silva" que é cliente do administrador (atendimento interdisciplinar)');
+  array['02', '01', '0c', '0d', '06', '08', '03', '09', '04', '05'], 'o profissional da clínica vê os mesmos, inclusive o "Mário Silva" que é cliente do administrador (atendimento interdisciplinar)');
 reset role;
 
 -- ── Clínica 2 ──

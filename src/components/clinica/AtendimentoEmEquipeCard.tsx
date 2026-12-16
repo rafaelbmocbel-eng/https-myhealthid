@@ -25,8 +25,8 @@ export function mensagemPedidoDeAceite(nome: string, link: string): string {
 }
 
 /**
- * Cliente antigo do profissional só entra no atendimento em equipe (a equipe da clínica passa a ver o prontuário) depois
- * de aceitar o termo atual. Aqui o profissional pede o aceite pelo WhatsApp ou registra o aceite feito com ele.
+ * Todo cliente de quem atende na clínica já pertence à clínica (clinica_id), mas outro profissional só lê o prontuário
+ * depois de o cliente aceitar o termo atual. Aqui o profissional pede o aceite pelo WhatsApp ou registra o aceite feito com ele.
  */
 export default function AtendimentoEmEquipeCard({ cliente, aoAtualizar }: { cliente: ClienteDaEquipe; aoAtualizar?: () => void }) {
   const qc = useQueryClient();
@@ -34,7 +34,7 @@ export default function AtendimentoEmEquipeCard({ cliente, aoAtualizar }: { clie
   const [leuEAceitou, setLeuEAceitou] = useState(false);
   const [salvando, setSalvando] = useState(false);
 
-  if (cliente.clinica_id) {
+  if (cliente.lgpd_versao === TERMO_LGPD_VERSAO) {
     return (
       <div className="flex items-start gap-2 rounded-xl border border-emerald-300/60 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-200" data-testid="atendimento-em-equipe">
         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
@@ -86,7 +86,7 @@ export default function AtendimentoEmEquipeCard({ cliente, aoAtualizar }: { clie
         <Users className="mt-0.5 h-4 w-4 shrink-0 text-amber-800 dark:text-amber-300" />
         <div className="space-y-1 text-xs text-amber-900 dark:text-amber-100">
           <p><strong>Só você vê o prontuário deste cliente.</strong></p>
-          <p>Para outro profissional da clínica atendê-lo, ele precisa aceitar o termo atualizado (versão {TERMO_LGPD_VERSAO}, atendimento interdisciplinar). Depois do aceite, ele entra na equipe sozinho.</p>
+          <p>Para outro profissional da clínica atendê-lo, ele precisa aceitar o termo atualizado (versão {TERMO_LGPD_VERSAO}, atendimento interdisciplinar). Depois do aceite, o prontuário dele fica aberto para a equipe.</p>
           {!temPortal && <p>Ele ainda não tem acesso ao portal: registre o aceite com ele no próximo atendimento.</p>}
         </div>
       </div>

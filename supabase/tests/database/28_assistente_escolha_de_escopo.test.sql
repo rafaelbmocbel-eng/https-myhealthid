@@ -1,11 +1,12 @@
 -- Assistente virtual: o administrador que também atende escolhe entre a agenda da clínica e a própria.
--- Caso real: cliente antiga do administrador (termo 1.0, sem o carimbo da clínica) não aparecia no escopo da clínica.
--- A regra do termo não muda: o cliente antigo continua fora da equipe; só o próprio administrador a enxerga, no escopo próprio.
+-- Caso real: cliente antiga do administrador (sem o carimbo da clínica) não aparecia no escopo da clínica.
+-- Hoje todo cliente de quem atende entra na clínica (migração 20261216100000); aqui a partida simula o cliente ainda de fora
+-- (ex.: de profissional que entrou depois): só o próprio profissional o enxerga, no escopo próprio, até ele ser incluído na clínica.
 --   Clínica F: A = administrador (atende), B = profissional, R = recepção (sem perfil de profissional). X = conta sem perfil.
---   L = cliente antiga da A (termo 1.0, sem carimbo). M = cliente da A com o termo atual (carimbada). K = cliente antiga da B.
+--   L = cliente da A ainda fora da clínica (termo 1.0, sem carimbo). M = cliente da A com o termo atual (carimbada). K = cliente da B ainda fora da clínica.
 -- Dias: D2 = depois de amanhã (horário de São Paulo).
 begin;
-select plan(51);
+select plan(53);
 
 create function public._pgtap_dia(n int) returns date language sql stable as $$ select (now() at time zone 'America/Sao_Paulo')::date + n $$;
 create function public._pgtap_ts(n int, hhmm text) returns timestamptz language sql stable as $$
@@ -39,6 +40,11 @@ insert into public.pacientes (id, terapeuta_id, nome, sobrenome, telefone, ativo
   ('10000000-0000-4000-8000-0000000000a1', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Letícia Saraiva', 'Martins', null, true, '1.0'),
   ('10000000-0000-4000-8000-0000000000a2', 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'Marina', 'Costa', null, true, '1.1'),
   ('10000000-0000-4000-8000-0000000000b1', 'b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1', 'Karen', 'Lopes', null, true, '1.0');
+do $$ begin
+  perform set_config('app.carimbo_clinica', 'sim', true);
+  update public.pacientes set clinica_id = null where id in ('10000000-0000-4000-8000-0000000000a1', '10000000-0000-4000-8000-0000000000b1');
+  perform set_config('app.carimbo_clinica', '', true);
+end $$;
 
 -- ══════════════════════════════════════════════════════════════════════════════════
 -- 1) Estrutura e a situação de partida
@@ -46,8 +52,8 @@ insert into public.pacientes (id, terapeuta_id, nome, sobrenome, telefone, ativo
 select ok(not has_function_privilege('anon', 'public.assistente_iniciar_pedido(text, text)', 'execute'), 'visitante não abre pedido');
 select ok(has_function_privilege('authenticated', 'public.assistente_iniciar_pedido(text, text)', 'execute'), 'quem entrou chama a função (o banco confere o papel)');
 select is(to_regprocedure('public.assistente_iniciar_pedido(text)'), null, 'a assinatura antiga saiu: não sobra uma segunda porta');
-select is((select clinica_id from public.pacientes where id = '10000000-0000-4000-8000-0000000000a1'), null, 'partida: a cliente antiga (termo 1.0) não tem o carimbo da clínica');
-select is((select clinica_id from public.pacientes where id = '10000000-0000-4000-8000-0000000000a2'), 'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1'::uuid, 'partida: a cliente com o termo atual é da clínica');
+select is((select clinica_id from public.pacientes where id = '10000000-0000-4000-8000-0000000000a1'), null, 'partida: a cliente ainda de fora não tem o carimbo da clínica');
+select is((select clinica_id from public.pacientes where id = '10000000-0000-4000-8000-0000000000a2'), 'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1'::uuid, 'partida: a outra cliente do administrador é da clínica');
 
 -- ══════════════════════════════════════════════════════════════════════════════════
 -- 2) O administrador que atende escolhe o escopo
@@ -68,11 +74,11 @@ select throws_ok($$ select public.assistente_iniciar_pedido('   ', 'proprio') $$
 select throws_ok($$ select public.assistente_iniciar_pedido(null, 'clinica') $$, 'P0001', 'mensagem_invalida', 'e no da clínica');
 
 -- ══════════════════════════════════════════════════════════════════════════════════
--- 3) O caso da Letícia: a clínica não a enxerga, a agenda própria sim
+-- 3) O caso da Letícia: enquanto está fora da clínica, a clínica não a enxerga; a agenda própria sim
 -- ══════════════════════════════════════════════════════════════════════════════════
-select is((select count(*)::int from public.clinica_clientes_parecidos('Leticia', 'Martins')), 0, 'no escopo da clínica a cliente antiga não aparece (ela não aceitou o termo atual)');
+select is((select count(*)::int from public.clinica_clientes_parecidos('Leticia', 'Martins')), 0, 'no escopo da clínica a cliente ainda de fora não aparece');
 select is((select count(*)::int from public.clinica_clientes('Martins')), 0, 'nem na lista de clientes da clínica');
-select is((select count(*)::int from public.clinica_clientes_parecidos('Marina', 'Costa')), 1, 'a cliente que aceitou o termo atual aparece na clínica');
+select is((select count(*)::int from public.clinica_clientes_parecidos('Marina', 'Costa')), 1, 'a cliente que já está na clínica aparece');
 select is((select motivo from public.assistente_meus_parecidos('Letícia', 'Martins')), 'nome_a_mais_ou_a_menos', 'na agenda própria "Letícia Martins" acha "Letícia Saraiva Martins"');
 select is((select motivo from public.assistente_meus_parecidos('Letícia Saraiva', 'Martins')), 'igual', 'com o nome completo é igual');
 select is((select count(*)::int from public.assistente_meus_clientes('Saraiva')), 1, 'a busca por parte do nome acha a cliente');
@@ -86,7 +92,7 @@ select is((select count(*)::int from public.agendamentos where paciente_id = '10
 select is(public.assistente_confirmar_acao((select (valor::jsonb ->> 'acao_id')::uuid from public._pgtap_guarda where chave = 'proposta')) ->> 'ok', 'true', 'confirmar grava a consulta');
 select is((select count(*)::int from public.agendamentos where paciente_id = '10000000-0000-4000-8000-0000000000a1' and terapeuta_id = auth.uid()), 1, 'a consulta ficou na agenda do administrador');
 select is((select clinica_id from public.agendamentos where paciente_id = '10000000-0000-4000-8000-0000000000a1'), 'f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1'::uuid, 'e recebeu o carimbo da clínica (aparece na agenda da clínica)');
-select is((select clinica_id from public.pacientes where id = '10000000-0000-4000-8000-0000000000a1'), null, 'a cliente continua fora da equipe: marcar consulta não muda o carimbo dela');
+select is((select clinica_id from public.pacientes where id = '10000000-0000-4000-8000-0000000000a1'), null, 'a cliente continua fora da clínica: marcar consulta não muda o carimbo dela');
 
 -- Os dois escopos não se misturam: pedido de um escopo não serve para propor no outro.
 select throws_ok($$ select public.assistente_propor_marcacao(public._pgtap_pedido('A-proprio'), 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', '10000000-0000-4000-8000-0000000000a2', public._pgtap_ts(2, '11:00')) $$,
@@ -94,7 +100,7 @@ select throws_ok($$ select public.assistente_propor_marcacao(public._pgtap_pedid
 select throws_ok($$ select public.assistente_propor_marcacao_propria(public._pgtap_pedido('A-clinica'), '10000000-0000-4000-8000-0000000000a2', public._pgtap_ts(2, '11:00')) $$,
   'P0001', 'pedido_invalido', 'pedido da clínica não propõe na agenda própria');
 select throws_ok($$ select public.assistente_propor_marcacao(public._pgtap_pedido('A-clinica'), 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', '10000000-0000-4000-8000-0000000000a1', public._pgtap_ts(2, '11:00')) $$,
-  'P0001', 'cliente_invalido', 'e no escopo da clínica a cliente antiga continua recusada');
+  'P0001', 'cliente_invalido', 'e no escopo da clínica a cliente ainda de fora continua recusada');
 reset role;
 
 -- ══════════════════════════════════════════════════════════════════════════════════
@@ -118,7 +124,7 @@ select is(public.assistente_iniciar_pedido('B-padrao') ->> 'escopo', 'proprio', 
 select is(public.assistente_iniciar_pedido('B-proprio', 'proprio') ->> 'escopo', 'proprio', 'e pode escolher a própria');
 select throws_ok($$ select public.assistente_iniciar_pedido('B-clinica', 'clinica') $$, '42501', 'so_administrador_ou_recepcao', 'mas não escolhe a clínica');
 select throws_ok($$ select public.assistente_propor_marcacao_propria(public._pgtap_pedido('B-proprio'), '10000000-0000-4000-8000-0000000000a1', public._pgtap_ts(2, '09:00')) $$,
-  'P0001', 'cliente_invalido', 'o profissional não marca a cliente antiga do administrador');
+  'P0001', 'cliente_invalido', 'o profissional não marca a cliente do administrador');
 select is((select count(*)::int from public.assistente_meus_clientes(null)), 1, 'o profissional só enxerga o cliente dele');
 reset role;
 
@@ -141,6 +147,8 @@ reset role;
 select public._pgtap_eu('a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1');
 set local role authenticated;
 select is((select count(*)::int from public.clinica_assistente_pedidos where escopo = 'proprio' and user_id <> auth.uid()), 0, 'o administrador não lê o que os profissionais pediram na agenda própria');
+select is(public.incluir_meus_clientes_na_clinica() ->> 'clientes', '1', 'incluir meus clientes traz a Letícia (que não aceitou o termo atual) para a clínica');
+select is((select count(*)::int from public.clinica_clientes_parecidos('Leticia', 'Martins')), 1, 'e agora o escopo da clínica a encontra');
 reset role;
 
 select * from finish();
