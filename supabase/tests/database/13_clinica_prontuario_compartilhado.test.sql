@@ -88,7 +88,7 @@ create temp table _classe (tabela text primary key, compartilhada boolean not nu
 insert into _classe (tabela, compartilhada)
 select t, true from unnest(array[
   'antropometria', 'atestados_medicos', 'avaliacoes', 'avaliacoes_cob_zero', 'avaliacoes_identidade', 'avaliacoes_voz',
-  'body_composition', 'checkins_semanais', 'daily_logs', 'diagnosticos_paciente', 'diretrizes_profissionais',
+  'body_composition', 'checkins_semanais', 'daily_logs', 'destaques_equipe', 'diagnosticos_paciente', 'diretrizes_profissionais',
   'documentos_emitidos', 'escalas_psicologia', 'eventos_clinicos_anatomicos', 'evolucao_paciente', 'exames_importados',
   'exames_presenciais', 'health_metrics', 'historia_vida_paciente', 'meal_logs', 'missao_checkins', 'myid_acoes_checklist',
   'myid_avaliacoes', 'myid_dimension_insights_cache', 'myid_foco_ciclo', 'notas_prontuario', 'nutricao_anamnese',
