@@ -1,23 +1,12 @@
 import { useState } from 'react';
-import { AlertTriangle, Loader2 } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { useEquipeIntegrada } from '@/hooks/useEquipeIntegrada';
 import type { PerfilProfissional } from '@/hooks/useLenteAtiva';
-import {
-  NOME_DA_AREA, NOME_DO_ASSUNTO, ROTULO_DA_AREA, dataCurta,
-} from '@/lib/equipe/visaoIntegrada';
-import type { AreaEquipe, CoberturaDaArea, ItemDaEquipe } from '@/lib/equipe/visaoIntegrada';
-
-const COR_DA_AREA: Record<AreaEquipe, string> = {
-  fisioterapia: 'bg-teal-100 text-teal-900 dark:bg-teal-950/60 dark:text-teal-200',
-  nutricao: 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200',
-  medicina: 'bg-blue-100 text-blue-900 dark:bg-blue-950/60 dark:text-blue-200',
-  odontologia: 'bg-violet-100 text-violet-900 dark:bg-violet-950/60 dark:text-violet-200',
-  psicologia: 'bg-pink-100 text-pink-900 dark:bg-pink-950/60 dark:text-pink-200',
-  educacao_fisica: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
-  cliente: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
-};
+import { NOME_DA_AREA, NOME_DO_ASSUNTO, dataCurta } from '@/lib/equipe/visaoIntegrada';
+import type { AreaProfissional, CoberturaDaArea, ItemDaEquipe } from '@/lib/equipe/visaoIntegrada';
+import { ChipDaArea, LinhaDoItem } from '@/components/diretrizes/ItensDaEquipe';
 
 const NOME_DA_PROFISSAO: Record<PerfilProfissional, string> = {
   fisioterapeuta: 'fisioterapeuta',
@@ -31,51 +20,30 @@ const NOME_DA_PROFISSAO: Record<PerfilProfissional, string> = {
 
 const ITENS_POR_ASSUNTO = 3;
 
-function ChipDaArea({ area }: { area: AreaEquipe }) {
-  return (
-    <span className={cn('inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[10px] font-semibold leading-none', COR_DA_AREA[area])}>
-      {ROTULO_DA_AREA[area]}
-    </span>
-  );
-}
-
-function LinhaDoItem({ item }: { item: ItemDaEquipe }) {
-  const [aberto, setAberto] = useState(false);
-  const longo = item.texto.length > 110;
-  const data = dataCurta(item.data);
-  return (
-    <li className="flex flex-col gap-1 rounded-lg border border-border/60 bg-background px-3 py-2">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <ChipDaArea area={item.area} />
-        <span className="min-w-0 flex-1 text-xs font-semibold text-foreground">{item.titulo}</span>
-        {!item.liberado && (
-          <span className="shrink-0 rounded-full border border-dashed border-border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">Rascunho seu</span>
-        )}
-        {data && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{data}</span>}
-      </div>
-      {item.texto !== item.titulo && (
-        <p className={cn('text-xs text-muted-foreground', longo && !aberto && 'line-clamp-2')}>{item.texto}</p>
-      )}
-      {longo && item.texto !== item.titulo && (
-        <button type="button" onClick={() => setAberto((v) => !v)} className="self-start text-[11px] font-semibold text-primary hover:underline">
-          {aberto ? 'Ver menos' : 'Ver mais'}
-        </button>
-      )}
-    </li>
-  );
-}
-
-function CartaoDaArea({ c }: { c: CoberturaDaArea }) {
+function CartaoDaArea({ c, onAbrir }: { c: CoberturaDaArea; onAbrir?: (area: AreaProfissional) => void }) {
   const tem = c.quantos > 0;
-  return (
-    <li className={cn('flex flex-col gap-1 rounded-lg border px-3 py-2', tem ? 'border-border/60 bg-background' : 'border-dashed border-border bg-muted/30')}>
+  const conteudo = (
+    <>
       <div className="flex items-center justify-between gap-2">
         <ChipDaArea area={c.area} />
         {tem && <span className="text-[11px] tabular-nums text-muted-foreground">{c.quantos} {c.quantos === 1 ? 'registro' : 'registros'}</span>}
       </div>
-      <p className={cn('text-xs', tem ? 'text-foreground' : 'text-muted-foreground')}>
-        {tem ? `Último em ${dataCurta(c.ultimaData) || 'data não informada'}` : `Sem avaliação de ${NOME_DA_AREA[c.area]} ainda`}
+      <p className={cn('flex items-center justify-between gap-1 text-xs', tem ? 'text-foreground' : 'text-muted-foreground')}>
+        <span>{tem ? `Último em ${dataCurta(c.ultimaData) || 'data não informada'}` : `Sem avaliação de ${NOME_DA_AREA[c.area]} ainda`}</span>
+        {tem && onAbrir && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />}
       </p>
+    </>
+  );
+  const classes = cn('flex flex-col gap-1 rounded-lg border px-3 py-2 text-left', tem ? 'border-border/60 bg-background' : 'border-dashed border-border bg-muted/30');
+  return (
+    <li>
+      {tem && onAbrir ? (
+        <button type="button" onClick={() => onAbrir(c.area)} aria-label={`Ver tudo de ${NOME_DA_AREA[c.area]}`} className={cn(classes, 'w-full transition-colors hover:bg-muted/40')}>
+          {conteudo}
+        </button>
+      ) : (
+        <div className={classes}>{conteudo}</div>
+      )}
     </li>
   );
 }
@@ -109,9 +77,11 @@ function GrupoDoAssunto({ titulo, itens }: { titulo: string; itens: ItemDaEquipe
 
 interface Props {
   pacienteId: string;
+  // Leva à visão "por profissional" já na área escolhida. Sem ele, os cartões da área não são botões.
+  onAbrirArea?: (area: AreaProfissional) => void;
 }
 
-export default function VisaoIntegrada({ pacienteId }: Props) {
+export default function VisaoIntegrada({ pacienteId, onAbrirArea }: Props) {
   const equipe = useEquipeIntegrada(pacienteId);
 
   if (equipe.carregando) {
@@ -144,7 +114,7 @@ export default function VisaoIntegrada({ pacienteId }: Props) {
           <span className="text-xs font-semibold tabular-nums text-muted-foreground">{cobertura.comRegistro} de {cobertura.areas.length} áreas</span>
         </div>
         <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-          {cobertura.areas.map((c) => <CartaoDaArea key={c.area} c={c} />)}
+          {cobertura.areas.map((c) => <CartaoDaArea key={c.area} c={c} onAbrir={onAbrirArea} />)}
         </ul>
       </div>
 

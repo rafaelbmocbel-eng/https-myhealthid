@@ -49,6 +49,7 @@ vi.mock('@/components/paciente/DeverDeCasaDialog', () => ({ default: () => null 
 
 import DiretrizesPlanosHub from '../components/diretrizes/DiretrizesPlanosHub';
 import VisaoIntegrada from '../components/diretrizes/VisaoIntegrada';
+import VisaoPorProfissional from '../components/diretrizes/VisaoPorProfissional';
 
 function renderizar(ui: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -81,6 +82,7 @@ describe('Visão integrada na aba Diretrizes', () => {
     expect(screen.getByRole('heading', { name: 'Para você, fisioterapeuta' })).toBeInTheDocument();
     const paraVoce = screen.getByRole('heading', { name: 'Para você, fisioterapeuta' }).parentElement!.parentElement!;
     expect(within(paraVoce).getByText('I10 — Hipertensão essencial')).toBeInTheDocument();
+    expect(within(paraVoce).getByText('Médico')).toBeInTheDocument();
     expect(within(paraVoce).queryByText(/Dor no joelho/)).toBeNull();
     expect(screen.getByRole('heading', { name: 'Por assunto' })).toBeInTheDocument();
     expect(screen.getByText('Dor e função')).toBeInTheDocument();
@@ -163,7 +165,106 @@ describe('Visão integrada na aba Diretrizes', () => {
   });
 });
 
-describe('Aba Diretrizes: Visão integrada e Planos', () => {
+describe('Cartões das áreas na visão integrada', () => {
+  it('área com registro vira botão que abre a área; área vazia não é botão', async () => {
+    const abrir = vi.fn();
+    renderizar(<VisaoIntegrada pacienteId="pac-1" onAbrirArea={abrir} />);
+    await screen.findByText('2 de 6 áreas');
+    fireEvent.click(screen.getByRole('button', { name: 'Ver tudo de Medicina' }));
+    expect(abrir).toHaveBeenCalledWith('medicina');
+    expect(screen.queryByRole('button', { name: /Ver tudo de Odontologia/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Ver tudo de/ })).toHaveLength(2);
+  });
+  it('sem quem receba o clique, os cartões não fingem ser botões', async () => {
+    renderizar(<VisaoIntegrada pacienteId="pac-1" />);
+    await screen.findByText('2 de 6 áreas');
+    expect(screen.queryByRole('button', { name: /^Ver tudo de/ })).toBeNull();
+  });
+});
+
+describe('Visão por profissional', () => {
+  const trocar = vi.fn();
+  beforeEach(() => trocar.mockReset());
+
+  it('abre na área de quem olha, com a contagem de cada área nos botões', async () => {
+    renderizar(<VisaoPorProfissional pacienteId="pac-1" area={null} onMudarArea={trocar} />);
+    expect(await screen.findByRole('heading', { name: 'Fisioterapia' })).toBeInTheDocument();
+    const grupo = screen.getByRole('group', { name: 'Escolher a área' });
+    expect(within(grupo).getAllByRole('button')).toHaveLength(6);
+    expect(within(grupo).getByRole('button', { name: /Fisioterapia/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(grupo).getByRole('button', { name: /Fisioterapia/ })).toHaveTextContent('2');
+    expect(within(grupo).getByRole('button', { name: /Medicina/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(within(grupo).getByRole('button', { name: /Medicina/ })).toHaveTextContent('1');
+    expect(within(grupo).getByRole('button', { name: /Odontologia/ })).toHaveTextContent('0');
+  });
+
+  it('mostra quantos registros a área tem, a data do último e os registros em grupos', async () => {
+    renderizar(<VisaoPorProfissional pacienteId="pac-1" area="fisioterapia" onMudarArea={trocar} />);
+    expect(await screen.findByText('2 registros · último em 10/12/2026')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Avaliações' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Planos e diretrizes' })).toBeInTheDocument();
+    expect(screen.getByText('Meu rascunho')).toBeInTheDocument();
+    expect(screen.getByText('Rascunho seu')).toBeInTheDocument();
+  });
+
+  it('o rascunho do colega não aparece nem na área dele', async () => {
+    renderizar(<VisaoPorProfissional pacienteId="pac-1" area="medicina" onMudarArea={trocar} />);
+    expect(await screen.findByText('1 registro · último em 20/11/2026')).toBeInTheDocument();
+    expect(screen.getByText('I10 — Hipertensão essencial')).toBeInTheDocument();
+    expect(screen.queryByText('Rascunho do colega')).toBeNull();
+  });
+
+  it('dentro da área não repete o nome da área em cada linha', async () => {
+    renderizar(<VisaoPorProfissional pacienteId="pac-1" area="medicina" onMudarArea={trocar} />);
+    await screen.findByText('1 registro · último em 20/11/2026');
+    const lista = screen.getByText('I10 — Hipertensão essencial').closest('ul')!;
+    expect(within(lista).queryByText('Médico')).toBeNull();
+  });
+
+  it('área sem avaliação diz isso, sem botão morto', async () => {
+    renderizar(<VisaoPorProfissional pacienteId="pac-1" area="odontologia" onMudarArea={trocar} />);
+    expect(await screen.findByText(/Sem avaliação de Odontologia ainda/)).toBeInTheDocument();
+    expect(screen.queryByText(/registros? ·/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ver todos|Mostrar menos/ })).toBeNull();
+  });
+
+  it('escolher outra área avisa quem hospeda a tela', async () => {
+    renderizar(<VisaoPorProfissional pacienteId="pac-1" area="fisioterapia" onMudarArea={trocar} />);
+    await screen.findByRole('heading', { name: 'Fisioterapia' });
+    fireEvent.click(screen.getByRole('button', { name: /Psicologia/ }));
+    expect(trocar).toHaveBeenCalledWith('psicologia');
+  });
+
+  it('mais de 5 registros num grupo: mostra 5 e abre o resto em "Ver todos"', async () => {
+    h.linhas = {
+      avaliacoes_voz: Array.from({ length: 7 }, (_, n) => ({
+        id: `a${n}`, terapeuta_id: EU, queixa_principal: `Queixa número ${n}`, perfil_profissional: 'fisioterapeuta', created_at: `2026-12-${String(n + 1).padStart(2, '0')}T12:00:00Z`,
+      })),
+    };
+    renderizar(<VisaoPorProfissional pacienteId="pac-1" area="fisioterapia" onMudarArea={trocar} />);
+    expect(await screen.findByText('7 registros · último em 07/12/2026')).toBeInTheDocument();
+    expect(screen.getAllByText(/Queixa número/)).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver todos (7)' }));
+    expect(screen.getAllByText(/Queixa número/)).toHaveLength(7);
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar menos' }));
+    expect(screen.getAllByText(/Queixa número/)).toHaveLength(5);
+  });
+
+  it('se uma fonte falhar, avisa qual e mostra o resto', async () => {
+    h.quebrar = new Set(['sinais_vitais']);
+    renderizar(<VisaoPorProfissional pacienteId="pac-1" area="fisioterapia" onMudarArea={trocar} />);
+    expect(await screen.findByRole('status')).toHaveTextContent('Não consegui ler os sinais vitais.');
+    expect(screen.getByText('Meu rascunho')).toBeInTheDocument();
+  });
+
+  it('só lê, nada de escrita', async () => {
+    renderizar(<VisaoPorProfissional pacienteId="pac-1" area="fisioterapia" onMudarArea={trocar} />);
+    await screen.findByRole('heading', { name: 'Fisioterapia' });
+    expect(h.filtros.every((f) => ['select', 'eq', 'in', 'or', 'order', 'limit'].includes(f.passo))).toBe(true);
+  });
+});
+
+describe('Aba Diretrizes: Visão integrada, Por profissional e Planos', () => {
   it('abre na visão integrada e não mexe nos planos até pedir', async () => {
     renderizar(<DiretrizesPlanosHub pacienteId="pac-1" pacienteNome="Cliente Teste" />);
     expect(await screen.findByText('Quem já avaliou este cliente')).toBeInTheDocument();
@@ -198,5 +299,40 @@ describe('Aba Diretrizes: Visão integrada e Planos', () => {
     await screen.findByText('Quem já avaliou este cliente');
     rerender(tela('planos'));
     expect(await screen.findByText('Planejamento por especialidade')).toBeInTheDocument();
+  });
+
+  it('tem as três visões, nesta ordem', async () => {
+    renderizar(<DiretrizesPlanosHub pacienteId="pac-1" pacienteNome="Cliente Teste" />);
+    await screen.findByText('Quem já avaliou este cliente');
+    expect(screen.getAllByRole('tab').slice(0, 3).map((t) => t.textContent)).toEqual(['Visão integrada', 'Por profissional', 'Planos']);
+  });
+
+  it('o seletor leva a "Por profissional", que abre na área de quem olha', async () => {
+    renderizar(<DiretrizesPlanosHub pacienteId="pac-1" pacienteNome="Cliente Teste" />);
+    await screen.findByText('Quem já avaliou este cliente');
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Por profissional' }), { button: 0, ctrlKey: false });
+    expect(await screen.findByRole('group', { name: 'Escolher a área' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Fisioterapia' })).toBeInTheDocument();
+    expect(screen.queryByText('Quem já avaliou este cliente')).toBeNull();
+  });
+
+  it('clicar numa área na visão integrada abre "Por profissional" nessa área', async () => {
+    renderizar(<DiretrizesPlanosHub pacienteId="pac-1" pacienteNome="Cliente Teste" />);
+    await screen.findByText('2 de 6 áreas');
+    fireEvent.click(screen.getByRole('button', { name: 'Ver tudo de Medicina' }));
+    expect(await screen.findByRole('heading', { name: 'Medicina' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Por profissional' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: /Medicina/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('a área escolhida fica guardada ao ir aos planos e voltar', async () => {
+    renderizar(<DiretrizesPlanosHub pacienteId="pac-1" pacienteNome="Cliente Teste" />);
+    await screen.findByText('2 de 6 áreas');
+    fireEvent.click(screen.getByRole('button', { name: 'Ver tudo de Medicina' }));
+    await screen.findByRole('heading', { name: 'Medicina' });
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Planos' }), { button: 0, ctrlKey: false });
+    await screen.findByText('Planejamento por especialidade');
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Por profissional' }), { button: 0, ctrlKey: false });
+    expect(await screen.findByRole('heading', { name: 'Medicina' })).toBeInTheDocument();
   });
 });

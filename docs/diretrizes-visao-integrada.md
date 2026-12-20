@@ -1,9 +1,11 @@
 # Diretrizes — Visão integrada da equipe
 
-A aba **Diretrizes** do perfil do cliente tem duas visões, no seletor do topo:
+A aba **Diretrizes** do perfil do cliente tem três visões, no seletor do topo:
 
 - **Visão integrada** (abre primeiro): só leitura. Junta o que cada área da saúde
   registrou sobre o cliente, para quem olha enxergar o conjunto.
+- **Por profissional**: só leitura. Tudo o que uma área registrou, em grupos
+  (veja abaixo).
 - **Planos**: o que já existia (uma sub-aba por área, com "Liberar/enviar ao
   portal"). Nada mudou lá. Abre direto nos Planos quando o link tem `protocolo`
   ou `sub=planos` (botões "Ver diretriz" e a abertura de um protocolo).
@@ -24,6 +26,25 @@ profissional liberou em "Planos".
 3. **Por assunto.** Dor e função · Corpo e composição · Alimentação, sono e
    energia · Mente e emoção · Saúde geral e exames. Mostra os 3 mais recentes de
    cada, com "Ver todos".
+
+## O que a visão "Por profissional" mostra
+
+Seis botões, um por área (Fisioterapia, Nutrição, Medicina, Odontologia,
+Psicologia, Educação física), cada um com a contagem de registros. Abre na área de
+quem olha; se ela estiver vazia, na primeira área que tem registro. Na visão
+integrada, o cartão de uma área que já tem registro é um botão que leva direto para
+cá, nessa área; a área escolhida fica guardada enquanto a aba Diretrizes está aberta.
+
+Para a área escolhida: "N registros · último em dd/mm/aaaa" e os registros em
+quatro grupos, na mesma ordem sempre (só aparece o grupo que tem registro): **Avaliações**
+(avaliações, anamneses, MyID), **Planos e diretrizes** (protocolos, diretrizes,
+planos alimentares e de treino), **Exames, testes e escalas** e **Medidas e saúde
+geral** (bioimpedância, sinais vitais, diagnósticos, prescrições). Dentro do grupo,
+o mais recente primeiro; 5 por grupo, com "Ver todos". Sem registro: "Sem avaliação
+de X ainda".
+
+Usa exatamente os mesmos dados, o mesmo filtro de rascunhos e a mesma leitura
+(`useEquipeIntegrada`) da visão integrada: nada novo no banco.
 
 ## De onde vêm os dados
 
@@ -61,13 +82,14 @@ vitais, avaliações) entram sempre.
 - `src/lib/equipe/visaoIntegrada.ts` — regras puras (testadas em
   `src/test/visaoIntegrada.test.ts`).
 - `src/hooks/useEquipeIntegrada.ts` — leitura (só leitura) e montagem.
-- `src/components/diretrizes/VisaoIntegrada.tsx` — a tela
-  (`src/test/visaoIntegradaTela.test.tsx`).
+- `src/components/diretrizes/VisaoIntegrada.tsx` e `VisaoPorProfissional.tsx` — as
+  duas telas; `ItensDaEquipe.tsx` tem as peças que elas dividem (etiqueta da área e
+  linha de um registro). Testes em `src/test/visaoIntegradaTela.test.tsx`.
 - `src/components/diretrizes/DiretrizesPlanosHub.tsx` — o seletor Visão
-  integrada / Planos (`abrirEm`).
+  integrada / Por profissional / Planos (`abrirEm`) e a área escolhida.
 
 ## Próximos passos (não feitos)
 
 - O autor marcar "importante para outras áreas" num registro (a IA só sugere).
-- Tela "por profissional" (cada avaliação por inteiro) e "cronologia da equipe".
+- "Cronologia da equipe" (todos os registros numa linha do tempo só).
 - Abrir o registro completo a partir da linha.
