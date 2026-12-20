@@ -12,6 +12,8 @@ const h = vi.hoisted(() => ({
   filtros: [] as { tabela: string; passo: string; args: unknown[] }[],
   membros: null as null | { user_id: string; papel: string; status: string; perfil: string | null }[],
   perfil: 'fisioterapeuta' as string,
+  escritas: [] as { tabela: string; op: string; valor: unknown; filtros: Record<string, unknown> }[],
+  falharEscrita: false,
 }));
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u-fisio' }, authReady: true }) }));
@@ -23,17 +25,35 @@ vi.mock('@/hooks/useMinhaClinica', () => ({
 vi.mock('@/integrations/supabase/client', () => {
   const construtor = (tabela: string) => {
     const b: Record<string, unknown> = {};
+    let escrita: null | { op: string; valor: unknown; filtros: Record<string, unknown> } = null;
     for (const m of ['select', 'eq', 'in', 'or', 'order', 'limit']) {
       b[m] = (...args: unknown[]) => {
         h.filtros.push({ tabela, passo: m, args });
+        if (m === 'eq' && escrita) escrita.filtros[String(args[0])] = args[1];
+        return b;
+      };
+    }
+    for (const op of ['insert', 'update', 'delete']) {
+      b[op] = (valor?: unknown) => {
+        escrita = { op, valor, filtros: {} };
         return b;
       };
     }
     b.then = (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => {
+      if (escrita) {
+        h.escritas.push({ tabela, op: escrita.op, valor: escrita.valor, filtros: escrita.filtros });
+        if (h.falharEscrita) return Promise.resolve({ error: { message: 'negado' } }).then(ok, ko);
+        const linhas = (h.linhas[tabela] ??= []);
+        const bate = (l: Record<string, unknown>) => Object.entries(escrita!.filtros).every(([c, v]) => c === 'paciente_id' || l[c] === v);
+        if (escrita.op === 'insert') linhas.push({ marcado_por: EU, ...(escrita.valor as Record<string, unknown>) });
+        if (escrita.op === 'update') linhas.filter(bate).forEach((l) => Object.assign(l, escrita!.valor));
+        if (escrita.op === 'delete') h.linhas[tabela] = linhas.filter((l) => !bate(l));
+        return Promise.resolve({ error: null }).then(ok, ko);
+      }
       h.lidas.push(tabela);
       const resposta = h.quebrar.has(tabela)
         ? { data: null, error: { message: 'sem permissão' } }
-        : { data: h.linhas[tabela] ?? [], error: null };
+        : { data: (h.linhas[tabela] ?? []).map((l) => ({ ...l })), error: null };
       return Promise.resolve(resposta).then(ok, ko);
     };
     return b;
@@ -70,6 +90,8 @@ beforeEach(() => {
   h.filtros = [];
   h.membros = null;
   h.perfil = 'fisioterapeuta';
+  h.escritas = [];
+  h.falharEscrita = false;
 });
 afterEach(() => cleanup());
 
@@ -261,6 +283,197 @@ describe('Visão por profissional', () => {
     renderizar(<VisaoPorProfissional pacienteId="pac-1" area="fisioterapia" onMudarArea={trocar} />);
     await screen.findByRole('heading', { name: 'Fisioterapia' });
     expect(h.filtros.every((f) => ['select', 'eq', 'in', 'or', 'order', 'limit'].includes(f.passo))).toBe(true);
+  });
+});
+
+describe('Destaque "importante para outras áreas"', () => {
+  const TESTE = { id: 't1', terapeuta_id: EU, tipo_teste: 'Preensão manual', resultado: 12, unidade: 'kgf', classificacao: 'Regular', data_teste: '2026-12-03' };
+  const linhaDoTeste = () => screen.getByText('Preensão manual').closest('li')!;
+  const abrirFisio = async () => {
+    renderizar(<VisaoPorProfissional pacienteId="pac-1" area="fisioterapia" onMudarArea={vi.fn()} />);
+    await screen.findByText('Preensão manual');
+  };
+
+  beforeEach(() => {
+    h.linhas.testes_funcionais_paciente = [TESTE];
+    h.linhas.destaques_equipe = [];
+  });
+
+  it('o autor vê o botão no que escreveu e liberou; rascunho e registro de colega ficam sem botão', async () => {
+    await abrirFisio();
+    expect(within(linhaDoTeste()).getByRole('button', { name: 'Destacar para outras áreas' })).toBeInTheDocument();
+    const rascunho = screen.getByText('Meu rascunho').closest('li')!;
+    expect(within(rascunho).queryByRole('button', { name: /Destacar/ })).toBeNull();
+    cleanup();
+    renderizar(<VisaoPorProfissional pacienteId="pac-1" area="medicina" onMudarArea={vi.fn()} />);
+    const diagnostico = (await screen.findByText('I10 — Hipertensão essencial')).closest('li')!;
+    expect(within(diagnostico).queryByRole('button', { name: /Destacar/ })).toBeNull();
+  });
+
+  it('também aparece na visão integrada, nos itens por assunto', async () => {
+    renderizar(<VisaoIntegrada pacienteId="pac-1" />);
+    await screen.findByText('Preensão manual');
+    expect(within(linhaDoTeste()).getByRole('button', { name: 'Destacar para outras áreas' })).toBeInTheDocument();
+  });
+
+  it('abre com as áreas sugeridas pela regra já marcadas e sem a área do próprio autor', async () => {
+    await abrirFisio();
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Destacar para outras áreas' }));
+    const caixa = within(linhaDoTeste());
+    expect(caixa.getByText('Importante para quais áreas?')).toBeInTheDocument();
+    expect(caixa.getByText(/Você decide/)).toBeInTheDocument();
+    for (const marcada of ['Nutrição', 'Medicina', 'Educação física']) {
+      expect(caixa.getByRole('button', { name: marcada })).toHaveAttribute('aria-pressed', 'true');
+    }
+    for (const desmarcada of ['Odontologia', 'Psicologia']) {
+      expect(caixa.getByRole('button', { name: desmarcada })).toHaveAttribute('aria-pressed', 'false');
+    }
+    expect(caixa.queryByRole('button', { name: 'Fisioterapia' })).toBeNull();
+  });
+
+  it('salvar grava só a fonte, o id do registro e as áreas, e mostra a marcação', async () => {
+    await abrirFisio();
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Destacar para outras áreas' }));
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText('Importante para Nutri, Médico, Personal')).toBeInTheDocument();
+    expect(h.escritas).toEqual([{
+      tabela: 'destaques_equipe', op: 'insert', filtros: {},
+      valor: { paciente_id: 'pac-1', fonte: 'testes', registro_id: 't1', areas: ['nutricao', 'medicina', 'educacao_fisica'] },
+    }]);
+    const caixa = within(linhaDoTeste());
+    expect(caixa.queryByText('Importante para quais áreas?')).toBeNull();
+    expect(caixa.getByRole('button', { name: 'Editar destaque' })).toBeInTheDocument();
+    expect(caixa.getByRole('button', { name: 'Tirar destaque' })).toBeInTheDocument();
+  });
+
+  it('o autor escolhe: troca as áreas antes de salvar', async () => {
+    await abrirFisio();
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Destacar para outras áreas' }));
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Nutrição' }));
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Psicologia' }));
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText('Importante para Médico, Psico, Personal')).toBeInTheDocument();
+    expect(h.escritas[0].valor).toMatchObject({ areas: ['medicina', 'psicologia', 'educacao_fisica'] });
+  });
+
+  it('sem nenhuma área marcada não dá para salvar', async () => {
+    await abrirFisio();
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Destacar para outras áreas' }));
+    for (const a of ['Nutrição', 'Medicina', 'Educação física']) fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: a }));
+    expect(within(linhaDoTeste()).getByText('Marque ao menos uma área.')).toBeInTheDocument();
+    expect(within(linhaDoTeste()).getByRole('button', { name: 'Salvar' })).toBeDisabled();
+  });
+
+  it('cancelar fecha sem gravar nada', async () => {
+    await abrirFisio();
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Destacar para outras áreas' }));
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Cancelar' }));
+    expect(within(linhaDoTeste()).queryByText('Importante para quais áreas?')).toBeNull();
+    expect(within(linhaDoTeste()).getByRole('button', { name: 'Destacar para outras áreas' })).toBeInTheDocument();
+    expect(h.escritas).toEqual([]);
+  });
+
+  it('editar um destaque meu abre com as áreas atuais e atualiza a marcação existente', async () => {
+    h.linhas.destaques_equipe = [{ fonte: 'testes', registro_id: 't1', areas: ['medicina'], marcado_por: EU }];
+    await abrirFisio();
+    expect(await screen.findByText('Importante para Médico')).toBeInTheDocument();
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Editar destaque' }));
+    expect(within(linhaDoTeste()).getByRole('button', { name: 'Medicina' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(linhaDoTeste()).getByRole('button', { name: 'Nutrição' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Nutrição' }));
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText('Importante para Nutri, Médico')).toBeInTheDocument();
+    expect(h.escritas).toEqual([{
+      tabela: 'destaques_equipe', op: 'update', valor: { areas: ['nutricao', 'medicina'] },
+      filtros: { paciente_id: 'pac-1', fonte: 'testes', registro_id: 't1' },
+    }]);
+  });
+
+  it('tirar o destaque apaga só a marcação deste registro', async () => {
+    h.linhas.destaques_equipe = [
+      { fonte: 'testes', registro_id: 't1', areas: ['medicina'], marcado_por: EU },
+      { fonte: 'avaliacoesVoz', registro_id: 'a1', areas: ['nutricao'], marcado_por: EU },
+    ];
+    await abrirFisio();
+    await screen.findByText('Importante para Médico');
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Tirar destaque' }));
+    await waitFor(() => expect(screen.queryByText('Importante para Médico')).toBeNull());
+    expect(h.escritas).toEqual([{
+      tabela: 'destaques_equipe', op: 'delete', valor: undefined,
+      filtros: { paciente_id: 'pac-1', fonte: 'testes', registro_id: 't1' },
+    }]);
+    expect(screen.getByText('Importante para Nutri')).toBeInTheDocument();
+    expect(within(linhaDoTeste()).getByRole('button', { name: 'Destacar para outras áreas' })).toBeInTheDocument();
+  });
+
+  it('se o banco recusar, avisa, mantém aberto e não mostra marcação que não existe', async () => {
+    h.falharEscrita = true;
+    await abrirFisio();
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Destacar para outras áreas' }));
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não consegui gravar o destaque agora. Tente de novo.');
+    expect(within(linhaDoTeste()).getByText('Importante para quais áreas?')).toBeInTheDocument();
+    expect(screen.queryByText(/^Importante para (Nutri|Médico)/)).toBeNull();
+  });
+
+  it('marcação de outra pessoa aparece para todos, mas só quem marcou mexe', async () => {
+    h.linhas.destaques_equipe = [
+      { fonte: 'testes', registro_id: 't1', areas: ['medicina'], marcado_por: COLEGA },
+      { fonte: 'diagnosticos', registro_id: 'ativos', areas: ['fisioterapia'], marcado_por: COLEGA },
+    ];
+    await abrirFisio();
+    expect(await screen.findByText('Importante para Médico')).toBeInTheDocument();
+    expect(within(linhaDoTeste()).queryByRole('button', { name: /destaque|Destacar/i })).toBeNull();
+    cleanup();
+    renderizar(<VisaoPorProfissional pacienteId="pac-1" area="medicina" onMudarArea={vi.fn()} />);
+    const diagnostico = (await screen.findByText('I10 — Hipertensão essencial')).closest('li')!;
+    expect(within(diagnostico).getByText('Importante para Fisio')).toBeInTheDocument();
+    expect(within(diagnostico).queryByRole('button')).toBeNull();
+  });
+
+  it('o que outra área destacou para a minha entra em "Para você", mesmo fora da regra da profissão', async () => {
+    h.linhas.nutricao_anamnese = [{ id: 'n1', terapeuta_id: 'u-nutri', respostas: { peso: '70' }, updated_at: '2026-12-04T10:00:00Z' }];
+    renderizar(<VisaoIntegrada pacienteId="pac-1" />);
+    const titulo = await screen.findByRole('heading', { name: 'Para você, fisioterapeuta' });
+    const paraVoce = () => titulo.parentElement!.parentElement!;
+    expect(within(paraVoce()).queryByText('Anamnese nutricional')).toBeNull();
+    cleanup();
+
+    h.linhas.destaques_equipe = [{ fonte: 'anamneseNutricional', registro_id: 'n1', areas: ['fisioterapia'], marcado_por: 'u-nutri' }];
+    renderizar(<VisaoIntegrada pacienteId="pac-1" />);
+    const titulo2 = await screen.findByRole('heading', { name: 'Para você, fisioterapeuta' });
+    const lista = titulo2.parentElement!.parentElement!;
+    expect(await within(lista).findByText('Anamnese nutricional')).toBeInTheDocument();
+    expect(within(lista).getByText('Importante para Fisio')).toBeInTheDocument();
+  });
+
+  it('se não der para ler os destaques, avisa e mostra o resto', async () => {
+    h.quebrar = new Set(['destaques_equipe']);
+    await abrirFisio();
+    expect(await screen.findByRole('status')).toHaveTextContent('Não consegui ler os destaques.');
+    expect(screen.getByText('Meu rascunho')).toBeInTheDocument();
+  });
+
+  it('lê os destaques só do cliente aberto', async () => {
+    await abrirFisio();
+    const dosDestaques = h.filtros.filter((f) => f.tabela === 'destaques_equipe');
+    expect(dosDestaques.map((f) => f.passo)).toEqual(['select', 'eq', 'limit']);
+    expect(dosDestaques.find((f) => f.passo === 'eq')?.args).toEqual(['paciente_id', 'pac-1']);
+  });
+
+  it('avisa quando a pessoa é o único profissional da clínica, e não avisa quando há equipe', async () => {
+    await abrirFisio();
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Destacar para outras áreas' }));
+    expect(within(linhaDoTeste()).getByText(/único profissional da clínica/)).toBeInTheDocument();
+    cleanup();
+
+    h.membros = [
+      { user_id: EU, papel: 'dono', status: 'ativo', perfil: 'fisioterapeuta' },
+      { user_id: COLEGA, papel: 'profissional', status: 'ativo', perfil: 'medico' },
+    ];
+    await abrirFisio();
+    fireEvent.click(within(linhaDoTeste()).getByRole('button', { name: 'Destacar para outras áreas' }));
+    expect(within(linhaDoTeste()).queryByText(/único profissional da clínica/)).toBeNull();
   });
 });
 

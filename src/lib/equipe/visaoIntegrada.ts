@@ -470,8 +470,8 @@ export function cobertura(itens: readonly ItemDaEquipe[]): { areas: CoberturaDaA
   return { areas, comRegistro: areas.filter((a) => a.quantos > 0).length };
 }
 
-// O que cada profissão costuma querer saber do que as OUTRAS áreas registraram. É uma regra fixa e simples: o autor
-// ainda não marca "importante para outras áreas" (passo seguinte).
+// O que cada profissão costuma querer saber do que as OUTRAS áreas registraram. É uma regra fixa e simples; o que o
+// autor marca como "importante para outras áreas" (destaques) passa na frente dela.
 const INTERESSE_POR_PERFIL: Record<PerfilProfissional, readonly TipoDeItem[]> = {
   fisioterapeuta: ['diagnostico', 'prescricao', 'exame', 'sinais', 'composicao', 'plano_treino', 'teste', 'escala', 'diretriz', 'questionario'],
   terapeuta_ocupacional: ['diagnostico', 'prescricao', 'exame', 'sinais', 'composicao', 'plano_treino', 'teste', 'escala', 'diretriz', 'questionario'],

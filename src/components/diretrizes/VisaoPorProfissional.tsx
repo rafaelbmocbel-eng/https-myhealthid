@@ -3,13 +3,14 @@ import { AlertTriangle, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { useEquipeIntegrada } from '@/hooks/useEquipeIntegrada';
+import type { KitDeDestaques } from '@/hooks/useEquipeIntegrada';
 import { AREAS_PROFISSIONAIS, NOME_DA_AREA, NOME_DO_GRUPO, areaInicial, dataCurta, registrosDaArea } from '@/lib/equipe/visaoIntegrada';
 import type { AreaProfissional, GrupoDeRegistro, ItemDaEquipe } from '@/lib/equipe/visaoIntegrada';
 import { LinhaDoItem } from '@/components/diretrizes/ItensDaEquipe';
 
 const ITENS_POR_GRUPO = 5;
 
-function Grupo({ grupo, itens }: { grupo: GrupoDeRegistro; itens: ItemDaEquipe[] }) {
+function Grupo({ grupo, itens, kit }: { grupo: GrupoDeRegistro; itens: ItemDaEquipe[]; kit: KitDeDestaques }) {
   const [todos, setTodos] = useState(false);
   const mostrados = todos ? itens : itens.slice(0, ITENS_POR_GRUPO);
   return (
@@ -20,7 +21,7 @@ function Grupo({ grupo, itens }: { grupo: GrupoDeRegistro; itens: ItemDaEquipe[]
           <span className="text-[11px] tabular-nums text-muted-foreground">{itens.length}</span>
         </div>
         <ul className="space-y-1.5">
-          {mostrados.map((i) => <LinhaDoItem key={i.id} item={i} mostrarArea={false} />)}
+          {mostrados.map((i) => <LinhaDoItem key={i.id} item={i} mostrarArea={false} kit={kit} />)}
         </ul>
         {itens.length > ITENS_POR_GRUPO && (
           <button type="button" onClick={() => setTodos((v) => !v)} className="text-[11px] font-semibold text-primary hover:underline">
@@ -104,7 +105,7 @@ export default function VisaoPorProfissional({ pacienteId, area, onMudarArea }: 
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-          {registros.grupos.map((g) => <Grupo key={g.grupo} grupo={g.grupo} itens={g.itens} />)}
+          {registros.grupos.map((g) => <Grupo key={g.grupo} grupo={g.grupo} itens={g.itens} kit={equipe.kitDeDestaques} />)}
         </div>
       )}
     </section>

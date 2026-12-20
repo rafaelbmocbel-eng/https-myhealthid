@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLenteAtiva } from '@/hooks/useLenteAtiva';
@@ -7,11 +7,14 @@ import type { PerfilProfissional } from '@/hooks/useLenteAtiva';
 import { useMinhaClinica } from '@/hooks/useMinhaClinica';
 import { FILTRO_SO_PROFISSIONAL } from '@/utils/voiceAssessment/origemAvaliacao';
 import {
-  FONTES_DA_EQUIPE, ROTULO_DA_FONTE, areaDoPerfil, cobertura, itensDaEquipe, paraVoce, porAssunto, visiveisPara,
+  FONTES_DA_EQUIPE, ROTULO_DA_FONTE, areaDoPerfil, cobertura, destaquesDeLinhas, itensDaEquipe, paraVoce, porAssunto, registroDoItem,
+  visiveisPara,
 } from '@/lib/equipe/visaoIntegrada';
-import type { FonteDaEquipe, FontesDaEquipe, LinhaDaEquipe } from '@/lib/equipe/visaoIntegrada';
+import type {
+  AreaProfissional, Destaque, FonteDaEquipe, FontesDaEquipe, ItemDaEquipe, LinhaDaEquipe,
+} from '@/lib/equipe/visaoIntegrada';
 
-// Só LEITURA. Várias destas tabelas não estão em types.ts (defasado); este contrato tipa só o que a tela lê.
+// As fontes são lidas por este contrato: várias tabelas não estão em types.ts (defasado) e ele tipa só o que a tela lê.
 interface Consulta extends PromiseLike<{ data: unknown; error: { message: string } | null }> {
   select(colunas: string): Consulta;
   eq(coluna: string, valor: string | boolean): Consulta;
@@ -22,6 +25,19 @@ interface Consulta extends PromiseLike<{ data: unknown; error: { message: string
 }
 interface BancoSoLeitura {
   from(tabela: string): Consulta;
+}
+
+// A única escrita desta tela: o destaque "importante para outras áreas" (tabela destaques_equipe). Só mexe nas
+// marcações da própria pessoa; o banco confere (RLS) que o registro é dela.
+interface Escrita extends PromiseLike<{ error: { message: string } | null }> {
+  eq(coluna: string, valor: string): Escrita;
+}
+interface BancoDeDestaques {
+  from(tabela: 'destaques_equipe'): {
+    insert(linha: Record<string, unknown>): Escrita;
+    update(valores: Record<string, unknown>): Escrita;
+    delete(): Escrita;
+  };
 }
 
 // A tela resume o que há de mais recente em cada fonte; mais velho que isso fica no prontuário.
@@ -126,11 +142,36 @@ export async function lerFontesDaEquipe(pacienteId: string): Promise<LeituraDaEq
 }
 
 export const CHAVE_EQUIPE_INTEGRADA = 'equipe-integrada';
+export const CHAVE_DESTAQUES_EQUIPE = 'destaques-equipe';
+const LIMITE_DE_DESTAQUES = 500;
+
+async function lerDestaques(pacienteId: string): Promise<LinhaDaEquipe[]> {
+  const banco = supabase as unknown as BancoSoLeitura;
+  const { data, error } = await banco
+    .from('destaques_equipe')
+    .select('fonte, registro_id, areas, marcado_por')
+    .eq('paciente_id', pacienteId)
+    .limit(LIMITE_DE_DESTAQUES);
+  if (error) throw new Error(error.message);
+  return Array.isArray(data) ? (data as LinhaDaEquipe[]) : [];
+}
+
+// O que as linhas da tela precisam para mostrar e mexer nos destaques.
+export interface KitDeDestaques {
+  destaques: ReadonlyMap<string, Destaque>;
+  visualizadorId: string;
+  // Há mais de um profissional ativo na clínica? Sozinho, a marcação só passa a valer quando alguém entrar.
+  emEquipe: boolean;
+  salvar(item: ItemDaEquipe, areas: readonly AreaProfissional[]): Promise<void>;
+  remover(item: ItemDaEquipe): Promise<void>;
+}
 
 export function useEquipeIntegrada(pacienteId: string) {
   const { user, authReady } = useAuth();
   const { data: lente } = useLenteAtiva();
   const { data: clinica } = useMinhaClinica();
+
+  const qc = useQueryClient();
 
   const leitura = useQuery({
     queryKey: [CHAVE_EQUIPE_INTEGRADA, user?.id ?? null, pacienteId],
@@ -139,8 +180,18 @@ export function useEquipeIntegrada(pacienteId: string) {
     queryFn: () => lerFontesDaEquipe(pacienteId),
   });
 
+  const chaveDestaques = useMemo(() => [CHAVE_DESTAQUES_EQUIPE, user?.id ?? null, pacienteId], [user?.id, pacienteId]);
+  const lidos = useQuery({
+    queryKey: chaveDestaques,
+    enabled: authReady && !!user && !!pacienteId,
+    staleTime: 15_000,
+    queryFn: () => lerDestaques(pacienteId),
+  });
+  const destaques = useMemo(() => destaquesDeLinhas(lidos.data ?? []), [lidos.data]);
+
   const visualizadorId = user?.id ?? '';
   const meuPerfil: PerfilProfissional | null = lente?.id ?? null;
+  const emEquipe = (clinica?.membros.filter((m) => m.status === 'ativo' && areaDoPerfil(m.perfil) !== null).length ?? 0) > 1;
 
   const resultado = useMemo(() => {
     const perfilDosAutores: Record<string, PerfilProfissional | null> = {};
@@ -152,17 +203,42 @@ export function useEquipeIntegrada(pacienteId: string) {
     return {
       visiveis,
       cobertura: cobertura(visiveis),
-      paraVoce: paraVoce(visiveis, meuPerfil, visualizadorId),
+      paraVoce: paraVoce(visiveis, meuPerfil, visualizadorId, destaques),
       porAssunto: porAssunto(visiveis),
     };
-  }, [leitura.data, clinica, visualizadorId, meuPerfil]);
+  }, [leitura.data, clinica, visualizadorId, meuPerfil, destaques]);
+
+  // Quem já tem marcação troca as áreas; quem não tem, cria. Depois relê, para a tela refletir o que o banco aceitou.
+  const salvar = useCallback(async (item: ItemDaEquipe, areas: readonly AreaProfissional[]) => {
+    const { fonte, registroId } = registroDoItem(item);
+    const tabela = (supabase as unknown as BancoDeDestaques).from('destaques_equipe');
+    const resposta = destaques.has(item.id)
+      ? await tabela.update({ areas }).eq('paciente_id', pacienteId).eq('fonte', fonte).eq('registro_id', registroId)
+      : await tabela.insert({ paciente_id: pacienteId, fonte, registro_id: registroId, areas });
+    await qc.invalidateQueries({ queryKey: chaveDestaques });
+    if (resposta.error) throw new Error(resposta.error.message);
+  }, [destaques, pacienteId, qc, chaveDestaques]);
+
+  const remover = useCallback(async (item: ItemDaEquipe) => {
+    const { fonte, registroId } = registroDoItem(item);
+    const resposta = await (supabase as unknown as BancoDeDestaques)
+      .from('destaques_equipe').delete().eq('paciente_id', pacienteId).eq('fonte', fonte).eq('registro_id', registroId);
+    await qc.invalidateQueries({ queryKey: chaveDestaques });
+    if (resposta.error) throw new Error(resposta.error.message);
+  }, [pacienteId, qc, chaveDestaques]);
+
+  const kitDeDestaques: KitDeDestaques = useMemo(
+    () => ({ destaques, visualizadorId, emEquipe, salvar, remover }),
+    [destaques, visualizadorId, emEquipe, salvar, remover],
+  );
 
   return {
     ...resultado,
     perfil: meuPerfil,
     // Mais de um profissional ativo na clínica: vale explicar que o que os colegas escreveram depende do aceite do cliente.
-    emEquipe: (clinica?.membros.filter((m) => m.status === 'ativo' && areaDoPerfil(m.perfil) !== null).length ?? 0) > 1,
-    falhas: leitura.data?.falhas ?? [],
+    emEquipe,
+    kitDeDestaques,
+    falhas: [...(leitura.data?.falhas ?? []), ...(lidos.isError ? ['os destaques'] : [])],
     carregando: leitura.isLoading,
     erro: leitura.isError,
   };

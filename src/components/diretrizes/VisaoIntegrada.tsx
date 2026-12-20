@@ -3,6 +3,7 @@ import { AlertTriangle, ChevronRight, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { useEquipeIntegrada } from '@/hooks/useEquipeIntegrada';
+import type { KitDeDestaques } from '@/hooks/useEquipeIntegrada';
 import type { PerfilProfissional } from '@/hooks/useLenteAtiva';
 import { NOME_DA_AREA, NOME_DO_ASSUNTO, dataCurta } from '@/lib/equipe/visaoIntegrada';
 import type { AreaProfissional, CoberturaDaArea, ItemDaEquipe } from '@/lib/equipe/visaoIntegrada';
@@ -48,7 +49,7 @@ function CartaoDaArea({ c, onAbrir }: { c: CoberturaDaArea; onAbrir?: (area: Are
   );
 }
 
-function GrupoDoAssunto({ titulo, itens }: { titulo: string; itens: ItemDaEquipe[] }) {
+function GrupoDoAssunto({ titulo, itens, kit }: { titulo: string; itens: ItemDaEquipe[]; kit: KitDeDestaques }) {
   const [todos, setTodos] = useState(false);
   const mostrados = todos ? itens : itens.slice(0, ITENS_POR_ASSUNTO);
   return (
@@ -62,7 +63,7 @@ function GrupoDoAssunto({ titulo, itens }: { titulo: string; itens: ItemDaEquipe
           <p className="text-xs text-muted-foreground">Nada registrado ainda.</p>
         ) : (
           <ul className="space-y-1.5">
-            {mostrados.map((i) => <LinhaDoItem key={i.id} item={i} />)}
+            {mostrados.map((i) => <LinhaDoItem key={i.id} item={i} kit={kit} />)}
           </ul>
         )}
         {itens.length > ITENS_POR_ASSUNTO && (
@@ -129,7 +130,7 @@ export default function VisaoIntegrada({ pacienteId, onAbrirArea }: Props) {
           </p>
         ) : (
           <ul className="grid grid-cols-1 gap-1.5 md:grid-cols-2">
-            {equipe.paraVoce.map((i) => <LinhaDoItem key={i.id} item={i} />)}
+            {equipe.paraVoce.map((i) => <LinhaDoItem key={i.id} item={i} kit={equipe.kitDeDestaques} />)}
           </ul>
         )}
       </div>
@@ -137,7 +138,7 @@ export default function VisaoIntegrada({ pacienteId, onAbrirArea }: Props) {
       <div className="space-y-2">
         <h3 className="text-sm font-semibold text-foreground">Por assunto</h3>
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-          {equipe.porAssunto.map((g) => <GrupoDoAssunto key={g.assunto} titulo={NOME_DO_ASSUNTO[g.assunto]} itens={g.itens} />)}
+          {equipe.porAssunto.map((g) => <GrupoDoAssunto key={g.assunto} titulo={NOME_DO_ASSUNTO[g.assunto]} itens={g.itens} kit={equipe.kitDeDestaques} />)}
         </div>
       </div>
 
