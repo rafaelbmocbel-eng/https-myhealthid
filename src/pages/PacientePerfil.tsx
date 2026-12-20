@@ -1235,6 +1235,7 @@ export default function PacientePerfil() {
               <DiretrizesPlanosHub
                 pacienteId={id!}
                 pacienteNome={`${paciente.nome} ${paciente.sobrenome}`}
+                abrirEm={searchParams.has('protocolo') || searchParams.get('sub') === 'planos' ? 'planos' : 'integrada'}
               />
             </Suspense>
           </TabsContent>

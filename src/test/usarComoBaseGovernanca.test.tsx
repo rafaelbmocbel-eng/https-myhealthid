@@ -48,7 +48,7 @@ function renderizar() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <DiretrizesPlanosHub pacienteId="pac-1" pacienteNome="Cliente Teste" />
+      <DiretrizesPlanosHub pacienteId="pac-1" pacienteNome="Cliente Teste" abrirEm="planos" />
     </QueryClientProvider>,
   );
 }

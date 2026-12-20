@@ -27,7 +27,7 @@ export default function ProtocoloAtivoResumo({ pacienteId }: Props) {
             </p>
           </div>
           <button
-            onClick={() => navigate(`/pacientes/${pacienteId}?tab=diretrizes`)}
+            onClick={() => navigate(`/pacientes/${pacienteId}?tab=diretrizes&sub=planos`)}
             className="text-[11px] font-semibold text-violet-600 inline-flex items-center gap-0.5 shrink-0"
           >
             Ver Diretrizes <ChevronRight className="icon-xs" />
@@ -57,7 +57,7 @@ export default function ProtocoloAtivoResumo({ pacienteId }: Props) {
             </div>
           </div>
           <button
-            onClick={() => navigate(`/pacientes/${pacienteId}?tab=diretrizes`)}
+            onClick={() => navigate(`/pacientes/${pacienteId}?tab=diretrizes&sub=planos`)}
             className="text-[11px] font-semibold text-violet-600 inline-flex items-center gap-0.5 shrink-0"
           >
             Ver diretriz <ChevronRight className="icon-xs" />

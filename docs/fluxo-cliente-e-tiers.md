@@ -57,9 +57,11 @@ feito, XP, player de sessão — tabela `studio_treinos`) é uma **seção dentr
 dessa aba, não uma aba separada. As rotas antigas `/paciente/plano-ia` e
 "Acesso rápido" apontam para essa aba única.
 
-Onde o profissional cria: **Perfil do paciente → aba "Diretrizes"** (uma
-sub-aba por área). Cada área tem "Liberar/enviar ao portal" (o "confirmar"). O
-construtor manual de treino (exercício a exercício) fica na sub-aba **Personal**.
+Onde o profissional cria: **Perfil do paciente → aba "Diretrizes" → "Planos"**
+(uma sub-aba por área; a aba abre antes na "Visão integrada", só leitura, ver
+`docs/diretrizes-visao-integrada.md`). Cada área tem "Liberar/enviar ao portal"
+(o "confirmar"). O construtor manual de treino (exercício a exercício) fica na
+sub-aba **Personal**.
 
 Regras por tier (reforço):
 - **Free**: só o profissional cria o plano; o cliente apenas VÊ o que foi

@@ -1,0 +1,73 @@
+# Diretrizes — Visão integrada da equipe
+
+A aba **Diretrizes** do perfil do cliente tem duas visões, no seletor do topo:
+
+- **Visão integrada** (abre primeiro): só leitura. Junta o que cada área da saúde
+  registrou sobre o cliente, para quem olha enxergar o conjunto.
+- **Planos**: o que já existia (uma sub-aba por área, com "Liberar/enviar ao
+  portal"). Nada mudou lá. Abre direto nos Planos quando o link tem `protocolo`
+  ou `sub=planos` (botões "Ver diretriz" e a abertura de um protocolo).
+
+O fluxo do cliente no portal **não muda**: ele continua vendo só o que o
+profissional liberou em "Planos".
+
+## O que a Visão integrada mostra
+
+1. **Quem já avaliou este cliente — N de 6 áreas.** Fisioterapia, Nutrição,
+   Medicina, Odontologia, Psicologia e Educação física, com quantos registros e a
+   data do último. Área sem registro aparece como "Sem avaliação de X ainda".
+2. **Para você, \<profissão\>.** Até 6 itens de *outras* áreas que costumam pesar
+   na conduta de quem olha. Regra fixa por profissão
+   (`INTERESSE_POR_PERFIL` em `src/lib/equipe/visaoIntegrada.ts`), um item por
+   fonte e área (o mais recente). Ainda não há "marcar como importante para
+   outras áreas" feito pelo autor; fica para um passo seguinte.
+3. **Por assunto.** Dor e função · Corpo e composição · Alimentação, sono e
+   energia · Mente e emoção · Saúde geral e exames. Mostra os 3 mais recentes de
+   cada, com "Ver todos".
+
+## De onde vêm os dados
+
+Só leitura, uma consulta por fonte (os 30 registros mais recentes de cada),
+sempre do cliente aberto. Se uma fonte falhar, a tela avisa qual e mostra o resto.
+Quem pode ler o quê continua sendo decidido pelo banco (acesso da equipe só depois
+do aceite do atendimento em equipe, ver `docs/lgpd-cuidado-interdisciplinar.md`).
+
+| Assunto | Fontes |
+| --- | --- |
+| Dor e função | avaliações por voz (sem o relato do próprio cliente no portal), notas de avaliação profissional e análise angular, exames presenciais, protocolos, diretrizes de fisioterapia/educação física, planos de treino, testes funcionais, questionários |
+| Corpo e composição | bioimpedância (`body_composition`), antropometria |
+| Alimentação, sono e energia | planos alimentares, anamnese nutricional, questionários de sono |
+| Mente e emoção | escalas de psicologia, diretriz de psicologia, questionários de saúde mental |
+| Saúde geral e exames | sinais vitais, diagnósticos ativos (um item só), prescrições (nomes dos medicamentos), exames importados processados, diretrizes de medicina/odontologia, MyID concluído, PAR-Q |
+
+A "avaliação presencial" em `notas_prontuario` **não** entra: ela repete a
+avaliação por voz em texto longo.
+
+## Quem é a área de cada registro
+
+Pela profissão de quem escreveu (`minha_clinica_equipe` + a lente de quem está
+olhando). Se não der para saber, vale a área padrão da fonte (ex.: sinais vitais →
+Medicina, bioimpedância → Nutrição).
+
+## Rascunhos
+
+Entra o que está liberado (diretriz enviada ao portal, plano aprovado, protocolo
+ativo) e os **rascunhos de quem está olhando**, marcados "Rascunho seu". Rascunho
+de colega não é listado. Registros que não têm rascunho no app (exames, sinais
+vitais, avaliações) entram sempre.
+
+## Arquivos
+
+- `src/lib/equipe/visaoIntegrada.ts` — regras puras (testadas em
+  `src/test/visaoIntegrada.test.ts`).
+- `src/hooks/useEquipeIntegrada.ts` — leitura (só leitura) e montagem.
+- `src/components/diretrizes/VisaoIntegrada.tsx` — a tela
+  (`src/test/visaoIntegradaTela.test.tsx`).
+- `src/components/diretrizes/DiretrizesPlanosHub.tsx` — o seletor Visão
+  integrada / Planos (`abrirEm`).
+
+## Próximos passos (não feitos)
+
+- O autor marcar "importante para outras áreas" num registro (a IA só sugere).
+- Tela "por profissional" (cada avaliação por inteiro) e "cronologia da equipe".
+- Abrir o registro completo a partir da linha.
