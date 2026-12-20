@@ -8,11 +8,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { useLenteAtiva } from '@/hooks/useLenteAtiva';
 import { baseDoCliente } from '@/lib/governanca';
-import type { AreaProfissional } from '@/lib/equipe/visaoIntegrada';
 
-// Hub da aba "Diretriz" do profissional. Três visões: "Visão integrada" (o que cada área da saúde registrou
-// sobre o cliente, só leitura), "Por profissional" (tudo de uma área, também só leitura) e "Planos": um
-// "Planejamento por especialidade" com uma sub-aba por área da saúde. Cada área usa a IA para produzir a diretriz/
+// Hub da aba "Diretriz" do profissional. Duas visões: "Visão integrada" (o que cada área da saúde registrou
+// sobre o cliente, só leitura) e "Planos": um "Planejamento por especialidade"
+// com uma sub-aba por área da saúde. Cada área usa a IA para produzir a diretriz/
 // plano a partir da avaliação (presencial/voz) + MyID + questionários, e tudo
 // segue para o portal do cliente (após liberar) usando as MESMAS tabelas/motores
 // que o app já tem — nada de backend novo.
@@ -22,7 +21,6 @@ const PlanoAlimentarCard = lazy(() => import('@/components/nutricao/PlanoAliment
 const DiretrizAreaCard = lazy(() => import('@/components/diretrizes/DiretrizAreaCard'));
 const DeverDeCasaDialog = lazy(() => import('@/components/paciente/DeverDeCasaDialog'));
 const VisaoIntegrada = lazy(() => import('@/components/diretrizes/VisaoIntegrada'));
-const VisaoPorProfissional = lazy(() => import('@/components/diretrizes/VisaoPorProfissional'));
 
 const Fallback = <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
 
@@ -55,12 +53,7 @@ function HintLiberar() {
   );
 }
 
-type Visao = 'integrada' | 'profissional' | 'planos';
-
-function visaoDoValor(v: string): Visao {
-  if (v === 'planos' || v === 'profissional') return v;
-  return 'integrada';
-}
+type Visao = 'integrada' | 'planos';
 
 interface Props {
   pacienteId: string;
@@ -77,17 +70,10 @@ export default function DiretrizesPlanosHub({ pacienteId, pacienteNome, abrirEm 
   const [usandoBase, setUsandoBase] = useState<null | 'treino' | 'nutricao'>(null);
   const [treinoManualOpen, setTreinoManualOpen] = useState(false);
   const [visao, setVisao] = useState<Visao>(abrirEm);
-  // null = ainda não escolheu: a visão "por profissional" abre na área de quem olha.
-  const [areaEscolhida, setAreaEscolhida] = useState<AreaProfissional | null>(null);
 
   useEffect(() => {
     setVisao(abrirEm);
   }, [abrirEm]);
-
-  const abrirArea = (area: AreaProfissional) => {
-    setAreaEscolhida(area);
-    setVisao('profissional');
-  };
 
   const defaultTab = (lente && LENTE_TAB[lente.id]) || 'fisio';
 
@@ -172,22 +158,15 @@ export default function DiretrizesPlanosHub({ pacienteId, pacienteNome, abrirEm 
   );
 
   return (
-    <Tabs value={visao} onValueChange={(v) => setVisao(visaoDoValor(v))} className="w-full">
-      <TabsList className="grid w-full grid-cols-3 sm:w-[28rem]">
+    <Tabs value={visao} onValueChange={(v) => setVisao(v === 'planos' ? 'planos' : 'integrada')} className="w-full">
+      <TabsList className="grid w-full grid-cols-2 sm:w-80">
         <TabsTrigger value="integrada">Visão integrada</TabsTrigger>
-        <TabsTrigger value="profissional">Por profissional</TabsTrigger>
         <TabsTrigger value="planos">Planos</TabsTrigger>
       </TabsList>
 
       <TabsContent value="integrada" className="mt-4">
         <Suspense fallback={Fallback}>
-          <VisaoIntegrada pacienteId={pacienteId} onAbrirArea={abrirArea} />
-        </Suspense>
-      </TabsContent>
-
-      <TabsContent value="profissional" className="mt-4">
-        <Suspense fallback={Fallback}>
-          <VisaoPorProfissional pacienteId={pacienteId} area={areaEscolhida} onMudarArea={setAreaEscolhida} />
+          <VisaoIntegrada pacienteId={pacienteId} />
         </Suspense>
       </TabsContent>
 

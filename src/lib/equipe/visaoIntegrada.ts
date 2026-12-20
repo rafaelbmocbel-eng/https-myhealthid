@@ -470,8 +470,8 @@ export function cobertura(itens: readonly ItemDaEquipe[]): { areas: CoberturaDaA
   return { areas, comRegistro: areas.filter((a) => a.quantos > 0).length };
 }
 
-// O que cada profissão costuma querer saber do que as OUTRAS áreas registraram. É uma regra fixa e simples; o que o
-// autor marca como "importante para outras áreas" (destaques) passa na frente dela.
+// O que cada profissão costuma querer saber do que as OUTRAS áreas registraram. É uma regra fixa e simples: o autor
+// ainda não marca "importante para outras áreas" (passo seguinte).
 const INTERESSE_POR_PERFIL: Record<PerfilProfissional, readonly TipoDeItem[]> = {
   fisioterapeuta: ['diagnostico', 'prescricao', 'exame', 'sinais', 'composicao', 'plano_treino', 'teste', 'escala', 'diretriz', 'questionario'],
   terapeuta_ocupacional: ['diagnostico', 'prescricao', 'exame', 'sinais', 'composicao', 'plano_treino', 'teste', 'escala', 'diretriz', 'questionario'],
@@ -484,125 +484,26 @@ const INTERESSE_POR_PERFIL: Record<PerfilProfissional, readonly TipoDeItem[]> = 
 
 export const LIMITE_PARA_VOCE = 6;
 
-// Marcação "importante para outras áreas", feita por quem escreveu o registro (tabela destaques_equipe).
-export interface Destaque {
-  chave: string; // = ItemDaEquipe.id
-  areas: AreaProfissional[];
-  marcadoPor: string;
-}
-
-// O MyID é do próprio cliente: não se destaca.
-export function podeDestacar(item: ItemDaEquipe, visualizadorId: string): boolean {
-  return item.autorId !== null && item.autorId === visualizadorId && item.liberado && item.fonte !== 'myid' && item.area !== 'cliente';
-}
-
-// Mesma chave que o banco guarda: fonte + id do registro (os diagnósticos ativos são um item só, 'ativos').
-export function registroDoItem(item: ItemDaEquipe): { fonte: FonteDaEquipe; registroId: string } {
-  const corte = item.id.indexOf(':');
-  return { fonte: item.fonte, registroId: item.id.slice(corte + 1) };
-}
-
-// Sugestão (regra fixa, não IA): as áreas cuja profissão costuma querer esse tipo de registro, fora a de quem escreveu.
-// Quem escreveu decide: a sugestão só vem marcada.
-export function areasSugeridas(item: ItemDaEquipe): AreaProfissional[] {
-  const querem = new Set<AreaProfissional>();
-  for (const perfil of Object.keys(INTERESSE_POR_PERFIL) as PerfilProfissional[]) {
-    if (INTERESSE_POR_PERFIL[perfil].includes(item.tipo)) querem.add(AREA_DO_PERFIL[perfil]);
-  }
-  return AREAS_PROFISSIONAIS.filter((a) => a !== item.area && querem.has(a));
-}
-
-// Linhas cruas de destaques_equipe -> mapa por item. Linha de área desconhecida perde só essa área; sem área válida, some.
-export function destaquesDeLinhas(linhas: readonly LinhaDaEquipe[]): Map<string, Destaque> {
-  const mapa = new Map<string, Destaque>();
-  for (const l of linhas) {
-    if (!l || typeof l !== 'object') continue;
-    const fonte = textoLimpo(l.fonte);
-    const registro = textoLimpo(l.registro_id);
-    const marcadoPor = textoLimpo(l.marcado_por);
-    if (!fonte || !registro) continue;
-    const areas = Array.isArray(l.areas) ? AREAS_PROFISSIONAIS.filter((a) => (l.areas as unknown[]).includes(a)) : [];
-    if (areas.length === 0) continue;
-    const chave = `${fonte}:${registro}`;
-    mapa.set(chave, { chave, areas, marcadoPor });
-  }
-  return mapa;
-}
-
 /**
- * O que as outras áreas registraram e pesa na conduta de quem está olhando. Primeiro o que o autor destacou para a minha
- * área; depois, pela regra fixa da profissão, um item por fonte e área (o mais recente). Sem profissão conhecida, vale
- * tudo que não foi escrito por quem olha (e não há destaque por área).
+ * O que as outras áreas registraram e pesa na conduta de quem está olhando. Um item por fonte e área (o mais recente).
+ * Sem profissão conhecida, vale tudo que não foi escrito por quem olha.
  */
-export function paraVoce(
-  visiveis: readonly ItemDaEquipe[],
-  perfil: PerfilProfissional | null | undefined,
-  visualizadorId: string,
-  destaques: ReadonlyMap<string, Destaque> = new Map(),
-): ItemDaEquipe[] {
+export function paraVoce(visiveis: readonly ItemDaEquipe[], perfil: PerfilProfissional | null | undefined, visualizadorId: string): ItemDaEquipe[] {
   const minhaArea = areaDoPerfil(perfil);
   const interesse = perfil ? INTERESSE_POR_PERFIL[perfil] : null;
-  const dosOutros = (i: ItemDaEquipe) => i.area !== 'cliente' && (minhaArea ? i.area !== minhaArea : i.autorId !== visualizadorId);
-  const ordenados = ordenar(visiveis);
-
-  const escolhidos = minhaArea ? ordenados.filter((i) => dosOutros(i) && destaques.get(i.id)?.areas.includes(minhaArea)) : [];
-  const jaEscolhidos = new Set(escolhidos.map((i) => i.id));
   const jaVistos = new Set<string>();
-  for (const i of ordenados) {
-    if (escolhidos.length >= LIMITE_PARA_VOCE) break;
-    if (!dosOutros(i) || jaEscolhidos.has(i.id)) continue;
+  const escolhidos: ItemDaEquipe[] = [];
+  for (const i of ordenar(visiveis)) {
+    if (i.area === 'cliente') continue;
+    if (minhaArea ? i.area === minhaArea : i.autorId === visualizadorId) continue;
     if (interesse && !interesse.includes(i.tipo)) continue;
     const chave = `${i.fonte}:${i.area}`;
     if (jaVistos.has(chave)) continue;
     jaVistos.add(chave);
     escolhidos.push(i);
+    if (escolhidos.length === LIMITE_PARA_VOCE) break;
   }
-  return escolhidos.slice(0, LIMITE_PARA_VOCE);
-}
-
-// Como a tela "por profissional" agrupa os registros de uma área.
-export const GRUPOS_DE_REGISTRO = ['avaliacoes', 'planos', 'exames', 'saude'] as const;
-export type GrupoDeRegistro = (typeof GRUPOS_DE_REGISTRO)[number];
-
-export const NOME_DO_GRUPO: Record<GrupoDeRegistro, string> = {
-  avaliacoes: 'Avaliações',
-  planos: 'Planos e diretrizes',
-  exames: 'Exames, testes e escalas',
-  saude: 'Medidas e saúde geral',
-};
-
-const GRUPO_DO_TIPO: Record<TipoDeItem, GrupoDeRegistro> = {
-  avaliacao: 'avaliacoes', anamnese: 'avaliacoes', myid: 'avaliacoes',
-  protocolo: 'planos', diretriz: 'planos', plano_alimentar: 'planos', plano_treino: 'planos',
-  exame: 'exames', teste: 'exames', escala: 'exames', questionario: 'exames',
-  composicao: 'saude', sinais: 'saude', diagnostico: 'saude', prescricao: 'saude',
-};
-
-export interface RegistrosDaArea {
-  area: AreaProfissional;
-  total: number;
-  ultimaData: string | null;
-  // Só os grupos que têm registro, na ordem fixa da tela; dentro de cada um, o mais recente primeiro.
-  grupos: Array<{ grupo: GrupoDeRegistro; itens: ItemDaEquipe[] }>;
-}
-
-export function registrosDaArea(visiveis: readonly ItemDaEquipe[], area: AreaProfissional): RegistrosDaArea {
-  const daArea = ordenar(visiveis.filter((i) => i.area === area));
-  return {
-    area,
-    total: daArea.length,
-    ultimaData: daArea[0]?.data ?? null,
-    grupos: GRUPOS_DE_REGISTRO
-      .map((grupo) => ({ grupo, itens: daArea.filter((i) => GRUPO_DO_TIPO[i.tipo] === grupo) }))
-      .filter((g) => g.itens.length > 0),
-  };
-}
-
-// A área que abre primeiro: a de quem olha; se ela não tem registro, a primeira que tem; senão, a de quem olha mesmo assim.
-export function areaInicial(perfil: PerfilProfissional | null | undefined, cobertura: readonly CoberturaDaArea[]): AreaProfissional {
-  const minha = areaDoPerfil(perfil);
-  if (minha && (cobertura.find((c) => c.area === minha)?.quantos ?? 0) > 0) return minha;
-  return cobertura.find((c) => c.quantos > 0)?.area ?? minha ?? AREAS_PROFISSIONAIS[0];
+  return escolhidos;
 }
 
 export function porAssunto(visiveis: readonly ItemDaEquipe[]): Array<{ assunto: Assunto; itens: ItemDaEquipe[] }> {
