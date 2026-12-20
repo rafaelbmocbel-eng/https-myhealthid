@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -9,8 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useLenteAtiva } from '@/hooks/useLenteAtiva';
 import { baseDoCliente } from '@/lib/governanca';
 
-// Hub da aba "Diretriz" do profissional. Duas visões: "Visão integrada" (o que cada área da saúde registrou
-// sobre o cliente, só leitura) e "Planos": um "Planejamento por especialidade"
+// Hub da aba "Diretriz" do profissional: um "Planejamento por especialidade"
 // com uma sub-aba por área da saúde. Cada área usa a IA para produzir a diretriz/
 // plano a partir da avaliação (presencial/voz) + MyID + questionários, e tudo
 // segue para o portal do cliente (após liberar) usando as MESMAS tabelas/motores
@@ -20,7 +19,6 @@ const PlanoTreinoCard = lazy(() => import('@/components/educador/PlanoTreinoCard
 const PlanoAlimentarCard = lazy(() => import('@/components/nutricao/PlanoAlimentarCard'));
 const DiretrizAreaCard = lazy(() => import('@/components/diretrizes/DiretrizAreaCard'));
 const DeverDeCasaDialog = lazy(() => import('@/components/paciente/DeverDeCasaDialog'));
-const VisaoIntegrada = lazy(() => import('@/components/diretrizes/VisaoIntegrada'));
 
 const Fallback = <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
 
@@ -53,27 +51,18 @@ function HintLiberar() {
   );
 }
 
-type Visao = 'integrada' | 'planos';
-
 interface Props {
   pacienteId: string;
   pacienteNome: string;
-  // Quem chega pelo link de um protocolo ou de "Ver diretriz" quer os planos, não a visão integrada.
-  abrirEm?: Visao;
 }
 
-export default function DiretrizesPlanosHub({ pacienteId, pacienteNome, abrirEm = 'integrada' }: Props) {
+export default function DiretrizesPlanosHub({ pacienteId, pacienteNome }: Props) {
   const { user } = useAuth();
   const { toast } = useToast();
   const qc = useQueryClient();
   const { data: lente } = useLenteAtiva();
   const [usandoBase, setUsandoBase] = useState<null | 'treino' | 'nutricao'>(null);
   const [treinoManualOpen, setTreinoManualOpen] = useState(false);
-  const [visao, setVisao] = useState<Visao>(abrirEm);
-
-  useEffect(() => {
-    setVisao(abrirEm);
-  }, [abrirEm]);
 
   const defaultTab = (lente && LENTE_TAB[lente.id]) || 'fisio';
 
@@ -158,88 +147,73 @@ export default function DiretrizesPlanosHub({ pacienteId, pacienteNome, abrirEm 
   );
 
   return (
-    <Tabs value={visao} onValueChange={(v) => setVisao(v === 'planos' ? 'planos' : 'integrada')} className="w-full">
-      <TabsList className="grid w-full grid-cols-2 sm:w-80">
-        <TabsTrigger value="integrada">Visão integrada</TabsTrigger>
-        <TabsTrigger value="planos">Planos</TabsTrigger>
-      </TabsList>
+    <div className="space-y-3">
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Planejamento por especialidade</p>
+      <Tabs defaultValue={defaultTab} className="w-full">
+        <TabsList className="w-full grid grid-cols-3 sm:grid-cols-6 h-auto p-1 gap-0.5">
+          <TabsTrigger value="fisio" className="text-[11px] gap-1 py-2 flex-col sm:flex-row"><Activity className="h-3.5 w-3.5" /> Reabilitação</TabsTrigger>
+          <TabsTrigger value="nutricao" className="text-[11px] gap-1 py-2 flex-col sm:flex-row"><Apple className="h-3.5 w-3.5" /> Nutricional</TabsTrigger>
+          <TabsTrigger value="treino" className="text-[11px] gap-1 py-2 flex-col sm:flex-row"><Dumbbell className="h-3.5 w-3.5" /> Personal</TabsTrigger>
+          <TabsTrigger value="medicina" className="text-[11px] gap-1 py-2 flex-col sm:flex-row"><Stethoscope className="h-3.5 w-3.5" /> Médico</TabsTrigger>
+          <TabsTrigger value="psicologia" className="text-[11px] gap-1 py-2 flex-col sm:flex-row"><Brain className="h-3.5 w-3.5" /> Psicólogo</TabsTrigger>
+          <TabsTrigger value="odontologia" className="text-[11px] gap-1 py-2 flex-col sm:flex-row"><Smile className="h-3.5 w-3.5" /> Dentista</TabsTrigger>
+        </TabsList>
 
-      <TabsContent value="integrada" className="mt-4">
-        <Suspense fallback={Fallback}>
-          <VisaoIntegrada pacienteId={pacienteId} />
-        </Suspense>
-      </TabsContent>
+        <TabsContent value="fisio" className="mt-4">
+          <Suspense fallback={Fallback}>
+            <PacienteProtocolosTab pacienteId={pacienteId} pacienteNome={pacienteNome} tipo="identidade" />
+          </Suspense>
+        </TabsContent>
 
-      <TabsContent value="planos" className="mt-4">
-        <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Planejamento por especialidade</p>
-          <Tabs defaultValue={defaultTab} className="w-full">
-            <TabsList className="w-full grid grid-cols-3 sm:grid-cols-6 h-auto p-1 gap-0.5">
-              <TabsTrigger value="fisio" className="text-[11px] gap-1 py-2 flex-col sm:flex-row"><Activity className="h-3.5 w-3.5" /> Reabilitação</TabsTrigger>
-              <TabsTrigger value="nutricao" className="text-[11px] gap-1 py-2 flex-col sm:flex-row"><Apple className="h-3.5 w-3.5" /> Nutricional</TabsTrigger>
-              <TabsTrigger value="treino" className="text-[11px] gap-1 py-2 flex-col sm:flex-row"><Dumbbell className="h-3.5 w-3.5" /> Personal</TabsTrigger>
-              <TabsTrigger value="medicina" className="text-[11px] gap-1 py-2 flex-col sm:flex-row"><Stethoscope className="h-3.5 w-3.5" /> Médico</TabsTrigger>
-              <TabsTrigger value="psicologia" className="text-[11px] gap-1 py-2 flex-col sm:flex-row"><Brain className="h-3.5 w-3.5" /> Psicólogo</TabsTrigger>
-              <TabsTrigger value="odontologia" className="text-[11px] gap-1 py-2 flex-col sm:flex-row"><Smile className="h-3.5 w-3.5" /> Dentista</TabsTrigger>
-            </TabsList>
+        <TabsContent value="nutricao" className="mt-4 space-y-3">
+          {geradoCliente?.nutricaoIA && clienteRef('nutricao', geradoCliente.nutricaoIA.titulo)}
+          <HintLiberar />
+          <Suspense fallback={Fallback}>
+            <PlanoAlimentarCard pacienteId={pacienteId} />
+          </Suspense>
+        </TabsContent>
 
-            <TabsContent value="fisio" className="mt-4">
-              <Suspense fallback={Fallback}>
-                <PacienteProtocolosTab pacienteId={pacienteId} pacienteNome={pacienteNome} tipo="identidade" />
-              </Suspense>
-            </TabsContent>
+        <TabsContent value="treino" className="mt-4 space-y-3">
+          {geradoCliente?.treinoIA && clienteRef('treino', geradoCliente.treinoIA.titulo)}
+          <HintLiberar />
+          {/* Construtor MANUAL: escolhe exercícios da biblioteca, define séries/reps
+              e envia para a tela "Treinos" do paciente no portal. */}
+          <Button variant="outline" size="sm" className="w-full gap-1.5" onClick={() => setTreinoManualOpen(true)}>
+            <Dumbbell className="h-4 w-4" /> Montar treino personalizado (exercício a exercício)
+          </Button>
+          <Suspense fallback={Fallback}>
+            <PlanoTreinoCard pacienteId={pacienteId} />
+            {treinoManualOpen && (
+              <DeverDeCasaDialog
+                open={treinoManualOpen}
+                onOpenChange={setTreinoManualOpen}
+                pacienteId={pacienteId}
+                pacienteNome={pacienteNome}
+                terapeutaId={user?.id || ''}
+              />
+            )}
+          </Suspense>
+        </TabsContent>
 
-            <TabsContent value="nutricao" className="mt-4 space-y-3">
-              {geradoCliente?.nutricaoIA && clienteRef('nutricao', geradoCliente.nutricaoIA.titulo)}
-              <HintLiberar />
-              <Suspense fallback={Fallback}>
-                <PlanoAlimentarCard pacienteId={pacienteId} />
-              </Suspense>
-            </TabsContent>
-
-            <TabsContent value="treino" className="mt-4 space-y-3">
-              {geradoCliente?.treinoIA && clienteRef('treino', geradoCliente.treinoIA.titulo)}
-              <HintLiberar />
-              {/* Construtor MANUAL: escolhe exercícios da biblioteca, define séries/reps
-                  e envia para a tela "Treinos" do paciente no portal. */}
-              <Button variant="outline" size="sm" className="w-full gap-1.5" onClick={() => setTreinoManualOpen(true)}>
-                <Dumbbell className="h-4 w-4" /> Montar treino personalizado (exercício a exercício)
-              </Button>
-              <Suspense fallback={Fallback}>
-                <PlanoTreinoCard pacienteId={pacienteId} />
-                {treinoManualOpen && (
-                  <DeverDeCasaDialog
-                    open={treinoManualOpen}
-                    onOpenChange={setTreinoManualOpen}
-                    pacienteId={pacienteId}
-                    pacienteNome={pacienteNome}
-                    terapeutaId={user?.id || ''}
-                  />
-                )}
-              </Suspense>
-            </TabsContent>
-
-            {AREAS_CLINICAS.map((a) => (
-              <TabsContent key={a.value} value={a.value} className="mt-4 space-y-3">
-                <HintLiberar />
-                <Suspense fallback={Fallback}>
-                  <DiretrizAreaCard
-                    pacienteId={pacienteId}
-                    area={a.value}
-                    nomeCard={a.nome}
-                    funcaoIA="gerar-diretriz-clinica"
-                    Icone={a.Icone}
-                    corIcone={a.cor}
-                    descricaoVazio="Gere a diretriz de tratamento a partir da avaliação presencial, do MyID e dos questionários respondidos."
-                    descricaoGerar="A IA usa a avaliação presencial (achados + suas observações), o MyID e os questionários. Depois é só revisar e enviar ao portal."
-                    placeholderObjetivo={a.ph}
-                  />
-                </Suspense>
-              </TabsContent>
-            ))}
-          </Tabs>
-        </div>
-      </TabsContent>
-    </Tabs>
+        {AREAS_CLINICAS.map((a) => (
+          <TabsContent key={a.value} value={a.value} className="mt-4 space-y-3">
+            <HintLiberar />
+            <Suspense fallback={Fallback}>
+              <DiretrizAreaCard
+                pacienteId={pacienteId}
+                area={a.value}
+                nomeCard={a.nome}
+                funcaoIA="gerar-diretriz-clinica"
+                Icone={a.Icone}
+                corIcone={a.cor}
+                descricaoVazio="Gere a diretriz de tratamento a partir da avaliação presencial, do MyID e dos questionários respondidos."
+                descricaoGerar="A IA usa a avaliação presencial (achados + suas observações), o MyID e os questionários. Depois é só revisar e enviar ao portal."
+                placeholderObjetivo={a.ph}
+              />
+            </Suspense>
+          </TabsContent>
+        ))}
+      </Tabs>
+    </div>
   );
 }
