@@ -2,11 +2,12 @@ import { CheckCircle2, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { CVV_TELEFONE, SAMU_TELEFONE } from '@/lib/acolhimentoItem9';
-import { CLASSIFICACAO_LABEL, INSTRUMENTOS, type InstrumentoId } from '@/lib/instrumentosClinicos';
+import { INSTRUMENTOS, rotuloParaCliente, type InstrumentoId } from '@/lib/instrumentosClinicos';
 import {
   TEXTO_TRIAGEM,
   faixaDoRetorno,
   mostraNumero,
+  numeroBR,
   passoDoRetorno,
   posicaoNaBarra,
   segmentosDaBarra,
@@ -37,7 +38,7 @@ export default function RetornoQuestionario({ retorno, proximo, onProximo, onFec
   const segmentos = segmentosDaBarra(retorno.instrumento);
   const marca = posicaoNaBarra(retorno.instrumento, retorno.escore);
   const comNumero = mostraNumero(retorno.instrumento) && Number.isFinite(retorno.escore);
-  const rotulo = CLASSIFICACAO_LABEL[retorno.classificacao] ?? retorno.classificacao;
+  const rotulo = rotuloParaCliente(retorno.classificacao);
   const passo = passoDoRetorno(retorno.instrumento, retorno.classificacao);
   const anterior = comNumero && retorno.anterior && Number.isFinite(retorno.anterior.escore) ? retorno.anterior : null;
 
@@ -59,7 +60,7 @@ export default function RetornoQuestionario({ retorno, proximo, onProximo, onFec
 
       {comNumero && (
         <p className="flex items-baseline gap-2">
-          <span className="text-5xl font-bold leading-none tabular-nums">{retorno.escore}</span>
+          <span className="text-5xl font-bold leading-none tabular-nums">{numeroBR(retorno.escore)}</span>
           <span className="text-lg text-muted-foreground">de {inst.escoreMax}</span>
         </p>
       )}
@@ -94,7 +95,7 @@ export default function RetornoQuestionario({ retorno, proximo, onProximo, onFec
 
       {anterior && (
         <p className="rounded-xl bg-muted px-3 py-2 text-[13px] text-muted-foreground">
-          Na última vez, em {anterior.data}, você tinha {anterior.escore} {anterior.escore === 1 ? 'ponto' : 'pontos'}.
+          Na última vez, em {anterior.data}, você tinha {numeroBR(anterior.escore)} {anterior.escore === 1 ? 'ponto' : 'pontos'}.
         </p>
       )}
 

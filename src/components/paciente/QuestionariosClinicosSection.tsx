@@ -16,7 +16,7 @@ import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { useWellnessAccess } from '@/hooks/useWellnessAccess';
 import {
-  INSTRUMENTOS, CLASSIFICACAO_LABEL, MOTIVO_RECOMENDACAO,
+  INSTRUMENTOS, MOTIVO_RECOMENDACAO, rotuloParaCliente,
   dividirFunil, instrumentosRecomendados, perguntasVisiveis, valoresDasRespostas, type InstrumentoId,
 } from '@/lib/instrumentosClinicos';
 import { precisaAcolhimento } from '@/lib/acolhimentoItem9';
@@ -226,7 +226,7 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
                         <button key={id} onClick={() => abrir(id)}
                           className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-muted/30 text-left">
                           <div className="flex-1 min-w-0">
-                            <p className="text-[12px] font-medium truncate">{i.sigla} <span className="text-muted-foreground font-normal">· {CLASSIFICACAO_LABEL[feito.classificacao] || feito.classificacao}</span></p>
+                            <p className="text-[12px] font-medium truncate">{i.sigla} <span className="text-muted-foreground font-normal">· {rotuloParaCliente(feito.classificacao)}</span></p>
                           </div>
                           <span className="text-[10px] text-primary shrink-0">Refazer</span>
                         </button>

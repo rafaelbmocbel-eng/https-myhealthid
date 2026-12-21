@@ -143,7 +143,7 @@ export const INSTRUMENTOS: Record<InstrumentoId, Instrumento> = {
   sbst: {
     id: 'sbst',
     escoreMax: 9,
-    nome: 'START Back — risco da dor',
+    nome: 'START Back — como está sua dor',
     sigla: 'SBST',
     descricao: 'Nove perguntas sobre como a dor afetou você nas últimas 2 semanas.',
     tempoEstimado: '2 min',
@@ -446,6 +446,24 @@ export const CLASSIFICACAO_LABEL: Record<string, string> = {
   qv_moderada: 'Qualidade de vida moderada',
   qv_boa: 'Qualidade de vida boa',
 };
+
+// Nome da faixa que o CLIENTE vê, quando o termo técnico assusta (regra do Rafael, 21/12/2026: nada de "grave", "alto risco",
+// "crítico"). O cartão do profissional continua usando CLASSIFICACAO_LABEL. As faixas do PHQ-9 ficam como ele aprovou.
+const ROTULO_PARA_CLIENTE: Record<string, string> = {
+  grave: 'Sintomas acentuados',
+  insonia_grave: 'Sono bastante prejudicado',
+  baixo_risco: 'Boa chance de melhora',
+  medio_risco: 'Melhora pode demorar mais',
+  alto_risco: 'Pede um cuidado mais próximo',
+  sedentario: 'Muito pouco ativo',
+  qv_baixa: 'Qualidade de vida pede cuidado',
+  funcao_reduzida: 'Atividades difíceis hoje',
+  funcao_moderada: 'Algumas dificuldades',
+};
+
+export function rotuloParaCliente(classificacao: string): string {
+  return ROTULO_PARA_CLIENTE[classificacao] ?? CLASSIFICACAO_LABEL[classificacao] ?? classificacao;
+}
 
 // ── Motor adaptativo: o MyID decide quais instrumentos pedir ────────────────
 // Semântica dos scores (0-10): D/P/I/N altos = pior; R/AF/ERG/HID/NUT/C/EFI

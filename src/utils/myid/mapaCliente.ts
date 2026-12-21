@@ -1,7 +1,7 @@
 // "Seu mapa": leitura do cliente em três eixos (corpo, mente, vida e contexto), montada
 // a partir do MyID e dos questionários que ele já respondeu. É triagem para orientar o
 // cuidado e indicar o tipo de profissional; não é diagnóstico e não muda a nota do MyID.
-import { CLASSIFICACAO_LABEL, INSTRUMENTOS, type InstrumentoId } from '@/lib/instrumentosClinicos';
+import { INSTRUMENTOS, rotuloParaCliente, type InstrumentoId } from '@/lib/instrumentosClinicos';
 
 export type EixoId = 'corpo' | 'mente' | 'vida';
 export type NivelEixo = 'verde' | 'amarelo' | 'vermelho';
@@ -82,10 +82,10 @@ export function nivelDoResultado(instrumento: InstrumentoId, classificacao: stri
 /** Categoria de profissional que cada questionário indica; os que não aparecem aqui não indicam categoria. */
 export const CATEGORIA_DO_INSTRUMENTO: Partial<Record<InstrumentoId, CategoriaProfissional>> = {
   nmq: 'Fisioterapia',
+  sbst: 'Fisioterapia',
   phq4: 'Psicologia',
   phq9: 'Psicologia',
   pss10: 'Psicologia',
-  sbst: 'Psicologia',
   isi: 'Psicologia',
   ipaq: 'Educação Física',
 };
@@ -196,7 +196,7 @@ export function montarMapa(entrada: {
     const n = classe ? sinal.classes[classe] : undefined;
     if (!n || !classe) continue;
     nivel[sinal.eixo] = maior(nivel[sinal.eixo], n);
-    atencao[sinal.eixo].push(`${INSTRUMENTOS[sinal.instrumento].sigla}: ${CLASSIFICACAO_LABEL[classe] ?? classe}`);
+    atencao[sinal.eixo].push(`${INSTRUMENTOS[sinal.instrumento].sigla}: ${rotuloParaCliente(classe)}`);
     gravidadeDoInstrumento.set(sinal.instrumento, GRAVIDADE_DO_NIVEL[n]);
   }
 
@@ -224,7 +224,7 @@ export function montarMapa(entrada: {
       nome: inst.nome,
       escore: SEM_NUMERO.has(id) ? null : numero(q.escore),
       escoreMax: inst.escoreMax ?? null,
-      classificacao: CLASSIFICACAO_LABEL[q.classificacao] ?? q.classificacao,
+      classificacao: rotuloParaCliente(q.classificacao),
     });
   }
 

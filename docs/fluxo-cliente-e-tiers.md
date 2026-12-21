@@ -495,5 +495,15 @@ e barras, continua como antes).
   ficam em `mapaCliente.ts`, para o retorno e o mapa nunca discordarem.
 - **Ordem com o item 9:** o acolhimento aparece primeiro; o botão "Continuar" leva ao retorno. O aviso curto ("Respondido!") foi
   substituído pelo retorno.
-- **Textos:** só o PHQ-9 tem texto de retorno, escrito para o Rafael e aprovado na tela de exemplo. Os outros questionários mostram a
-  faixa e a frase de triagem até o Rafael ler e aprovar o texto de cada um (`FAIXAS_DO_RETORNO`). Nenhum texto diz "para a clínica".
+- **Textos:** o PHQ-9 foi aprovado na tela de exemplo. Os outros nove (PHQ-4, PSS-10, ISI, SBST, Nórdico, IPAQ, WHOQOL, PSFS e PAR-Q+)
+  foram aprovados pelo Rafael em 21/12/2026 numa página de revisão e estão em `FAIXAS_DO_RETORNO`. Nenhum texto diz "para a clínica".
+- **Regra do Rafael (21/12/2026): nada que assuste** ("crítico", "grave", "alto risco") nos textos nem nos nomes de faixa que o cliente
+  lê. O nome para o cliente sai de `rotuloParaCliente` (`instrumentosClinicos.ts`): ele troca só os termos fortes (ex.: "Insônia grave" vira
+  "Sono bastante prejudicado") e vale no retorno, na lista "Respondidos" e no mapa. O cartão do profissional continua com os termos
+  técnicos (`CLASSIFICACAO_LABEL`). As faixas do PHQ-9 ficaram como ele aprovou. As cores das faixas mais altas dos novos são laranja,
+  não vermelho. O teste `retornoQuestionario.test.ts` barra palavra que assusta nos textos novos.
+- **Dor leva a fisioterapeuta ou médico:** o SBST (dor) passou a indicar **Fisioterapia** (antes Psicologia) no mapa e no botão do
+  retorno, e já no médio risco (`PROFISSIONAL_ALEM_DO_MAPA`); os textos de dor dizem "fisioterapeuta ou médico". Não há categoria
+  "Médico" na busca de profissionais, então o médico aparece só no texto. O nome do SBST para o cliente é "START Back — como está sua dor".
+- **Sem barra de faixas** no SBST (a faixa depende também das 5 perguntas emocionais) e no PSFS (nota com decimais); a nota do PSFS
+  aparece com vírgula ("5,7 de 10").
