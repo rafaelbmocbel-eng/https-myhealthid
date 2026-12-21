@@ -16,7 +16,7 @@ depois de a licença estar resolvida (quando houver) e de o Rafael aprovar.
 
 | Instrumento | Versão em português (Brasil) | Validada no Brasil? | Licença (o que apareceu) | Risco para usar no app |
 |---|---|---|---|---|
-| **PHQ-9** (depressão, 9 itens) | Sim — tradução de Fraguas et al. (2006), no site oficial | Sim — Santos et al., Cad Saúde Pública 2013;29(8):1533-43 (corte ≥ 9 na população geral) | Várias cópias trazem "No permission required to reproduce, translate, display or distribute". Pfizer aparece como detentora em algumas cópias; outras fontes divergem | **Baixo**, mas confirmar o texto no site oficial |
+| **PHQ-9** (depressão, 9 itens) | Sim — tradução de Fraguas et al. (2006), no site oficial | Sim — Santos et al., Cad Saúde Pública 2013;29(8):1533-43 (corte ≥ 9 na população geral) | **Confirmado no site oficial em 21/12/2026** (ver seção abaixo): domínio público, sem pedido de permissão | **Baixo** — liberado |
 | **CSI** (sensibilização central, 25 itens) | Sim — CSI-BP, Caumo et al. 2017 (Neblett, autor do original, é coautor) | Sim — consistência 0,91 e teste-reteste 0,91, 4 fatores | **Nenhuma regra de uso encontrada.** Criado pela PRIDE Research Foundation (Dallas). A licença Creative Commons vista é do **artigo**, não do questionário | **Médio** — pedir autorização à PRIDE |
 | **TSK** (cinesiofobia, 17 itens) | Sim — Siqueira et al. 2007 (Acta Ortop Bras) | Sim — de Souza et al. 2008 (Spine): consistência 0,82, reprodutibilidade 0,93 | **Nenhuma licença aberta encontrada.** Original: Miller, Kori e Todd, Clin J Pain 1991; uma reimpressão traz "© 1995 IASP, com permissão" | **Médio** — direitos pouco claros |
 | **PCS** (catastrofização da dor, 13 itens) | Sim — BP-PCS, Sehn et al. 2012 (Pain Med) | Sim — consistência 0,91, 3 fatores confirmados | Segundo a página do autor (via busca), é **licenciada pela Mapi Research Trust** em nome de M. Sullivan. Valores não encontrados | **Médio/alto** — exige licença |
@@ -56,3 +56,26 @@ depois de a licença estar resolvida (quando houver) e de o Rafael aprovar.
 - **Falta para o PHQ-9 entrar:** (1) o texto oficial em português dos 9 itens e das respostas, copiado do site oficial sem
   alterar palavras; (2) conferir lá a frase de uso; (3) o OK final do Rafael; (4) a decisão sobre o aviso ao profissional
   vinculado, que depende de advogado ou encarregado de dados e **não foi construído**.
+
+## PHQ-9: conferido no site oficial (21/12/2026)
+
+Lido direto em phqscreeners.com (o site foi liberado na rede do ambiente de trabalho só para esta conferência).
+
+- **Página "select-screener":** "All PHQ, GAD-7 screeners and translations are downloadable from this website and no permission
+  is required to reproduce, translate, display or distribute them."
+- **Manual de instruções (`instructions.pdf` do mesmo site):** "All of the measures included in Table 1 are in the public
+  domain. No permission is required to reproduce, translate, display or distribute." O manual diz que foi desenvolvido por
+  Spitzer, Williams, Kroenke e colegas, com subsídio educacional da Pfizer.
+- **Termos de uso do site:** "Content found at the PHQ Screeners site is expressly exempted from Pfizer's general copyright
+  restrictions; content found on the PHQ Screeners site is free for download and use as stated within the PHQ Screeners site."
+  Os termos também lembram que as respostas são autorrelato e que o diagnóstico exige avaliação clínica.
+- **Versão em português do Brasil:** existe no site oficial, "PHQ9_Portuguese for Brazil.pdf" (1 página, 9 itens, 4 respostas de 0
+  a 3, mais a pergunta de dificuldade, que não entra na soma). O rodapé em português diz: "Não é necessária permissão para
+  reproduzir, traduzir, exibir ou distribuir." Endereço, para quem for conferir:
+  `https://www.phqscreeners.com/images/sites/g/files/g10060481/f/201412/PHQ9_Portuguese%20for%20Brazil.pdf`
+- **Pontuação do manual:** soma de 0 a 27. Faixas publicadas: 0–4 nenhuma/mínima, 5–9 leve, 10–14 moderada, 15–19
+  moderadamente grave, 20–27 grave. O manual avisa que poucas traduções foram validadas contra entrevista estruturada; a do
+  Brasil tem validação própria (Santos et al., 2013). Os cortes do app só ficam fixos depois do piloto (fase 4).
+- **Cuidados ao copiar o texto para o app:** manter a redação oficial (a validação vale para ela). O texto oficial usa barras de
+  gênero ("incomodado/a") e a grafia antiga "freqüência"; só a grafia deve ser atualizada, nunca as palavras. Não copiar o
+  "FOR OFFICE CODING" em inglês que vem no PDF.
