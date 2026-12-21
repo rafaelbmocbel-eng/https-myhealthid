@@ -451,9 +451,10 @@ cartão do pedido (Configurações → Vitrine → Solicitações de pacientes) 
 compartilhar a qualquer momento; pedido recusado apaga o resumo. Texto, regras, onde mora o dado e o que o advogado deve conferir estão em
 `docs/lgpd-cuidado-interdisciplinar.md` ("Compartilhar o mapa com o profissional indicado").
 
-### Fase 2 — PHQ-9 (21/12/2026): montado, ainda fora do ar
+### Fase 2 — PHQ-9 (21/12/2026): no ar
 
-O Rafael aprovou a tela de exemplo do acolhimento e as sugestões abaixo. **Nenhum cliente vê o PHQ-9 até o OK final do Rafael.**
+O Rafael aprovou a tela de exemplo do acolhimento e as sugestões abaixo, viu as imagens da tela real e deu o OK final em 21/12/2026,
+depois de conferido que o CVV 188 é gratuito e nacional (relatórios do próprio CVV e notícias; páginas do gov.br não foram lidas).
 
 - **Lugar no funil:** MyID → PHQ-4 → PHQ-9. O PHQ-9 é o **segundo passo** depois do PHQ-4 e nunca o substitui. Ele é indicado quando o
   último PHQ-4 tem total 6 ou mais, ou quando as duas perguntas de humor (interesse e sentir-se para baixo) somam 3 ou mais. Depois de
@@ -471,5 +472,6 @@ O Rafael aprovou a tela de exemplo do acolhimento e as sugestões abaixo. **Nenh
   ninguém**. O "aviso ao profissional vinculado" **não foi construído**: depende de advogado ou encarregado de dados.
 - **Banco:** a migração `20261221140000_questionarios_clinicos_phq9.sql` inclui `phq9` na restrição
   `questionarios_clinicos_instrumento_check` (teste de banco `34_questionarios_clinicos_phq9.test.sql`).
-- **Como liberar:** tirar `'phq9'` de `AGUARDANDO_LIBERACAO` em `src/lib/instrumentosClinicos.ts` e trocar a expectativa do teste
-  `src/test/phq9.test.ts` (bloco "ainda não está no ar"). A tela de questionários do plano e a do mapa passam a oferecê-lo sozinhas.
+- **Liberado:** `AGUARDANDO_LIBERACAO` (`src/lib/instrumentosClinicos.ts`) ficou vazia. A lista continua existindo para os próximos
+  instrumentos: ao montar um novo, ponha o id nela e só tire quando o Rafael der o OK final. A tela de questionários do plano e a do
+  mapa oferecem o PHQ-9 sozinhas. O lembrete do painel inicial (`PacienteDashboard`) ainda não o sugere, porque não lê o PHQ-4.

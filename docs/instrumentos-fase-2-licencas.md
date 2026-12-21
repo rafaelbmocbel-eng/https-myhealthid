@@ -47,16 +47,16 @@ depois de a licença estar resolvida (quando houver) e de o Rafael aprovar.
 
 ## Estado em 21/12/2026 (depois do OK do Rafael na tela de exemplo)
 
-- **Pronto e ainda não ligado a nenhuma tela:** o acolhimento do item 9 do PHQ-9 (`src/lib/acolhimentoItem9.ts`,
-  `src/components/paciente/AcolhimentoItem9.tsx`, testes em `src/test/acolhimentoItem9.test.tsx`). Nenhum cliente vê isso hoje.
+- **Acolhimento do item 9 do PHQ-9** (`src/lib/acolhimentoItem9.ts`, `src/components/paciente/AcolhimentoItem9.tsx`, testes em
+  `src/test/acolhimentoItem9.test.tsx`), ligado à tela de questionários (`QuestionariosClinicosSection`).
   Regras: aparece com qualquer resposta ao item 9 diferente de "nenhuma vez"; reforço ("vale procurar um profissional ainda esta
   semana") com "mais da metade dos dias" ou "quase todos os dias"; vale para free e premium; não guarda nada nem avisa ninguém.
 - **Troca de palavra em relação à tela de exemplo:** o título era "Obrigado por contar isso" (marca gênero) e ficou
   "Agradecemos por você ter contado isso".
-- **PHQ-9 montado em 21/12/2026, ainda fora do ar:** texto oficial em português copiado sem mudar palavras, frase de uso conferida
-  no site oficial (seção abaixo), banco e telas prontos (ver `docs/fluxo-cliente-e-tiers.md`, "Fase 2 — PHQ-9"). **Falta:** (1) o OK
-  final do Rafael, e então tirar `'phq9'` de `AGUARDANDO_LIBERACAO`; (2) a decisão sobre o aviso ao profissional vinculado, que
-  depende de advogado ou encarregado de dados e **não foi construído**.
+- **PHQ-9 liberado em 21/12/2026:** texto oficial em português copiado sem mudar palavras, frase de uso conferida no site oficial
+  (seção abaixo), banco e telas prontos (ver `docs/fluxo-cliente-e-tiers.md`, "Fase 2 — PHQ-9"). O Rafael viu as imagens da tela
+  real e deu o OK final. **Continua pendente:** a decisão sobre o aviso ao profissional vinculado, que depende de advogado ou
+  encarregado de dados e **não foi construído**.
 
 ## PHQ-9: conferido no site oficial (21/12/2026)
 

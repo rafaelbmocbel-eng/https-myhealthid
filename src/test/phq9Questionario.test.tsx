@@ -6,7 +6,6 @@ import { MemoryRouter } from 'react-router-dom';
 type Registro = Record<string, unknown>;
 
 const h = vi.hoisted(() => ({
-  liberado: true,
   respondidos: [] as Registro[],
   inseridos: [] as Registro[],
   sucesso: vi.fn(),
@@ -23,14 +22,6 @@ vi.mock('react-router-dom', async (importar) => ({
   ...(await importar<typeof import('react-router-dom')>()),
   useNavigate: () => h.navigate,
 }));
-vi.mock('@/lib/instrumentosClinicos', async (importar) => {
-  const real = await importar<typeof import('@/lib/instrumentosClinicos')>();
-  return {
-    ...real,
-    instrumentosRecomendados: (scores: Record<string, number> | null, contexto = {}) =>
-      real.instrumentosRecomendados(scores, { ...contexto, incluirAguardandoLiberacao: h.liberado }),
-  };
-});
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
     from: (tabela: string) => {
@@ -88,7 +79,6 @@ async function abrirPhq9() {
 }
 
 beforeEach(() => {
-  h.liberado = true;
   h.respondidos = [PHQ4_COM_HUMOR];
   h.inseridos = [];
   h.sucesso.mockReset();
@@ -98,13 +88,6 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('PHQ-9 na tela de questionários', () => {
-  it('antes da liberação, nenhum cliente vê o PHQ-9', async () => {
-    h.liberado = false;
-    montar();
-    await screen.findByText('Questionários do plano');
-    expect(screen.queryByText(/PHQ-9/)).toBeNull();
-  });
-
   it('depois do PHQ-4 com humor rebaixado, oferece o PHQ-9 com a instrução oficial', async () => {
     montar();
     await abrirPhq9();

@@ -147,17 +147,19 @@ describe('PHQ-9: segundo passo depois do PHQ-4', () => {
   });
 });
 
-describe('PHQ-9: ainda não está no ar', () => {
-  it('fica na lista de aguardando liberação', () => {
-    expect(AGUARDANDO_LIBERACAO.has('phq9')).toBe(true);
+describe('PHQ-9: liberado para os clientes (21/12/2026)', () => {
+  it('não está mais na lista de aguardando liberação', () => {
+    expect(AGUARDANDO_LIBERACAO.has('phq9')).toBe(false);
   });
 
-  it('por padrão nenhum cliente recebe o PHQ-9, nem com PHQ-4 indicando humor', () => {
-    const ids = instrumentosRecomendados({ ...TUDO_BEM, P: 8 }, {
-      phq4: PHQ4_HUMOR, respondidos: new Set(['phq9']),
-    });
-    expect(ids).not.toContain('phq9');
+  it('por padrão, o PHQ-4 com humor rebaixado já leva ao PHQ-9, depois do PHQ-4', () => {
+    const ids = instrumentosRecomendados({ ...TUDO_BEM, P: 8 }, { phq4: PHQ4_HUMOR });
     expect(ids).toContain('phq4');
+    expect(ids.indexOf('phq9')).toBeGreaterThan(ids.indexOf('phq4'));
+  });
+
+  it('sem PHQ-4 respondido, o PHQ-9 não é oferecido', () => {
+    expect(instrumentosRecomendados({ ...TUDO_BEM, P: 8 })).not.toContain('phq9');
   });
 
   it('a lista sem contexto continua a mesma de antes', () => {

@@ -452,9 +452,9 @@ export const CLASSIFICACAO_LABEL: Record<string, string> = {
 // baixos = pior (mesma regra de gerar-dicas-paciente).
 /**
  * Instrumentos prontos no código que ainda NÃO são oferecidos a nenhum cliente: aguardam o OK final do Rafael.
- * Liberar = tirar o id desta lista (e atualizar o teste que a descreve).
+ * Liberar = tirar o id desta lista (e atualizar o teste que a descreve). Vazia desde 21/12/2026, quando o PHQ-9 foi liberado.
  */
-export const AGUARDANDO_LIBERACAO: ReadonlySet<InstrumentoId> = new Set<InstrumentoId>(['phq9']);
+export const AGUARDANDO_LIBERACAO: ReadonlySet<InstrumentoId> = new Set<InstrumentoId>();
 
 export interface RegistroPhq4 {
   escore?: number | null;
