@@ -44,3 +44,15 @@ depois de a licença estar resolvida (quando houver) e de o Rafael aprovar.
    para aquele texto.
 6. Em todos, a tela deve continuar dizendo que é **triagem para orientar o cuidado, não diagnóstico**, e os pontos de corte só
    se fixam depois do piloto (fase 4).
+
+## Estado em 21/12/2026 (depois do OK do Rafael na tela de exemplo)
+
+- **Pronto e ainda não ligado a nenhuma tela:** o acolhimento do item 9 do PHQ-9 (`src/lib/acolhimentoItem9.ts`,
+  `src/components/paciente/AcolhimentoItem9.tsx`, testes em `src/test/acolhimentoItem9.test.tsx`). Nenhum cliente vê isso hoje.
+  Regras: aparece com qualquer resposta ao item 9 diferente de "nenhuma vez"; reforço ("vale procurar um profissional ainda esta
+  semana") com "mais da metade dos dias" ou "quase todos os dias"; vale para free e premium; não guarda nada nem avisa ninguém.
+- **Troca de palavra em relação à tela de exemplo:** o título era "Obrigado por contar isso" (marca gênero) e ficou
+  "Agradecemos por você ter contado isso".
+- **Falta para o PHQ-9 entrar:** (1) o texto oficial em português dos 9 itens e das respostas, copiado do site oficial sem
+  alterar palavras; (2) conferir lá a frase de uso; (3) o OK final do Rafael; (4) a decisão sobre o aviso ao profissional
+  vinculado, que depende de advogado ou encarregado de dados e **não foi construído**.
