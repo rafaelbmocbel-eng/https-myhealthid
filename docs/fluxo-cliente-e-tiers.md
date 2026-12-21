@@ -437,7 +437,8 @@ O que entrou nesta parte:
 
 Ficou para depois (precisa de decisão ou texto do Rafael):
 
-- **Fase 2** (PCS, TSK, PHQ-9, CSI, painDETECT — conferir versão em português e licença), **fase 3** (remedir sozinho, episódios,
+- **Fase 2** (PCS, TSK, PHQ-9, CSI, painDETECT — versão em português e licença conferidas em 21/12/2026, ainda sem confirmar nas páginas
+  oficiais: ver `docs/instrumentos-fase-2-licencas.md`), **fase 3** (remedir sozinho, episódios,
   linha do tempo, trilhas pagas por setor) e **fase 4** (piloto com 30 a 50 clientes antes de fixar cortes e fórmula nova).
 
 ### Parte 2 (21/12/2026) — pedido de contato com o mapa compartilhado
