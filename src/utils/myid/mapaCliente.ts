@@ -239,3 +239,107 @@ function categoriasIndicadas(
     .sort((a, b) => b.g - a.g || a.ordem - b.ordem)
     .map((x) => x.categoria);
 }
+
+// ── Compartilhar o mapa com um profissional (pedido de contato) ─────────────
+// O resumo vai junto do pedido, só com as partes que o cliente marcou. Não leva respostas uma a uma
+// nem o histórico clínico. O formato é conferido pelo banco (mapa_compartilhado_valido).
+export type ParteMapa = 'mapa' | 'resultados' | 'metas';
+
+export const PARTES_MAPA: ParteMapa[] = ['mapa', 'resultados', 'metas'];
+
+export const ROTULO_PARTE: Record<ParteMapa, string> = {
+  mapa: 'Meu mapa (corpo, mente e vida)',
+  resultados: 'Resultados dos questionários',
+  metas: 'Minhas metas',
+};
+
+export interface MapaCompartilhado {
+  gerado_em: string;
+  eixos?: EixoMapa[];
+  resultados?: ResultadoDoMapa[];
+  metas?: MetaDoCliente[];
+}
+
+/** Partes que existem de fato no mapa (não há o que compartilhar de questionário que ainda não foi respondido). */
+export function partesDisponiveis(mapa: MapaCliente): ParteMapa[] {
+  const partes: ParteMapa[] = ['mapa'];
+  if (mapa.resultados.length > 0) partes.push('resultados');
+  if (mapa.metas.length > 0) partes.push('metas');
+  return partes;
+}
+
+export function montarMapaCompartilhado(
+  mapa: MapaCliente,
+  partes: readonly ParteMapa[],
+  agora: Date = new Date(),
+): MapaCompartilhado | null {
+  const escolhidas = new Set(partes);
+  const disponiveis = new Set(partesDisponiveis(mapa));
+  const usar = (p: ParteMapa) => escolhidas.has(p) && disponiveis.has(p);
+  if (!PARTES_MAPA.some(usar)) return null;
+  const resumo: MapaCompartilhado = { gerado_em: agora.toISOString() };
+  if (usar('mapa')) resumo.eixos = mapa.eixos.map((e) => ({ ...e, atencao: [...e.atencao] }));
+  if (usar('resultados')) resumo.resultados = mapa.resultados.map((r) => ({ ...r }));
+  if (usar('metas')) resumo.metas = mapa.metas.map((m) => ({ ...m }));
+  return resumo;
+}
+
+const NIVEIS: NivelEixo[] = ['verde', 'amarelo', 'vermelho'];
+const EIXOS: EixoId[] = ['corpo', 'mente', 'vida'];
+
+const texto = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+/** Lê o resumo guardado no pedido sem confiar no formato: o que vier fora do esperado é ignorado. */
+export function lerMapaCompartilhado(bruto: unknown): MapaCompartilhado | null {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+  const r = bruto as Record<string, unknown>;
+  const resumo: MapaCompartilhado = { gerado_em: texto(r.gerado_em) };
+
+  if (Array.isArray(r.eixos)) {
+    resumo.eixos = r.eixos.flatMap((e): EixoMapa[] => {
+      const item = e as Record<string, unknown> | null;
+      const id = item?.id as EixoId;
+      const nivel = item?.nivel as NivelEixo;
+      if (!EIXOS.includes(id) || !NIVEIS.includes(nivel)) return [];
+      const atencao = Array.isArray(item?.atencao) ? (item.atencao as unknown[]).map(texto).filter(Boolean) : [];
+      return [{ id, nivel, titulo: TITULO_EIXO[id], rotuloNivel: ROTULO_NIVEL[nivel], atencao }];
+    });
+  }
+
+  if (Array.isArray(r.resultados)) {
+    resumo.resultados = r.resultados.flatMap((x): ResultadoDoMapa[] => {
+      const item = x as Record<string, unknown> | null;
+      const sigla = texto(item?.sigla);
+      const classificacao = texto(item?.classificacao);
+      if (!item || !sigla || !classificacao) return [];
+      return [{
+        id: item.id as InstrumentoId,
+        sigla,
+        nome: texto(item.nome),
+        escore: numero(item.escore),
+        escoreMax: numero(item.escoreMax),
+        classificacao,
+      }];
+    });
+  }
+
+  if (Array.isArray(r.metas)) {
+    resumo.metas = r.metas.flatMap((x): MetaDoCliente[] => {
+      const item = x as Record<string, unknown> | null;
+      const nome = texto(item?.nome).trim();
+      const nota = numero(item?.nota);
+      return nome && nota != null ? [{ nome, nota }] : [];
+    });
+  }
+
+  return resumo.eixos || resumo.resultados || resumo.metas ? resumo : null;
+}
+
+/** Partes presentes no resumo, na ordem em que aparecem para o profissional. */
+export function partesDoResumo(resumo: MapaCompartilhado): ParteMapa[] {
+  const partes: ParteMapa[] = [];
+  if (resumo.eixos) partes.push('mapa');
+  if (resumo.resultados) partes.push('resultados');
+  if (resumo.metas) partes.push('metas');
+  return partes;
+}

@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   alertasMarcados,
   caminhoProfissionais,
+  lerMapaCompartilhado,
   montarMapa,
+  montarMapaCompartilhado,
+  partesDisponiveis,
+  partesDoResumo,
   type EntradaQuestionario,
 } from '@/utils/myid/mapaCliente';
 
@@ -158,5 +162,78 @@ describe('caminhoProfissionais', () => {
     expect(caminhoProfissionais('Psicologia')).toBe('/paciente/profissionais?categoria=Psicologia&origem=mapa');
     expect(caminhoProfissionais('Nutrição')).toBe('/paciente/profissionais?categoria=Nutri%C3%A7%C3%A3o&origem=mapa');
     expect(new URLSearchParams(caminhoProfissionais('Educação Física').split('?')[1]).get('categoria')).toBe('Educação Física');
+  });
+});
+
+describe('compartilhar o mapa com um profissional', () => {
+  const mapaCompleto = montarMapa({
+    scores: { D: 7, EFI: 9, P: 1, I: 1, R: 9, C: 9, AF: 9, HID: 9, NUT: 9, ERG: 9, N: 1 },
+    alertasMarcados: false,
+    questionarios: [
+      q('phq4', 'normal', 2),
+      q('psfs', 'funcao_moderada', 5, { atividades: [{ nome: 'subir escada', nota: 4 }] }),
+    ],
+  })!;
+  const mapaSemQuestionarios = montarMapa({ scores: TUDO_BEM, alertasMarcados: false, questionarios: [] })!;
+  const agora = new Date('2026-12-21T12:00:00Z');
+
+  it('só oferece o que existe: sem questionário nem meta, só o mapa', () => {
+    expect(partesDisponiveis(mapaSemQuestionarios)).toEqual(['mapa']);
+    expect(partesDisponiveis(mapaCompleto)).toEqual(['mapa', 'resultados', 'metas']);
+  });
+
+  it('leva só as partes marcadas e nunca respostas uma a uma nem histórico', () => {
+    const resumo = montarMapaCompartilhado(mapaCompleto, ['metas'], agora)!;
+    expect(Object.keys(resumo).sort()).toEqual(['gerado_em', 'metas']);
+    expect(resumo.gerado_em).toBe('2026-12-21T12:00:00.000Z');
+    expect(resumo.metas).toEqual([{ nome: 'subir escada', nota: 4 }]);
+
+    const tudo = montarMapaCompartilhado(mapaCompleto, ['mapa', 'resultados', 'metas'], agora)!;
+    expect(Object.keys(tudo).sort()).toEqual(['eixos', 'gerado_em', 'metas', 'resultados']);
+    expect(JSON.stringify(tudo)).not.toMatch(/respostas|historico/i);
+  });
+
+  it('nada marcado, ou parte que não existe, não compartilha nada', () => {
+    expect(montarMapaCompartilhado(mapaCompleto, [], agora)).toBeNull();
+    expect(montarMapaCompartilhado(mapaSemQuestionarios, ['resultados', 'metas'], agora)).toBeNull();
+    expect(Object.keys(montarMapaCompartilhado(mapaSemQuestionarios, ['mapa', 'metas'], agora)!).sort()).toEqual(['eixos', 'gerado_em']);
+  });
+
+  it('a cópia não muda se o mapa mudar depois', () => {
+    const resumo = montarMapaCompartilhado(mapaCompleto, ['mapa'], agora)!;
+    mapaCompleto.eixos[0].atencao.push('algo novo');
+    expect(resumo.eixos![0].atencao).not.toContain('algo novo');
+    mapaCompleto.eixos[0].atencao.pop();
+  });
+
+  it('ler o resumo guardado ignora o que está fora do formato', () => {
+    expect(lerMapaCompartilhado(null)).toBeNull();
+    expect(lerMapaCompartilhado('texto')).toBeNull();
+    expect(lerMapaCompartilhado([])).toBeNull();
+    expect(lerMapaCompartilhado({ gerado_em: 'x' })).toBeNull();
+
+    const lido = lerMapaCompartilhado({
+      gerado_em: '2026-12-21T12:00:00Z',
+      eixos: [
+        { id: 'corpo', nivel: 'amarelo', atencao: ['Dor', 7, ''] },
+        { id: 'invento', nivel: 'amarelo', atencao: [] },
+        { id: 'mente', nivel: 'roxo', atencao: [] },
+      ],
+      resultados: [{ id: 'phq4', sigla: 'PHQ-4', nome: 'Humor', escore: '2', escoreMax: 12, classificacao: 'Dentro do esperado' }, { sigla: '' }],
+      metas: [{ nome: ' subir escada ', nota: 4 }, { nome: '', nota: 1 }, { nome: 'sem nota' }],
+    })!;
+    expect(lido.eixos).toEqual([{ id: 'corpo', nivel: 'amarelo', titulo: 'Corpo', rotuloNivel: 'Atenção', atencao: ['Dor'] }]);
+    expect(lido.resultados).toHaveLength(1);
+    expect(lido.resultados![0]).toMatchObject({ sigla: 'PHQ-4', escore: 2, escoreMax: 12 });
+    expect(lido.metas).toEqual([{ nome: 'subir escada', nota: 4 }]);
+    expect(partesDoResumo(lido)).toEqual(['mapa', 'resultados', 'metas']);
+  });
+
+  it('o que o app monta é lido de volta igual (ida e volta pelo banco)', () => {
+    const resumo = montarMapaCompartilhado(mapaCompleto, ['mapa', 'resultados', 'metas'], agora)!;
+    const volta = lerMapaCompartilhado(JSON.parse(JSON.stringify(resumo)))!;
+    expect(volta.eixos).toEqual(resumo.eixos);
+    expect(volta.metas).toEqual(resumo.metas);
+    expect(volta.resultados).toEqual(resumo.resultados);
   });
 });

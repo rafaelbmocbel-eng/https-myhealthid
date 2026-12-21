@@ -133,3 +133,59 @@ Esta seção **substitui** a regra de 14/12 acima no ponto do carimbo; o resto (
 - **Exportar dados do profissional** (`/configuracoes/exportar`) leva só o que é dele: os clientes que atende e o que ele mesmo escreveu.
   O histórico de cliente de colega da clínica, que a equipe pode ler no aplicativo depois do aceite, não vai nesse arquivo.
 
+## Compartilhar o mapa com o profissional indicado (decisão do Rafael, 21/12/2026)
+
+O Rafael pediu que o texto de consentimento fosse redigido pelo Claude ("confio em você") e a função entrasse no ar. O texto abaixo é
+**consentimento específico, à parte do termo do cadastro** (o termo 1.1 já prevê "nova autorização específica do titular"). A regra de redação
+continua: o fundamento é o cuidado do cliente, nunca "dados para a clínica". **O advogado/DPO ainda deve conferir** (ver o fim desta seção).
+
+### O que acontece
+
+- No "Encontrar profissional", ao pedir contato, o cliente pode marcar, **uma a uma e sem nada marcado de início**: *Meu mapa (corpo, mente e
+  vida)*, *Resultados dos questionários* e *Minhas metas*. Há "Ver exatamente o que será enviado" antes de enviar.
+- O que vai é um **resumo** (níveis de cada eixo e o que pesou, resultado e faixa de cada questionário, metas). **Não vão** as respostas uma a
+  uma nem o **histórico clínico** (o profissional só passa a ler o prontuário depois de aceitar o pedido, como já era).
+- O resumo fica no próprio pedido (`solicitacoes_conexao.mapa_compartilhado`). A RLS que já existia deixa ler só o cliente e o profissional
+  destinatário. O profissional vê o resumo no cartão do pedido (Configurações → Vitrine → Solicitações de pacientes).
+- O cliente retira quando quiser ("Parar de compartilhar o mapa", em Minhas solicitações). **Pedido recusado apaga o resumo.** Excluir a conta
+  apaga os pedidos. O banco guarda a **versão e a data do consentimento** mesmo depois da retirada (prova), e carimba a data sozinho.
+- Quem garante é o banco, não a tela: só o cliente altera o resumo; formato e tamanho (até 8 KB) conferidos por restrição; versão do texto
+  tem de ser a atual (`solicitacoes_conexao_mapa_guarda`, migração `20261221130000_pedido_de_contato_com_mapa.sql`, teste de banco
+  `33_pedido_de_contato_com_mapa.test.sql`).
+- Fonte do texto e da versão: `src/lib/lgpd/consentimentoMapa.ts`. Mudar o texto ⇒ subir a versão **junto** na função do banco (nova
+  migração); `src/test/consentimentoMapa.test.ts` barra qualquer diferença.
+
+### Redação aplicada (versão 1.0)
+
+```
+Compartilhar o seu mapa com este profissional (opcional)
+
+É opcional: Você pode pedir contato sem marcar nada. O pedido vale do mesmo jeito.
+O que vai: Só o que você marcar: um resumo do seu mapa (corpo, mente, vida e contexto), os resultados dos seus questionários e as metas
+  que você escolheu. Não vão as suas respostas uma a uma, nem o seu histórico clínico.
+Para quê: Para este profissional entender como você está antes de responder e, se aceitar o seu pedido, cuidar de você enxergando a pessoa
+  inteira, e não apenas a queixa.
+Quem vê: Só o profissional que recebe o seu pedido.
+Base legal: São dados de saúde, tratados com o seu consentimento específico (LGPD, art. 11, inciso I). O mapa é uma triagem para orientar
+  o cuidado. Não é um diagnóstico.
+Como retirar: Você pode parar de compartilhar quando quiser, em Encontrar profissional, no pedido enviado. O resumo deixa de aparecer para o
+  profissional. Se ele recusar o pedido, ou se você excluir a sua conta, o resumo é apagado.
+
+Aceite (aparece ao marcar qualquer parte): "Autorizo o envio, a este profissional, das partes do meu mapa que marquei acima, para que ele
+conheça como estou antes de responder ao meu pedido e para o meu cuidado em saúde. Posso retirar esta autorização quando quiser."
+```
+
+### O que não mudou
+
+- Termo de consentimento (1.1) e Política de Privacidade: **nada foi alterado**. A Política ainda não cita o compartilhamento do mapa, o
+  assistente, a retenção de 12 meses nem o áudio da voz; isso segue pendente de OK do Rafael.
+- O pedido feito pelo perfil público do profissional (`/profissionais/:id`) **não** oferece o compartilhamento; só o "Encontrar profissional"
+  do portal.
+
+### Para o advogado / DPO conferir
+
+1. Se "consentimento específico" por envio (e não um aceite único) é a base certa, e se vale citar também o legítimo interesse do profissional.
+2. Prazo de guarda do resumo depois que o pedido é **aceito**: hoje fica até o cliente retirar ou excluir a conta.
+3. Se o resumo, depois de aceito, deve entrar no prontuário (hoje fica só no pedido, separado do prontuário).
+4. Se vale registrar quando o profissional abriu o resumo (trilha de acesso, como na pergunta 3 acima).
+

@@ -21,7 +21,12 @@ import ProtectedPatientRoute from '@/components/paciente/ProtectedPatientRoute';
 import PortalSkeleton from '@/components/paciente/PortalSkeleton';
 import PortalErrorState from '@/components/paciente/PortalErrorState';
 import { formatBRL0 } from '@/lib/formatBRL';
-import { ORIGEM_MAPA } from '@/utils/myid/mapaCliente';
+import { bancoSolicitacoes } from '@/lib/bancoSolicitacoes';
+import CompartilharMapaCampo from '@/components/paciente/CompartilharMapaCampo';
+import { usePacientePortal } from '@/hooks/usePacientePortal';
+import { useMapaCliente } from '@/hooks/useMapaCliente';
+import { CONSENTIMENTO_MAPA_VERSAO } from '@/lib/lgpd/consentimentoMapa';
+import { ORIGEM_MAPA, montarMapaCompartilhado, type ParteMapa } from '@/utils/myid/mapaCliente';
 
 type Terapeuta = {
   terapeuta_id: string;
@@ -42,6 +47,7 @@ type Solicitacao = {
   status: string;
   mensagem: string | null;
   created_at: string;
+  mapa_compartilhado?: unknown;
 };
 
 const CATEGORIAS = [
@@ -79,6 +85,9 @@ export default function PacienteProfissionais() {
   const [modalidadeFiltro, setModalidadeFiltro] = useState<'todos' | 'presencial' | 'online'>('todos');
   const [selectedTerapeuta, setSelectedTerapeuta] = useState<Terapeuta | null>(null);
   const [mensagem, setMensagem] = useState('');
+  const [partesMapa, setPartesMapa] = useState<ParteMapa[]>([]);
+  const { paciente } = usePacientePortal();
+  const { mapa, carregando: carregandoMapa } = useMapaCliente(paciente?.id);
 
   const categoriaAtiva = searchParams.get('categoria') || 'Todos';
   const indicadoPeloMapa = searchParams.get('origem') === ORIGEM_MAPA && categoriaAtiva !== 'Todos';
@@ -107,7 +116,7 @@ export default function PacienteProfissionais() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('solicitacoes_conexao')
-        .select('id, terapeuta_id, status, mensagem, created_at')
+        .select('id, terapeuta_id, status, mensagem, created_at, mapa_compartilhado')
         .eq('paciente_user_id', user!.id)
         .order('created_at', { ascending: false });
       if (error) throw error;
@@ -124,7 +133,12 @@ export default function PacienteProfissionais() {
   const enviarSolicitacao = useMutation({
     mutationFn: async () => {
       if (!selectedTerapeuta || !user) throw new Error('Dados inválidos');
-      const dados = { mensagem: mensagem.trim() || null };
+      const resumo = mapa ? montarMapaCompartilhado(mapa, partesMapa) : null;
+      const dados = {
+        mensagem: mensagem.trim() || null,
+        mapa_compartilhado: resumo,
+        mapa_consentimento_versao: resumo ? CONSENTIMENTO_MAPA_VERSAO : null,
+      };
       const sb = supabase as any; // solicitacoes_conexao não está nos tipos gerados
       const { error } = await sb.from('solicitacoes_conexao').insert({
         paciente_user_id: user.id,
@@ -150,9 +164,27 @@ export default function PacienteProfissionais() {
       queryClient.invalidateQueries({ queryKey: ['minhas-solicitacoes'] });
       setSelectedTerapeuta(null);
       setMensagem('');
+      setPartesMapa([]);
     },
     onError: () => {
       toast({ title: 'Erro ao enviar', description: 'Tente novamente.', variant: 'destructive' });
+    },
+  });
+
+  const pararDeCompartilhar = useMutation({
+    mutationFn: async (solicitacaoId: string) => {
+      const { error } = await bancoSolicitacoes.from('solicitacoes_conexao')
+        .update({ mapa_compartilhado: null })
+        .eq('id', solicitacaoId)
+        .eq('paciente_user_id', user!.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast({ title: 'Compartilhamento encerrado', description: 'O profissional deixa de ver o seu mapa neste pedido.' });
+      queryClient.invalidateQueries({ queryKey: ['minhas-solicitacoes'] });
+    },
+    onError: () => {
+      toast({ title: 'Não consegui encerrar', description: 'Tente novamente.', variant: 'destructive' });
     },
   });
 
@@ -202,7 +234,7 @@ export default function PacienteProfissionais() {
               const t = terapeutas.find(t => t.terapeuta_id === s.terapeuta_id);
               const nome = t?.nome_exibicao || 'Profissional';
               return (
-                <div key={s.id} className="flex items-center gap-3 p-3 rounded-xl border border-border/40 bg-card">
+                <div key={s.id} className="flex flex-wrap items-center gap-3 p-3 rounded-xl border border-border/40 bg-card">
                   <div className={`h-9 w-9 rounded-xl bg-gradient-to-br ${gradientFor(s.terapeuta_id)} flex items-center justify-center shrink-0`}>
                     <span className="text-xs font-black text-white">{nome.slice(0, 2).toUpperCase()}</span>
                   </div>
@@ -214,6 +246,17 @@ export default function PacienteProfissionais() {
                       {s.status === 'recusada' && 'Solicitação recusada'}
                     </p>
                   </div>
+                  {s.mapa_compartilhado != null && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="min-h-[44px] shrink-0 text-xs sm:min-h-0"
+                      onClick={() => pararDeCompartilhar.mutate(s.id)}
+                      disabled={pararDeCompartilhar.isPending}
+                    >
+                      Parar de compartilhar o mapa
+                    </Button>
+                  )}
                   {s.status === 'pendente' && <Clock className="h-4 w-4 text-amber-500 shrink-0" />}
                   {s.status === 'aceita' && <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />}
                   {s.status === 'recusada' && <XCircle className="h-4 w-4 text-destructive shrink-0" />}
@@ -384,8 +427,8 @@ export default function PacienteProfissionais() {
       </div>
 
       {/* Dialog de solicitação */}
-      <Dialog open={!!selectedTerapeuta} onOpenChange={() => { setSelectedTerapeuta(null); setMensagem(''); }}>
-        <DialogContent>
+      <Dialog open={!!selectedTerapeuta} onOpenChange={() => { setSelectedTerapeuta(null); setMensagem(''); setPartesMapa([]); }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Solicitar atendimento</DialogTitle>
           </DialogHeader>
@@ -401,9 +444,16 @@ export default function PacienteProfissionais() {
               rows={3}
               className="resize-none"
             />
+            <CompartilharMapaCampo
+              idBase="pedido-mapa"
+              mapa={mapa}
+              carregando={carregandoMapa}
+              partes={partesMapa}
+              onChange={setPartesMapa}
+            />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setSelectedTerapeuta(null); setMensagem(''); }}>
+            <Button variant="outline" onClick={() => { setSelectedTerapeuta(null); setMensagem(''); setPartesMapa([]); }}>
               Cancelar
             </Button>
             <Button

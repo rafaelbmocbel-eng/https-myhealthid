@@ -17,6 +17,9 @@ import { format, differenceInDays } from '@/lib/dateSafe';
 import { ptBR } from 'date-fns/locale';
 import { usePlanoAtivo } from '@/hooks/usePlanoAtivo';
 import { UFS } from '@/lib/ufs';
+import { bancoSolicitacoes } from '@/lib/bancoSolicitacoes';
+import ResumoMapaCompartilhado from '@/components/mapa/ResumoMapaCompartilhado';
+import { lerMapaCompartilhado, type MapaCompartilhado } from '@/utils/myid/mapaCliente';
 
 type VitrineData = {
   vitrine_ativo: boolean;
@@ -99,6 +102,27 @@ export default function VitrineConfig() {
     },
   });
 
+  // Resumo do mapa que o cliente escolheu compartilhar no pedido (só as linhas deste profissional, pela RLS).
+  const { data: mapasCompartilhados = {} } = useQuery({
+    queryKey: ['solicitacoes-mapa', user?.id],
+    enabled: !!user,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await bancoSolicitacoes
+        .from('solicitacoes_conexao')
+        .select('id, mapa_compartilhado')
+        .eq('terapeuta_id', user!.id)
+        .not('mapa_compartilhado', 'is', null);
+      if (error) throw error;
+      const porPedido: Record<string, MapaCompartilhado> = {};
+      for (const linha of (data || []) as { id: string; mapa_compartilhado: unknown }[]) {
+        const resumo = lerMapaCompartilhado(linha.mapa_compartilhado);
+        if (resumo) porPedido[linha.id] = resumo;
+      }
+      return porPedido;
+    },
+  });
+
   useEffect(() => {
     if (!config) return;
     setForm({
@@ -165,6 +189,7 @@ export default function VitrineConfig() {
     onSuccess: (_, { status }) => {
       toast.success(status === 'aceita' ? 'Paciente aceito e vinculado! Já aparece em Pacientes.' : 'Solicitação recusada');
       qc.invalidateQueries({ queryKey: ['solicitacoes-conexao'] });
+      qc.invalidateQueries({ queryKey: ['solicitacoes-mapa'] });
       qc.invalidateQueries({ queryKey: ['pacientes-com-servicos'] });
     },
     // Sem isto, uma falha na RPC ficava invisível ("nada acontece").
@@ -469,6 +494,14 @@ export default function VitrineConfig() {
                     )}
                     {s.mensagem && (
                       <p className="text-xs text-muted-foreground mt-0.5 leading-snug">{s.mensagem}</p>
+                    )}
+                    {mapasCompartilhados[s.id] && (
+                      <details className="mt-2 rounded-lg border border-border/40 bg-muted/20 px-3 py-2">
+                        <summary className="min-h-[44px] cursor-pointer py-2 text-xs font-semibold sm:min-h-0 sm:py-0">
+                          Mapa compartilhado pelo cliente
+                        </summary>
+                        <div className="pt-2"><ResumoMapaCompartilhado resumo={mapasCompartilhados[s.id]} /></div>
+                      </details>
                     )}
                     <p className="text-[10px] text-muted-foreground/60 mt-1">
                       {format(new Date(s.created_at), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}

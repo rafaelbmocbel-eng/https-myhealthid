@@ -437,9 +437,15 @@ O que entrou nesta parte:
 
 Ficou para depois (precisa de decisão ou texto do Rafael):
 
-- **Parte 2 — compartilhar o mapa com o profissional indicado:** exige registro novo no banco e o **texto de consentimento**, que é do
-  Rafael (regra do LGPD: não dizer que os dados são "para a clínica"; ler `docs/lgpd-cuidado-interdisciplinar.md`). Hoje o profissional
-  que já acompanha o cliente vê as respostas no app, como antes.
 - **Fase 2** (PCS, TSK, PHQ-9, CSI, painDETECT — conferir versão em português e licença), **fase 3** (remedir sozinho, episódios,
   linha do tempo, trilhas pagas por setor) e **fase 4** (piloto com 30 a 50 clientes antes de fixar cortes e fórmula nova).
+
+### Parte 2 (21/12/2026) — pedido de contato com o mapa compartilhado
+
+Mesmo dia, o Rafael pediu a Parte 2 e delegou a redação do consentimento ("confio em você"). No "Encontrar profissional", ao pedir contato,
+o cliente pode **marcar, sem nada marcado de início**, o que o profissional recebe junto: o mapa (3 eixos), os resultados dos questionários
+e as metas. O **histórico clínico não vai** (o profissional só o lê depois de aceitar o pedido, como já era). O profissional vê o resumo no
+cartão do pedido (Configurações → Vitrine → Solicitações de pacientes) e **aceitar/recusar continua como antes**. O cliente pode parar de
+compartilhar a qualquer momento; pedido recusado apaga o resumo. Texto, regras, onde mora o dado e o que o advogado deve conferir estão em
+`docs/lgpd-cuidado-interdisciplinar.md` ("Compartilhar o mapa com o profissional indicado").
 

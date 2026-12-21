@@ -1,7 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import {
-  Activity, AlertCircle, AlertTriangle, Brain, CheckCircle2, Compass, Fingerprint, Flag, Search,
-} from 'lucide-react';
+import { Activity, Brain, Compass, Fingerprint, Flag, Search } from 'lucide-react';
 import PacienteLayout from '@/components/paciente/PacienteLayout';
 import ProtectedPatientRoute from '@/components/paciente/ProtectedPatientRoute';
 import PortalSkeleton from '@/components/paciente/PortalSkeleton';
@@ -13,33 +11,15 @@ import { Button } from '@/components/ui/button';
 import { usePacientePortal } from '@/hooks/usePacientePortal';
 import { useMapaCliente } from '@/hooks/useMapaCliente';
 import { CAMINHO_MYID } from '@/hooks/useCheckinSemanal';
-import { caminhoProfissionais, type EixoId, type EixoMapa, type NivelEixo } from '@/utils/myid/mapaCliente';
+import SeloNivel from '@/components/mapa/SeloNivel';
+import { ESTILO_NIVEL } from '@/components/mapa/estiloNivel';
+import { caminhoProfissionais, type EixoId, type EixoMapa } from '@/utils/myid/mapaCliente';
 
 const ICONE_EIXO: Record<EixoId, typeof Activity> = { corpo: Activity, mente: Brain, vida: Compass };
-
-// Cor e ícone acompanham o texto do nível: a cor sozinha não pode ser a informação.
-const ESTILO_NIVEL: Record<NivelEixo, { icone: typeof Activity; faixa: string; selo: string }> = {
-  verde: {
-    icone: CheckCircle2,
-    faixa: 'border-emerald-500/30 bg-emerald-500/5',
-    selo: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300',
-  },
-  amarelo: {
-    icone: AlertTriangle,
-    faixa: 'border-amber-500/40 bg-amber-500/5',
-    selo: 'bg-amber-500/15 text-amber-900 dark:text-amber-300',
-  },
-  vermelho: {
-    icone: AlertCircle,
-    faixa: 'border-rose-500/40 bg-rose-500/5',
-    selo: 'bg-rose-500/15 text-rose-900 dark:text-rose-300',
-  },
-};
 
 function CartaoEixo({ eixo }: { eixo: EixoMapa }) {
   const Icone = ICONE_EIXO[eixo.id];
   const estilo = ESTILO_NIVEL[eixo.nivel];
-  const IconeNivel = estilo.icone;
   return (
     <li className={`rounded-2xl border p-3 ${estilo.faixa}`}>
       <div className="flex items-center gap-3">
@@ -47,10 +27,7 @@ function CartaoEixo({ eixo }: { eixo: EixoMapa }) {
           <Icone className="h-5 w-5 text-foreground/70" aria-hidden="true" />
         </div>
         <h3 className="min-w-0 flex-1 text-sm font-bold text-foreground">{eixo.titulo}</h3>
-        <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${estilo.selo}`}>
-          <IconeNivel className="h-3.5 w-3.5" aria-hidden="true" />
-          {eixo.rotuloNivel}
-        </span>
+        <SeloNivel nivel={eixo.nivel} />
       </div>
       {eixo.atencao.length > 0 && (
         <ul className="mt-2 space-y-0.5 pl-[3.25rem] text-xs text-muted-foreground">
