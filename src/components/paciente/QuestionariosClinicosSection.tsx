@@ -2,10 +2,14 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Slider } from '@/components/ui/slider';
 import { ClipboardCheck, ChevronRight, CheckCircle2, Loader2, Lock, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
@@ -16,9 +20,12 @@ import {
   dividirFunil, instrumentosRecomendados, perguntasVisiveis, valoresDasRespostas, type InstrumentoId,
 } from '@/lib/instrumentosClinicos';
 import { precisaAcolhimento } from '@/lib/acolhimentoItem9';
+import { dataCurta } from '@/lib/retornoQuestionario';
 import { scoresDoResultado } from '@/utils/myid/scores';
 import AnamneseNutricionalCard from '@/components/paciente/AnamneseNutricionalCard';
 import AcolhimentoItem9 from '@/components/paciente/AcolhimentoItem9';
+import QuestionarioPorTela from '@/components/paciente/QuestionarioPorTela';
+import RetornoQuestionario, { type RetornoDoQuestionario } from '@/components/paciente/RetornoQuestionario';
 
 interface Props {
   pacienteId: string;
@@ -41,7 +48,9 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
   const [histAberto, setHistAberto] = useState(false);
   const [depoisAberto, setDepoisAberto] = useState(false);
   const [respostas, setRespostas] = useState<Record<string, number>>({});
-  const [acolhimento, setAcolhimento] = useState<{ item9: number; classificacao: string } | null>(null);
+  const [acolhimento, setAcolhimento] = useState<{ item9: number } | null>(null);
+  const [retorno, setRetorno] = useState<RetornoDoQuestionario | null>(null);
+  const [confirmarSaida, setConfirmarSaida] = useState(false);
   const [atividades, setAtividades] = useState<{ nome: string; nota: number }[]>([
     { nome: '', nota: 5 }, { nome: '', nota: 5 }, { nome: '', nota: 5 },
   ]);
@@ -94,18 +103,19 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
         resp = { valores: notas, rotulos };
       }
       const { escore, classificacao } = inst.pontuar(notas);
+      const ultima = data?.ultimos.get(instrumento);
+      const anterior = ultima && Number.isFinite(Number(ultima.escore)) && dataCurta(ultima.created_at)
+        ? { escore: Number(ultima.escore), data: dataCurta(ultima.created_at) as string }
+        : null;
       const { error } = await (supabase as any).from('questionarios_clinicos').insert({
         paciente_id: pacienteId, instrumento, respostas: resp, escore, classificacao,
       });
       if (error) throw error;
-      return { escore, classificacao, item9: instrumento === 'phq9' ? notas.q9 : undefined };
+      return { instrumento, escore, classificacao, anterior, item9: instrumento === 'phq9' ? notas.q9 : undefined };
     },
     onSuccess: (r) => {
-      if (precisaAcolhimento(r.item9)) {
-        setAcolhimento({ item9: r.item9 as number, classificacao: r.classificacao });
-      } else {
-        toast.success(`Respondido! ${CLASSIFICACAO_LABEL[r.classificacao] || ''}`);
-      }
+      setRetorno({ instrumento: r.instrumento, escore: r.escore, classificacao: r.classificacao, anterior: r.anterior });
+      if (precisaAcolhimento(r.item9)) setAcolhimento({ item9: r.item9 as number });
       setAberto(null);
       setRespostas({});
       setAtividades([{ nome: '', nota: 5 }, { nome: '', nota: 5 }, { nome: '', nota: 5 }]);
@@ -129,14 +139,15 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
   const inst = aberto ? INSTRUMENTOS[aberto] : null;
 
   const abrir = (id: InstrumentoId) => { setAberto(id); setRespostas({}); };
-  const perguntasDaTela = inst && !inst.atividadesLivres
-    ? perguntasVisiveis(inst, valoresDasRespostas(inst, respostas))
-    : [];
+  const porTela = !!inst && !inst.atividadesLivres;
 
-  const fecharAcolhimento = () => {
-    if (acolhimento) toast.success(`Respondido! ${CLASSIFICACAO_LABEL[acolhimento.classificacao] || ''}`);
-    setAcolhimento(null);
+  // Com respostas já marcadas, sair pede confirmação: elas só são guardadas ao enviar.
+  const tentarSair = () => {
+    if (porTela && Object.keys(respostas).length > 0 && !salvar.isPending) setConfirmarSaida(true);
+    else setAberto(null);
   };
+  const fecharAcolhimento = () => setAcolhimento(null);
+  const proximoDaFila = retorno ? agora.find((id) => id !== retorno.instrumento) ?? null : null;
 
   const cartaoPendente = (id: InstrumentoId) => {
     const i = INSTRUMENTOS[id];
@@ -247,16 +258,15 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
         )}
       </CardContent>
 
-      <Dialog open={!!aberto} onOpenChange={(o) => { if (!o) setAberto(null); }}>
+      <Dialog open={!!aberto} onOpenChange={(o) => { if (!o) tentarSair(); }}>
         <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
           {inst && (
             <>
               <DialogHeader><DialogTitle>{inst.nome} ({inst.sigla})</DialogTitle></DialogHeader>
-              <p className="text-xs text-muted-foreground">{inst.descricao}</p>
-              {inst.instrucao && <p className="text-sm font-medium">{inst.instrucao}</p>}
-              <div className="space-y-4">
-                {inst.atividadesLivres ? (
-                  atividades.map((a, i) => (
+              <DialogDescription className="text-xs">{inst.descricao}</DialogDescription>
+              {inst.atividadesLivres ? (
+                <div className="space-y-4">
+                  {atividades.map((a, i) => (
                     <div key={i} className="space-y-2 rounded-xl border border-border/40 p-3">
                       <Input placeholder={`Atividade ${i + 1} — ex: subir escadas, pegar meu filho no colo…`}
                         value={a.nome}
@@ -269,42 +279,62 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
                       </div>
                       <p className="text-[10px] text-muted-foreground">0 = incapaz de realizar · 10 = consigo como antes</p>
                     </div>
-                  ))
-                ) : (
-                  perguntasDaTela.map((p, idx) => (
-                    <div key={p.id} className="space-y-1.5">
-                      <p className="text-sm font-medium">{idx + 1}. {p.texto}</p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {p.opcoes.map((o, oi) => (
-                          <button key={oi}
-                            onClick={() => setRespostas(prev => ({ ...prev, [p.id]: oi }))}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                              respostas[p.id] === oi
-                                ? 'bg-primary text-primary-foreground border-primary'
-                                : 'border-border/60 hover:bg-muted'
-                            }`}>
-                            {o.rotulo}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ))
-                )}
-                <Button className="w-full" onClick={() => aberto && salvar.mutate(aberto)} disabled={salvar.isPending}>
-                  {salvar.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
-                  Enviar respostas
-                </Button>
-              </div>
+                  ))}
+                  <Button className="w-full" onClick={() => aberto && salvar.mutate(aberto)} disabled={salvar.isPending}>
+                    {salvar.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
+                    Enviar respostas
+                  </Button>
+                </div>
+              ) : (
+                <QuestionarioPorTela
+                  key={inst.id}
+                  inst={inst}
+                  respostas={respostas}
+                  onResponder={(perguntaId, indice) => setRespostas(prev => ({ ...prev, [perguntaId]: indice }))}
+                  onEnviar={() => aberto && salvar.mutate(aberto)}
+                  enviando={salvar.isPending}
+                />
+              )}
             </>
           )}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={confirmarSaida} onOpenChange={setConfirmarSaida}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Sair do questionário?</AlertDialogTitle>
+            <AlertDialogDescription>Suas respostas ainda não foram enviadas e vão se perder.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction className={`${buttonVariants({ variant: 'outline' })} text-foreground`} onClick={() => { setConfirmarSaida(false); setAberto(null); }}>
+              Sair e perder as respostas
+            </AlertDialogAction>
+            <AlertDialogCancel className={`${buttonVariants()} border-transparent`}>Continuar respondendo</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={!!acolhimento} onOpenChange={(o) => { if (!o) fecharAcolhimento(); }}>
         <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto" onOpenAutoFocus={(e) => e.preventDefault()}>
           <DialogTitle className="sr-only">Uma palavra de cuidado</DialogTitle>
           <DialogDescription className="sr-only">Apoio e telefones de ajuda depois da sua resposta.</DialogDescription>
           <AcolhimentoItem9 resposta={acolhimento?.item9} onContinuar={fecharAcolhimento} />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!retorno && !acolhimento} onOpenChange={(o) => { if (!o) setRetorno(null); }}>
+        <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto" onOpenAutoFocus={(e) => e.preventDefault()}>
+          <DialogTitle className="sr-only">Resultado do questionário</DialogTitle>
+          <DialogDescription className="sr-only">Sua nota, o que ela significa e o próximo passo.</DialogDescription>
+          {retorno && (
+            <RetornoQuestionario
+              retorno={retorno}
+              proximo={proximoDaFila}
+              onProximo={(id) => { setRetorno(null); abrir(id); }}
+              onFechar={() => setRetorno(null)}
+            />
+          )}
         </DialogContent>
       </Dialog>
     </Card>

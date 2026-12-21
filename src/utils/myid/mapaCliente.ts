@@ -74,6 +74,25 @@ const SINAIS: { instrumento: InstrumentoId; eixo: EixoId; classes: Record<string
   { instrumento: 'whoqol', eixo: 'vida', classes: { qv_baixa: 'amarelo' } },
 ];
 
+/** Nível que o resultado de um questionário dá ao eixo do mapa; null quando não muda o eixo. */
+export function nivelDoResultado(instrumento: InstrumentoId, classificacao: string): NivelEixo | null {
+  return SINAIS.find((s) => s.instrumento === instrumento)?.classes[classificacao] ?? null;
+}
+
+/** Categoria de profissional que cada questionário indica; os que não aparecem aqui não indicam categoria. */
+export const CATEGORIA_DO_INSTRUMENTO: Partial<Record<InstrumentoId, CategoriaProfissional>> = {
+  nmq: 'Fisioterapia',
+  phq4: 'Psicologia',
+  phq9: 'Psicologia',
+  pss10: 'Psicologia',
+  sbst: 'Psicologia',
+  isi: 'Psicologia',
+  ipaq: 'Educação Física',
+};
+
+/** Questionários em que o número da soma não diz nada ao cliente: só a faixa aparece. */
+export const SEM_NUMERO: ReadonlySet<InstrumentoId> = new Set<InstrumentoId>(['parq', 'nmq', 'ipaq']);
+
 const PESO_NIVEL: Record<NivelEixo, number> = { verde: 0, amarelo: 1, vermelho: 2 };
 const GRAVIDADE_DO_NIVEL: Record<NivelEixo, number> = { verde: 0, amarelo: 5.5, vermelho: 8.5 };
 
@@ -203,7 +222,7 @@ export function montarMapa(entrada: {
       id,
       sigla: inst.sigla,
       nome: inst.nome,
-      escore: id === 'parq' || id === 'nmq' || id === 'ipaq' ? null : numero(q.escore),
+      escore: SEM_NUMERO.has(id) ? null : numero(q.escore),
       escoreMax: inst.escoreMax ?? null,
       classificacao: CLASSIFICACAO_LABEL[q.classificacao] ?? q.classificacao,
     });
@@ -228,11 +247,13 @@ function categoriasIndicadas(
 ): CategoriaProfissional[] {
   const g = (dims: string[], insts: InstrumentoId[]): number =>
     Math.max(0, ...dims.map((d) => dimensoes.get(d) ?? 0), ...insts.map((i) => instrumentos.get(i) ?? 0));
+  const instrumentosDe = (categoria: CategoriaProfissional): InstrumentoId[] =>
+    (Object.keys(CATEGORIA_DO_INSTRUMENTO) as InstrumentoId[]).filter((i) => CATEGORIA_DO_INSTRUMENTO[i] === categoria);
   const gravidadePorCategoria: Record<CategoriaProfissional, number> = {
-    Fisioterapia: g(['D', 'EFI', 'ERG'], ['nmq']),
-    Psicologia: g(['P'], ['phq4', 'phq9', 'pss10', 'sbst', 'isi']),
-    Nutrição: g(['NUT', 'HID'], []),
-    'Educação Física': g(['AF'], ['ipaq']),
+    Fisioterapia: g(['D', 'EFI', 'ERG'], instrumentosDe('Fisioterapia')),
+    Psicologia: g(['P'], instrumentosDe('Psicologia')),
+    Nutrição: g(['NUT', 'HID'], instrumentosDe('Nutrição')),
+    'Educação Física': g(['AF'], instrumentosDe('Educação Física')),
   };
   return ORDEM_CATEGORIAS
     .map((categoria, ordem) => ({ categoria, ordem, g: gravidadePorCategoria[categoria] }))

@@ -475,3 +475,25 @@ depois de conferido que o CVV 188 é gratuito e nacional (relatórios do própri
 - **Liberado:** `AGUARDANDO_LIBERACAO` (`src/lib/instrumentosClinicos.ts`) ficou vazia. A lista continua existindo para os próximos
   instrumentos: ao montar um novo, ponha o id nela e só tire quando o Rafael der o OK final. A tela de questionários do plano e a do
   mapa oferecem o PHQ-9 sozinhas. O lembrete do painel inicial (`PacienteDashboard`) ainda não o sugere, porque não lê o PHQ-4.
+
+### Questionário uma pergunta por tela e retorno depois de enviar (21/12/2026)
+
+O Rafael aprovou a tela de exemplo e pediu para construir. Vale para todo questionário de perguntas fechadas (o PSFS, com atividades
+e barras, continua como antes).
+
+- **Uma pergunta por tela** (`QuestionarioPorTela.tsx`): "Pergunta 3 de 9" com barra de progresso, respostas em botões grandes (mínimo
+  56 px), a instrução oficial do instrumento sempre visível. **Tocar na resposta avança** (espera 260 ms; sem espera quando o aparelho
+  pede menos movimento). "Pergunta anterior" volta e mantém a resposta. A pergunta que depende das anteriores (dificuldade do
+  PHQ-9) entra como "Pergunta extra". No fim, a tela "Tudo pronto para enviar" deixa conferir ou enviar.
+- **Sair no meio:** com alguma resposta marcada, o app pergunta antes ("Sair e perder as respostas" ou "Continuar respondendo"). Nada
+  é guardado antes de enviar; guardar rascunho ficou para depois, se o Rafael quiser.
+- **Retorno** (`RetornoQuestionario.tsx`, regras e textos em `src/lib/retornoQuestionario.ts`): nota "X de Y", a faixa, uma barra com a
+  marca, o significado em linguagem simples, "Na última vez, em dd/mm, você tinha N pontos" (só quando já existe resposta anterior),
+  aviso com CVV 188 e SAMU 192 nas duas faixas mais altas do PHQ-9 e a frase "Isto é uma triagem para orientar o cuidado. Não é um
+  diagnóstico." O **próximo passo** vem do mesmo critério do mapa: resultado que põe o mapa em atenção leva a "Encontrar um profissional
+  de <categoria>"; o resto leva a "Ver meu mapa" e ao próximo questionário da fila. `CATEGORIA_DO_INSTRUMENTO` e `nivelDoResultado`
+  ficam em `mapaCliente.ts`, para o retorno e o mapa nunca discordarem.
+- **Ordem com o item 9:** o acolhimento aparece primeiro; o botão "Continuar" leva ao retorno. O aviso curto ("Respondido!") foi
+  substituído pelo retorno.
+- **Textos:** só o PHQ-9 tem texto de retorno, escrito para o Rafael e aprovado na tela de exemplo. Os outros questionários mostram a
+  faixa e a frase de triagem até o Rafael ler e aprovar o texto de cada um (`FAIXAS_DO_RETORNO`). Nenhum texto diz "para a clínica".

@@ -64,21 +64,39 @@ const TEXTO_PERGUNTA = [
   'Pensar em se ferir',
 ];
 
-function responder(numero: number, rotulo: string) {
-  const texto = screen.getByText((conteudo) => conteudo.startsWith(`${numero}. `));
-  fireEvent.click(within(texto.parentElement as HTMLElement).getByRole('button', { name: rotulo }));
+function tocar(rotulo: string) {
+  fireEvent.click(screen.getByRole('button', { name: rotulo }));
 }
 
-function responderTodas(rotulo: string, excecoes: Record<number, string> = {}) {
-  for (let n = 1; n <= 9; n += 1) responder(n, excecoes[n] ?? rotulo);
+/** Responde as nove perguntas, uma por tela; `excecoes` troca a resposta de perguntas específicas. */
+async function responderNove(rotulo: string, excecoes: Record<number, string> = {}) {
+  for (let n = 1; n <= 9; n += 1) {
+    await screen.findByText(`Pergunta ${n} de 9`);
+    tocar(excecoes[n] ?? rotulo);
+  }
 }
 
 async function abrirPhq9() {
   fireEvent.click(await screen.findByRole('button', { name: /Questionário sobre a Saúde do Paciente/ }));
-  await screen.findByText(/Durante as últimas 2 semanas/);
+  await screen.findByText('Pergunta 1 de 9');
+}
+
+async function enviar() {
+  fireEvent.click(await screen.findByRole('button', { name: /Enviar respostas/ }));
 }
 
 beforeEach(() => {
+  // Com "reduzir movimento" o avanço ao tocar não espera, e os testes não gastam 260 ms por pergunta.
+  window.matchMedia = ((consulta: string) => ({
+    matches: consulta.includes('prefers-reduced-motion'),
+    media: consulta,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    onchange: null,
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
   h.respondidos = [PHQ4_COM_HUMOR];
   h.inseridos = [];
   h.sucesso.mockReset();
@@ -87,12 +105,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('PHQ-9 na tela de questionários', () => {
-  it('depois do PHQ-4 com humor rebaixado, oferece o PHQ-9 com a instrução oficial', async () => {
+describe('PHQ-9 por tela', () => {
+  it('depois do PHQ-4 com humor rebaixado, abre na primeira pergunta com a instrução oficial', async () => {
     montar();
     await abrirPhq9();
     expect(screen.getByText(/Durante as últimas 2 semanas, com que frequência/)).toBeTruthy();
-    expect(screen.getAllByText(/^\d+\. /)).toHaveLength(9);
+    expect(screen.getByRole('heading', { name: /Pouco interesse/ })).toBeTruthy();
+    expect(screen.queryByText(/Se sentir “para baixo”/)).toBeNull();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('0');
   });
 
   it('sem PHQ-4 respondido, o PHQ-9 não é oferecido', async () => {
@@ -102,72 +122,94 @@ describe('PHQ-9 na tela de questionários', () => {
     expect(screen.queryByText(/PHQ-9/)).toBeNull();
   });
 
-  it('a pergunta de dificuldade só aparece depois de marcar algum sintoma', async () => {
+  it('tocar na resposta avança; "Pergunta anterior" volta e mantém a resposta marcada', async () => {
     montar();
     await abrirPhq9();
-    expect(screen.queryByText(/grau de dificuldade/)).toBeNull();
-    responder(1, 'Nenhuma vez');
-    expect(screen.queryByText(/grau de dificuldade/)).toBeNull();
-    responder(4, 'Vários dias');
-    expect(screen.getByText(/grau de dificuldade/)).toBeTruthy();
-    responder(4, 'Nenhuma vez');
-    expect(screen.queryByText(/grau de dificuldade/)).toBeNull();
+    tocar('Vários dias');
+    await screen.findByText('Pergunta 2 de 9');
+    expect(screen.getByRole('heading', { name: /Se sentir “para baixo”/ })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Pergunta anterior/ }));
+    await screen.findByText('Pergunta 1 de 9');
+    expect(screen.getByRole('button', { name: 'Vários dias' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Nenhuma vez' }).getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('tudo zero: guarda só as nove perguntas, nota 0, sem acolhimento', async () => {
+  it('as nove perguntas vêm na ordem oficial', async () => {
     montar();
     await abrirPhq9();
-    responderTodas('Nenhuma vez');
-    fireEvent.click(screen.getByRole('button', { name: /Enviar respostas/ }));
+    for (let n = 0; n < 9; n += 1) {
+      await screen.findByText(`Pergunta ${n + 1} de 9`);
+      expect(screen.getByRole('heading', { name: new RegExp(TEXTO_PERGUNTA[n].replace(/[“”/]/g, '.')) })).toBeTruthy();
+      tocar('Nenhuma vez');
+    }
+  });
+
+  it('tudo zero: vai direto à conferência, guarda só as nove perguntas e mostra o resultado', async () => {
+    montar();
+    await abrirPhq9();
+    await responderNove('Nenhuma vez');
+    await screen.findByText('Tudo pronto para enviar');
+    expect(screen.queryByText(/grau de dificuldade/)).toBeNull();
+    await enviar();
+
     await waitFor(() => expect(h.inseridos).toHaveLength(1));
     const linha = h.inseridos[0] as { instrumento: string; escore: number; classificacao: string; respostas: { valores: Record<string, number> } };
     expect(linha).toMatchObject({ instrumento: 'phq9', escore: 0, classificacao: 'humor_minimo' });
     expect(Object.keys(linha.respostas.valores)).toEqual(['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9']);
-    await waitFor(() => expect(h.sucesso).toHaveBeenCalledTimes(1));
+
+    expect(await screen.findByText('Respostas enviadas · PHQ-9')).toBeTruthy();
+    expect(screen.getByText('Sintomas mínimos ou ausentes')).toBeTruthy();
+    expect(screen.getByText('de 27')).toBeTruthy();
     expect(screen.queryByText('Agradecemos por você ter contado isso')).toBeNull();
+    expect(screen.queryByText(/CVV/)).toBeNull();
+    expect(h.sucesso).not.toHaveBeenCalled();
   });
 
-  it('com sintomas, a pergunta de dificuldade é obrigatória e entra guardada, mas fora da nota', async () => {
+  it('com sintoma, a pergunta de dificuldade vira uma pergunta extra obrigatória, guardada mas fora da nota', async () => {
     montar();
     await abrirPhq9();
-    responderTodas('Nenhuma vez', { 2: 'Mais da metade dos dias' });
-    fireEvent.click(screen.getByRole('button', { name: /Enviar respostas/ }));
-    await waitFor(() => expect(h.erro).toHaveBeenCalledWith('Responda todas as perguntas'));
-    expect(h.inseridos).toHaveLength(0);
+    await responderNove('Nenhuma vez', { 2: 'Mais da metade dos dias' });
+    await screen.findByText(/Pergunta extra/);
+    expect(screen.queryByText('Tudo pronto para enviar')).toBeNull();
+    expect(screen.getByText(/grau de dificuldade/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Muita dificuldade' }));
-    fireEvent.click(screen.getByRole('button', { name: /Enviar respostas/ }));
+    tocar('Muita dificuldade');
+    await screen.findByText('Tudo pronto para enviar');
+    await enviar();
     await waitFor(() => expect(h.inseridos).toHaveLength(1));
     const linha = h.inseridos[0] as { escore: number; respostas: { valores: Record<string, number> } };
     expect(linha.escore).toBe(2);
     expect(linha.respostas.valores.q10).toBe(2);
   });
 
-  it('faltando resposta, avisa e não grava', async () => {
+  it('voltar da conferência leva à última pergunta e dá para corrigir', async () => {
     montar();
     await abrirPhq9();
-    responder(1, 'Nenhuma vez');
-    fireEvent.click(screen.getByRole('button', { name: /Enviar respostas/ }));
-    await waitFor(() => expect(h.erro).toHaveBeenCalledWith('Responda todas as perguntas'));
-    expect(h.inseridos).toHaveLength(0);
+    await responderNove('Nenhuma vez');
+    await screen.findByText('Tudo pronto para enviar');
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar e conferir' }));
+    await screen.findByText('Pergunta 9 de 9');
+    tocar('Vários dias');
+    await screen.findByText(/Pergunta extra/);
   });
 
-  it('resposta acima de zero na pergunta 9: grava e mostra o acolhimento antes do resultado', async () => {
+  it('resposta acima de zero na pergunta 9: grava, mostra o acolhimento e só depois o resultado', async () => {
     montar();
     await abrirPhq9();
-    responderTodas('Nenhuma vez', { 9: 'Vários dias' });
-    responder(1, 'Nenhuma vez');
-    fireEvent.click(screen.getByRole('button', { name: 'Nenhuma dificuldade' }));
-    fireEvent.click(screen.getByRole('button', { name: /Enviar respostas/ }));
+    await responderNove('Nenhuma vez', { 9: 'Vários dias' });
+    await screen.findByText(/Pergunta extra/);
+    tocar('Nenhuma dificuldade');
+    await enviar();
 
     expect(await screen.findByText('Agradecemos por você ter contado isso')).toBeTruthy();
     expect(h.inseridos).toHaveLength(1);
-    expect(h.sucesso).not.toHaveBeenCalled();
+    expect(screen.queryByText('Respostas enviadas · PHQ-9')).toBeNull();
     const ligar = screen.getByRole('link', { name: /Ligar para o CVV \(188\)/ });
     expect(ligar.getAttribute('href')).toBe('tel:188');
 
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
-    await waitFor(() => expect(h.sucesso).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Respostas enviadas · PHQ-9')).toBeTruthy();
     await waitFor(() => expect(screen.queryByText('Agradecemos por você ter contado isso')).toBeNull());
   });
 
@@ -176,18 +218,114 @@ describe('PHQ-9 na tela de questionários', () => {
       h.inseridos = [];
       montar();
       await abrirPhq9();
-      responderTodas('Nenhuma vez', { 9: rotulo });
-      fireEvent.click(screen.getByRole('button', { name: 'Nenhuma dificuldade' }));
-      fireEvent.click(screen.getByRole('button', { name: /Enviar respostas/ }));
+      await responderNove('Nenhuma vez', { 9: rotulo });
+      await screen.findByText(/Pergunta extra/);
+      tocar('Nenhuma dificuldade');
+      await enviar();
       expect(await screen.findByText('Agradecemos por você ter contado isso')).toBeTruthy();
       cleanup();
     }
   });
+});
 
-  it('a lista de perguntas da tela é a oficial, na ordem', async () => {
+describe('resultado depois de enviar o PHQ-9', () => {
+  it('faixa moderada: mostra a nota, o significado e leva a um profissional de Psicologia', async () => {
     montar();
     await abrirPhq9();
-    const textos = screen.getAllByText(/^\d+\. /).map((e) => e.textContent ?? '');
-    TEXTO_PERGUNTA.forEach((trecho, i) => expect(textos[i]).toContain(trecho));
+    // 4 perguntas "mais da metade dos dias" (2) + 2 "vários dias" (1) + 3 zeros = 10
+    await responderNove('Nenhuma vez', {
+      1: 'Mais da metade dos dias', 2: 'Mais da metade dos dias', 3: 'Mais da metade dos dias',
+      4: 'Mais da metade dos dias', 5: 'Mais da metade dos dias',
+    });
+    await screen.findByText(/Pergunta extra/);
+    tocar('Alguma dificuldade');
+    await enviar();
+
+    expect(await screen.findByText('Sintomas moderados')).toBeTruthy();
+    expect(screen.getByText('10')).toBeTruthy();
+    expect(screen.getByText(/pode avaliar com você e indicar o melhor cuidado/)).toBeTruthy();
+    expect(screen.getByText(/Não é um diagnóstico/)).toBeTruthy();
+    expect(screen.queryByText(/ligue para o CVV/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Encontrar um profissional de Psicologia/ }));
+    expect(h.navigate).toHaveBeenCalledWith('/paciente/profissionais?categoria=Psicologia&origem=mapa');
+  });
+
+  it('faixa grave: mostra o aviso com CVV 188 e SAMU 192', async () => {
+    montar();
+    await abrirPhq9();
+    await responderNove('Quase todos os dias', { 9: 'Nenhuma vez' });
+    await screen.findByText(/Pergunta extra/);
+    tocar('Extrema dificuldade');
+    await enviar();
+
+    expect(await screen.findByText('Sintomas graves')).toBeTruthy();
+    expect(screen.getByText('24')).toBeTruthy();
+    expect(screen.getByText(/ligue para o CVV no/)).toBeTruthy();
+    expect(screen.getByText('188')).toBeTruthy();
+    expect(screen.getByText('192')).toBeTruthy();
+  });
+
+  it('com resposta anterior, mostra "Na última vez" com a data e a nota', async () => {
+    h.respondidos = [
+      PHQ4_COM_HUMOR,
+      { instrumento: 'phq9', escore: 15, classificacao: 'humor_mod_grave', respostas: { valores: {} }, created_at: '2026-12-01T12:00:00' },
+    ];
+    montar();
+    fireEvent.click(await screen.findByRole('button', { name: /Respondidos \(/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /PHQ-9.*Refazer/ }));
+    await screen.findByText('Pergunta 1 de 9');
+    await responderNove('Nenhuma vez');
+    await enviar();
+
+    expect(await screen.findByText(/Na última vez, em .*, você tinha 15 pontos\./)).toBeTruthy();
+  });
+
+  it('sem resposta anterior, não mostra "Na última vez"', async () => {
+    montar();
+    await abrirPhq9();
+    await responderNove('Nenhuma vez');
+    await enviar();
+    await screen.findByText('Respostas enviadas · PHQ-9');
+    expect(screen.queryByText(/Na última vez/)).toBeNull();
+  });
+
+  it('faixa mínima leva ao mapa e oferece fechar', async () => {
+    montar();
+    await abrirPhq9();
+    await responderNove('Nenhuma vez');
+    await enviar();
+    await screen.findByText('Respostas enviadas · PHQ-9');
+    expect(screen.queryByRole('button', { name: /Encontrar um profissional/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver meu mapa' }));
+    expect(h.navigate).toHaveBeenCalledWith('/paciente/mapa');
+  });
+});
+
+describe('sair do questionário no meio', () => {
+  it('sem nenhuma resposta, fecha direto', async () => {
+    montar();
+    await abrirPhq9();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => expect(screen.queryByText('Pergunta 1 de 9')).toBeNull());
+    expect(screen.queryByText('Sair do questionário?')).toBeNull();
+  });
+
+  it('com respostas, pergunta antes; "Continuar respondendo" mantém tudo e sair descarta', async () => {
+    montar();
+    await abrirPhq9();
+    tocar('Vários dias');
+    await screen.findByText('Pergunta 2 de 9');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(await screen.findByText('Sair do questionário?')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar respondendo' }));
+    await waitFor(() => expect(screen.queryByText('Sair do questionário?')).toBeNull());
+    expect(screen.getByText('Pergunta 2 de 9')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sair e perder as respostas' }));
+    await waitFor(() => expect(screen.queryByText('Pergunta 2 de 9')).toBeNull());
+    expect(h.inseridos).toHaveLength(0);
   });
 });
