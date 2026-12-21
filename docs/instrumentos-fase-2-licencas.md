@@ -53,9 +53,10 @@ depois de a licença estar resolvida (quando houver) e de o Rafael aprovar.
   semana") com "mais da metade dos dias" ou "quase todos os dias"; vale para free e premium; não guarda nada nem avisa ninguém.
 - **Troca de palavra em relação à tela de exemplo:** o título era "Obrigado por contar isso" (marca gênero) e ficou
   "Agradecemos por você ter contado isso".
-- **Falta para o PHQ-9 entrar:** (1) o texto oficial em português dos 9 itens e das respostas, copiado do site oficial sem
-  alterar palavras; (2) conferir lá a frase de uso; (3) o OK final do Rafael; (4) a decisão sobre o aviso ao profissional
-  vinculado, que depende de advogado ou encarregado de dados e **não foi construído**.
+- **PHQ-9 montado em 21/12/2026, ainda fora do ar:** texto oficial em português copiado sem mudar palavras, frase de uso conferida
+  no site oficial (seção abaixo), banco e telas prontos (ver `docs/fluxo-cliente-e-tiers.md`, "Fase 2 — PHQ-9"). **Falta:** (1) o OK
+  final do Rafael, e então tirar `'phq9'` de `AGUARDANDO_LIBERACAO`; (2) a decisão sobre o aviso ao profissional vinculado, que
+  depende de advogado ou encarregado de dados e **não foi construído**.
 
 ## PHQ-9: conferido no site oficial (21/12/2026)
 

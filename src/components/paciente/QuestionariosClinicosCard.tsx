@@ -11,7 +11,10 @@ import { INSTRUMENTOS, CLASSIFICACAO_LABEL, type InstrumentoId } from '@/lib/ins
 // Visão do PROFISSIONAL: últimos escores dos questionários clínicos do
 // paciente, com destaque para o que exige atenção (PAR-Q+ positivo, alto
 // risco no START Back, PHQ-4/ISI graves).
-const ATENCAO = new Set(['requer_atencao', 'alto_risco', 'insonia_grave', 'insonia_moderada', 'moderado', 'grave', 'funcao_reduzida']);
+const ATENCAO = new Set([
+  'requer_atencao', 'alto_risco', 'insonia_grave', 'insonia_moderada', 'moderado', 'grave', 'funcao_reduzida',
+  'humor_moderado', 'humor_mod_grave', 'humor_grave',
+]);
 
 export default function QuestionariosClinicosCard({ pacienteId }: { pacienteId: string }) {
   const { data: itens = [] } = useQuery({

@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Slider } from '@/components/ui/slider';
 import { ClipboardCheck, ChevronRight, CheckCircle2, Loader2, Lock, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
@@ -13,10 +13,12 @@ import { useNavigate } from 'react-router-dom';
 import { useWellnessAccess } from '@/hooks/useWellnessAccess';
 import {
   INSTRUMENTOS, CLASSIFICACAO_LABEL, MOTIVO_RECOMENDACAO,
-  dividirFunil, instrumentosRecomendados, type InstrumentoId,
+  dividirFunil, instrumentosRecomendados, perguntasVisiveis, valoresDasRespostas, type InstrumentoId,
 } from '@/lib/instrumentosClinicos';
+import { precisaAcolhimento } from '@/lib/acolhimentoItem9';
 import { scoresDoResultado } from '@/utils/myid/scores';
 import AnamneseNutricionalCard from '@/components/paciente/AnamneseNutricionalCard';
+import AcolhimentoItem9 from '@/components/paciente/AcolhimentoItem9';
 
 interface Props {
   pacienteId: string;
@@ -39,6 +41,7 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
   const [histAberto, setHistAberto] = useState(false);
   const [depoisAberto, setDepoisAberto] = useState(false);
   const [respostas, setRespostas] = useState<Record<string, number>>({});
+  const [acolhimento, setAcolhimento] = useState<{ item9: number; classificacao: string } | null>(null);
   const [atividades, setAtividades] = useState<{ nome: string; nota: number }[]>([
     { nome: '', nota: 5 }, { nome: '', nota: 5 }, { nome: '', nota: 5 },
   ]);
@@ -51,7 +54,7 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
         sb.from('myid_avaliacoes').select('resultado_processado')
           .eq('paciente_id', pacienteId).eq('status', 'concluido')
           .order('updated_at', { ascending: false }).limit(1).maybeSingle(),
-        sb.from('questionarios_clinicos').select('instrumento, escore, classificacao, created_at')
+        sb.from('questionarios_clinicos').select('instrumento, escore, classificacao, respostas, created_at')
           .eq('paciente_id', pacienteId).order('created_at', { ascending: false }),
         // Fallback: MyID importado do app antigo pode estar só em avaliacoes_identidade.
         sb.from('avaliacoes_identidade').select('myid_score, myid_analysis')
@@ -77,12 +80,13 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
         notas = { a1: atividades[0].nota, a2: atividades[1].nota, a3: atividades[2].nota };
         resp = { atividades };
       } else {
-        const faltam = inst.perguntas.filter(p => respostas[p.id] === undefined);
+        // respostas guarda o ÍNDICE da opção; só as perguntas visíveis valem (as condicionais somem quando a condição não vale)
+        const visiveis = perguntasVisiveis(inst, valoresDasRespostas(inst, respostas));
+        const faltam = visiveis.filter(p => respostas[p.id] === undefined);
         if (faltam.length > 0) throw new Error('Responda todas as perguntas');
-        // respostas guarda o ÍNDICE da opção; converte para o valor pontuável
         notas = {};
         const rotulos: Record<string, string> = {};
-        inst.perguntas.forEach(p => {
+        visiveis.forEach(p => {
           const op = p.opcoes[respostas[p.id]];
           notas[p.id] = op.valor;
           rotulos[p.id] = op.rotulo;
@@ -94,10 +98,14 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
         paciente_id: pacienteId, instrumento, respostas: resp, escore, classificacao,
       });
       if (error) throw error;
-      return { escore, classificacao };
+      return { escore, classificacao, item9: instrumento === 'phq9' ? notas.q9 : undefined };
     },
     onSuccess: (r) => {
-      toast.success(`Respondido! ${CLASSIFICACAO_LABEL[r.classificacao] || ''}`);
+      if (precisaAcolhimento(r.item9)) {
+        setAcolhimento({ item9: r.item9 as number, classificacao: r.classificacao });
+      } else {
+        toast.success(`Respondido! ${CLASSIFICACAO_LABEL[r.classificacao] || ''}`);
+      }
       setAberto(null);
       setRespostas({});
       setAtividades([{ nome: '', nota: 5 }, { nome: '', nota: 5 }, { nome: '', nota: 5 }]);
@@ -109,7 +117,10 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
 
   if (!data) return null;
 
-  const recomendados = instrumentosRecomendados(data.scores);
+  const recomendados = instrumentosRecomendados(data.scores, {
+    phq4: data.ultimos.get('phq4'),
+    respondidos: new Set<string>(data.ultimos.keys()),
+  });
   const feitos = new Set<string>(recomendados.filter((id) => data.ultimos.get(id)));
   const grupos = dividirFunil(recomendados, feitos, data.scores);
   const agora = funil ? grupos.agora : [...grupos.agora, ...grupos.depois];
@@ -118,6 +129,14 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
   const inst = aberto ? INSTRUMENTOS[aberto] : null;
 
   const abrir = (id: InstrumentoId) => { setAberto(id); setRespostas({}); };
+  const perguntasDaTela = inst && !inst.atividadesLivres
+    ? perguntasVisiveis(inst, valoresDasRespostas(inst, respostas))
+    : [];
+
+  const fecharAcolhimento = () => {
+    if (acolhimento) toast.success(`Respondido! ${CLASSIFICACAO_LABEL[acolhimento.classificacao] || ''}`);
+    setAcolhimento(null);
+  };
 
   const cartaoPendente = (id: InstrumentoId) => {
     const i = INSTRUMENTOS[id];
@@ -234,6 +253,7 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
             <>
               <DialogHeader><DialogTitle>{inst.nome} ({inst.sigla})</DialogTitle></DialogHeader>
               <p className="text-xs text-muted-foreground">{inst.descricao}</p>
+              {inst.instrucao && <p className="text-sm font-medium">{inst.instrucao}</p>}
               <div className="space-y-4">
                 {inst.atividadesLivres ? (
                   atividades.map((a, i) => (
@@ -251,7 +271,7 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
                     </div>
                   ))
                 ) : (
-                  inst.perguntas.map((p, idx) => (
+                  perguntasDaTela.map((p, idx) => (
                     <div key={p.id} className="space-y-1.5">
                       <p className="text-sm font-medium">{idx + 1}. {p.texto}</p>
                       <div className="flex flex-wrap gap-1.5">
@@ -277,6 +297,14 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
               </div>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!acolhimento} onOpenChange={(o) => { if (!o) fecharAcolhimento(); }}>
+        <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto" onOpenAutoFocus={(e) => e.preventDefault()}>
+          <DialogTitle className="sr-only">Uma palavra de cuidado</DialogTitle>
+          <DialogDescription className="sr-only">Apoio e telefones de ajuda depois da sua resposta.</DialogDescription>
+          <AcolhimentoItem9 resposta={acolhimento?.item9} onContinuar={fecharAcolhimento} />
         </DialogContent>
       </Dialog>
     </Card>

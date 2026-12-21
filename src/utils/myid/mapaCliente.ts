@@ -68,6 +68,7 @@ const SINAIS: { instrumento: InstrumentoId; eixo: EixoId; classes: Record<string
   { instrumento: 'nmq', eixo: 'corpo', classes: { difuso: 'amarelo' } },
   { instrumento: 'sbst', eixo: 'mente', classes: { alto_risco: 'amarelo' } },
   { instrumento: 'phq4', eixo: 'mente', classes: { moderado: 'amarelo', grave: 'vermelho' } },
+  { instrumento: 'phq9', eixo: 'mente', classes: { humor_moderado: 'amarelo', humor_mod_grave: 'vermelho', humor_grave: 'vermelho' } },
   { instrumento: 'pss10', eixo: 'mente', classes: { estresse_alto: 'amarelo' } },
   { instrumento: 'ipaq', eixo: 'vida', classes: { sedentario: 'amarelo' } },
   { instrumento: 'whoqol', eixo: 'vida', classes: { qv_baixa: 'amarelo' } },
@@ -141,7 +142,7 @@ function metasDoPsfs(respostas: unknown): MetaDoCliente[] {
   return metas;
 }
 
-const ORDEM_RESULTADOS: InstrumentoId[] = ['sbst', 'isi', 'phq4', 'pss10', 'nmq', 'ipaq', 'whoqol', 'psfs', 'parq'];
+const ORDEM_RESULTADOS: InstrumentoId[] = ['sbst', 'isi', 'phq4', 'phq9', 'pss10', 'nmq', 'ipaq', 'whoqol', 'psfs', 'parq'];
 
 /** Monta o mapa. Sem as notas do MyID não há mapa (devolve null). */
 export function montarMapa(entrada: {
@@ -229,7 +230,7 @@ function categoriasIndicadas(
     Math.max(0, ...dims.map((d) => dimensoes.get(d) ?? 0), ...insts.map((i) => instrumentos.get(i) ?? 0));
   const gravidadePorCategoria: Record<CategoriaProfissional, number> = {
     Fisioterapia: g(['D', 'EFI', 'ERG'], ['nmq']),
-    Psicologia: g(['P'], ['phq4', 'pss10', 'sbst', 'isi']),
+    Psicologia: g(['P'], ['phq4', 'phq9', 'pss10', 'sbst', 'isi']),
     Nutrição: g(['NUT', 'HID'], []),
     'Educação Física': g(['AF'], ['ipaq']),
   };

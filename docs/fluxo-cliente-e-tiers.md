@@ -428,7 +428,7 @@ O que entrou nesta parte:
   **Os cortes de Prioridade (8) e o mapeamento questionário → eixo são calibrações provisórias** e serão revistas no piloto (fase 4).
 - **Indicação de profissional.** O próximo passo abre "Encontrar profissional" já na categoria indicada
   (`/paciente/profissionais?categoria=…&origem=mapa`, com aviso "Indicado pelo seu mapa" e saída "Ver todos"). Categorias:
-  Fisioterapia ← dor, função, ergonomia, Nórdico; Psicologia ← medo/crenças, PHQ-4, PSS-10, STarT Back, ISI; Nutrição ← alimentação
+  Fisioterapia ← dor, função, ergonomia, Nórdico; Psicologia ← medo/crenças, PHQ-4, PHQ-9, PSS-10, STarT Back, ISI; Nutrição ← alimentação
   e hidratação; Educação Física ← atividade física e IPAQ. Sono, energia e humor sozinhos não indicam categoria.
 - **Não muda** a nota do MyID, o questionário MyID nem o fluxo de entrada (MyID → histórico → contar o caso).
 - **Banco:** a restrição `questionarios_clinicos_instrumento_check` só aceitava `parq, psfs, sbst, odi, ndi, isi, phq4`; IPAQ, PSS-10,
@@ -437,8 +437,9 @@ O que entrou nesta parte:
 
 Ficou para depois (precisa de decisão ou texto do Rafael):
 
-- **Fase 2** (PCS, TSK, PHQ-9, CSI, painDETECT — versão em português e licença conferidas em 21/12/2026, ainda sem confirmar nas páginas
-  oficiais: ver `docs/instrumentos-fase-2-licencas.md`), **fase 3** (remedir sozinho, episódios,
+- **Fase 2** — PHQ-9 já está montado no código e **fora do ar** (seção abaixo); PCS, TSK, CSI e painDETECT esperam a resposta das
+  licenças (versão em português e licença conferidas em 21/12/2026, ainda sem confirmar nas páginas oficiais: ver
+  `docs/instrumentos-fase-2-licencas.md`). **Fase 3** (remedir sozinho, episódios,
   linha do tempo, trilhas pagas por setor) e **fase 4** (piloto com 30 a 50 clientes antes de fixar cortes e fórmula nova).
 
 ### Parte 2 (21/12/2026) — pedido de contato com o mapa compartilhado
@@ -450,3 +451,25 @@ cartão do pedido (Configurações → Vitrine → Solicitações de pacientes) 
 compartilhar a qualquer momento; pedido recusado apaga o resumo. Texto, regras, onde mora o dado e o que o advogado deve conferir estão em
 `docs/lgpd-cuidado-interdisciplinar.md` ("Compartilhar o mapa com o profissional indicado").
 
+### Fase 2 — PHQ-9 (21/12/2026): montado, ainda fora do ar
+
+O Rafael aprovou a tela de exemplo do acolhimento e as sugestões abaixo. **Nenhum cliente vê o PHQ-9 até o OK final do Rafael.**
+
+- **Lugar no funil:** MyID → PHQ-4 → PHQ-9. O PHQ-9 é o **segundo passo** depois do PHQ-4 e nunca o substitui. Ele é indicado quando o
+  último PHQ-4 tem total 6 ou mais, ou quando as duas perguntas de humor (interesse e sentir-se para baixo) somam 3 ou mais. Depois de
+  respondido, continua na lista mesmo que um PHQ-4 novo dê normal. Regra em `phq4IndicaHumor` e `instrumentosRecomendados`
+  (`src/lib/instrumentosClinicos.ts`).
+- **Texto:** as 9 perguntas, as respostas e a pergunta de dificuldade são os da versão oficial em português do Brasil, sem mudar
+  palavras (só "freqüência" virou "frequência"). A pergunta de dificuldade **não entra na soma** e só aparece quando alguma das 9
+  perguntas tem resposta acima de "nenhuma vez".
+- **Resultado:** nota bruta de 0 a 27 e as faixas publicadas no manual (0–4 mínima, 5–9 leve, 10–14 moderada, 15–19 moderadamente
+  grave, 20–27 grave) como **referência provisória**; os cortes do app só se fixam depois do piloto (fase 4). No mapa, moderada põe
+  a Mente em atenção; moderadamente grave e grave põem em Prioridade (`SINAIS` em `src/utils/myid/mapaCliente.ts`). O cartão do
+  profissional (`QuestionariosClinicosCard`) destaca as três faixas mais altas.
+- **Item 9:** qualquer resposta acima de "nenhuma vez" abre o acolhimento (`AcolhimentoItem9`, para free e premium) antes do
+  resultado: CVV 188, SAMU 192, achar um profissional de Psicologia e "Continuar". O acolhimento **não guarda nada e não avisa
+  ninguém**. O "aviso ao profissional vinculado" **não foi construído**: depende de advogado ou encarregado de dados.
+- **Banco:** a migração `20261221140000_questionarios_clinicos_phq9.sql` inclui `phq9` na restrição
+  `questionarios_clinicos_instrumento_check` (teste de banco `34_questionarios_clinicos_phq9.test.sql`).
+- **Como liberar:** tirar `'phq9'` de `AGUARDANDO_LIBERACAO` em `src/lib/instrumentosClinicos.ts` e trocar a expectativa do teste
+  `src/test/phq9.test.ts` (bloco "ainda não está no ar"). A tela de questionários do plano e a do mapa passam a oferecê-lo sozinhas.
