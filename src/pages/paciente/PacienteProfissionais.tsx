@@ -21,6 +21,7 @@ import ProtectedPatientRoute from '@/components/paciente/ProtectedPatientRoute';
 import PortalSkeleton from '@/components/paciente/PortalSkeleton';
 import PortalErrorState from '@/components/paciente/PortalErrorState';
 import { formatBRL0 } from '@/lib/formatBRL';
+import { ORIGEM_MAPA } from '@/utils/myid/mapaCliente';
 
 type Terapeuta = {
   terapeuta_id: string;
@@ -80,6 +81,7 @@ export default function PacienteProfissionais() {
   const [mensagem, setMensagem] = useState('');
 
   const categoriaAtiva = searchParams.get('categoria') || 'Todos';
+  const indicadoPeloMapa = searchParams.get('origem') === ORIGEM_MAPA && categoriaAtiva !== 'Todos';
 
   const { data: terapeutas = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['vitrine-terapeutas'],
@@ -176,6 +178,7 @@ export default function PacienteProfissionais() {
 
   const setCategoria = (label: string) => {
     const p = new URLSearchParams(searchParams);
+    p.delete('origem');
     if (label === 'Todos') p.delete('categoria');
     else p.set('categoria', label);
     setSearchParams(p);
@@ -217,6 +220,22 @@ export default function PacienteProfissionais() {
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {indicadoPeloMapa && (
+          <div role="status" className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-xs text-foreground">
+            <p>
+              <strong>Indicado pelo seu mapa:</strong> começamos por {categoriaAtiva}.
+              {!isLoading && !isError && filtrados.length === 0 && ' Ainda não há ninguém dessa área na vitrine.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => setCategoria('Todos')}
+              className="mt-1 min-h-[44px] font-semibold text-primary underline-offset-2 hover:underline sm:min-h-0"
+            >
+              Ver todos os profissionais
+            </button>
           </div>
         )}
 

@@ -42,6 +42,7 @@ const PATIENT_ROUTES: { path: string; label: string }[] = [
   { path: '/paciente/exercicios', label: 'Treinos' },
   { path: '/paciente/agenda', label: 'Agenda' },
   { path: '/paciente/questionarios', label: 'Questionários' },
+  { path: '/paciente/mapa', label: 'Seu mapa' },
   { path: '/paciente/pagamentos', label: 'Pagamentos' },
   { path: '/paciente/eventos', label: 'Eventos' },
   { path: '/paciente/chat', label: 'Mensagens' },

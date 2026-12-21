@@ -20,7 +20,8 @@
 ## Regras por tier
 
 ### Cliente NÃO pago (free)
-- Responde: MyID + histórico clínico + história atual de dor.
+- Responde: MyID + histórico clínico + história atual de dor + **os questionários que o próprio MyID indicar**
+  (ver "Atualização — Funil de questionários e Seu mapa" no fim deste arquivo; antes disso ficavam só no Premium).
 - Recebe: **somente dicas geradas pela IA** (nível gratuito, seguras e gerais)
   + o Relatório de Avaliação (devolutiva).
 - NÃO recebe: avatar montado, planos de treino/nutrição personalizados.
@@ -402,3 +403,43 @@ para quem treina, recuperação de 0 a 10), respondido **toda semana** pelo clie
   (aba Avaliação e aba Evolução e Prontuários), com comparação e alerta de queda.
 - No **prontuário**: uma nota viva por cliente, "Check-in semanal (autorrelato do cliente)", atualizada a cada resposta, e uma
   nota de atenção quando há queda. São registros automáticos de autorrelato, não evolução escrita pelo profissional.
+
+## Atualização (decisão do Rafael, 21/12/2026) — Funil de questionários e "Seu mapa" (fase 1, parte 1)
+
+Decisão: o questionário **afunila no que for mais pertinente para o cliente, também no gratuito**. O encaminhamento a profissionais
+que usam a plataforma é um atrativo para quem é profissional do MyHealthID. Quem quiser plano de exercícios e nutrição baseados em
+questionários de evidência, ou dicas premium por setor (sono, energia, postura), paga o plano de cliente ou procura um profissional
+do app. Em uma frase: **o gratuito avalia e encaminha; o pago age e acompanha.**
+
+O que entrou nesta parte:
+
+- **Questionários liberados para o gratuito.** A lista que o MyID indica (`instrumentosRecomendados`: PAR-Q+ e PSFS sempre; os demais
+  conforme as dimensões) deixa de ter cadeado. Continuam **no Premium** só o que monta plano: a anamnese nutricional e o convite
+  "Com as respostas, o Premium monta seu treino, fisioterapia e nutrição personalizados".
+- **Uma coisa de cada vez.** Na tela "Seu mapa" aparecem no máximo 3 questionários pendentes (`LIMITE_FUNIL`), do mais para o menos
+  grave segundo o próprio MyID (`ordenarFunil`; PAR-Q+ e PSFS primeiro); o resto fica em "Para depois". A aba "Treino personalizado"
+  (`?foco=plano`) continua listando todos.
+- **Tela "Seu mapa"** (`/paciente/mapa`, menu "Seu mapa"): três eixos — **Corpo, Mente, Vida e contexto** — com semáforo escrito
+  (Tudo bem / Atenção / Prioridade; a cor nunca é a única informação), "Suas metas, escolhidas por você" (PSFS), resultados dos
+  questionários como "X de Y" + faixa (PAR-Q+, Nórdico e IPAQ só mostram a faixa), o funil e "Seu próximo passo".
+  Regras em `src/utils/myid/mapaCliente.ts`: dimensão de demanda (D, P, I, N) em atenção a partir de 6; de capacidade (R, C, AF, HID,
+  NUT, ERG, EFI) até 5 (os mesmos cortes que chamam um questionário); **Prioridade** a partir de gravidade 8; sinais de alerta marcados
+  no MyID põem o corpo em Prioridade e o mapa só informa o fato, sem texto de urgência ou orientação médica.
+  **Os cortes de Prioridade (8) e o mapeamento questionário → eixo são calibrações provisórias** e serão revistas no piloto (fase 4).
+- **Indicação de profissional.** O próximo passo abre "Encontrar profissional" já na categoria indicada
+  (`/paciente/profissionais?categoria=…&origem=mapa`, com aviso "Indicado pelo seu mapa" e saída "Ver todos"). Categorias:
+  Fisioterapia ← dor, função, ergonomia, Nórdico; Psicologia ← medo/crenças, PHQ-4, PSS-10, STarT Back, ISI; Nutrição ← alimentação
+  e hidratação; Educação Física ← atividade física e IPAQ. Sono, energia e humor sozinhos não indicam categoria.
+- **Não muda** a nota do MyID, o questionário MyID nem o fluxo de entrada (MyID → histórico → contar o caso).
+- **Banco:** a restrição `questionarios_clinicos_instrumento_check` só aceitava `parq, psfs, sbst, odi, ndi, isi, phq4`; IPAQ, PSS-10,
+  Nórdico e WHOQOL-bref falhavam ao salvar. A migração `20261221120000_questionarios_clinicos_instrumentos_completos.sql` inclui os
+  quatro (teste de banco `32_questionarios_clinicos_instrumentos.test.sql`).
+
+Ficou para depois (precisa de decisão ou texto do Rafael):
+
+- **Parte 2 — compartilhar o mapa com o profissional indicado:** exige registro novo no banco e o **texto de consentimento**, que é do
+  Rafael (regra do LGPD: não dizer que os dados são "para a clínica"; ler `docs/lgpd-cuidado-interdisciplinar.md`). Hoje o profissional
+  que já acompanha o cliente vê as respostas no app, como antes.
+- **Fase 2** (PCS, TSK, PHQ-9, CSI, painDETECT — conferir versão em português e licença), **fase 3** (remedir sozinho, episódios,
+  linha do tempo, trilhas pagas por setor) e **fase 4** (piloto com 30 a 50 clientes antes de fixar cortes e fórmula nova).
+

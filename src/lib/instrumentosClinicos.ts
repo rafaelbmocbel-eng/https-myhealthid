@@ -20,6 +20,8 @@ export interface Instrumento {
   perguntas: PerguntaInstrumento[];
   /** PSFS usa atividades livres em vez de perguntas fechadas */
   atividadesLivres?: boolean;
+  /** Maior escore possível, quando o escore é uma soma ou média com teto (mostra "11 de 28"). */
+  escoreMax?: number;
   pontuar: (respostas: Record<string, number>) => { escore: number; classificacao: string };
 }
 
@@ -103,6 +105,7 @@ export const INSTRUMENTOS: Record<InstrumentoId, Instrumento> = {
 
   psfs: {
     id: 'psfs',
+    escoreMax: 10,
     nome: 'Escala Funcional Específica do Paciente',
     sigla: 'PSFS',
     descricao: 'Escolha 3 atividades importantes para você que estão difíceis de fazer e dê uma nota de 0 (incapaz) a 10 (consigo como antes).',
@@ -120,6 +123,7 @@ export const INSTRUMENTOS: Record<InstrumentoId, Instrumento> = {
 
   sbst: {
     id: 'sbst',
+    escoreMax: 9,
     nome: 'START Back — risco da dor',
     sigla: 'SBST',
     descricao: 'Nove perguntas sobre como a dor afetou você nas últimas 2 semanas.',
@@ -151,6 +155,7 @@ export const INSTRUMENTOS: Record<InstrumentoId, Instrumento> = {
 
   isi: {
     id: 'isi',
+    escoreMax: 28,
     nome: 'Índice de Gravidade de Insônia',
     sigla: 'ISI',
     descricao: 'Sete perguntas sobre o seu sono nas últimas 2 semanas.',
@@ -188,6 +193,7 @@ export const INSTRUMENTOS: Record<InstrumentoId, Instrumento> = {
 
   phq4: {
     id: 'phq4',
+    escoreMax: 12,
     nome: 'Bem-estar emocional',
     sigla: 'PHQ-4',
     descricao: 'Quatro perguntas rápidas sobre como você se sentiu nas últimas 2 semanas.',
@@ -209,6 +215,7 @@ export const INSTRUMENTOS: Record<InstrumentoId, Instrumento> = {
   // Total 0–40: 0–13 baixo, 14–26 moderado, 27–40 alto.
   pss10: {
     id: 'pss10',
+    escoreMax: 40,
     nome: 'Estresse Percebido',
     sigla: 'PSS-10',
     descricao: 'Dez perguntas sobre como você se sentiu no último mês.',
@@ -293,6 +300,7 @@ export const INSTRUMENTOS: Record<InstrumentoId, Instrumento> = {
   // com a versão oficial antes de uso clínico formal.
   whoqol: {
     id: 'whoqol',
+    escoreMax: 100,
     nome: 'Qualidade de Vida',
     sigla: 'WHOQOL-bref',
     descricao: '26 perguntas sobre como você tem se sentido nas duas últimas semanas.',
@@ -409,3 +417,52 @@ export const MOTIVO_RECOMENDACAO: Record<InstrumentoId, string> = {
   nmq: 'Seu MyID indicou dor/postura — mapeia sintomas por região do corpo',
   whoqol: 'Visão geral da sua qualidade de vida em várias áreas',
 };
+
+/** Quantos questionários o funil mostra de cada vez; o resto fica em "Para depois". */
+export const LIMITE_FUNIL = 3;
+
+/**
+ * Ordem do funil: segurança primeiro (PAR-Q+), depois as metas da pessoa (PSFS) e, por último,
+ * os clínicos do mais para o menos grave segundo o próprio MyID. Empates mantêm a ordem recebida.
+ */
+export function ordenarFunil(ids: InstrumentoId[], scores: Record<string, number> | null): InstrumentoId[] {
+  const nota = (k: string): number | null => {
+    const v = Number(scores?.[k]);
+    return scores && scores[k] != null && !Number.isNaN(v) ? v : null;
+  };
+  const demanda = (k: string) => nota(k) ?? 0; // D, P, I: maior = pior
+  const capacidade = (k: string) => { const v = nota(k); return v == null ? 0 : 10 - v; }; // R, AF, ERG, C: menor = pior
+  const gravidade: Partial<Record<InstrumentoId, number>> = {
+    sbst: demanda('D'),
+    isi: capacidade('R'),
+    phq4: demanda('P'),
+    pss10: Math.max(demanda('P'), demanda('I')),
+    nmq: Math.max(demanda('D'), capacidade('ERG')),
+    ipaq: capacidade('AF'),
+    whoqol: capacidade('C'),
+  };
+  const fixos: InstrumentoId[] = ['parq', 'psfs'];
+  const peso = (id: InstrumentoId) => {
+    const i = fixos.indexOf(id);
+    return i >= 0 ? 100 - i : gravidade[id] ?? 0;
+  };
+  return ids
+    .map((id, ordem) => ({ id, ordem }))
+    .sort((a, b) => peso(b.id) - peso(a.id) || a.ordem - b.ordem)
+    .map((x) => x.id);
+}
+
+/** Separa o que o funil mostra agora do que fica para depois, na ordem de ordenarFunil. */
+export function dividirFunil(
+  recomendados: InstrumentoId[],
+  respondidos: ReadonlySet<string>,
+  scores: Record<string, number> | null,
+): { agora: InstrumentoId[]; depois: InstrumentoId[]; respondidos: InstrumentoId[] } {
+  const ordenados = ordenarFunil(recomendados, scores);
+  const pendentes = ordenados.filter((id) => !respondidos.has(id));
+  return {
+    agora: pendentes.slice(0, LIMITE_FUNIL),
+    depois: pendentes.slice(LIMITE_FUNIL),
+    respondidos: ordenados.filter((id) => respondidos.has(id)),
+  };
+}

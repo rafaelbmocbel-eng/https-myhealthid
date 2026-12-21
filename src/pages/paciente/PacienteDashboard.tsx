@@ -32,7 +32,8 @@ import { CAMINHO_CHECKIN, useCheckinSerie } from '@/hooks/useCheckinSemanal';
 import { NIVEL_LIMITES } from '@/hooks/useRecompensas';
 import { calcularPerdaDimensao } from '@/utils/myid/lossTable';
 import { scoresDoResultado } from '@/utils/myid/scores';
-import { INSTRUMENTOS, instrumentosRecomendados } from '@/lib/instrumentosClinicos';
+import { INSTRUMENTOS, dividirFunil, instrumentosRecomendados } from '@/lib/instrumentosClinicos';
+import { CAMINHO_MAPA } from '@/utils/myid/mapaCliente';
 import { cn } from '@/lib/utils';
 
 interface PacienteInfo {
@@ -262,7 +263,7 @@ export default function PacienteDashboard() {
           // Próximo questionário apontado pelo MyID (o primeiro recomendado
           // que ainda não foi respondido) — mostrado dentro do funil
           const respondidos = new Set(((questClinRes.data as any[]) || []).map((r: any) => r.instrumento));
-          const prox = instrumentosRecomendados(sc).find((id) => !respondidos.has(id));
+          const prox = dividirFunil(instrumentosRecomendados(sc), respondidos, sc).agora[0];
           setProxInstrumento(prox ? { nome: INSTRUMENTOS[prox].nome, sigla: INSTRUMENTOS[prox].sigla } : null);
         }
         // Prompt do MyID: "primeira vez" só se NÃO houver MyID em nenhuma das
@@ -309,7 +310,7 @@ export default function PacienteDashboard() {
   // Só conta quando foi ENVIADO para revisão — rascunho auto-salvo não gera achados.
   const historicoFeito = !!(paciente as any)?.historico_clinico?.ultimo_envio;
   const cadastroCompleto = (paciente as any)?.cadastro_status !== 'pendente_paciente';
-  const questFree = isFree && !isInTrial;
+  const questSemPlano = isFree && !isInTrial;
   const questionariosOk = myidConcluido && stats.pendentes === 0 && !proxInstrumento;
 
   // Núcleo (o que o cliente faz sozinho) — só ele decide se o onboarding acabou.
@@ -319,12 +320,12 @@ export default function PacienteDashboard() {
     { done: historicoFeito, label: 'Histórico clínico', sub: 'Doenças, cirurgias e traumas — monta seu avatar', path: '/paciente/questionarios?foco=historico' },
     { done: historiaContada, label: 'Histórico de saúde', sub: 'Conte sua dor atual, por voz ou texto', path: '/paciente/historia' },
   ];
-  // Extras — aparecem no checklist, mas não travam o "completo" (questionários são
-  // Premium; exames são feitos com o profissional).
+  // Extras — aparecem no checklist, mas não travam o "completo" (exames são feitos
+  // com o profissional; no free os questionários moram no "Seu mapa").
   const mostrarCheckin = checkin.disponivel;
   const checkinFeito = checkin.respondeuEstaSemana;
   const passosExtras = [
-    { done: questionariosOk, label: 'Questionários', sub: questFree ? 'PAR-Q+, nutricional, físico — no Premium' : (proxInstrumento ? `Próximo: ${proxInstrumento.sigla} — ${proxInstrumento.nome}` : 'PAR-Q+, nutricional e físico'), path: questFree ? '/paciente/plano' : '/paciente/questionarios?foco=plano' },
+    { done: questionariosOk, label: 'Questionários', sub: proxInstrumento ? `Próximo: ${proxInstrumento.sigla} — ${proxInstrumento.nome}` : (questSemPlano ? 'Veja o seu mapa e o que responder' : 'PAR-Q+, nutricional e físico'), path: questSemPlano ? CAMINHO_MAPA : '/paciente/questionarios?foco=plano' },
     { done: nExames > 0, label: 'Exames presenciais', sub: 'Bioimpedância, pisada, dinamometria — com seu profissional', path: '/paciente/exames' },
     ...(mostrarCheckin ? [{ done: checkinFeito, label: 'Check-in da semana', sub: '30 segundos: acompanhe sua evolução', path: CAMINHO_CHECKIN }] : []),
   ];

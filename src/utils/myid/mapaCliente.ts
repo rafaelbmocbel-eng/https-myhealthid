@@ -1,0 +1,241 @@
+// "Seu mapa": leitura do cliente em três eixos (corpo, mente, vida e contexto), montada
+// a partir do MyID e dos questionários que ele já respondeu. É triagem para orientar o
+// cuidado e indicar o tipo de profissional; não é diagnóstico e não muda a nota do MyID.
+import { CLASSIFICACAO_LABEL, INSTRUMENTOS, type InstrumentoId } from '@/lib/instrumentosClinicos';
+
+export type EixoId = 'corpo' | 'mente' | 'vida';
+export type NivelEixo = 'verde' | 'amarelo' | 'vermelho';
+export type CategoriaProfissional = 'Fisioterapia' | 'Psicologia' | 'Nutrição' | 'Educação Física';
+
+export const CAMINHO_MAPA = '/paciente/mapa';
+export const ORIGEM_MAPA = 'mapa';
+
+export function caminhoProfissionais(categoria: CategoriaProfissional): string {
+  return `/paciente/profissionais?categoria=${encodeURIComponent(categoria)}&origem=${ORIGEM_MAPA}`;
+}
+
+export const ROTULO_NIVEL: Record<NivelEixo, string> = {
+  verde: 'Tudo bem',
+  amarelo: 'Atenção',
+  vermelho: 'Prioridade',
+};
+
+const TITULO_EIXO: Record<EixoId, string> = {
+  corpo: 'Corpo',
+  mente: 'Mente',
+  vida: 'Vida e contexto',
+};
+
+// D, P, I e N são "demanda" (maior = pior); as demais são "capacidade" (menor = pior).
+const DEMANDA = new Set(['D', 'P', 'I', 'N']);
+
+const EIXO_DA_DIMENSAO: Record<string, EixoId> = {
+  D: 'corpo', EFI: 'corpo', R: 'corpo', N: 'corpo',
+  P: 'mente',
+  C: 'vida', I: 'vida', AF: 'vida', HID: 'vida', NUT: 'vida', ERG: 'vida',
+};
+
+const NOME_DA_DIMENSAO: Record<string, string> = {
+  D: 'Dor',
+  EFI: 'Função no dia a dia',
+  R: 'Sono, energia e humor',
+  N: 'Saúde interna e hormonal',
+  P: 'Medo, crenças e confiança',
+  C: 'Trabalho, família e dinheiro',
+  I: 'Mudanças recentes',
+  AF: 'Atividade física',
+  HID: 'Hidratação',
+  NUT: 'Alimentação',
+  ERG: 'Postura e ambiente de trabalho',
+};
+
+// Mesmos cortes que o app usa para chamar um questionário: alto (6 ou mais) nas
+// dimensões de demanda e baixo (5 ou menos) nas de capacidade.
+function emAtencao(dim: string, nota: number): boolean {
+  return DEMANDA.has(dim) ? nota >= 6 : nota <= 5;
+}
+
+function gravidade(dim: string, nota: number): number {
+  return DEMANDA.has(dim) ? nota : 10 - nota;
+}
+
+const GRAVIDADE_PRIORIDADE = 8;
+
+// Resultado de questionário que, sozinho, põe o eixo em atenção ou prioridade.
+const SINAIS: { instrumento: InstrumentoId; eixo: EixoId; classes: Record<string, NivelEixo> }[] = [
+  { instrumento: 'parq', eixo: 'corpo', classes: { requer_atencao: 'amarelo' } },
+  { instrumento: 'isi', eixo: 'corpo', classes: { insonia_moderada: 'amarelo', insonia_grave: 'vermelho' } },
+  { instrumento: 'nmq', eixo: 'corpo', classes: { difuso: 'amarelo' } },
+  { instrumento: 'sbst', eixo: 'mente', classes: { alto_risco: 'amarelo' } },
+  { instrumento: 'phq4', eixo: 'mente', classes: { moderado: 'amarelo', grave: 'vermelho' } },
+  { instrumento: 'pss10', eixo: 'mente', classes: { estresse_alto: 'amarelo' } },
+  { instrumento: 'ipaq', eixo: 'vida', classes: { sedentario: 'amarelo' } },
+  { instrumento: 'whoqol', eixo: 'vida', classes: { qv_baixa: 'amarelo' } },
+];
+
+const PESO_NIVEL: Record<NivelEixo, number> = { verde: 0, amarelo: 1, vermelho: 2 };
+const GRAVIDADE_DO_NIVEL: Record<NivelEixo, number> = { verde: 0, amarelo: 5.5, vermelho: 8.5 };
+
+function maior(a: NivelEixo, b: NivelEixo): NivelEixo {
+  return PESO_NIVEL[b] > PESO_NIVEL[a] ? b : a;
+}
+
+export interface EntradaQuestionario {
+  instrumento: string;
+  escore: number | null;
+  classificacao: string | null;
+  respostas?: unknown;
+}
+
+export interface EixoMapa {
+  id: EixoId;
+  titulo: string;
+  nivel: NivelEixo;
+  rotuloNivel: string;
+  atencao: string[];
+}
+
+export interface ResultadoDoMapa {
+  id: InstrumentoId;
+  sigla: string;
+  nome: string;
+  escore: number | null;
+  escoreMax: number | null;
+  classificacao: string;
+}
+
+export interface MetaDoCliente {
+  nome: string;
+  nota: number;
+}
+
+export interface MapaCliente {
+  eixos: EixoMapa[];
+  resultados: ResultadoDoMapa[];
+  metas: MetaDoCliente[];
+  /** Categorias da vitrine indicadas pelo mapa, da mais para a menos prioritária. */
+  categorias: CategoriaProfissional[];
+  alertasMarcados: boolean;
+}
+
+export function alertasMarcados(resultado: unknown): boolean {
+  const r = resultado as { redFlagsDetected?: unknown; red_flags_detected?: unknown } | null | undefined;
+  return (r?.redFlagsDetected ?? r?.red_flags_detected) === true;
+}
+
+function numero(v: unknown): number | null {
+  if (v == null || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function metasDoPsfs(respostas: unknown): MetaDoCliente[] {
+  const lista = (respostas as { atividades?: unknown } | null | undefined)?.atividades;
+  if (!Array.isArray(lista)) return [];
+  const metas: MetaDoCliente[] = [];
+  for (const a of lista) {
+    const nome = typeof a?.nome === 'string' ? a.nome.trim() : '';
+    const nota = numero(a?.nota);
+    if (nome && nota != null) metas.push({ nome, nota });
+  }
+  return metas;
+}
+
+const ORDEM_RESULTADOS: InstrumentoId[] = ['sbst', 'isi', 'phq4', 'pss10', 'nmq', 'ipaq', 'whoqol', 'psfs', 'parq'];
+
+/** Monta o mapa. Sem as notas do MyID não há mapa (devolve null). */
+export function montarMapa(entrada: {
+  scores: Record<string, unknown> | null;
+  alertasMarcados: boolean;
+  /** Do mais recente para o mais antigo; vale o primeiro de cada instrumento. */
+  questionarios: EntradaQuestionario[];
+}): MapaCliente | null {
+  if (!entrada.scores) return null;
+
+  const ultimos = new Map<string, EntradaQuestionario>();
+  for (const q of entrada.questionarios) {
+    if (!ultimos.has(q.instrumento)) ultimos.set(q.instrumento, q);
+  }
+
+  const nivel: Record<EixoId, NivelEixo> = { corpo: 'verde', mente: 'verde', vida: 'verde' };
+  const atencao: Record<EixoId, string[]> = { corpo: [], mente: [], vida: [] };
+  const gravidadeDaDimensao = new Map<string, number>();
+
+  for (const [dim, eixo] of Object.entries(EIXO_DA_DIMENSAO)) {
+    const nota = numero(entrada.scores[dim]);
+    if (nota == null || !emAtencao(dim, nota)) continue;
+    const g = gravidade(dim, nota);
+    gravidadeDaDimensao.set(dim, g);
+    nivel[eixo] = maior(nivel[eixo], g >= GRAVIDADE_PRIORIDADE ? 'vermelho' : 'amarelo');
+    atencao[eixo].push(NOME_DA_DIMENSAO[dim]);
+  }
+
+  const gravidadeDoInstrumento = new Map<InstrumentoId, number>();
+  for (const sinal of SINAIS) {
+    const classe = ultimos.get(sinal.instrumento)?.classificacao;
+    const n = classe ? sinal.classes[classe] : undefined;
+    if (!n || !classe) continue;
+    nivel[sinal.eixo] = maior(nivel[sinal.eixo], n);
+    atencao[sinal.eixo].push(`${INSTRUMENTOS[sinal.instrumento].sigla}: ${CLASSIFICACAO_LABEL[classe] ?? classe}`);
+    gravidadeDoInstrumento.set(sinal.instrumento, GRAVIDADE_DO_NIVEL[n]);
+  }
+
+  if (entrada.alertasMarcados) {
+    nivel.corpo = 'vermelho';
+    atencao.corpo.unshift('Sinais de alerta marcados no MyID');
+  }
+
+  const eixos: EixoMapa[] = (['corpo', 'mente', 'vida'] as const).map((id) => ({
+    id,
+    titulo: TITULO_EIXO[id],
+    nivel: nivel[id],
+    rotuloNivel: ROTULO_NIVEL[nivel[id]],
+    atencao: atencao[id],
+  }));
+
+  const resultados: ResultadoDoMapa[] = [];
+  for (const id of ORDEM_RESULTADOS) {
+    const q = ultimos.get(id);
+    if (!q?.classificacao) continue;
+    const inst = INSTRUMENTOS[id];
+    resultados.push({
+      id,
+      sigla: inst.sigla,
+      nome: inst.nome,
+      escore: id === 'parq' || id === 'nmq' || id === 'ipaq' ? null : numero(q.escore),
+      escoreMax: inst.escoreMax ?? null,
+      classificacao: CLASSIFICACAO_LABEL[q.classificacao] ?? q.classificacao,
+    });
+  }
+
+  const metas = metasDoPsfs(ultimos.get('psfs')?.respostas);
+
+  return {
+    eixos,
+    resultados,
+    metas,
+    categorias: categoriasIndicadas(gravidadeDaDimensao, gravidadeDoInstrumento),
+    alertasMarcados: entrada.alertasMarcados,
+  };
+}
+
+const ORDEM_CATEGORIAS: CategoriaProfissional[] = ['Fisioterapia', 'Psicologia', 'Nutrição', 'Educação Física'];
+
+function categoriasIndicadas(
+  dimensoes: Map<string, number>,
+  instrumentos: Map<InstrumentoId, number>,
+): CategoriaProfissional[] {
+  const g = (dims: string[], insts: InstrumentoId[]): number =>
+    Math.max(0, ...dims.map((d) => dimensoes.get(d) ?? 0), ...insts.map((i) => instrumentos.get(i) ?? 0));
+  const gravidadePorCategoria: Record<CategoriaProfissional, number> = {
+    Fisioterapia: g(['D', 'EFI', 'ERG'], ['nmq']),
+    Psicologia: g(['P'], ['phq4', 'pss10', 'sbst', 'isi']),
+    Nutrição: g(['NUT', 'HID'], []),
+    'Educação Física': g(['AF'], ['ipaq']),
+  };
+  return ORDEM_CATEGORIAS
+    .map((categoria, ordem) => ({ categoria, ordem, g: gravidadePorCategoria[categoria] }))
+    .filter((x) => x.g > 0)
+    .sort((a, b) => b.g - a.g || a.ordem - b.ordem)
+    .map((x) => x.categoria);
+}

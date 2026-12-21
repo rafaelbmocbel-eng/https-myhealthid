@@ -10,12 +10,13 @@ import PortalErrorState from '@/components/paciente/PortalErrorState';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ClipboardList, CheckCircle2, Clock, ChevronRight, ArrowLeft, Loader2, Eye, RefreshCw, Save, Sparkles, Mic } from 'lucide-react';
+import { ClipboardList, CheckCircle2, Clock, ChevronRight, ArrowLeft, Loader2, Eye, RefreshCw, Save, Sparkles, Mic, Compass } from 'lucide-react';
 import { MyIDWizard } from '@/components/myid/MyIDWizard';
 import { MyIDResult } from '@/components/myid/MyIDResult';
 import HistoricoClinicoCard from '@/components/paciente/HistoricoClinicoCard';
 import QuestionariosClinicosSection from '@/components/paciente/QuestionariosClinicosSection';
 import EvolucaoAoVivoResultado from '@/components/paciente/EvolucaoAoVivoResultado';
+import { CAMINHO_MAPA } from '@/utils/myid/mapaCliente';
 import { format, parseISO, differenceInDays } from '@/lib/dateSafe';
 import { ptBR } from 'date-fns/locale';
 import { useToast } from '@/components/ui/use-toast';
@@ -577,6 +578,19 @@ export default function PacienteQuestionarios() {
           {/* Cada coisa no seu lugar: aqui é a página do MyID. Histórico e
               Treino personalizado têm views próprias (?foco=) — só atalhos. */}
           <div className="space-y-2">
+            <button
+              onClick={() => navigate(CAMINHO_MAPA)}
+              className="w-full flex items-center gap-3 p-3 rounded-xl border border-border/40 hover:bg-muted/40 text-left transition-colors"
+            >
+              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+                <Compass className="h-4 w-4" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold">Seu mapa</p>
+                <p className="text-[11px] text-muted-foreground">Corpo, mente e vida — e o próximo passo para cada um</p>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+            </button>
             <button
               onClick={() => navigate('/paciente/questionarios?foco=historico')}
               className="w-full flex items-center gap-3 p-3 rounded-xl border border-border/40 hover:bg-muted/40 text-left transition-colors"
