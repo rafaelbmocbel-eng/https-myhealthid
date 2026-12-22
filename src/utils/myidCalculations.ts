@@ -175,7 +175,7 @@ export function getMyIDInterpretation(
   const val = score ?? 0;
 
   // Use classificarMyID100 as single source of truth
-  const classif = classificarMyID100(val);
+  const classif = classificarMyID100(val, false, hasRedFlags);
   const classificacao = classif.nome;
   const cor = classif.cor;
 

@@ -560,7 +560,7 @@ export class MyIDCalculator {
 
         // Classify
         const temGatilhoCritico = gatilhosCriticos.length > 0;
-        const classificacao = classificarMyID100(myid100, temGatilhoCritico);
+        const classificacao = classificarMyID100(myid100, temGatilhoCritico, activeRF > 0);
         this.result.classificacao = classificacao;
 
         // Driver primário

@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hojeBR } from "../_shared/tz.ts";
 import { calcularDeltasEvolucao } from "../_shared/evolucao-myid.ts";
+import { descricaoDaGravidade, rotuloDaGravidade } from "../_shared/myid-nota-prontuario.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -473,15 +474,7 @@ serve(async (req) => {
       const myidNum = Number(myidScore);
 
       // MyID-100 scale: 0-100, higher = better
-      const severityDesc = myidNum <= 29
-        ? "SITUAÇÃO CRÍTICA — Paciente apresenta sobrecarga sistêmica extrema com múltiplos domínios comprometidos. Necessidade urgente de abordagem multidisciplinar."
-        : myidNum <= 49
-        ? "SOBRECARGA CRÍTICA — O perfil indica demandas que excedem significativamente a capacidade de regulação do paciente. Intervenção prioritária recomendada."
-        : myidNum <= 69
-        ? "SOBRECARGA MODERADA — Há desequilíbrio entre demandas e capacidades de recuperação. Monitoramento frequente e ajustes terapêuticos são indicados."
-        : myidNum <= 84
-        ? "BOA SAÚDE — Perfil bom com espaço para otimização. Tratamento conservador e ajustes de estilo de vida recomendados."
-        : "EXCELENTE — O paciente apresenta boa capacidade de regulação com demandas controláveis. Manutenção e prevenção são o foco.";
+      const gravidade = descricaoDaGravidade(myidNum, !!redFlags);
 
       // Identify top concerns
       // Funcionalidade (EFI) é bem-estar: menor valor = pior, por isso entra como déficit (10 - efiNum).
@@ -539,10 +532,10 @@ serve(async (req) => {
       const descricao = `MyID-100: ${myidFormatted}/100 — ${classificacao}.${flagsSummary}
 Reservas (nota, maior = melhor): Sono e energia ${v1(Number(scoreR))} | Vida pessoal ${v1(Number(scoreC))}
 Cargas (intensidade, maior = pior): Dor ${v1(dNum)} | Limitação nas atividades ${v1(10 - efiNum)} | Emocional/crenças ${v1(pNum)} | Mudanças recentes ${v1(iNum)} | Sinais do corpo ${v1(nNum)}
-Domínios prioritários: ${topDomains || "nenhum em nível crítico"}.
+Domínios prioritários: ${topDomains || "nenhum em nível elevado"}.
 Dor: ${painLocation !== "não especificada" ? painLocation : "local não especificado"} — agora ${painIntensity}/10${painMaxRaw != null ? `, pior da semana ${painMaxRaw}/10` : ""}${painFrequency !== "não informada" ? `, frequência ${painFrequency}` : ""}${painType !== "não especificado" ? `. Padrão: ${painType}` : ""}.${funcText ? `\nLimitação nas atividades (0 = nenhuma, 10 = impossível): ${funcText}.` : ""}
 Estilo de vida: ${lifestyleText}.${psychText ? `\nPerfil psicológico: ${pNum >= 7 ? "componente emocional significativo" : "influência psicológica moderada"}.` : ""}
-${severityDesc.split("—")[0].trim()} — ${myidNum <= 49 ? "intervenção prioritária" : myidNum <= 69 ? "monitoramento e ajustes" : "manutenção e prevenção"}.
+${rotuloDaGravidade(myidNum, !!redFlags)} — ${gravidade.acao}.
 Avaliação via MyID-100 v2.0. Dados completos no dashboard.`;
 
       await supabase.from("notas_prontuario").insert({

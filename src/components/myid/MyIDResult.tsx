@@ -428,7 +428,7 @@ function TerapeutaView({ result, rawData, pacienteId, terapeutaId, perdasItems, 
 
   // Mesma regra do cálculo salvo (inclui o rebaixamento por gatilho crítico),
   // para o profissional não ver uma classificação diferente da do cliente.
-  const classif = classificarMyID100(Math.round(myidScoreValue), gatilhosCriticos.length > 0);
+  const classif = classificarMyID100(Math.round(myidScoreValue), gatilhosCriticos.length > 0, !!red_flags_detected);
   const statusLabel = classif.nome;
   const statusCor = classif.cor;
 

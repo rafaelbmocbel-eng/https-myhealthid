@@ -100,7 +100,7 @@ export default function MyIDFormulaDisplay({
   const perdaAlertas = perdaPorAlertas(alertasAtivos);
   const totalPerdas = pts(totalPerdasMyID(perdas, alertasAtivos, MED));
   const temGatilhoCritico = gatilhosCriticos.length > 0 || Object.values(perdas).some(p => p.gatilho_critico);
-  const classificacao = classificarMyID100(myidScore, temGatilhoCritico);
+  const classificacao = classificarMyID100(myidScore, temGatilhoCritico, hasRedFlags);
   const template = TEMPLATES_INTERPRETACAO[classificacao.nome] || TEMPLATES_INTERPRETACAO['MODERADO'];
 
   // Sort perdas by loss amount descending

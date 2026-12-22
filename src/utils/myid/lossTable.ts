@@ -322,7 +322,7 @@ export function nomeAtualDaClassificacao(nome: string | null | undefined, temNot
 }
 
 /** Main MyID-100 classification */
-export function classificarMyID100(score: number, temGatilhoCritico?: boolean): {
+export function classificarMyID100(score: number, temGatilhoCritico?: boolean, temSinalDeAlerta?: boolean): {
   nome: string; cor: string; emoji: string;
 } {
   // Nomes suavizados para o paciente (evitar "crítico" — gera preocupação
@@ -332,6 +332,10 @@ export function classificarMyID100(score: number, temGatilhoCritico?: boolean): 
   } else if (score <= 49) {
     return { nome: 'ATENÇÃO', cor: '#DC2626', emoji: '🟠' };
   } else if (score <= 69) {
+    return { nome: 'MODERADO', cor: '#F59E0B', emoji: '🟠' };
+  } else if (temSinalDeAlerta === true) {
+    // Febre, dor noturna, perda de peso etc. pedem avaliação clínica: com sinal de
+    // alerta marcado a nota não pode aparecer como "BOM" nem "EXCELENTE" (verde).
     return { nome: 'MODERADO', cor: '#F59E0B', emoji: '🟠' };
   } else if (score <= 84) {
     // Se há gatilho crítico ativo e score está em BOM, rebaixar para MODERADO
