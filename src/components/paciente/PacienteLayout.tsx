@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/breadcrumb';
 import { getPatientBreadcrumbs } from '@/lib/breadcrumbs';
 import { FecharButton } from '@/components/ui/fechar-button';
+import SairDaConta from './SairDaConta';
 
 const navItems = [
   { path: '/paciente/dashboard', label: 'Início',                shortLabel: 'Início',   icon: LayoutDashboard, badgeKey: null, premium: false },
@@ -71,11 +72,12 @@ interface Props {
 }
 
 export default function PacienteLayout({ children, hideVoltar }: Props) {
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const notifications = usePacienteNotifications(user?.id);
   const [maisOpen, setMaisOpen] = useState(false);
+  const [sairAberto, setSairAberto] = useState(false);
 
   const primaryItems = useMemo(() => MOBILE_PRIMARY.map(i => navItems[i]), []);
   const secondaryItems = useMemo(() => MOBILE_SECONDARY.map(i => navItems[i]), []);
@@ -124,13 +126,6 @@ export default function PacienteLayout({ children, hideVoltar }: Props) {
               <span className="text-[10px] font-bold text-primary-foreground">{notifications.streak}</span>
             </div>
           )}
-          <button
-            onClick={async () => { await signOut(); navigate('/paciente/login'); }}
-            className="text-primary-foreground/50 hover:text-primary-foreground/80 transition-colors p-2 -mr-2 active:scale-95"
-            aria-label="Sair"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
         </div>
       </header>
 
@@ -166,7 +161,7 @@ export default function PacienteLayout({ children, hideVoltar }: Props) {
           })}
           <div className="mt-auto pt-2 border-t border-border">
             <button
-              onClick={async () => { await signOut(); navigate('/paciente/login'); }}
+              onClick={() => setSairAberto(true)}
               className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-all w-full"
             >
               <LogOut className="h-4 w-4 shrink-0" />
@@ -191,7 +186,7 @@ export default function PacienteLayout({ children, hideVoltar }: Props) {
                 <ArrowLeft className="h-4 w-4" /> Voltar
               </button>
               {breadcrumbs.length > 0 && (
-                <Breadcrumb className="min-w-0">
+                <Breadcrumb className="min-w-0 hidden md:block">
                   <BreadcrumbList>
                     {breadcrumbs.map((crumb, i) => (
                       <Fragment key={crumb.path ?? crumb.label}>
@@ -236,12 +231,12 @@ export default function PacienteLayout({ children, hideVoltar }: Props) {
               <div className="relative">
                 <item.icon className={cn('h-5 w-5 shrink-0', active && 'text-primary')} />
                 {badge > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] flex items-center justify-center rounded-full bg-destructive text-destructive-foreground text-[8px] font-bold">
+                  <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] flex items-center justify-center rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold">
                     {badge > 9 ? '9+' : badge}
                   </span>
                 )}
               </div>
-              <span className={cn('text-[9px] font-medium truncate max-w-full', active && 'font-bold')}>
+              <span className={cn('text-[11px] font-medium truncate max-w-full', active && 'font-bold')}>
                 {item.shortLabel}
               </span>
               {active && (
@@ -262,17 +257,19 @@ export default function PacienteLayout({ children, hideVoltar }: Props) {
           <div className="relative">
             <MoreHorizontal className={cn('h-5 w-5', isMaisActive && 'text-primary')} />
             {totalSecondaryBadge > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] flex items-center justify-center rounded-full bg-destructive text-destructive-foreground text-[8px] font-bold">
+              <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] flex items-center justify-center rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold">
                 {totalSecondaryBadge > 9 ? '9+' : totalSecondaryBadge}
               </span>
             )}
           </div>
-          <span className={cn('text-[9px] font-medium', isMaisActive && 'font-bold')}>Mais</span>
+          <span className={cn('text-[11px] font-medium', isMaisActive && 'font-bold')}>Mais</span>
           {isMaisActive && (
             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-primary" />
           )}
         </button>
       </nav>
+
+      <SairDaConta open={sairAberto} onOpenChange={setSairAberto} />
 
       {/* "Mais" drawer — bottom sheet com todas as seções restantes */}
       {maisOpen && (
@@ -319,7 +316,7 @@ export default function PacienteLayout({ children, hideVoltar }: Props) {
                           <item.icon className="h-5 w-5 shrink-0" />
                           <span className="flex-1 text-[13px] leading-tight">{item.label}</span>
                           {badge > 0 && (
-                            <span className="min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-destructive text-destructive-foreground text-[9px] font-bold">
+                            <span className="min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-destructive text-destructive-foreground text-[11px] font-bold">
                               {badge}
                             </span>
                           )}
@@ -334,7 +331,7 @@ export default function PacienteLayout({ children, hideVoltar }: Props) {
 
             <div className="px-4 pt-1 border-t border-border/50 mt-1">
               <button
-                onClick={async () => { setMaisOpen(false); await signOut(); navigate('/paciente/login'); }}
+                onClick={() => { setMaisOpen(false); setSairAberto(true); }}
                 className="flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium text-destructive hover:bg-destructive/5 transition-all w-full active:scale-[0.97]"
               >
                 <LogOut className="h-5 w-5 shrink-0" />

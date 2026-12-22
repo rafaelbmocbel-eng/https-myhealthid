@@ -91,21 +91,48 @@ export default function PainelAtencaoHoje() {
     ...ORDEM_DOS_FILTROS.map(tipo => ({ id: tipo as Filtro, rotulo: ROTULO_DO_FILTRO[tipo], n: contagem[tipo] })),
   ];
 
-  const resumo = visiveis.length === 0
-    ? 'Ninguém precisa de atenção agora.'
-    : `${visiveis.length} de ${totalAtivos} ${pluralClientes(totalAtivos)} ativos.`;
+  const vazio = visiveis.length === 0;
+  const resumo = `${visiveis.length} de ${totalAtivos} ${pluralClientes(totalAtivos)} ativos.`;
+
+  const linkDasRegras = (
+    <Button type="button" variant="link" className="min-h-11 px-1 font-semibold underline" onClick={() => setRegrasAbertas(true)}>
+      Como a lista é montada
+    </Button>
+  );
+  const linhaDosEscondidos = escondidos.length > 0 && (
+    <>
+      <span>
+        {escondidos.length} {pluralClientes(escondidos.length)} {escondidos.length === 1 ? 'escondido' : 'escondidos'} por {LIMITES_ATENCAO.diasDispensa} dias.
+      </span>
+      <Button type="button" variant="link" className="min-h-11 px-1 underline" disabled={desfazendo} onClick={desfazerTodos}>
+        Desfazer
+      </Button>
+    </>
+  );
 
   return (
     <section aria-labelledby="atencao-hoje-titulo" className="shrink-0 flex flex-col gap-3">
-      <header className="flex flex-col gap-1">
-        <h2 id="atencao-hoje-titulo" className="text-lg sm:text-xl font-bold leading-tight text-foreground">
-          Quem precisa de atenção hoje
-        </h2>
-        <p className="text-sm text-muted-foreground max-w-[64ch]">
-          <strong className="text-foreground">{resumo}</strong>{' '}
-          A lista organiza o que o cliente respondeu e o que aconteceu na agenda. Quem decide a conduta é você.
-        </p>
-      </header>
+      {vazio ? (
+        <div className="rounded-2xl border border-border/40 bg-card px-4 py-1 flex flex-wrap items-center gap-x-3 gap-y-0 text-sm text-muted-foreground" aria-live="polite">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-primary" aria-hidden />
+          <h2 id="atencao-hoje-titulo" className="font-semibold text-foreground">Quem precisa de atenção hoje</h2>
+          <span>Ninguém precisa de atenção agora.</span>
+          <span className="ml-auto flex flex-wrap items-center gap-x-3">
+            {linhaDosEscondidos}
+            {linkDasRegras}
+          </span>
+        </div>
+      ) : (
+        <header className="flex flex-col gap-1">
+          <h2 id="atencao-hoje-titulo" className="text-lg sm:text-xl font-bold leading-tight text-foreground">
+            Quem precisa de atenção hoje
+          </h2>
+          <p className="text-sm text-muted-foreground max-w-[64ch]">
+            <strong className="text-foreground">{resumo}</strong>{' '}
+            A lista organiza o que o cliente respondeu e o que aconteceu na agenda. Quem decide a conduta é você.
+          </p>
+        </header>
+      )}
 
       {visiveis.length > 0 && (
         <div className="flex gap-2 overflow-x-auto sm:flex-wrap sm:overflow-visible -mx-3 px-3 sm:mx-0 sm:px-0 pb-1" role="group" aria-label="Filtrar por motivo">
@@ -126,15 +153,6 @@ export default function PainelAtencaoHoje() {
               <span className="tabular-nums font-medium">{c.n}</span>
             </button>
           ))}
-        </div>
-      )}
-
-      {visiveis.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-border bg-card px-4 py-5 flex items-start gap-3 text-sm text-muted-foreground">
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-primary mt-0.5" aria-hidden />
-          <span>
-            Nenhum cliente com sinal de alerta, piora no MyID, falta sem remarcar, tempo sem sessão ou avaliações paradas.
-          </span>
         </div>
       )}
 
@@ -218,21 +236,12 @@ export default function PainelAtencaoHoje() {
         <p role="alert" className="text-sm text-destructive">Não consegui guardar o "Já vi". Tente de novo.</p>
       )}
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground" aria-live="polite">
-        {escondidos.length > 0 && (
-          <>
-            <span>
-              {escondidos.length} {pluralClientes(escondidos.length)} {escondidos.length === 1 ? 'escondido' : 'escondidos'} por {LIMITES_ATENCAO.diasDispensa} dias.
-            </span>
-            <Button type="button" variant="link" className="min-h-11 px-1 underline" disabled={desfazendo} onClick={desfazerTodos}>
-              Desfazer
-            </Button>
-          </>
-        )}
-        <Button type="button" variant="link" className="min-h-11 px-1 font-semibold underline" onClick={() => setRegrasAbertas(true)}>
-          Como a lista é montada
-        </Button>
-      </div>
+      {!vazio && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground" aria-live="polite">
+          {linhaDosEscondidos}
+          {linkDasRegras}
+        </div>
+      )}
 
       <Dialog open={regrasAbertas} onOpenChange={setRegrasAbertas}>
         <DialogContent className="max-w-xl max-h-[85dvh] overflow-y-auto">

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { format, parseISO } from '@/lib/dateSafe';
@@ -8,16 +9,18 @@ import PortalErrorState from '@/components/paciente/PortalErrorState';
 import PacienteConsentimentoLGPD from '@/components/paciente/PacienteConsentimentoLGPD';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { User, Mail, Phone, Calendar, Pencil } from 'lucide-react';
+import { User, Mail, Phone, Calendar, Pencil, LogOut } from 'lucide-react';
 import PacienteAvatarUpload from '@/components/paciente/PacienteAvatarUpload';
 import PacienteSenhaCard from '@/components/paciente/PacienteSenhaCard';
 import BaixarMeuHistorico from '@/components/paciente/BaixarMeuHistorico';
 import ExcluirContaCliente from '@/components/paciente/ExcluirContaCliente';
+import SairDaConta from '@/components/paciente/SairDaConta';
 import { usePacientePortal } from '@/hooks/usePacientePortal';
 
 export default function PacientePerfil() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [sairAberto, setSairAberto] = useState(false);
   const { paciente, isLoading: loading, isError, refetch, updateCache } = usePacientePortal();
 
   const infoItems = paciente
@@ -104,6 +107,17 @@ export default function PacientePerfil() {
               terapeutaId={paciente.terapeuta_id}
             />
           )}
+
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full min-h-12 gap-2 text-destructive hover:text-destructive"
+            onClick={() => setSairAberto(true)}
+          >
+            <LogOut className="h-4 w-4" />
+            Sair da conta
+          </Button>
+          <SairDaConta open={sairAberto} onOpenChange={setSairAberto} />
 
           <ExcluirContaCliente />
         </div>

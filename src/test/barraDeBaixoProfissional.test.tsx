@@ -1,0 +1,112 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+
+const h = vi.hoisted(() => ({ signOut: vi.fn(), agenda: 0, vitrine: 0, chancela: 0, modulos: true }));
+
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ signOut: h.signOut }) }));
+vi.mock('@/hooks/useIsSuperAdmin', () => ({ useIsSuperAdmin: () => false }));
+vi.mock('@/hooks/useAgendamentoNotifications', () => ({ useAgendamentoNotifications: () => ({ pendingCount: h.agenda, clearCount: vi.fn() }) }));
+vi.mock('@/hooks/useServicosAtivos', () => ({ useServicosAtivos: () => ({ servicos: {} }) }));
+vi.mock('@/hooks/useVitrineNotifications', () => ({ useVitrineNotifications: () => ({ pendingCount: h.vitrine }) }));
+vi.mock('@/hooks/usePlanoAtivo', () => ({ usePlanoAtivo: () => ({ data: null }), temAcessoModulo: () => h.modulos }));
+vi.mock('@/hooks/useChancelaPendentes', () => ({ useChancelaPendentes: () => h.chancela }));
+vi.mock('@/hooks/useClinicaContext', () => ({ useClinicaContext: () => ({ contexto: null }) }));
+
+import MobileBottomNav from '@/components/MobileBottomNav';
+
+function abrir(rota: string) {
+  return render(
+    <MemoryRouter initialEntries={[rota]}>
+      <MobileBottomNav />
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  h.signOut.mockReset();
+  h.agenda = 0;
+  h.vitrine = 0;
+  h.chancela = 0;
+  h.modulos = true;
+});
+afterEach(() => cleanup());
+
+describe('Barra de baixo do profissional (celular)', () => {
+  it('tem as quatro abas fixas e a aba "Mais", com letra de 11 px', () => {
+    abrir('/hoje');
+    const nav = screen.getByRole('navigation', { name: 'Navegação principal' });
+    expect(within(nav).getAllByRole('link').map(a => a.textContent)).toEqual(['Hoje', 'Agenda', 'Pacientes', 'Zap']);
+    expect(within(nav).getByRole('button', { name: /Mais/ })).toBeInTheDocument();
+    for (const rotulo of ['Hoje', 'Agenda', 'Pacientes', 'Zap', 'Mais']) {
+      expect(within(nav).getByText(rotulo)).toHaveClass('text-[11px]');
+    }
+  });
+
+  it('marca a aba da tela em que a pessoa está', () => {
+    abrir('/hoje');
+    expect(screen.getByRole('link', { name: 'Hoje' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Agenda' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('o Zap abre a caixa de entrada e a aba fica marcada em qualquer tela do CRM', () => {
+    abrir('/crm');
+    const zap = screen.getByRole('link', { name: 'Zap' });
+    expect(zap).toHaveAttribute('href', '/crm/inbox');
+    expect(zap).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('"Mais" abre a lista com o resto do menu e a saída da conta', () => {
+    abrir('/hoje');
+    fireEvent.click(screen.getByRole('button', { name: /Mais/ }));
+    const folha = screen.getByRole('dialog');
+    for (const rotulo of ['Vitrine', 'Configurações', 'Financeiro', 'Minhas vendas']) {
+      expect(within(folha).getByRole('link', { name: new RegExp(rotulo) })).toBeInTheDocument();
+    }
+    expect(within(folha).getByRole('link', { name: /Configurações/ })).toHaveAttribute('href', '/configuracoes');
+    expect(within(folha).getByRole('button', { name: 'Sair da conta' })).toBeInTheDocument();
+  });
+
+  it('"Sair da conta" sai de verdade', () => {
+    abrir('/hoje');
+    fireEvent.click(screen.getByRole('button', { name: /Mais/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sair da conta' }));
+    expect(h.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('a aba "Mais" fica marcada quando a tela é uma das que moram nela', () => {
+    abrir('/configuracoes');
+    expect(screen.getByRole('button', { name: /Mais/ }).className).toContain('text-primary');
+    cleanup();
+    abrir('/agenda');
+    expect(screen.getByRole('button', { name: /Mais/ }).className).not.toContain('text-primary');
+  });
+
+  it('avisos de Vitrine e de chancela somam no "Mais" e aparecem em cada item', () => {
+    h.vitrine = 2;
+    h.chancela = 3;
+    abrir('/hoje');
+    expect(within(screen.getByRole('button', { name: /Mais/ })).getByText('5')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Mais/ }));
+    const folha = screen.getByRole('dialog');
+    expect(within(within(folha).getByRole('link', { name: /Vitrine/ })).getByText('2')).toBeInTheDocument();
+    expect(within(within(folha).getByRole('link', { name: /Configurações/ })).getByText('3')).toBeInTheDocument();
+  });
+
+  it('pedidos pendentes da agenda aparecem na aba Agenda', () => {
+    h.agenda = 4;
+    abrir('/hoje');
+    expect(within(screen.getByRole('link', { name: /Agenda/ })).getByText('4')).toBeInTheDocument();
+  });
+
+  it('o que o plano não libera não aparece nem na barra nem no "Mais"', () => {
+    h.modulos = false;
+    abrir('/hoje');
+    const nav = screen.getByRole('navigation', { name: 'Navegação principal' });
+    expect(within(nav).getAllByRole('link').map(a => a.textContent)).toEqual(['Hoje']);
+    fireEvent.click(screen.getByRole('button', { name: /Mais/ }));
+    const folha = screen.getByRole('dialog');
+    expect(within(folha).queryByRole('link', { name: /Vitrine/ })).toBeNull();
+    expect(within(folha).getByRole('link', { name: /Configurações/ })).toBeInTheDocument();
+  });
+});

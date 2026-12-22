@@ -136,7 +136,7 @@ export default function Hoje() {
 
   return (
     <AppLayout>
-      <div className="h-[100dvh] overflow-hidden flex flex-col">
+      <div className="md:h-[100dvh] md:overflow-hidden flex flex-col">
         <div className="flex-1 min-h-0 overflow-y-auto max-w-md sm:max-w-3xl lg:max-w-6xl w-full mx-auto px-3 sm:px-6 lg:px-10 pt-2 sm:pt-3 pb-2 sm:pb-3 flex flex-col gap-2 sm:gap-3">
 
           {/* Greeting */}

@@ -1,5 +1,5 @@
-import { useState, useLayoutEffect, useCallback, useMemo, Fragment } from 'react';
-import { useLocation, useNavigate, Link } from 'react-router-dom';
+import { useState, useLayoutEffect, useMemo, Fragment } from 'react';
+import { useLocation, Link } from 'react-router-dom';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -18,7 +18,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { MessageSquare, GitBranch, Zap, BarChart3 } from 'lucide-react';
 import AppSidebar from './AppSidebar';
 import MobileBottomNav from './MobileBottomNav';
 import BalaoDoAssistente from './assistente/BalaoDoAssistente';
@@ -27,11 +26,10 @@ import ThemeToggle from './ThemeToggle';
 import NotificationCenter from './NotificationCenter';
 import TrialBanner from './TrialBanner';
 import AudioHealthBanner from './AudioHealthBanner';
-import AppFooter from './AppFooter';
+import LogoIcon from './LogoIcon';
 
 import { ChevronLeft, ChevronRight, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { AnimatePresence, motion } from 'framer-motion';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -41,10 +39,7 @@ interface AppLayoutProps {
 export default function AppLayout({ children }: AppLayoutProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
-  const navigate = useNavigate();
-  const isHomePage = useMemo(() => location.pathname === '/hoje', [location.pathname]);
   // Páginas "imersivas" (estilo app/WhatsApp): ocupam toda a altura útil, sem
   // rodapé nem respiro ocioso. O conteúdo controla a própria rolagem.
   const immersive = useMemo(() => location.pathname === '/crm', [location.pathname]);
@@ -58,12 +53,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
         const mobile = window.innerWidth < 768;
         const tablet = window.innerWidth >= 768 && window.innerWidth < 1024;
         setIsMobile(mobile);
-        if (mobile) {
-          setCollapsed(true);
-          setMobileOpen(false);
-        } else if (tablet) {
-          setCollapsed(true);
-        }
+        if (mobile || tablet) setCollapsed(true);
       });
     };
     check();
@@ -73,10 +63,6 @@ export default function AppLayout({ children }: AppLayoutProps) {
       window.removeEventListener('resize', check);
     };
   }, []);
-
-  const handleNavClick = useCallback(() => {
-    if (isMobile) setMobileOpen(false);
-  }, [isMobile]);
 
   const sidebarCollapsed = isMobile ? true : collapsed;
   const sidebarW = isMobile ? 0 : sidebarCollapsed ? 72 : 224;
@@ -92,38 +78,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
         <AppSidebar
           collapsed={sidebarCollapsed}
           onToggle={() => setCollapsed(c => !c)}
-          onNavClick={undefined}
         />
       )}
-
-      {/* Mobile sidebar overlay */}
-      <AnimatePresence>
-        {isMobile && mobileOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-0 bg-black/50 z-40 backdrop-blur-sm"
-              onClick={() => setMobileOpen(false)}
-            />
-            <motion.div
-              initial={{ x: -280 }}
-              animate={{ x: 0 }}
-              exit={{ x: -280 }}
-              transition={{ type: 'tween', duration: 0.22, ease: 'easeOut' }}
-              className="fixed left-0 top-0 h-screen z-50"
-            >
-              <AppSidebar
-                collapsed={false}
-                onToggle={() => setMobileOpen(false)}
-                onNavClick={handleNavClick}
-              />
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
 
       {/* Main content offset by sidebar width */}
       <div
@@ -135,7 +91,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
           marginLeft: sidebarW,
           // Reserva o espaço da barra de navegação fixa (mobile) para o chat
           // terminar exatamente acima dela, sem sobra.
-          ...(immersive && isMobile ? { paddingBottom: 'calc(3.5rem + env(safe-area-inset-bottom))' } : {}),
+          ...(immersive && isMobile ? { paddingBottom: 'calc(4.25rem + env(safe-area-inset-bottom))' } : {}),
         }}
       >
         {/* Header */}
@@ -144,16 +100,14 @@ export default function AppLayout({ children }: AppLayoutProps) {
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
           {isMobile ? (
-            <button
-              onClick={() => setMobileOpen(true)}
-              className="h-10 w-10 rounded-xl bg-card/80 flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-primary/5 border border-border/50 transition-all hover:shadow-md active:scale-95"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
+            <Link to="/hoje" aria-label="Ir para Hoje" className="flex h-10 items-center">
+              <LogoIcon size={32} />
+            </Link>
           ) : (
             <button
               onClick={() => setCollapsed(c => !c)}
-              className="h-10 w-10 rounded-xl bg-card/80 flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-primary/5 border border-border/50 transition-all hover:shadow-md active:scale-95"
+              aria-label={collapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+              className="h-10 w-10 rounded-xl bg-card/80 flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-primary/5 border border-border/50 transition-all hover:shadow-sm"
             >
               {collapsed
                 ? <ChevronRight className="h-5 w-5" />
@@ -161,10 +115,10 @@ export default function AppLayout({ children }: AppLayoutProps) {
               }
             </button>
           )}
-          {breadcrumbs.length > 0 && (
+          {!isMobile && breadcrumbs.length > 0 && (
             <Breadcrumb className="min-w-0 overflow-hidden">
-              <BreadcrumbList className="flex-nowrap text-xs md:text-sm">
-                {(isMobile ? breadcrumbs.slice(-2) : breadcrumbs).map((crumb, i, arr) => (
+              <BreadcrumbList className="flex-nowrap text-sm">
+                {breadcrumbs.map((crumb, i, arr) => (
                   <Fragment key={crumb.path ?? crumb.label}>
                     {i > 0 && <BreadcrumbSeparator />}
                     <BreadcrumbItem className={i === arr.length - 1 ? 'min-w-0 truncate' : 'shrink-0'}>
@@ -197,21 +151,20 @@ export default function AppLayout({ children }: AppLayoutProps) {
               ? 'flex-1 min-h-0 overflow-hidden'
               : cn(
                   'flex-1 px-2 pt-3 transition-all duration-500 overflow-x-clip sm:px-4',
-                  isMobile ? (isHomePage ? 'pb-4' : 'pb-24') : 'pb-12 px-6 lg:px-8 pt-6',
+                  isMobile ? 'pb-24' : 'pb-12 px-6 lg:px-8 pt-6',
                 ),
           )}
           style={{ touchAction: 'pan-y' }}
         >
           {children}
-          {!immersive && <AppFooter />}
         </main>
       </div>
 
       {/* Mobile bottom navigation */}
-      {isMobile && !mobileOpen && !isHomePage && <MobileBottomNav />}
+      {isMobile && <MobileBottomNav />}
 
       {/* Assistente da agenda: balão no canto, por texto ou voz */}
-      {!(isMobile && mobileOpen) && <BalaoDoAssistente />}
+      <BalaoDoAssistente />
     </div>
   );
 }

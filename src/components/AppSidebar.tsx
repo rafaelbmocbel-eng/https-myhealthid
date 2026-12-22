@@ -1,44 +1,14 @@
 import { forwardRef, Fragment } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useClinicaContext } from '@/hooks/useClinicaContext';
-import {
-  CalendarDays, Users,
-  Settings, LogOut, User, MessageCircle,
-  Sun, DollarSign, Store, ClipboardList, LayoutGrid, ShoppingCart, Building2, type LucideIcon,
-} from 'lucide-react';
+import { LogOut, User } from 'lucide-react';
 import LogoIcon from '@/components/LogoIcon';
 import { useAuth } from '@/contexts/AuthContext';
-import { useIsSuperAdmin } from '@/hooks/useIsSuperAdmin';
 import { useChancelaPendentes } from '@/hooks/useChancelaPendentes';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAgendamentoNotifications } from '@/hooks/useAgendamentoNotifications';
-import { useServicosAtivos } from '@/hooks/useServicosAtivos';
-import { usePlanoAtivo, temAcessoModulo } from '@/hooks/usePlanoAtivo';
+import { useItensDoMenu, itemEstaAtivo } from '@/hooks/useItensDoMenu';
 import { useVitrineNotifications } from '@/hooks/useVitrineNotifications';
-
-type ServiceKey = 'eventos';
-
-// UMA home só: "Hoje". O painel clínico completo (/inicio-app) é alcançado
-// pelos tiles da própria Hoje — não concorre mais no menu.
-const NAV_ITEMS: { label: string; href: string; icon: LucideIcon; hasBadge?: boolean; vitrineBadge?: boolean; chancelaBadge?: boolean; serviceKey?: ServiceKey; modulo?: string; separatorAfter?: boolean; match?: string; queryFlag?: string; queryExclude?: string }[] = [
-  { label: 'Hoje', href: '/hoje', icon: Sun },
-  { label: 'Agenda', href: '/agenda', icon: CalendarDays, hasBadge: true, modulo: 'agenda' },
-  // Pacientes só fica ativo quando NÃO está na sub-aba financeira (senão colidia
-  // com o item "Financeiro", que abre /pacientes?tab=financeiro).
-  { label: 'Pacientes', href: '/pacientes', icon: Users, modulo: 'pacientes', queryExclude: 'tab=financeiro' },
-  { label: 'Aplicações', href: '/aplicacoes', icon: LayoutGrid, modulo: 'aplicacoes' },
-  // Zap navega pra /crm/inbox (redireciona pra /crm?tab=inbox → pathname /crm).
-  { label: 'Zap', href: '/crm/inbox', icon: MessageCircle, separatorAfter: true, modulo: 'crm', match: '/crm' },
-  { label: 'Financeiro', href: '/pacientes?tab=financeiro', icon: DollarSign, modulo: 'financeiro_avancado', match: '/pacientes', queryFlag: 'tab=financeiro' },
-  { label: 'Minhas vendas', href: '/minhas-vendas', icon: ShoppingCart },
-  // Aparece para quem tem o plano Clínica e para quem já é da equipe de uma clínica (sem plano próprio).
-  { label: 'Minha clínica', href: '/clinica', icon: Building2, modulo: 'multi_profissional' },
-  { label: 'Controle CASSI', href: '/controle-cassi', icon: ClipboardList },
-  { label: 'Vitrine', href: '/vitrine', icon: Store, vitrineBadge: true, separatorAfter: true, modulo: 'funil_vendas' },
-  // Exercícios, Chancela e Admin ficam dentro de Configurações; o aviso de planos aguardando chancela fica neste item.
-  { label: 'Configurações', href: '/configuracoes', icon: Settings, chancelaBadge: true },
-];
 
 interface AppSidebarProps {
   collapsed: boolean;
@@ -51,26 +21,11 @@ const AppSidebar = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
   const navigate = useNavigate();
   const { user, profile, signOut } = useAuth();
   const { pendingCount, clearCount } = useAgendamentoNotifications();
-  const { servicos } = useServicosAtivos();
   const { pendingCount: vitrinePending } = useVitrineNotifications();
 
-  const isSuperAdmin = useIsSuperAdmin();
   const chancelaPendentes = useChancelaPendentes();
-  const { data: plano } = usePlanoAtivo();
-  const { contexto: contextoClinica } = useClinicaContext();
-  const visibleItems = NAV_ITEMS.filter(item =>
-    (!item.serviceKey || servicos[item.serviceKey]) &&
-    // Esconde funcionalidades que o plano do usuário não libera (gating).
-    (!item.modulo || isSuperAdmin || temAcessoModulo(plano, item.modulo) || (item.href === '/clinica' && !!contextoClinica))
-  );
-  const isActive = (item: { href: string; match?: string; queryFlag?: string; queryExclude?: string }) => {
-    const base = item.match ?? item.href;
-    const pathOk = base === '/' ? location.pathname === '/' : location.pathname.startsWith(base);
-    if (!pathOk) return false;
-    if (item.queryFlag && !location.search.includes(item.queryFlag)) return false;
-    if (item.queryExclude && location.search.includes(item.queryExclude)) return false;
-    return true;
-  };
+  const visibleItems = useItensDoMenu();
+  const isActive = (item: Parameters<typeof itemEstaAtivo>[0]) => itemEstaAtivo(item, location.pathname, location.search);
 
   const handleSignOut = async () => {
     await signOut();

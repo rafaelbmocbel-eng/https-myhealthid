@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import NotificationPreferences from '@/components/NotificationPreferences';
 import AppLayout from '@/components/AppLayout';
+import AppFooter from '@/components/AppFooter';
 import PageHeader from '@/components/ui/page-header';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAgenda, ConfigAgenda } from '@/hooks/useAgenda';
@@ -293,11 +294,16 @@ export default function Configuracoes() {
             </div>
           </TabsContent>
         </Tabs>
+
+        <section aria-labelledby="sobre-o-app" className="mt-10">
+          <h2 id="sobre-o-app" className="h-section">Sobre</h2>
+          <AppFooter />
+        </section>
       </div>
 
       {/* Sticky save bar — só aparece com mudanças não salvas em config de agenda */}
       {isDirty && (
-        <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-border/60 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+12px)] animate-in slide-in-from-bottom">
+        <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-border/60 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 px-4 py-3 pb-[calc(env(safe-area-inset-bottom)+12px)] animate-in slide-in-from-bottom">
           <div className="container max-w-2xl flex items-center justify-between gap-3 px-0">
             <p className="text-xs text-muted-foreground">Você tem alterações não salvas.</p>
             <div className="flex items-center gap-2">
