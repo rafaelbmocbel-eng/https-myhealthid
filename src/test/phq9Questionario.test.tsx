@@ -77,7 +77,7 @@ async function responderNove(rotulo: string, excecoes: Record<number, string> = 
 }
 
 async function abrirPhq9() {
-  fireEvent.click(await screen.findByRole('button', { name: /Questionário sobre a Saúde do Paciente/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Um olhar mais atento ao seu bem-estar/ }));
   await screen.findByText('Pergunta 1 de 9');
 }
 

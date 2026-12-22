@@ -540,19 +540,6 @@ export function perguntasVisiveis(inst: Instrumento, valores: Record<string, num
   return inst.perguntas.filter((p) => !p.condicao || p.condicao(valores));
 }
 
-export const MOTIVO_RECOMENDACAO: Record<InstrumentoId, string> = {
-  parq: 'Segurança antes de qualquer treino',
-  psfs: 'Define as SUAS metas para o plano',
-  sbst: 'Seu MyID indicou dor relevante — isto calibra a conduta',
-  isi: 'Seu MyID indicou sono prejudicado — isto aprofunda a avaliação',
-  phq4: 'Seu MyID indicou sobrecarga emocional — isto ajuda a cuidar de você',
-  phq9: 'Suas respostas sobre bem-estar pedem um olhar mais atento — estas perguntas aprofundam',
-  ipaq: 'Seu MyID indicou pouco movimento — mede seu nível de atividade física',
-  pss10: 'Seu MyID indicou tensão/mudanças — mede seu estresse percebido',
-  nmq: 'Seu MyID indicou dor/postura — mapeia sintomas por região do corpo',
-  whoqol: 'Visão geral da sua qualidade de vida em várias áreas',
-};
-
 /** Quantos questionários o funil mostra de cada vez; o resto fica em "Para depois". */
 export const LIMITE_FUNIL = 3;
 

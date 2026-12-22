@@ -11,6 +11,13 @@ export type CategoriaProfissional = 'Fisioterapia' | 'Psicologia' | 'Nutrição'
 export const CAMINHO_MAPA = '/paciente/mapa';
 export const ORIGEM_MAPA = 'mapa';
 
+/** Parâmetro do endereço do mapa que abre um questionário direto (usado pelo "Seu próximo passo" do Início). */
+export const PARAM_RESPONDER = 'responder';
+
+export function caminhoParaResponder(instrumento: InstrumentoId): string {
+  return `${CAMINHO_MAPA}?${PARAM_RESPONDER}=${instrumento}`;
+}
+
 export function caminhoProfissionais(categoria: CategoriaProfissional): string {
   return `/paciente/profissionais?categoria=${encodeURIComponent(categoria)}&origem=${ORIGEM_MAPA}`;
 }

@@ -1,4 +1,5 @@
-import { useNavigate } from 'react-router-dom';
+import { useCallback } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Activity, Brain, Compass, Fingerprint, Flag, Search } from 'lucide-react';
 import PacienteLayout from '@/components/paciente/PacienteLayout';
 import ProtectedPatientRoute from '@/components/paciente/ProtectedPatientRoute';
@@ -14,7 +15,7 @@ import { useMapaCliente } from '@/hooks/useMapaCliente';
 import { CAMINHO_MYID } from '@/hooks/useCheckinSemanal';
 import SeloNivel from '@/components/mapa/SeloNivel';
 import { ESTILO_NIVEL } from '@/components/mapa/estiloNivel';
-import { caminhoProfissionais, type EixoId, type EixoMapa } from '@/utils/myid/mapaCliente';
+import { PARAM_RESPONDER, caminhoProfissionais, type EixoId, type EixoMapa } from '@/utils/myid/mapaCliente';
 
 const ICONE_EIXO: Record<EixoId, typeof Activity> = { corpo: Activity, mente: Brain, vida: Compass };
 
@@ -44,6 +45,9 @@ export default function PacienteMapa() {
   const portal = usePacientePortal();
   const paciente = portal.paciente;
   const { mapa, carregando, erro, refazer } = useMapaCliente(paciente?.id);
+  const [params, setParams] = useSearchParams();
+  const abrirInicial = params.get(PARAM_RESPONDER);
+  const limparAbrirInicial = useCallback(() => setParams({}, { replace: true }), [setParams]);
 
   if (portal.isLoading || carregando) {
     return (
@@ -159,7 +163,12 @@ export default function PacienteMapa() {
 
           <section aria-labelledby="mapa-funil">
             <h2 id="mapa-funil" className="sr-only">Questionários para responder</h2>
-            <QuestionariosClinicosSection pacienteId={paciente.id} variante="funil" />
+            <QuestionariosClinicosSection
+              pacienteId={paciente.id}
+              variante="funil"
+              abrirInicial={abrirInicial}
+              aoAbrirInicial={limparAbrirInicial}
+            />
           </section>
 
           <section aria-labelledby="mapa-proximo">

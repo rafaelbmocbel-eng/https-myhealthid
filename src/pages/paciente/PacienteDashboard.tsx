@@ -32,8 +32,15 @@ import { CAMINHO_CHECKIN, useCheckinSerie } from '@/hooks/useCheckinSemanal';
 import { NIVEL_LIMITES } from '@/hooks/useRecompensas';
 import { calcularPerdaDimensao } from '@/utils/myid/lossTable';
 import { scoresDoResultado } from '@/utils/myid/scores';
-import { INSTRUMENTOS, dividirFunil, instrumentosRecomendados } from '@/lib/instrumentosClinicos';
-import { CAMINHO_MAPA } from '@/utils/myid/mapaCliente';
+import { INSTRUMENTOS } from '@/lib/instrumentosClinicos';
+import {
+  TEXTO_DO_QUESTIONARIO, cartaoDeRefazer, cartaoDeResponder, montarFunilDoInicio,
+  type CartaoDeQuestionario, type FunilDoInicio, type LinhaComRespostas,
+} from '@/lib/proximoPassoQuestionario';
+import { adiarCartao, estaAdiado, lerAdiados, type Adiados, type CartaoAdiavel } from '@/lib/adiamentoDoCartao';
+import CartaoQuestionarioDoInicio from '@/components/paciente/CartaoQuestionarioDoInicio';
+import { CAMINHO_MAPA, caminhoParaResponder } from '@/utils/myid/mapaCliente';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
 interface PacienteInfo {
@@ -99,7 +106,8 @@ export default function PacienteDashboard() {
   const [abaTocada, setAbaTocada] = useState(false);
   // Sub-abas dentro da Jornada: as metas do dia OU os planos personalizados.
   const [focos, setFocos] = useState<{ oportunidade: string; atencao: string | null } | null>(null);
-  const [proxInstrumento, setProxInstrumento] = useState<{ nome: string; sigla: string } | null>(null);
+  const [funilInicio, setFunilInicio] = useState<FunilDoInicio | null>(null);
+  const [adiados, setAdiados] = useState<Adiados>({});
 
   const notifications = usePacienteNotifications(user?.id);
   const { isFree, isInTrial, trialDiasRestantes, emCarencia, bloqueadoClinico, diasRestantesCarencia } = useWellnessAccess();
@@ -119,6 +127,11 @@ export default function PacienteDashboard() {
 
   // Check-in semanal: o Início só o oferece quando a consulta deu certo (sem a tabela, some).
   const checkin = useCheckinSerie(paciente?.id);
+
+  // "Agora não" nos cartões de questionário: guardado só neste aparelho.
+  useEffect(() => {
+    if (paciente?.id) setAdiados(lerAdiados(paciente.id));
+  }, [paciente?.id]);
 
   useEffect(() => {
     if (!user) return;
@@ -196,8 +209,9 @@ export default function PacienteDashboard() {
             .eq('paciente_id', pac.id)
             .maybeSingle(),
           (supabase as any).from('questionarios_clinicos')
-            .select('instrumento')
-            .eq('paciente_id', pac.id),
+            .select('instrumento, escore, classificacao, respostas, created_at')
+            .eq('paciente_id', pac.id)
+            .order('created_at', { ascending: false }),
           // Fallback do MyID importado do app antigo: pode estar só aqui.
           (supabase as any).from('avaliacoes_identidade')
             .select('id, myid_score, myid_analysis, terapeuta_id, created_at')
@@ -260,11 +274,8 @@ export default function PacienteDashboard() {
             });
           }
 
-          // Próximo questionário apontado pelo MyID (o primeiro recomendado
-          // que ainda não foi respondido) — mostrado dentro do funil
-          const respondidos = new Set(((questClinRes.data as any[]) || []).map((r: any) => r.instrumento));
-          const prox = dividirFunil(instrumentosRecomendados(sc), respondidos, sc).agora[0];
-          setProxInstrumento(prox ? { nome: INSTRUMENTOS[prox].nome, sigla: INSTRUMENTOS[prox].sigla } : null);
+          // Mesma fila do "Seu mapa" (inclui o PHQ-9 depois de um PHQ-4 que indica humor mais baixo).
+          setFunilInicio(montarFunilDoInicio(sc, (questClinRes.data as LinhaComRespostas[] | null) ?? []));
         }
         // Prompt do MyID: "primeira vez" só se NÃO houver MyID em nenhuma das
         // tabelas (senão o migrado seria mandado refazer). Reavaliação mensal
@@ -311,7 +322,8 @@ export default function PacienteDashboard() {
   const historicoFeito = !!(paciente as any)?.historico_clinico?.ultimo_envio;
   const cadastroCompleto = (paciente as any)?.cadastro_status !== 'pendente_paciente';
   const questSemPlano = isFree && !isInTrial;
-  const questionariosOk = myidConcluido && stats.pendentes === 0 && !proxInstrumento;
+  const proxQuestionario = funilInicio?.pendentes[0] ?? null;
+  const questionariosOk = myidConcluido && stats.pendentes === 0 && !proxQuestionario;
 
   // Núcleo (o que o cliente faz sozinho) — só ele decide se o onboarding acabou.
   const passosNucleo = [
@@ -325,7 +337,7 @@ export default function PacienteDashboard() {
   const mostrarCheckin = checkin.disponivel;
   const checkinFeito = checkin.respondeuEstaSemana;
   const passosExtras = [
-    { done: questionariosOk, label: 'Questionários', sub: proxInstrumento ? `Próximo: ${proxInstrumento.sigla} — ${proxInstrumento.nome}` : (questSemPlano ? 'Veja o seu mapa e o que responder' : 'PAR-Q+, nutricional e físico'), path: questSemPlano ? CAMINHO_MAPA : '/paciente/questionarios?foco=plano' },
+    { done: questionariosOk, label: 'Questionários', sub: proxQuestionario ? `Próximo: ${INSTRUMENTOS[proxQuestionario].sigla} — ${TEXTO_DO_QUESTIONARIO[proxQuestionario].titulo}` : (questSemPlano ? 'Veja o seu mapa e o que responder' : 'PAR-Q+, nutricional e físico'), path: questSemPlano ? CAMINHO_MAPA : '/paciente/questionarios?foco=plano' },
     { done: nExames > 0, label: 'Exames presenciais', sub: 'Bioimpedância, pisada, dinamometria — com seu profissional', path: '/paciente/exames' },
     ...(mostrarCheckin ? [{ done: checkinFeito, label: 'Check-in da semana', sub: '30 segundos: acompanhe sua evolução', path: CAMINHO_CHECKIN }] : []),
   ];
@@ -335,7 +347,11 @@ export default function PacienteDashboard() {
 
   // PRÓXIMA MELHOR AÇÃO — um único próximo passo, lido do estado do cliente, pra
   // ele nunca ficar sem saber o que fazer. Ordem: onboarding → contexto do dia.
-  const proximaAcao: { titulo: string; sub: string; cta: string; path: string } | null = (() => {
+  const agora = new Date();
+  const comoQuestionario = (c: CartaoDeQuestionario) => ({
+    titulo: c.titulo, sub: c.sub, cta: c.cta, path: caminhoParaResponder(c.instrumento), questionario: c,
+  });
+  const proximaAcao: { titulo: string; sub: string; cta: string; path: string; questionario?: CartaoDeQuestionario } | null = (() => {
     if (!cadastroCompleto) return { titulo: 'Complete seu cadastro', sub: 'Seus dados básicos para começar', cta: 'Completar', path: '/paciente/perfil' };
     if (!myidConcluido) return { titulo: 'Comece por aqui', sub: 'Descubra seu perfil de saúde com o MyID', cta: 'Fazer meu MyID', path: '/paciente/questionarios' };
     if (!historicoFeito) return { titulo: 'Falta pouco!', sub: 'Conte seu histórico clínico — é o que monta seu avatar', cta: 'Contar histórico', path: '/paciente/questionarios?foco=historico' };
@@ -345,11 +361,24 @@ export default function PacienteDashboard() {
       const horas = (parseISO(prox.data_inicio).getTime() - Date.now()) / 3600000;
       if (horas > 0 && horas < 24) return { titulo: 'Sua consulta é em breve', sub: format(parseISO(prox.data_inicio), "EEE, d 'de' MMM · HH:mm", { locale: ptBR }), cta: 'Ver na agenda', path: '/paciente/agenda' };
     }
+    // O que o MyID indicou vem antes do diário: a pessoa acabou de responder o MyID e o diário volta quando a fila do mapa acabar.
+    const doMapa = funilInicio && !estaAdiado(adiados, 'responder', agora) ? cartaoDeResponder(funilInicio) : null;
+    if (doMapa) return comoQuestionario(doMapa);
     if (!notifications.diarioHoje) return { titulo: 'Como você está hoje?', sub: 'Registre seu dia em menos de 1 minuto', cta: 'Registrar', path: '/paciente/diario' };
     if (showMyIdPrompt && myIdPromptType === 'monthly') return { titulo: 'Hora de atualizar seu MyID', sub: 'Já faz um mês — veja como você evoluiu', cta: 'Atualizar', path: '/paciente/questionarios' };
     if (mostrarCheckin && !checkinFeito) return { titulo: 'Faça seu check-in da semana', sub: '30 segundos: acompanhe sua evolução', cta: 'Fazer check-in', path: CAMINHO_CHECKIN };
+    const refazer = funilInicio && !estaAdiado(adiados, 'refazer', agora) ? cartaoDeRefazer(funilInicio, agora) : null;
+    if (refazer) return comoQuestionario(refazer);
     return null; // tudo em dia → celebração
   })();
+
+  const adiarQuestionario = (tipo: CartaoAdiavel) => {
+    if (!paciente) return;
+    setAdiados(adiarCartao(paciente.id, tipo, new Date(), adiados));
+    toast('Combinado. Volto a perguntar em 7 dias.');
+  };
+
+  const cartaoQuestionario = proximaAcao?.questionario ?? null;
 
   // Onboarding pronto → o Início abre direto na Jornada (uso diário). Enquanto
   // há passos, abre em "Passos". Respeita a escolha manual do usuário.
@@ -441,7 +470,13 @@ export default function PacienteDashboard() {
 
           {/* PRÓXIMA MELHOR AÇÃO — um card no topo que sempre diz o que fazer
               agora, para o cliente não se perder entre as abas. */}
-          {proximaAcao ? (
+          {cartaoQuestionario ? (
+            <CartaoQuestionarioDoInicio
+              cartao={cartaoQuestionario}
+              onAbrir={() => navigate(caminhoParaResponder(cartaoQuestionario.instrumento))}
+              onAdiar={() => adiarQuestionario(cartaoQuestionario.tipo)}
+            />
+          ) : proximaAcao ? (
             <button
               onClick={() => navigate(proximaAcao.path)}
               className="w-full rounded-2xl bg-primary text-primary-foreground p-4 flex items-center gap-3 text-left shadow-sm active:scale-[0.99]"

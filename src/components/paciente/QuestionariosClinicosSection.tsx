@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
@@ -16,10 +16,11 @@ import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { useWellnessAccess } from '@/hooks/useWellnessAccess';
 import {
-  INSTRUMENTOS, MOTIVO_RECOMENDACAO, rotuloParaCliente,
+  INSTRUMENTOS, rotuloParaCliente,
   dividirFunil, instrumentosRecomendados, perguntasVisiveis, valoresDasRespostas, type InstrumentoId,
 } from '@/lib/instrumentosClinicos';
 import { precisaAcolhimento } from '@/lib/acolhimentoItem9';
+import { TEXTO_DO_QUESTIONARIO } from '@/lib/proximoPassoQuestionario';
 import { dataCurta } from '@/lib/retornoQuestionario';
 import { scoresDoResultado } from '@/utils/myid/scores';
 import AnamneseNutricionalCard from '@/components/paciente/AnamneseNutricionalCard';
@@ -31,12 +32,15 @@ interface Props {
   pacienteId: string;
   /** 'funil' (tela "Seu mapa"): até 3 por vez, o resto em "Para depois". 'plano' lista todos. */
   variante?: 'funil' | 'plano';
+  /** Questionário a abrir assim que os dados chegarem (link do "Seu próximo passo"). Só vale se o MyID indicou esse. */
+  abrirInicial?: string | null;
+  aoAbrirInicial?: () => void;
 }
 
 // Questionários clínicos ADAPTATIVOS: o MyID decide quais aparecem, para todos os clientes.
 // PAR-Q+ e PSFS sempre; os demais só quando a dimensão indica. Só o que monta plano
 // (anamnese nutricional e o convite) continua no Premium.
-export default function QuestionariosClinicosSection({ pacienteId, variante = 'plano' }: Props) {
+export default function QuestionariosClinicosSection({ pacienteId, variante = 'plano', abrirInicial = null, aoAbrirInicial }: Props) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { isFree, isInTrial, isLoading: tierCarregando, isError: tierErro } = useWellnessAccess();
@@ -125,6 +129,21 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
     onError: (e: any) => toast.error(e.message || 'Erro ao salvar'),
   });
 
+  useEffect(() => {
+    if (!abrirInicial || !data) return;
+    if (data.temMyid) {
+      const indicados: string[] = instrumentosRecomendados(data.scores, {
+        phq4: data.ultimos.get('phq4'),
+        respondidos: new Set<string>(data.ultimos.keys()),
+      });
+      if (indicados.includes(abrirInicial)) {
+        setAberto(abrirInicial as InstrumentoId);
+        setRespostas({});
+      }
+    }
+    aoAbrirInicial?.();
+  }, [abrirInicial, data, aoAbrirInicial]);
+
   if (!data) return null;
 
   const recomendados = instrumentosRecomendados(data.scores, {
@@ -156,8 +175,8 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
         className="w-full flex items-center gap-3 p-3 rounded-xl border border-border/40 hover:bg-muted/40 text-left transition-colors">
         <Sparkles className="h-5 w-5 text-violet-500 shrink-0" />
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold">{i.nome} <span className="text-muted-foreground font-normal">({i.sigla})</span></p>
-          <p className="text-[11px] text-muted-foreground">{MOTIVO_RECOMENDACAO[id]} · {i.tempoEstimado}</p>
+          <p className="text-sm font-semibold">{TEXTO_DO_QUESTIONARIO[id].titulo}</p>
+          <p className="text-[11px] text-muted-foreground">{TEXTO_DO_QUESTIONARIO[id].apoio} · {i.sigla} · {i.tempoEstimado}</p>
         </div>
         <Badge variant="outline" className="text-[10px] shrink-0">Responder</Badge>
       </button>

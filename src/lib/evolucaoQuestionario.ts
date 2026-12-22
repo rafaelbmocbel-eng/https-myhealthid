@@ -146,6 +146,12 @@ export function mudancaEntreFaixas(instrumento: InstrumentoId, de: string, para:
   return rPara < rDe ? 'melhorou' : 'dificil';
 }
 
+/** A melhor faixa do questionário (a primeira da lista, da melhor para a pior). */
+export function ehMelhorFaixa(instrumento: InstrumentoId, classificacao: string): boolean {
+  const faixas = REGRAS[instrumento]?.faixas ?? [];
+  return faixas.length > 0 && faixas[0] === classificacao;
+}
+
 /** Cada questionário com mais de uma resposta vira uma evolução; com uma só, "primeira resposta". Linhas sem data ou faixa são ignoradas. */
 export function montarEvolucoes(linhas: readonly LinhaDoHistorico[]): Partial<Record<InstrumentoId, EvolucaoDoResultado>> {
   const porInstrumento = new Map<InstrumentoId, { ponto: PontoDaEvolucao; ordem: number; t: number }[]>();

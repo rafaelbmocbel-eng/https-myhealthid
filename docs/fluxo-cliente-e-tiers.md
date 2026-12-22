@@ -531,3 +531,29 @@ pelo Rafael antes de construir; as quatro decisões abaixo foram aprovadas como 
   continua em outras telas (lista de questionários e cartão do profissional); trocar lá é decisão do Rafael.
 - Código: `src/lib/evolucaoQuestionario.ts` (regras e textos), `src/lib/graficoEvolucao.ts` (posições do gráfico),
   `src/components/paciente/ResultadosDoMapa.tsx` e `EvolucaoQuestionario.tsx` (tela).
+
+### "Seu próximo passo" do Início passa a indicar o questionário do mapa (decisão do Rafael, 22/12/2026)
+
+Antes, depois dos quatro primeiros passos o cartão do topo nunca falava dos questionários: ia para o diário ou "Você está em dia!"
+enquanto o mapa ainda tinha questionários esperando, e o Início nem conhecia o PHQ-9. Tela de exemplo aprovada pelo Rafael; as quatro
+decisões abaixo foram aprovadas como recomendadas.
+
+- **Ordem do cartão** (o primeiro item que valer): cadastro → MyID → histórico clínico → contar a história → consulta em menos de 24 h →
+  **próximo questionário do mapa** → diário de hoje → atualizar o MyID (após 1 mês) → check-in da semana → **refazer um questionário** →
+  "Você está em dia!". O fluxo de entrada não muda; o questionário só entra depois dos quatro primeiros passos.
+- **Mesma fila do mapa** (`src/lib/proximoPassoQuestionario.ts`): usa `instrumentosRecomendados` + `dividirFunil`, com o PHQ-4 abrindo o
+  PHQ-9. O cartão mostra só o primeiro da fila ("Falta 1 / Faltam 3 no seu mapa"). Vale para gratuitos e premium.
+- **"Responder" abre o questionário direto**: `/paciente/mapa?responder=<id>` (`caminhoParaResponder`). A seção de questionários do mapa
+  abre o questionário se ele estiver entre os que o MyID indica (também vale para "Refazer"); nome inventado ou não indicado é ignorado,
+  e o parâmetro é limpo do endereço.
+- **"Agora não"** (`src/lib/adiamentoDoCartao.ts`): esconde por 7 dias, só neste aparelho (localStorage por cliente, sem banco). O
+  cartão de questionário e o de refazer têm prazos separados. Sem armazenamento no aparelho, vale só com a tela aberta.
+- **Refazer no Início**: só depois do prazo já aprovado (4 semanas; 3 meses para qualidade de vida, Nórdico e IPAQ) e só se a última faixa
+  não era a melhor (`ehMelhorFaixa`). Fica por último na fila, só na tela (nada no WhatsApp). O PAR-Q+ nunca entra. Se houver vários
+  vencidos, vem o que espera há mais tempo, e só entre os que o mapa ainda recomenda.
+- **Frases novas** (`TEXTO_DO_QUESTIONARIO`), aprovadas: o título convida e o apoio diz do que se trata ("Entenda melhor o seu sono" /
+  "Perguntas sobre como você tem dormido."). Também substituem os textos antigos nos cartões do mapa, na lista "Seus primeiros passos"
+  ("Próximo: ISI — Entenda melhor o seu sono") e saíram os "Seu MyID indicou sono prejudicado…" (`MOTIVO_RECOMENDACAO` foi removido).
+  O nome oficial do questionário continua dentro do próprio questionário. O número de perguntas só aparece quando é fixo (o PHQ-9 e o
+  PSFS não mostram, porque têm pergunta condicional ou atividades livres).
+- **Não muda:** o que o profissional vê, o que a pessoa compartilha, o banco de dados e o WhatsApp.
