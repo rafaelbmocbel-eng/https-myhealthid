@@ -2,6 +2,7 @@
 // a partir do MyID e dos questionários que ele já respondeu. É triagem para orientar o
 // cuidado e indicar o tipo de profissional; não é diagnóstico e não muda a nota do MyID.
 import { INSTRUMENTOS, rotuloParaCliente, type InstrumentoId } from '@/lib/instrumentosClinicos';
+import { montarEvolucoes, type EvolucaoDoResultado } from '@/lib/evolucaoQuestionario';
 
 export type EixoId = 'corpo' | 'mente' | 'vida';
 export type NivelEixo = 'verde' | 'amarelo' | 'vermelho';
@@ -105,6 +106,7 @@ export interface EntradaQuestionario {
   escore: number | null;
   classificacao: string | null;
   respostas?: unknown;
+  created_at?: string | null;
 }
 
 export interface EixoMapa {
@@ -133,6 +135,11 @@ export interface MapaCliente {
   eixos: EixoMapa[];
   resultados: ResultadoDoMapa[];
   metas: MetaDoCliente[];
+  /**
+   * Histórico de cada questionário, para o cliente ver a própria evolução. Fica fora de `resultados` de propósito:
+   * o resumo compartilhado com o profissional copia `resultados` inteiro, e a evolução não vai junto.
+   */
+  evolucoes: Partial<Record<InstrumentoId, EvolucaoDoResultado>>;
   /** Categorias da vitrine indicadas pelo mapa, da mais para a menos prioritária. */
   categorias: CategoriaProfissional[];
   alertasMarcados: boolean;
@@ -234,6 +241,7 @@ export function montarMapa(entrada: {
     eixos,
     resultados,
     metas,
+    evolucoes: montarEvolucoes(entrada.questionarios),
     categorias: categoriasIndicadas(gravidadeDaDimensao, gravidadeDoInstrumento),
     alertasMarcados: entrada.alertasMarcados,
   };

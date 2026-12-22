@@ -507,3 +507,27 @@ e barras, continua como antes).
   "Médico" na busca de profissionais, então o médico aparece só no texto. O nome do SBST para o cliente é "START Back — como está sua dor".
 - **Sem barra de faixas** no SBST (a faixa depende também das 5 perguntas emocionais) e no PSFS (nota com decimais); a nota do PSFS
   aparece com vírgula ("5,7 de 10").
+
+### Evolução dos questionários no "Seu mapa" (decisão do Rafael, 22/12/2026)
+
+O cartão "Resultados dos questionários" do mapa mostra, além do último resultado, se mudou desde a vez anterior. Tela de exemplo aprovada
+pelo Rafael antes de construir; as quatro decisões abaixo foram aprovadas como estão.
+
+- **Três palavras, sem vermelho:** "Melhorou", "Parecido" e "Mais difícil que antes" (e "Primeira resposta" quando só há uma). No
+  "Mais difícil que antes" a folha diz que isso acontece e sugere conversar com um profissional de saúde. Nada de "piorou".
+- **Só a mudança de faixa conta** (`mudancaEntreFaixas`): usa as faixas já aprovadas, sem corte novo. Dentro da mesma faixa é "Parecido",
+  mesmo com a nota diferente. Uma nota a mais na borda da faixa pode virar "Mais difícil que antes"; ajustar depois do piloto (fase 4).
+- **Refazer:** só uma frase ("Você pode refazer a partir de dd/mm"), sem lembrete no WhatsApp. 4 semanas para PHQ-9, PHQ-4, PSS-10, ISI,
+  PSFS e SBST; 3 meses para qualidade de vida, Nórdico e IPAQ. Datas de outro ano mostram o ano. Os prazos também se acertam no piloto.
+- **O gráfico para na faixa em que a pessoa esteve** (`eixoDoGrafico`): faixas piores que ela nunca atingiu não são desenhadas, para não
+  assustar. A nota máxima continua escrita ("7 de 27"). Se a nota subir, o gráfico cresce junto.
+- **Sem evolução no PAR-Q+:** é triagem de segurança para exercício, não algo que "melhora".
+- **Gráfico por faixa** (Nórdico, SBST, IPAQ): a nota sozinha não decide a faixa (ou não há nota), então o eixo é a posição da faixa.
+  Nos demais, o eixo é a nota e as faixas aparecem como fundo colorido; nome da faixa só dentro dela, fora da linha e dos pontos.
+- **O que o profissional recebe não muda.** A evolução fica em `MapaCliente.evolucoes`, fora de `resultados`: o resumo compartilhado copia
+  `resultados` inteiro e o histórico não vai junto (há teste para isso). Os três cartões do mapa e a digital do MyID também não mudam.
+- **Sem mudança no banco:** o histórico já é guardado (cada resposta é uma linha em `questionarios_clinicos`) e o hook já lia todas as linhas.
+- **Subtítulo da folha:** o nome oficial do ISI ("Índice de Gravidade de Insônia") vira "Como está o seu sono" para o cliente. O nome oficial
+  continua em outras telas (lista de questionários e cartão do profissional); trocar lá é decisão do Rafael.
+- Código: `src/lib/evolucaoQuestionario.ts` (regras e textos), `src/lib/graficoEvolucao.ts` (posições do gráfico),
+  `src/components/paciente/ResultadosDoMapa.tsx` e `EvolucaoQuestionario.tsx` (tela).

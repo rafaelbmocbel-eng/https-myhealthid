@@ -6,6 +6,7 @@ import PortalSkeleton from '@/components/paciente/PortalSkeleton';
 import PortalErrorState from '@/components/paciente/PortalErrorState';
 import PortalSemVinculoCard from '@/components/paciente/PortalSemVinculoCard';
 import QuestionariosClinicosSection from '@/components/paciente/QuestionariosClinicosSection';
+import ResultadosDoMapa from '@/components/paciente/ResultadosDoMapa';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { usePacientePortal } from '@/hooks/usePacientePortal';
@@ -153,28 +154,7 @@ export default function PacienteMapa() {
           )}
 
           {mapa.resultados.length > 0 && (
-            <section aria-labelledby="mapa-resultados">
-              <Card>
-                <CardContent className="space-y-2 p-4">
-                  <h2 id="mapa-resultados" className="text-sm font-bold text-foreground">Resultados dos questionários</h2>
-                  <dl className="space-y-1.5">
-                    {mapa.resultados.map((r) => (
-                      <div key={r.id} className="flex items-baseline justify-between gap-3 rounded-lg bg-muted/40 px-3 py-1.5 text-sm">
-                        <dt className="min-w-0 flex-1 text-muted-foreground">
-                          <span className="font-semibold text-foreground">{r.sigla}</span> · {r.nome}
-                        </dt>
-                        <dd className="shrink-0 text-right text-foreground">
-                          {r.escore != null && r.escoreMax != null && (
-                            <span className="tabular-nums">{r.escore} de {r.escoreMax} · </span>
-                          )}
-                          <span className="font-medium">{r.classificacao}</span>
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </CardContent>
-              </Card>
-            </section>
+            <ResultadosDoMapa resultados={mapa.resultados} evolucoes={mapa.evolucoes} />
           )}
 
           <section aria-labelledby="mapa-funil">
