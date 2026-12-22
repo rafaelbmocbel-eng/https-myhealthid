@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { hojeBR } from "../_shared/tz.ts";
+import { calcularDeltasEvolucao } from "../_shared/evolucao-myid.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -379,6 +380,8 @@ serve(async (req) => {
         .eq("paciente_id", pacienteId)
         .eq("terapeuta_id", terapeutaId)
         .neq("id", inserted.id)
+        // Só avaliações com nota MyID-100: as do formato antigo não têm nota e geravam variação falsa.
+        .not("myid_score", "is", null)
         .order("created_at", { ascending: false })
         .limit(1);
 
@@ -404,21 +407,7 @@ serve(async (req) => {
         myid_score: inserted.myid_score,
       };
 
-      const deltas = prev ? {
-        delta_e: (inserted.score_e ?? 0) - (prev.score_e ?? 0),
-        delta_p: (inserted.score_p ?? 0) - (prev.score_p ?? 0),
-        delta_c: (inserted.score_c ?? 0) - (prev.score_c ?? 0),
-        delta_f: (inserted.score_f ?? 0) - (prev.score_f ?? 0),
-        delta_d: (inserted.score_d ?? 0) - (prev.score_d ?? 0),
-        delta_r: (inserted.score_r ?? 0) - (prev.score_r ?? 0),
-        delta_efi: (inserted.score_efi ?? 0) - (prev.score_efi ?? 0),
-        delta_i: (inserted.score_i ?? 0) - (prev.score_i ?? 0),
-        delta_n: (inserted.score_n ?? 0) - (prev.score_n ?? 0),
-        delta_id_final: (inserted.myid_score ?? 0) - (prev.myid_score ?? prev.id_final ?? 0),
-      } : {
-        delta_e: 0, delta_p: 0, delta_c: 0, delta_f: 0,
-        delta_d: 0, delta_r: 0, delta_efi: 0, delta_i: 0, delta_n: 0, delta_id_final: 0,
-      };
+      const deltas = calcularDeltasEvolucao(inserted, prev);
 
       const diasDesdeAnterior = prev
         ? Math.round((new Date(inserted.created_at).getTime() - new Date(prev.created_at).getTime()) / (1000 * 60 * 60 * 24))

@@ -292,6 +292,35 @@ export function calcularPerdaMedicamentos(meds: {
   return { perda_pontos: penalty, medicamentos };
 }
 
+// Cada sinal de alerta tira 3 pontos da nota (no máximo 15). A tela de perdas e o
+// cálculo usam estas mesmas constantes, para a lista sempre fechar com a nota.
+export const PERDA_POR_ALERTA = 3;
+export const PERDA_MAXIMA_ALERTAS = 15;
+
+export function perdaPorAlertas(quantidade: number): number {
+  return Math.min(Math.max(0, quantidade) * PERDA_POR_ALERTA, PERDA_MAXIMA_ALERTAS);
+}
+
+/** Soma tudo o que a nota desconta: dimensões + sinais de alerta + medicação (med < 0 desconta; > 0 devolve). */
+export function totalPerdasMyID(perdas: Record<string, PerdaCalculada>, alertasAtivos: number, med: number): number {
+  const dimensoes = Object.values(perdas).reduce((soma, p) => soma + p.perda_pontos, 0);
+  return dimensoes + perdaPorAlertas(alertasAtivos) - med;
+}
+
+// Resultados salvos antes da troca de nomes (jun–out/2026) ainda trazem "CRÍTICO".
+// Só vale para quem tem nota MyID-100: no formato antigo (ID Final, 0–50) "CRÍTICO"
+// era outra faixa e não pode ser trocado.
+const NOMES_ANTIGOS_MYID100: Record<string, string> = {
+  'CRÍTICO SEVERO': 'ATENÇÃO PRIORITÁRIA',
+  'CRÍTICO': 'ATENÇÃO',
+};
+
+export function nomeAtualDaClassificacao(nome: string | null | undefined, temNotaMyID100: boolean): string {
+  if (!nome) return '';
+  if (!temNotaMyID100) return nome;
+  return NOMES_ANTIGOS_MYID100[nome.trim().toUpperCase()] ?? nome;
+}
+
 /** Main MyID-100 classification */
 export function classificarMyID100(score: number, temGatilhoCritico?: boolean): {
   nome: string; cor: string; emoji: string;

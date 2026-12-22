@@ -5,6 +5,7 @@
  * - Busca a última avaliação MyID concluída do paciente autenticado.
  * - Compartilha via Web Share API quando disponível, com fallback para download.
  */
+import { nomeAtualDaClassificacao } from '@/utils/myid/lossTable';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { FileDown, Loader2, Share2 } from 'lucide-react';
@@ -100,8 +101,9 @@ export default function MyIDPDFButton() {
       const myidScore = Number(
         result.myidScore ?? result.MyID_score ?? result.myid_100?.score ?? result.myid_100?.pontuacao_final ?? 0,
       );
-      const classificacao = String(
-        result.classificacao || result.myidStatus || result.myid_100?.classificacao || 'MODERADO',
+      const classificacao = nomeAtualDaClassificacao(
+        String(result.classificacao || result.myidStatus || result.myid_100?.classificacao || 'MODERADO'),
+        true,
       );
       const driverRaw = result.myid_100?.driver_primario || result.driverPrimario || null;
 

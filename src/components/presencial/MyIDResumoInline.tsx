@@ -1,3 +1,4 @@
+import { nomeAtualDaClassificacao } from '@/utils/myid/lossTable';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Fingerprint, ChevronRight, AlertTriangle, ArrowDown, ArrowUp } from 'lucide-react';
@@ -82,7 +83,7 @@ export default function MyIDResumoInline({ pacienteId }: Props) {
   }
 
   const score = Number(ultima.myid_score ?? 0);
-  const classificacao = (ultima as any).classificacao || '—';
+  const classificacao = nomeAtualDaClassificacao((ultima as any).classificacao, ultima.myid_score != null) || '—';
   const dados: any = ultima.dados_avaliacao || {};
   const driver = dados?.primary_driver?.dimension || dados?.primaryDriver;
   const redFlags = !!dados?.red_flags_detected;

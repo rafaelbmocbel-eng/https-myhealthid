@@ -10,7 +10,7 @@ import {
 import type { EvolucaoRecord } from '@/hooks/useEvolucaoPaciente';
 import { useAuth } from '@/contexts/AuthContext';
 
-import { calcularPerdaDimensao } from '@/utils/myid/lossTable';
+import { calcularPerdaDimensao, nomeAtualDaClassificacao } from '@/utils/myid/lossTable';
 
 // ── Dimension configuration: demand (higher raw = worse) vs capacity (higher raw = better) ──
 const DIMENSION_CONFIG: { key: string; dbKey: string; label: string; color: string; type: 'demand' | 'capacity' }[] = [
@@ -133,7 +133,7 @@ export default function EvolucaoDashboard({ evolucoes, pacienteNome, terapeutaNo
   const scoreAtual = getMainScore(ultima);
   const scoreInicial = getMainScore(primeira);
   const deltaScore = Number((scoreAtual - scoreInicial).toFixed(1));
-  const classificacaoAtual = ultima?.classificacao || '—';
+  const classificacaoAtual = nomeAtualDaClassificacao(ultima?.classificacao, ultima?.myid_score != null) || '—';
 
   // Radar: use loss-based "impacto" for demand dimensions, "deficit" for capacity
   const radarData = DIMENSION_CONFIG.map(dim => {
@@ -405,7 +405,7 @@ export default function EvolucaoDashboard({ evolucoes, pacienteNome, terapeutaNo
                       {new Date(ev.data_registro).toLocaleDateString('pt-BR')}
                     </span>
                     {ev.classificacao && (
-                      <Badge variant="outline" className="text-[10px] h-4">{ev.classificacao}</Badge>
+                      <Badge variant="outline" className="text-[10px] h-4">{nomeAtualDaClassificacao(ev.classificacao, ev.myid_score != null)}</Badge>
                     )}
                     {isLatest && (
                       <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] h-4">Mais recente</Badge>

@@ -1,3 +1,4 @@
+import { nomeAtualDaClassificacao } from '@/utils/myid/lossTable';
 import { useState, useEffect } from 'react';
 import { useLayoutConfig } from '@/contexts/LayoutConfigContext';
 import { ArrowLeft, Target, Link2, Copy, MessageCircle, Mail, Plus, Loader2, FileText, Calendar, BarChart3, CalendarDays, Dumbbell, AlignCenter, Fingerprint, UserCircle, ExternalLink, Presentation, Activity, CheckCircle2, ClipboardList, StickyNote, Smartphone, Download, Mic, Eye, ChevronDown, Edit3, Save, Trash2 } from 'lucide-react';
@@ -316,7 +317,7 @@ export default function PacienteDashboardIdentidade({ paciente, onBack, subTab, 
         const result = (av.resultado_processado || {}) as any;
         const scores = result.componentScores || result.component_scores || {};
         const myidScoreRaw = result.myidScore ?? result.MyID_score ?? result.myid_100?.score ?? result.myid_100?.myid_score ?? 0;
-        const classificacao = result.classificacao || result.myidStatus || result.myid_100?.classificacao || 'N/A';
+        const classificacao = nomeAtualDaClassificacao(result.classificacao || result.myidStatus || result.myid_100?.classificacao || 'N/A', result.myid_100 != null || result.MyID_score != null);
         const redFlagsDetected = result.redFlagsDetected ?? result.red_flags_detected ?? false;
         const _rawFlags = result.redFlagAlerts ?? result.red_flag_alerts ?? result.red_flags_details ?? result.red_flags;
         const redFlagsList: string[] = Array.isArray(_rawFlags)
@@ -571,7 +572,7 @@ export default function PacienteDashboardIdentidade({ paciente, onBack, subTab, 
           },
           redFlagsDetected: !!(latestMyID.red_flags as any)?.detected,
           redFlagAlerts: (latestMyID.red_flags as any)?.alerts || [],
-          classificacao: latestMyID.classificacao || '',
+          classificacao: nomeAtualDaClassificacao(latestMyID.classificacao, latestMyID.myid_score != null),
         },
       };
 
@@ -746,7 +747,7 @@ export default function PacienteDashboardIdentidade({ paciente, onBack, subTab, 
                               </div>
                               <div className="flex items-center gap-2 mt-1">
                                 <div className={`text-xs font-bold px-2 py-0.5 rounded-full ${getMyIDSeverityColor(result?.classificacao || '')}`}>
-                                  {result?.myidStatus || 'Processando...'}
+                                  {nomeAtualDaClassificacao(result?.myidStatus, result?.myid_100 != null || result?.MyID_score != null) || 'Processando...'}
                                 </div>
                               </div>
                             </div>

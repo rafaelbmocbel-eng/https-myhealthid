@@ -14,8 +14,8 @@ import MyIDFormulaDisplay from './MyIDFormulaDisplay';
 import MyIDDicasPessoais from './MyIDDicasPessoais';
 import MyIDTreatmentPlan from './MyIDTreatmentPlan';
 import { shareMyIDResults } from '@/utils/whatsapp';
-import { DIMENSION_LABELS, PerdaCalculada, classificarMyID100, TABELA_PERDAS } from '@/utils/myid/lossTable';
-import { scoresDoResultado } from '@/utils/myid/scores';
+import { DIMENSION_LABELS, PerdaCalculada, classificarMyID100, TABELA_PERDAS, perdaPorAlertas } from '@/utils/myid/lossTable';
+import { scoresDoResultado, contarAlertasAtivos } from '@/utils/myid/scores';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/components/ui/use-toast';
 import { ConfettiBurst } from '@/components/ui/confetti-burst';
@@ -433,6 +433,9 @@ function TerapeutaView({ result, rawData, pacienteId, terapeutaId, perdasItems, 
   const statusCor = classif.cor;
 
   const maxPerda = Math.max(...perdasItems.map((i: PerdaItem) => i.perda), 1);
+  // Sinais de alerta e medicação também mexem na nota: entram na lista para ela fechar com o total.
+  const perdaAlertas = perdaPorAlertas(contarAlertasAtivos(result));
+  const med = Number(scores?.MED ?? 0);
 
   return (
     <div className="space-y-5">
@@ -483,13 +486,13 @@ function TerapeutaView({ result, rawData, pacienteId, terapeutaId, perdasItems, 
       </div>
 
       {/* Análise de perdas — barras */}
-      {perdasItems.length > 0 && (
+      {(perdasItems.length > 0 || perdaAlertas > 0 || med !== 0) && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-bold flex items-center gap-2">
               <Activity className="h-4 w-4 text-muted-foreground" />O que mais está pesando
               <span className="ml-auto text-xs font-normal text-muted-foreground">
-                total −{perdasItems.reduce((s: number, i: PerdaItem) => s + i.perda, 0).toFixed(1)} pts
+                total −{(perdasItems.reduce((s: number, i: PerdaItem) => s + i.perda, 0) + perdaAlertas - med).toFixed(1)} pts
               </span>
             </CardTitle>
           </CardHeader>
@@ -515,6 +518,18 @@ function TerapeutaView({ result, rawData, pacienteId, terapeutaId, perdasItems, 
                 {item.interpretacao && <p className="text-[10px] text-muted-foreground mt-0.5">{item.interpretacao}</p>}
               </div>
             ))}
+            {perdaAlertas > 0 && (
+              <div className="p-2 rounded-lg border border-border/40 flex items-center justify-between gap-2">
+                <span className="text-xs font-bold">Sinais de alerta</span>
+                <span className="text-xs font-black text-destructive tabular-nums">−{perdaAlertas} pts</span>
+              </div>
+            )}
+            {med !== 0 && (
+              <div className="p-2 rounded-lg border border-border/40 flex items-center justify-between gap-2">
+                <span className="text-xs font-bold">Medicação</span>
+                <span className={`text-xs font-black tabular-nums ${med < 0 ? 'text-destructive' : 'text-emerald-600'}`}>{med < 0 ? '−' : '+'}{Math.abs(med)} pts</span>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
@@ -608,6 +623,7 @@ function TerapeutaView({ result, rawData, pacienteId, terapeutaId, perdasItems, 
           driverPrimario={result?.myid_100?.driver_primario}
           gatilhosCriticos={result?.myid_100?.gatilhos_criticos_ativados || []}
           hasRedFlags={red_flags_detected}
+          alertasAtivos={contarAlertasAtivos(result)}
           hideGauge
         />
         <MyIDDicasPessoais scores={scores} myidScore={result?.myid_100 ?? myidScoreValue} pacienteId={pacienteId} terapeutaId={terapeutaId} />

@@ -6,7 +6,7 @@ import {
 import { getMyIDInterpretation } from '@/utils/myidCalculations';
 import {
     TABELA_PERDAS, calcularPerdaDimensao, calcularPerdaMedicamentos,
-    classificarMyID100, identificarDriver, identificarCoDrivers, PerdaCalculada, MyID100Result,
+    classificarMyID100, identificarDriver, perdaPorAlertas, identificarCoDrivers, PerdaCalculada, MyID100Result,
     DriverPrimario, DIMENSION_LABELS, DIMENSION_COLORS, TEMPLATES_INTERPRETACAO,
 } from './lossTable';
 
@@ -543,7 +543,7 @@ export class MyIDCalculator {
             !!(rfData.progressive || rfData.dorPioraConsistente),
             !!(rfData.neuropathy || rfData.dormenciaProgressiva),
         ].filter(Boolean).length;
-        const redFlagPenalty = Math.min(activeRF * 3, 15);
+        const redFlagPenalty = perdaPorAlertas(activeRF);
         totalPerdas += redFlagPenalty;
         this.result.red_flag_penalty = redFlagPenalty;
 

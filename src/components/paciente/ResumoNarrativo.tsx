@@ -1,3 +1,4 @@
+import { nomeAtualDaClassificacao } from '@/utils/myid/lossTable';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -119,7 +120,7 @@ export default function ResumoNarrativo({ pacienteId, notas }: Props) {
       ].filter(Boolean);
 
       let avalText = `Avaliação presencial realizada em ${format(parseISO(latest.created_at), 'dd/MM/yyyy')}.`;
-      if (latest.classificacao) avalText += ` Classificação: ${latest.classificacao}.`;
+      if (latest.classificacao) avalText += ` Classificação: ${nomeAtualDaClassificacao(latest.classificacao, latest.myid_score != null)}.`;
       if (latest.id_final != null) avalText += ` Score Final: ${Number(latest.id_final).toFixed(1)}.`;
       if (scores.length > 0) avalText += ` Scores dimensionais: ${scores.join(', ')}.`;
       if (avalPresenciais.length > 1) {

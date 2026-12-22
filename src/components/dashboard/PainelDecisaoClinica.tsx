@@ -1,3 +1,4 @@
+import { nomeAtualDaClassificacao } from '@/utils/myid/lossTable';
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -187,7 +188,7 @@ export default function PainelDecisaoClinica({ pacienteId, temAgendaFutura = tru
   const band = scoreBand(rawScore);
   const color = scoreColor(rawScore);
   const totalAlerts = redFlags.length + pendentes.length + (estagnado ? 1 : 0);
-  const classificacao = myidAtual?.classificacao || null;
+  const classificacao = nomeAtualDaClassificacao(myidAtual?.classificacao, myidAtual?.myid_score != null) || null;
 
   const { user } = useAuth();
   const [intercorrenciaOpen, setIntercorrenciaOpen] = useState(false);

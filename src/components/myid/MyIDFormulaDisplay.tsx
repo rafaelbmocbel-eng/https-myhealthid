@@ -7,6 +7,7 @@ import MyIDGaugeSemicircle from './MyIDGaugeSemicircle';
 import {
   DIMENSION_LABELS, DIMENSION_COLORS, TEMPLATES_INTERPRETACAO,
   classificarMyID100, PerdaCalculada, calcularPerdaDimensao, identificarDriver,
+  perdaPorAlertas, totalPerdasMyID,
 } from '@/utils/myid/lossTable';
 
 interface ScoreValues {
@@ -23,9 +24,13 @@ interface Props {
   gatilhosCriticos?: string[];
   highlightedKey?: string | null;
   hasRedFlags?: boolean;
+  /** Quantos sinais de alerta estão marcados: cada um tira 3 pontos (máx. 15) e entra na lista de perdas. */
+  alertasAtivos?: number;
   className?: string;
   hideGauge?: boolean;
 }
+
+const pts = (n: number) => Number(n.toFixed(1));
 
 function LossBar({ dim, perda, maxLoss = 20 }: { dim: string; perda: PerdaCalculada; maxLoss?: number }) {
   const color = DIMENSION_COLORS[dim] || '#64748B';
@@ -43,15 +48,33 @@ function LossBar({ dim, perda, maxLoss = 20 }: { dim: string; perda: PerdaCalcul
         />
       </div>
       <span className="text-[11px] font-black w-12 text-right" style={{ color }}>
-        -{perda.perda_pontos}pts
+        -{pts(perda.perda_pontos)}pts
       </span>
       {perda.gatilho_critico && <AlertTriangle className="icon-sm text-red-500 shrink-0" />}
     </div>
   );
 }
 
+// Pontos que a nota desconta (ou devolve) fora das dimensões: alertas e medicação.
+function LinhaDeAjuste({ rotulo, pontos }: { rotulo: string; pontos: number }) {
+  const desconta = pontos < 0;
+  const cor = desconta ? '#64748B' : '#059669';
+  const barWidth = Math.min((Math.abs(pontos) / 20) * 100, 100);
+  return (
+    <div className="flex items-center gap-2 py-1.5">
+      <span className="text-[11px] font-bold w-16 text-right text-foreground/80 shrink-0">{rotulo}</span>
+      <div className="flex-1 h-3 bg-muted/40 rounded-full overflow-hidden shadow-inner">
+        <div className="h-full rounded-full" style={{ width: `${barWidth}%`, backgroundColor: cor }} />
+      </div>
+      <span className="text-[11px] font-black w-12 text-right" style={{ color: cor }}>
+        {desconta ? '-' : '+'}{pts(Math.abs(pontos))}pts
+      </span>
+    </div>
+  );
+}
+
 export default function MyIDFormulaDisplay({
-  scores, myidScore, perdas: perdasProp, driverPrimario, gatilhosCriticos = [], highlightedKey, hasRedFlags = false, className = '', hideGauge = false,
+  scores, myidScore, perdas: perdasProp, driverPrimario, gatilhosCriticos = [], highlightedKey, hasRedFlags = false, alertasAtivos = 0, className = '', hideGauge = false,
 }: Props) {
   const { D, EFI, P, I, R, C, AF, HID, NUT, ERG, N, MED = 0 } = scores;
 
@@ -74,7 +97,8 @@ export default function MyIDFormulaDisplay({
   })();
 
   const driver = driverPrimario || identificarDriver(perdas);
-  const totalPerdas = Object.values(perdas).reduce((sum, p) => sum + p.perda_pontos, 0);
+  const perdaAlertas = perdaPorAlertas(alertasAtivos);
+  const totalPerdas = pts(totalPerdasMyID(perdas, alertasAtivos, MED));
   const temGatilhoCritico = gatilhosCriticos.length > 0 || Object.values(perdas).some(p => p.gatilho_critico);
   const classificacao = classificarMyID100(myidScore, temGatilhoCritico);
   const template = TEMPLATES_INTERPRETACAO[classificacao.nome] || TEMPLATES_INTERPRETACAO['MODERADO'];
@@ -123,7 +147,7 @@ export default function MyIDFormulaDisplay({
       <Card className="shadow-lg border-0 bg-card overflow-hidden rounded-2xl">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-black flex items-center gap-2">
-            📊 Análise de Perdas <span className="text-muted-foreground font-medium text-xs">(total: -{totalPerdas} pts)</span>
+            📊 Análise de Perdas <span className="text-muted-foreground font-medium text-xs">(total: -{totalPerdas} pts{totalPerdas > 100 ? ' — a nota mínima é 0' : ''})</span>
           </CardTitle>
           <CardDescription className="text-xs">Cada problema subtrai pontos da sua pontuação de 100</CardDescription>
         </CardHeader>
@@ -132,6 +156,8 @@ export default function MyIDFormulaDisplay({
             {perdasSorted.map(([dim, perda]) => (
               perda.perda_pontos > 0 && <LossBar key={dim} dim={dim} perda={perda} />
             ))}
+            {perdaAlertas > 0 && <LinhaDeAjuste rotulo="Alertas" pontos={-perdaAlertas} />}
+            {MED !== 0 && <LinhaDeAjuste rotulo="Medicação" pontos={MED} />}
           </div>
           <p className="text-[10px] text-muted-foreground/70 mt-3 leading-relaxed border-t border-border/40 pt-2">
             <strong>Triagem clínica:</strong> dimensões compostas usam agregação por pior item (peso 60%) + média (40%), evitando que um fator crítico isolado seja diluído. Não substitui instrumentos validados (TSK, PCS, PSQI) — apoia a decisão do profissional.
@@ -187,7 +213,7 @@ export default function MyIDFormulaDisplay({
               <div key={item.key} className={cn("space-y-1 p-1.5 rounded-lg transition-all", highlightedKey === item.key && "bg-muted/50 border border-border")}>
                 <div className="flex justify-between text-xs font-bold text-foreground/80">
                   <span>{item.label}</span>
-                  <span>{item.value.toFixed(1)}/10 → <span className="text-red-600">-{perdas[item.key]?.perda_pontos || 0}pts</span></span>
+                  <span>{item.value.toFixed(1)}/10 → <span className="text-red-600">-{pts(perdas[item.key]?.perda_pontos || 0)}pts</span></span>
                 </div>
                 <Progress value={item.value * 10} className="h-2 bg-red-100 [&>div]:bg-red-500" />
               </div>
@@ -215,14 +241,14 @@ export default function MyIDFormulaDisplay({
               <div key={item.key} className={cn("space-y-1 p-1 rounded-lg transition-all", highlightedKey === item.key && "bg-muted/50 border border-border")}>
                 <div className="flex justify-between text-[11px] font-bold text-foreground/80">
                   <span>{item.label}</span>
-                  <span>{item.value.toFixed(1)}/10 → <span className="text-amber-600">-{perdas[item.key]?.perda_pontos || 0}pts</span></span>
+                  <span>{item.value.toFixed(1)}/10 → <span className="text-amber-600">-{pts(perdas[item.key]?.perda_pontos || 0)}pts</span></span>
                 </div>
                 <Progress value={item.value * 10} className={`h-1.5 bg-emerald-100 ${item.value < 5 ? "[&>div]:bg-red-500" : "[&>div]:bg-emerald-500"}`} />
               </div>
             ))}
             <div className="pt-2 mt-2 border-t border-muted/50 space-y-2">
               <div className="flex justify-between text-[11px] font-bold text-foreground/70">
-                <span>Ruído (N)</span><span>{N.toFixed(1)}/10 → <span className="text-slate-600">-{perdas['N']?.perda_pontos || 0}pts</span></span>
+                <span>Ruído (N)</span><span>{N.toFixed(1)}/10 → <span className="text-slate-600">-{pts(perdas['N']?.perda_pontos || 0)}pts</span></span>
               </div>
               {MED !== 0 && (
                 <div className="flex justify-between text-[11px] font-bold text-foreground/70">
@@ -239,7 +265,7 @@ export default function MyIDFormulaDisplay({
         <div className="inline-flex items-center gap-2 bg-muted/30 px-4 py-2 rounded-full border border-border/50">
           <Info className="w-3 h-3 text-muted-foreground" />
           <p className="text-[10px] text-muted-foreground font-medium leading-none">
-            MyID = 100 - <strong>Σ Perdas por dimensão</strong> — Quanto maior, melhor.
+            MyID = 100 - <strong>perdas das dimensões</strong> - alertas - medicação (mínimo 0) — Quanto maior, melhor.
           </p>
         </div>
       </div>

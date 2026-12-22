@@ -1,3 +1,4 @@
+import { nomeAtualDaClassificacao } from '@/utils/myid/lossTable';
 import { useState, lazy, Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -181,7 +182,7 @@ export default function HistoricoAvaliacoesTab({ pacienteId }: Props) {
               const r = m.resultado_processado as any;
               const scoreBruto = r?.MyID_score ?? r?.myidScore ?? r?.MyID;
               const score = m.myid_score_parcial ? Math.round(Number(m.myid_score_parcial)) : (scoreBruto != null ? Math.round(Number(scoreBruto)) : null);
-              const classificacao = r?.status || r?.myid_100?.classificacao || r?.classificacao || r?.classification || r?.myidStatus || '—';
+              const classificacao = nomeAtualDaClassificacao(r?.status || r?.myid_100?.classificacao || r?.classificacao || r?.classification || r?.myidStatus || '—', scoreBruto != null);
               const severityClass = getMyIDSeverityColor(classificacao);
               const date = format(parseISO(m.updated_at || m.created_at), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR });
 

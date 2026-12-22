@@ -3,6 +3,7 @@ import jsPDF from 'jspdf';
 import '@/lib/pdf/patchJsPdf';
 import type { EvolucaoRecord } from '@/hooks/useEvolucaoPaciente';
 import { drawClinicLogo, drawLogoWatermark } from './pdfFingerprintWatermark';
+import { nomeAtualDaClassificacao } from '@/utils/myid/lossTable';
 
 // ── Colors ────────────────────────────────────────────────────────
 const NAVY = [28, 55, 83] as const;
@@ -147,7 +148,7 @@ export async function gerarPDFEvolucao(data: PDFEvolucaoData): Promise<void> {
   const idFinalAtual = Number(ultima?.id_final ?? 0);
   const idFinalInicial = Number(primeira?.id_final ?? 0);
   const deltaID = Number((idFinalAtual - idFinalInicial).toFixed(1));
-  const classificacao = ultima?.classificacao || '—';
+  const classificacao = nomeAtualDaClassificacao(ultima?.classificacao, ultima?.myid_score != null) || '—';
 
   // ═════════════════════════════════════════════════════
   // HEADER
