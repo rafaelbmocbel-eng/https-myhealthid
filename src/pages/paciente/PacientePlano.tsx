@@ -3,8 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Check, Sparkles, ArrowLeft, Lock, Loader2 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Check, Sparkles, Lock, Loader2 } from 'lucide-react';
 import PacienteLayout from '@/components/paciente/PacienteLayout';
 import ProtectedPatientRoute from '@/components/paciente/ProtectedPatientRoute';
 import { useWellnessAccess } from '@/hooks/useWellnessAccess';
@@ -28,7 +27,6 @@ const PREMIUM_FEATURES = [
 ];
 
 export default function PacientePlano() {
-  const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -103,13 +101,6 @@ export default function PacientePlano() {
     <ProtectedPatientRoute>
       <PacienteLayout>
         <div className="p-4 md:p-6 max-w-2xl mx-auto space-y-4">
-          <button
-            onClick={() => navigate(-1)}
-            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="icon-sm" /> Voltar
-          </button>
-
           <div className="text-center space-y-2 pt-2">
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-br from-primary to-primary/70">
               <Sparkles className="icon-lg text-primary-foreground" />
