@@ -14,9 +14,9 @@ export default function SalaEsperaVirtual() {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline" size="sm" className="h-9 gap-1.5 text-xs relative">
-          <DoorOpen className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Sala de espera</span>
+        <Button variant="outline" size="sm" className="h-10 md:h-9 gap-1.5 rounded-full md:rounded-md text-sm md:text-xs relative">
+          <DoorOpen className="h-4 w-4 md:h-3.5 md:w-3.5" />
+          <span>Sala de espera</span>
           {aguardando.length > 0 && (
             <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-bold flex items-center justify-center">
               {aguardando.length}

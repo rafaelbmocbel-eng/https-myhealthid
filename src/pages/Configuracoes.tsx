@@ -5,7 +5,7 @@ import AppFooter from '@/components/AppFooter';
 import PageHeader from '@/components/ui/page-header';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAgenda, ConfigAgenda } from '@/hooks/useAgenda';
-import { Navigate, Link, useNavigate } from 'react-router-dom';
+import { Navigate, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,7 +14,7 @@ import {
   CalendarDays, Clock, Save, Loader2, CheckCircle2, Users, Link2, Copy,
   ExternalLink, RefreshCw, Plus, UserPlus, UserCog, Building2, Bell, Sparkles, Sun,
   Database, PartyPopper, ArrowRight, BookOpen, LayoutGrid, Brain, Gift, Download, Store,
-  Dumbbell, ShieldCheck, TrendingUp,
+  Dumbbell, ShieldCheck, TrendingUp, ChevronRight, ArrowLeft,
 } from 'lucide-react';
 import { useIsSuperAdmin } from '@/hooks/useIsSuperAdmin';
 import { useEquipeCientifica } from '@/hooks/useEquipeCientifica';
@@ -61,6 +61,47 @@ const TABS: TabItem[] = [
   { id: 'exportar', label: 'Exportar dados', icon: Download, kind: 'link', to: '/configuracoes/exportar' },
 ];
 
+const DESCRICAO_DA_SECAO: Record<string, string> = {
+  clinica: 'Seu perfil e os dados da clínica',
+  equipe: 'Quem atende com você',
+  agenda: 'Turnos, ausências e vagas',
+  home: 'Atalhos da tela Hoje',
+  links: 'Links para os seus clientes',
+  notif: 'Quais avisos você recebe',
+  myid: 'Avisos automáticos do MyID',
+  recompensas: 'Recompensas dos clientes',
+  vitrine: 'Sua vitrine pública',
+  exercicios: 'Biblioteca de exercícios',
+  'base-cientifica': 'Estudos que sustentam as avaliações da IA',
+  eventos: 'Seus eventos',
+  ia: 'Créditos de IA e planos',
+  layout: 'Mostrar e ocultar abas do app',
+  exportar: 'Baixar todos os seus dados',
+  chancela: 'Planos aguardando chancela',
+  admin: 'Administração do produto',
+};
+
+// No celular, Configurações abre como lista de seções, em grupos.
+const GRUPOS_DE_SECOES: { titulo: string; ids: string[] }[] = [
+  { titulo: 'Consultório', ids: ['clinica', 'equipe', 'agenda', 'home'] },
+  { titulo: 'Clientes', ids: ['links', 'notif', 'myid', 'recompensas', 'vitrine'] },
+  { titulo: 'Conteúdo', ids: ['exercicios', 'base-cientifica', 'eventos'] },
+  { titulo: 'Conta e app', ids: ['ia', 'layout', 'exportar', 'chancela', 'admin'] },
+];
+
+const LARGURA_DO_CELULAR = 768;
+
+// Lê a largura já na primeira renderização: com useEffect a tela abriria uma vez no layout do computador.
+function useTelaEstreita() {
+  const [estreita, setEstreita] = useState(() => typeof window !== 'undefined' && window.innerWidth < LARGURA_DO_CELULAR);
+  useEffect(() => {
+    const aoRedimensionar = () => setEstreita(window.innerWidth < LARGURA_DO_CELULAR);
+    window.addEventListener('resize', aoRedimensionar, { passive: true });
+    return () => window.removeEventListener('resize', aoRedimensionar);
+  }, []);
+  return estreita;
+}
+
 export default function Configuracoes() {
   const { user, loading: authLoading } = useAuth();
   const { config, saveConfig, loading } = useAgenda();
@@ -72,6 +113,8 @@ export default function Configuracoes() {
   const isSuperAdmin = useIsSuperAdmin();
   const { ehEquipe } = useEquipeCientifica();
   const chancelaPendentes = useChancelaPendentes();
+  const location = useLocation();
+  const estreita = useTelaEstreita();
   // Chancela só para a equipe científica e Admin só para o dono do produto (saíram do menu lateral).
   const abas: TabItem[] = [
     ...TABS,
@@ -81,12 +124,27 @@ export default function Configuracoes() {
 
   useEffect(() => { setForm(config); }, [config]);
 
+  const secaoDaUrl = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    const id = params.get('secao') ?? params.get('tab');
+    return TABS.some(t => t.kind === 'panel' && t.id === id) ? (id as TabId) : null;
+  }, [location.search]);
+  useEffect(() => { if (secaoDaUrl) setTab(secaoDaUrl); }, [secaoDaUrl]);
+  const secaoAberta = estreita && secaoDaUrl !== null;
+  useEffect(() => { if (estreita) window.scrollTo({ top: 0 }); }, [estreita, secaoDaUrl]);
+
   const isDirty = useMemo(
     () => JSON.stringify(form) !== JSON.stringify(config),
     [form, config],
   );
 
   if (!authLoading && !user) return <Navigate to="/auth" replace />;
+
+  const abrirSecao = (id: string) => navigate(`/configuracoes?secao=${id}`, { state: { daLista: true } });
+  const voltarParaLista = () => {
+    if ((location.state as { daLista?: boolean } | null)?.daLista) navigate(-1);
+    else navigate('/configuracoes', { replace: true });
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -107,12 +165,72 @@ export default function Configuracoes() {
   return (
     <AppLayout>
       <div className="container py-4 sm:py-6 max-w-2xl pb-32">
-        {/* Header padronizado (mesmo componente das demais telas) */}
-        <PageHeader eyebrow="Ajustes" title="Configurações" subtitle="Clínica, agenda, equipe, links e avisos" />
+        {secaoAberta ? (
+          <>
+            <button
+              type="button"
+              onClick={voltarParaLista}
+              className="-ml-2 mb-1 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-base font-semibold text-primary"
+            >
+              <ArrowLeft className="h-5 w-5" aria-hidden /> Configurações
+            </button>
+            <PageHeader eyebrow="Ajustes" title={abas.find(a => a.id === tab)?.label ?? 'Configurações'} />
+          </>
+        ) : (
+          <PageHeader eyebrow="Ajustes" title="Configurações" subtitle="Clínica, agenda, equipe, links e avisos" />
+        )}
 
+        {estreita && !secaoAberta && (
+          <div className="flex flex-col gap-6">
+            {GRUPOS_DE_SECOES.map(grupo => {
+              const itens = grupo.ids.map(id => abas.find(a => a.id === id)).filter((a): a is TabItem => !!a);
+              if (itens.length === 0) return null;
+              return (
+                <section key={grupo.titulo} aria-label={grupo.titulo} className="flex flex-col gap-2">
+                  <h2 className="px-1 text-xs font-bold uppercase tracking-widest text-muted-foreground">{grupo.titulo}</h2>
+                  <ul className="overflow-hidden rounded-2xl border border-border bg-card">
+                    {itens.map(item => {
+                      const Icon = item.icon;
+                      const avisos = item.kind === 'link' ? item.badge : 0;
+                      return (
+                        <li key={item.id} className="border-t border-border first:border-t-0">
+                          <button
+                            type="button"
+                            onClick={() => (item.kind === 'link' ? navigate(item.to) : abrirSecao(item.id))}
+                            className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left transition-colors active:bg-muted"
+                          >
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                              <Icon className="h-5 w-5" />
+                            </span>
+                            <span className="flex min-w-0 flex-1 flex-col">
+                              <span className="text-base font-medium text-foreground">{item.label}</span>
+                              <span className="text-sm text-muted-foreground">{DESCRICAO_DA_SECAO[item.id]}</span>
+                            </span>
+                            {!!avisos && (
+                              <span
+                                className="flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white"
+                                style={{ background: 'hsl(32 90% 50%)' }}
+                                aria-label={`${avisos} aguardando chancela`}
+                              >
+                                {avisos > 9 ? '9+' : avisos}
+                              </span>
+                            )}
+                            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60" aria-hidden />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
+        )}
 
         {/* Tabs */}
+        {(!estreita || secaoAberta) && (
         <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)} className="w-full">
+          {!estreita && (
           <div className="sticky top-0 z-20 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/60 py-2 mb-4 border-b border-border/40">
             <TabsList className="h-auto flex flex-wrap gap-1 bg-muted/40 p-1 rounded-lg w-full justify-start">
               {abas.map(t => {
@@ -153,6 +271,7 @@ export default function Configuracoes() {
               })}
             </TabsList>
           </div>
+          )}
 
 
           {/* CLÍNICA */}
@@ -294,11 +413,14 @@ export default function Configuracoes() {
             </div>
           </TabsContent>
         </Tabs>
+        )}
 
-        <section aria-labelledby="sobre-o-app" className="mt-10">
-          <h2 id="sobre-o-app" className="h-section">Sobre</h2>
-          <AppFooter />
-        </section>
+        {!secaoAberta && (
+          <section aria-labelledby="sobre-o-app" className="mt-10">
+            <h2 id="sobre-o-app" className="h-section">Sobre</h2>
+            <AppFooter />
+          </section>
+        )}
       </div>
 
       {/* Sticky save bar — só aparece com mudanças não salvas em config de agenda */}

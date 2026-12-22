@@ -137,8 +137,8 @@ export default function EncontrarVagas({ agendamentos, pacientes, config, equipe
   return (
     <Sheet open={aberto} onOpenChange={(v) => { setAberto(v); if (v) setDiasVisiveis(7); }}>
       <SheetTrigger asChild>
-        <Button size="sm" variant="outline" className="h-9 px-3 rounded-xl gap-1 text-xs sm:text-sm" title="Encontrar vagas livres">
-          <CalendarSearch className="h-4 w-4" /> <span className="hidden sm:inline">Vagas</span>
+        <Button size="sm" variant="outline" className="h-10 md:h-9 px-3 rounded-full md:rounded-xl gap-1.5 text-sm" title="Encontrar vagas livres">
+          <CalendarSearch className="h-4 w-4" /> <span>Vagas</span>
         </Button>
       </SheetTrigger>
       <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">

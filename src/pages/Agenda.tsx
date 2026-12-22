@@ -1377,6 +1377,17 @@ export default function Agenda() {
 
   const statsToday = agendamentos.filter(ag => isToday(parseISO(ag.data_inicio)));
 
+  const abrirTurma = () => {
+    setTurmaModal({
+      open: true,
+      selectedPacientes: [],
+      titulo: '',
+      data_inicio: format(currentDate, "yyyy-MM-dd'T'HH:mm"),
+      data_fim: format(new Date(currentDate.getTime() + config.duracao_padrao * 60000), "yyyy-MM-dd'T'HH:mm"),
+      tipo_atendimento: 'retorno',
+    });
+  };
+
   if (loading) return (
     <AppLayout>
       <div className="flex items-center justify-center h-96">
@@ -1401,28 +1412,30 @@ export default function Agenda() {
     <AppLayout>
       <div className="flex flex-col h-screen overflow-hidden">
         {/* Top toolbar */}
-        <div className="border-b bg-card px-4 py-3 flex flex-wrap items-center gap-3 justify-between shrink-0">
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Anterior" title="Anterior" onClick={navPrev}><ChevronLeft className="h-4 w-4" /></Button>
-            <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setCurrentDate(new Date())}>Hoje</Button>
-            <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Próximo" title="Próximo" onClick={navNext}><ChevronRight className="h-4 w-4" /></Button>
-            <span className="font-semibold text-sm ml-1 capitalize hidden sm:block">{headerLabel()}</span>
-            <AtalhoAgendaClinica className="h-8 text-xs" />
-            <AtalhoAssistente className="h-8 text-xs" />
+        {/* No celular os grupos viram linhas (setas + Agendar, data, Dia/Semana/Mês, atalhos); do tablet para cima segue a barra de uma linha. */}
+        <div className="border-b bg-card px-4 py-3 flex flex-wrap items-center gap-x-2 gap-y-3 md:gap-3 justify-between shrink-0">
+          <div className="contents md:flex md:items-center md:gap-2">
+            <Button variant="outline" size="icon" className="h-10 w-10 md:h-8 md:w-8" aria-label="Anterior" title="Anterior" onClick={navPrev}><ChevronLeft className="h-4 w-4" /></Button>
+            <Button variant="ghost" size="sm" className="h-10 text-sm md:h-8 md:text-xs" onClick={() => setCurrentDate(new Date())}>Hoje</Button>
+            <Button variant="outline" size="icon" className="h-10 w-10 md:h-8 md:w-8" aria-label="Próximo" title="Próximo" onClick={navNext}><ChevronRight className="h-4 w-4" /></Button>
+            <span className="order-2 basis-full text-lg font-bold first-letter:uppercase md:order-none md:basis-auto md:ml-1 md:text-sm md:font-semibold">{headerLabel()}</span>
+            <AtalhoAgendaClinica className="hidden md:inline-flex h-8 text-xs" />
+            <AtalhoAssistente className="hidden md:inline-flex h-8 text-xs" />
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <div className="flex gap-0.5 rounded-xl bg-muted/50 p-0.5 text-[10px] sm:text-xs">
+          <div className="contents md:flex md:flex-wrap md:items-center md:gap-2">
+            <div className="order-3 basis-full flex gap-0.5 rounded-xl bg-muted/50 p-0.5 text-sm md:order-none md:basis-auto md:text-xs">
               {(['dia', 'semana', 'mes', 'controle'] as ViewMode[]).map(v => (
                 <button key={v} onClick={() => setViewMode(v)}
-                  className={cn('px-2.5 sm:px-3 py-1.5 rounded-lg font-medium transition-all capitalize',
+                  className={cn('flex-1 md:flex-none px-2.5 md:px-3 py-2 md:py-1.5 rounded-lg font-medium transition-all capitalize text-center',
                     viewMode === v ? 'bg-background text-foreground shadow-sm ring-1 ring-border/40' : 'text-muted-foreground hover:text-foreground')}>
                   {v === 'dia' ? 'Dia' : v === 'semana' ? 'Semana' : v === 'mes' ? 'Mês' : 'Controle'}
                 </button>
               ))}
             </div>
-            <Button size="sm" className="bg-primary text-primary-foreground gap-1 h-9 px-3 rounded-xl shadow-md text-xs sm:text-sm" onClick={() => openNew()}>
-              <Plus className="h-4 w-4" /> <span className="hidden xs:inline">Agendar</span>
+            <Button size="sm" className="order-1 ml-auto md:order-none md:ml-0 bg-primary text-primary-foreground gap-1 h-10 md:h-9 px-3 rounded-xl shadow-md text-sm" onClick={() => openNew()}>
+              <Plus className="h-4 w-4" /> <span>Agendar</span>
             </Button>
+            <div className="order-4 w-[calc(100%+2rem)] flex gap-2 overflow-x-auto scrollbar-none -mx-4 px-4 pt-2 -mt-2 pb-0.5 [&>*]:shrink-0 sm:w-full sm:flex-wrap sm:overflow-visible sm:mx-0 sm:px-0 md:order-none md:contents">
             <EncontrarVagas
               agendamentos={agendamentos as any}
               pacientes={pacientes as any}
@@ -1449,14 +1462,14 @@ export default function Agenda() {
                   variant="outline"
                   size="sm"
                   className={cn(
-                    'h-9 gap-1.5 text-xs relative',
+                    'h-10 md:h-9 gap-1.5 rounded-full md:rounded-md text-sm md:text-xs relative',
                     pendentesHoje > 0 && 'border-amber-400 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/30',
                   )}
                   onClick={() => setShowFechaExpediente(true)}
                   title="Fechar expediente — confirmar atendimentos do dia"
                 >
-                  <ClipboardCheck className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Fechar expediente</span>
+                  <ClipboardCheck className="h-4 w-4 md:h-3.5 md:w-3.5" />
+                  <span>Fechar expediente</span>
                   {pendentesHoje > 0 && (
                     <span className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center">
                       {pendentesHoje}
@@ -1465,25 +1478,23 @@ export default function Agenda() {
                 </Button>
               );
             })()}
-            {/* Ações menos frequentes no menu ⋯ (topo mais limpo) */}
+            <Button variant="outline" size="sm" className="md:hidden h-10 gap-1.5 rounded-full text-sm" onClick={abrirTurma}>
+              <Users className="h-4 w-4" /> Turma
+            </Button>
+            <Button variant="outline" size="sm" className="md:hidden h-10 gap-1.5 rounded-full text-sm" onClick={() => setShowBloqueioLote(true)}>
+              <Lock className="h-4 w-4" /> Férias e bloqueios
+            </Button>
+            <AtalhoAgendaClinica className="md:hidden h-10 rounded-full text-sm" />
+            </div>
+            {/* Ações menos frequentes no menu ⋯ (topo mais limpo); no celular viram atalhos na tira acima */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Mais ações">
+                <Button variant="outline" size="icon" className="hidden md:inline-flex h-9 w-9" aria-label="Mais ações">
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuItem onClick={() => {
-                  const base = currentDate;
-                  setTurmaModal({
-                    open: true,
-                    selectedPacientes: [],
-                    titulo: '',
-                    data_inicio: format(base, "yyyy-MM-dd'T'HH:mm"),
-                    data_fim: format(new Date(base.getTime() + config.duracao_padrao * 60000), "yyyy-MM-dd'T'HH:mm"),
-                    tipo_atendimento: 'retorno',
-                  });
-                }}>
+                <DropdownMenuItem onClick={abrirTurma}>
                   <Users className="h-4 w-4 mr-2 text-primary" /> Turma (múltiplos alunos)
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setShowBloqueioLote(true)}>

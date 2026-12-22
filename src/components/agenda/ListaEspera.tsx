@@ -59,9 +59,9 @@ export default function ListaEspera() {
     <>
       <Sheet>
         <SheetTrigger asChild>
-          <Button variant="outline" size="sm" className="h-9 gap-1.5 text-xs relative">
-            <Users className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Lista de espera</span>
+          <Button variant="outline" size="sm" className="h-10 md:h-9 gap-1.5 rounded-full md:rounded-md text-sm md:text-xs relative">
+            <Users className="h-4 w-4 md:h-3.5 md:w-3.5" />
+            <span>Lista de espera</span>
             {data.length > 0 && (
               <span className="absolute -top-1.5 -right-1.5 h-4 min-w-[16px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">
                 {data.length}
