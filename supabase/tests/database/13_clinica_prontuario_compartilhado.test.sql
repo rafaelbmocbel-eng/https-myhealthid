@@ -101,7 +101,7 @@ insert into _classe (tabela, compartilhada)
 select t, false from unnest(array[
   'cassi_financeiro_clientes', 'guias_cassi', 'tiss_guias', 'pacotes_sessoes', 'pagamentos_paciente',
   'pagamentos_paciente_auditoria', 'vendas', 'controle_sessoes', 'wellness_assinaturas', 'recompensas_resgates',
-  'agendamentos', 'agenda_lista_espera', 'links_agenda_paciente', 'links_avaliacao', 'evento_inscricoes',
+  'agendamentos', 'atencao_dispensadas', 'agenda_lista_espera', 'links_agenda_paciente', 'links_avaliacao', 'evento_inscricoes',
   'paciente_servicos', 'checkin_pedidos', 'checkin_preferencias', 'clinica_pacientes_lixeira',
   'agente_disparos', 'mensagens_whatsapp', 'whatsapp_conversas', 'notificacao_envios', 'chat_mensagens',
   'nps_respostas', 'pesquisas_nps', 'xp_eventos', 'paciente_dicas', 'voice_assessment_jobs', 'wearable_sync_log']) t;

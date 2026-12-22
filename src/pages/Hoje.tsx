@@ -11,6 +11,7 @@ import { useChancelaPendentes } from '@/hooks/useChancelaPendentes';
 
 import AppLayout from '@/components/AppLayout';
 import OnboardingGuide from '@/components/onboarding/OnboardingGuide';
+import PainelAtencaoHoje from '@/components/hoje/PainelAtencaoHoje';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { contarEventosDeHoje } from '@/lib/eventosHoje';
@@ -136,7 +137,7 @@ export default function Hoje() {
   return (
     <AppLayout>
       <div className="h-[100dvh] overflow-hidden flex flex-col">
-        <div className="flex-1 min-h-0 max-w-md sm:max-w-3xl lg:max-w-6xl w-full mx-auto px-3 sm:px-6 lg:px-10 pt-2 sm:pt-3 pb-2 sm:pb-3 flex flex-col gap-2 sm:gap-3">
+        <div className="flex-1 min-h-0 overflow-y-auto max-w-md sm:max-w-3xl lg:max-w-6xl w-full mx-auto px-3 sm:px-6 lg:px-10 pt-2 sm:pt-3 pb-2 sm:pb-3 flex flex-col gap-2 sm:gap-3">
 
           {/* Greeting */}
           <header className="flex items-center gap-3 sm:gap-4 shrink-0">
@@ -164,6 +165,8 @@ export default function Hoje() {
           <div className="shrink-0">
             <OnboardingGuide />
           </div>
+
+          <PainelAtencaoHoje />
 
           {/* Desktop/Tablet: 2-column main area | Mobile: stacked */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-3 shrink-0">
@@ -258,7 +261,7 @@ export default function Hoje() {
 
           {/* Upcoming sessions (2nd+) + Atalhos */}
           {(proximasList.length > 1 || atalhos.length > 0) && (
-            <section className="flex-1 min-h-0 flex flex-col gap-2 sm:gap-3 overflow-y-auto">
+            <section className="flex-1 min-h-[12rem] flex flex-col gap-2 sm:gap-3 overflow-y-auto">
 
               {/* Próximas sessões (da 2ª em diante) */}
               {proximasList.length > 1 && (

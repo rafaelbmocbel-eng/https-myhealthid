@@ -11,6 +11,7 @@ import type { EvolucaoRecord } from '@/hooks/useEvolucaoPaciente';
 import { useAuth } from '@/contexts/AuthContext';
 
 import { calcularPerdaDimensao, nomeAtualDaClassificacao } from '@/utils/myid/lossTable';
+import { MCID_MYID, classificarVariacao, detectarEstagnacao } from '@/utils/myid/estagnacao';
 
 // ── Dimension configuration: demand (higher raw = worse) vs capacity (higher raw = better) ──
 const DIMENSION_CONFIG: { key: string; dbKey: string; label: string; color: string; type: 'demand' | 'capacity' }[] = [
@@ -70,29 +71,7 @@ function isDimensionImprovement(dimKey: string, delta: number): boolean {
   return cfg.type === 'capacity' ? delta > 0 : delta < 0;
 }
 
-/**
- * MCID (diferença mínima clinicamente importante) adotada para o MyID-100.
- * Variações menores que isto entre avaliações não devem ser lidas como melhora
- * ou piora real — podem refletir apenas variabilidade da resposta do paciente.
- */
-export const MCID_MYID = 8;
-
-export function classificarVariacao(delta: number): { significativa: boolean; direcao: 'melhora' | 'piora' | 'estavel' } {
-  if (Math.abs(delta) < MCID_MYID) return { significativa: false, direcao: 'estavel' };
-  return { significativa: true, direcao: delta > 0 ? 'melhora' : 'piora' };
-}
-
-/**
- * Detecta platô terapêutico: as últimas `janela` avaliações não apresentaram
- * variação clinicamente significativa frente à anterior, sinalizando que a
- * conduta atual pode precisar de revisão.
- */
-export function detectarEstagnacao(evolucoes: EvolucaoRecord[], janela = 3): boolean {
-  const sorted = [...evolucoes].sort((a, b) => a.numero_avaliacao - b.numero_avaliacao);
-  if (sorted.length < janela) return false;
-  const ultimas = sorted.slice(-janela);
-  return ultimas.every(ev => ev.delta_id_final != null && Math.abs(Number(ev.delta_id_final)) < MCID_MYID);
-}
+export { MCID_MYID, classificarVariacao, detectarEstagnacao };
 
 export default function EvolucaoDashboard({ evolucoes, pacienteNome, terapeutaNome }: Props) {
   const { user } = useAuth();
