@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,7 +11,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Slider } from '@/components/ui/slider';
-import { ClipboardCheck, ChevronRight, CheckCircle2, Loader2, Lock, Sparkles } from 'lucide-react';
+import { Check, ClipboardCheck, ChevronRight, CheckCircle2, Loader2, Lock, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { useWellnessAccess } from '@/hooks/useWellnessAccess';
@@ -21,11 +21,16 @@ import {
 } from '@/lib/instrumentosClinicos';
 import { precisaAcolhimento } from '@/lib/acolhimentoItem9';
 import { TEXTO_DO_QUESTIONARIO } from '@/lib/proximoPassoQuestionario';
+import {
+  apagarRascunho, atividadesVazias, capitalizar, frasesDosRascunhos, guardarRascunho, lerRascunho, temConteudo,
+  type AtividadeDoRascunho, type ConteudoDoRascunho,
+} from '@/lib/rascunhoQuestionario';
 import { dataCurta } from '@/lib/retornoQuestionario';
 import { scoresDoResultado } from '@/utils/myid/scores';
 import AnamneseNutricionalCard from '@/components/paciente/AnamneseNutricionalCard';
 import AcolhimentoItem9 from '@/components/paciente/AcolhimentoItem9';
 import QuestionarioPorTela from '@/components/paciente/QuestionarioPorTela';
+import FaixaRetomando from '@/components/paciente/FaixaRetomando';
 import RetornoQuestionario, { type RetornoDoQuestionario } from '@/components/paciente/RetornoQuestionario';
 
 interface Props {
@@ -36,6 +41,10 @@ interface Props {
   abrirInicial?: string | null;
   aoAbrirInicial?: () => void;
 }
+
+const conteudoDe = (inst: { atividadesLivres?: boolean }, respostas: Record<string, number>, atividades: AtividadeDoRascunho[]): ConteudoDoRascunho => (
+  inst.atividadesLivres ? { respostas: {}, atividades } : { respostas, atividades: null }
+);
 
 // Questionários clínicos ADAPTATIVOS: o MyID decide quais aparecem, para todos os clientes.
 // PAR-Q+ e PSFS sempre; os demais só quando a dimensão indica. Só o que monta plano
@@ -55,9 +64,13 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
   const [acolhimento, setAcolhimento] = useState<{ item9: number } | null>(null);
   const [retorno, setRetorno] = useState<RetornoDoQuestionario | null>(null);
   const [confirmarSaida, setConfirmarSaida] = useState(false);
-  const [atividades, setAtividades] = useState<{ nome: string; nota: number }[]>([
-    { nome: '', nota: 5 }, { nome: '', nota: 5 }, { nome: '', nota: 5 },
-  ]);
+  const [atividades, setAtividades] = useState<AtividadeDoRascunho[]>(atividadesVazias);
+  // Rascunho: respostas guardadas neste aparelho a cada resposta, para a pessoa fechar e continuar depois.
+  const [retomado, setRetomado] = useState(false);
+  const [reinicio, setReinicio] = useState(0);
+  const [guardandoOk, setGuardandoOk] = useState(true);
+  const [versaoRascunho, setVersaoRascunho] = useState(0);
+  const ultimaAssinatura = useRef('');
 
   const { data } = useQuery({
     queryKey: ['questionarios-clinicos', pacienteId],
@@ -115,19 +128,51 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
         paciente_id: pacienteId, instrumento, respostas: resp, escore, classificacao,
       });
       if (error) throw error;
-      return { instrumento, escore, classificacao, anterior, item9: instrumento === 'phq9' ? notas.q9 : undefined };
+      return { instrumento, escore, classificacao, anterior };
     },
     onSuccess: (r) => {
       setRetorno({ instrumento: r.instrumento, escore: r.escore, classificacao: r.classificacao, anterior: r.anterior });
-      if (precisaAcolhimento(r.item9)) setAcolhimento({ item9: r.item9 as number });
+      apagarRascunho(pacienteId, r.instrumento);
+      setVersaoRascunho((v) => v + 1);
       setAberto(null);
       setRespostas({});
-      setAtividades([{ nome: '', nota: 5 }, { nome: '', nota: 5 }, { nome: '', nota: 5 }]);
+      setAtividades(atividadesVazias());
       qc.invalidateQueries({ queryKey: ['questionarios-clinicos', pacienteId] });
       qc.invalidateQueries({ queryKey: ['mapa-cliente', pacienteId] });
     },
     onError: (e: any) => toast.error(e.message || 'Erro ao salvar'),
   });
+
+  const abrir = (id: InstrumentoId) => {
+    const alvo = INSTRUMENTOS[id];
+    const rascunho = lerRascunho(pacienteId, id, new Date());
+    const respostasIniciais = rascunho && !alvo.atividadesLivres ? rascunho.respostas : {};
+    const atividadesIniciais = rascunho?.atividades ?? atividadesVazias();
+    ultimaAssinatura.current = JSON.stringify(conteudoDe(alvo, respostasIniciais, atividadesIniciais));
+    setRespostas(respostasIniciais);
+    setAtividades(atividadesIniciais);
+    setRetomado(!!rascunho);
+    setGuardandoOk(true);
+    setReinicio((n) => n + 1);
+    setAberto(id);
+  };
+  const abrirRef = useRef(abrir);
+  abrirRef.current = abrir;
+
+  // Guarda a cada resposta. Só reescreve quando algo mudou, para abrir um rascunho não renovar a validade dele.
+  useEffect(() => {
+    if (!aberto) return;
+    const conteudo = conteudoDe(INSTRUMENTOS[aberto], respostas, atividades);
+    const assinatura = JSON.stringify(conteudo);
+    if (assinatura === ultimaAssinatura.current) return;
+    ultimaAssinatura.current = assinatura;
+    setGuardandoOk(guardarRascunho(pacienteId, aberto, conteudo, new Date()));
+    setVersaoRascunho((v) => v + 1);
+  }, [aberto, respostas, atividades, pacienteId]);
+
+  // aberto e versaoRascunho mudam quando o rascunho muda (guardar, apagar, enviar).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const rascunhos = useMemo(() => frasesDosRascunhos(pacienteId, new Date()), [pacienteId, aberto, versaoRascunho]);
 
   useEffect(() => {
     if (!abrirInicial || !data) return;
@@ -136,10 +181,7 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
         phq4: data.ultimos.get('phq4'),
         respondidos: new Set<string>(data.ultimos.keys()),
       });
-      if (indicados.includes(abrirInicial)) {
-        setAberto(abrirInicial as InstrumentoId);
-        setRespostas({});
-      }
+      if (indicados.includes(abrirInicial)) abrirRef.current(abrirInicial as InstrumentoId);
     }
     aoAbrirInicial?.();
   }, [abrirInicial, data, aoAbrirInicial]);
@@ -157,28 +199,64 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
   const respondidos = grupos.respondidos;
   const inst = aberto ? INSTRUMENTOS[aberto] : null;
 
-  const abrir = (id: InstrumentoId) => { setAberto(id); setRespostas({}); };
-  const porTela = !!inst && !inst.atividadesLivres;
 
-  // Com respostas já marcadas, sair pede confirmação: elas só são guardadas ao enviar.
+  // Fechar guarda o que já foi respondido e não pergunta nada. Só se o aparelho não deixar guardar
+  // (janela privada, dados bloqueados) vale o aviso de que as respostas vão se perder.
   const tentarSair = () => {
-    if (porTela && Object.keys(respostas).length > 0 && !salvar.isPending) setConfirmarSaida(true);
-    else setAberto(null);
+    if (!aberto || !inst || salvar.isPending) { setAberto(null); return; }
+    const conteudo = conteudoDe(inst, respostas, atividades);
+    if (!temConteudo(inst, conteudo)) { setAberto(null); return; }
+    // Sem mudança desde que abriu (ou desde o último guardar): não reescreve, para só abrir e fechar não renovar a validade.
+    const jaGuardado = JSON.stringify(conteudo) === ultimaAssinatura.current;
+    if (jaGuardado ? guardandoOk : guardarRascunho(pacienteId, aberto, conteudo, new Date())) {
+      setAberto(null);
+      setVersaoRascunho((v) => v + 1);
+      toast.success('Respostas guardadas. Você continua de onde parou.');
+    } else {
+      setGuardandoOk(false);
+      setConfirmarSaida(true);
+    }
+  };
+
+  const recomecar = () => {
+    if (!aberto || !inst) return;
+    apagarRascunho(pacienteId, aberto);
+    ultimaAssinatura.current = JSON.stringify(conteudoDe(inst, {}, atividadesVazias()));
+    setRespostas({});
+    setAtividades(atividadesVazias());
+    setRetomado(false);
+    setReinicio((n) => n + 1);
+    setVersaoRascunho((v) => v + 1);
+    toast.success('Começando do zero.');
+  };
+
+  // O apoio do item 9 do PHQ-9 aparece na hora em que a pessoa responde (não só ao enviar), para quem parar no meio também ver.
+  const responder = (perguntaId: string, indice: number) => {
+    if (inst?.id === 'phq9' && perguntaId === 'q9') {
+      const opcoes = inst.perguntas.find((p) => p.id === 'q9')?.opcoes ?? [];
+      const valor = opcoes[indice]?.valor;
+      const anterior = respostas.q9 === undefined ? undefined : opcoes[respostas.q9]?.valor;
+      if (precisaAcolhimento(valor) && valor !== anterior) setAcolhimento({ item9: valor as number });
+    }
+    setRespostas((prev) => ({ ...prev, [perguntaId]: indice }));
   };
   const fecharAcolhimento = () => setAcolhimento(null);
   const proximoDaFila = retorno ? agora.find((id) => id !== retorno.instrumento) ?? null : null;
 
   const cartaoPendente = (id: InstrumentoId) => {
     const i = INSTRUMENTOS[id];
+    const frase = rascunhos[id];
     return (
       <button key={id} onClick={() => abrir(id)}
         className="w-full flex items-center gap-3 p-3 rounded-xl border border-border/40 hover:bg-muted/40 text-left transition-colors">
         <Sparkles className="h-5 w-5 text-violet-500 shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold">{TEXTO_DO_QUESTIONARIO[id].titulo}</p>
-          <p className="text-[11px] text-muted-foreground">{TEXTO_DO_QUESTIONARIO[id].apoio} · {i.sigla} · {i.tempoEstimado}</p>
+          <p className="text-[11px] text-muted-foreground">
+            {frase ? `${capitalizar(frase)}.` : TEXTO_DO_QUESTIONARIO[id].apoio} · {i.sigla} · {i.tempoEstimado}
+          </p>
         </div>
-        <Badge variant="outline" className="text-[10px] shrink-0">Responder</Badge>
+        <Badge variant="outline" className="text-[10px] shrink-0">{frase ? 'Continuar' : 'Responder'}</Badge>
       </button>
     );
   };
@@ -247,7 +325,7 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
                           <div className="flex-1 min-w-0">
                             <p className="text-[12px] font-medium truncate">{i.sigla} <span className="text-muted-foreground font-normal">· {rotuloParaCliente(feito.classificacao)}</span></p>
                           </div>
-                          <span className="text-[10px] text-primary shrink-0">Refazer</span>
+                          <span className="text-[10px] text-primary shrink-0">{rascunhos[id] ? 'Continuar' : 'Refazer'}</span>
                         </button>
                       );
                     })}
@@ -285,6 +363,7 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
               <DialogDescription className="text-xs">{inst.descricao}</DialogDescription>
               {inst.atividadesLivres ? (
                 <div className="space-y-4">
+                  {retomado && <FaixaRetomando onRecomecar={recomecar} />}
                   {atividades.map((a, i) => (
                     <div key={i} className="space-y-2 rounded-xl border border-border/40 p-3">
                       <Input placeholder={`Atividade ${i + 1} — ex: subir escadas, pegar meu filho no colo…`}
@@ -299,6 +378,12 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
                       <p className="text-[10px] text-muted-foreground">0 = incapaz de realizar · 10 = consigo como antes</p>
                     </div>
                   ))}
+                  {guardandoOk && temConteudo(inst, conteudoDe(inst, respostas, atividades)) && (
+                    <p className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      Guardado neste aparelho
+                    </p>
+                  )}
                   <Button className="w-full" onClick={() => aberto && salvar.mutate(aberto)} disabled={salvar.isPending}>
                     {salvar.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
                     Enviar respostas
@@ -306,12 +391,15 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
                 </div>
               ) : (
                 <QuestionarioPorTela
-                  key={inst.id}
+                  key={`${inst.id}-${reinicio}`}
                   inst={inst}
                   respostas={respostas}
-                  onResponder={(perguntaId, indice) => setRespostas(prev => ({ ...prev, [perguntaId]: indice }))}
+                  onResponder={responder}
                   onEnviar={() => aberto && salvar.mutate(aberto)}
                   enviando={salvar.isPending}
+                  retomado={retomado}
+                  onRecomecar={recomecar}
+                  guardado={guardandoOk && Object.keys(respostas).length > 0}
                 />
               )}
             </>

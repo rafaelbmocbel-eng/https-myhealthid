@@ -38,6 +38,7 @@ import {
   type CartaoDeQuestionario, type FunilDoInicio, type LinhaComRespostas,
 } from '@/lib/proximoPassoQuestionario';
 import { adiarCartao, estaAdiado, lerAdiados, type Adiados, type CartaoAdiavel } from '@/lib/adiamentoDoCartao';
+import { frasesDosRascunhos } from '@/lib/rascunhoQuestionario';
 import CartaoQuestionarioDoInicio from '@/components/paciente/CartaoQuestionarioDoInicio';
 import { CAMINHO_MAPA, caminhoParaResponder } from '@/utils/myid/mapaCliente';
 import { toast } from 'sonner';
@@ -362,12 +363,13 @@ export default function PacienteDashboard() {
       if (horas > 0 && horas < 24) return { titulo: 'Sua consulta é em breve', sub: format(parseISO(prox.data_inicio), "EEE, d 'de' MMM · HH:mm", { locale: ptBR }), cta: 'Ver na agenda', path: '/paciente/agenda' };
     }
     // O que o MyID indicou vem antes do diário: a pessoa acabou de responder o MyID e o diário volta quando a fila do mapa acabar.
-    const doMapa = funilInicio && !estaAdiado(adiados, 'responder', agora) ? cartaoDeResponder(funilInicio) : null;
+    const rascunhos = paciente ? frasesDosRascunhos(paciente.id, agora) : {};
+    const doMapa = funilInicio && !estaAdiado(adiados, 'responder', agora) ? cartaoDeResponder(funilInicio, rascunhos) : null;
     if (doMapa) return comoQuestionario(doMapa);
     if (!notifications.diarioHoje) return { titulo: 'Como você está hoje?', sub: 'Registre seu dia em menos de 1 minuto', cta: 'Registrar', path: '/paciente/diario' };
     if (showMyIdPrompt && myIdPromptType === 'monthly') return { titulo: 'Hora de atualizar seu MyID', sub: 'Já faz um mês — veja como você evoluiu', cta: 'Atualizar', path: '/paciente/questionarios' };
     if (mostrarCheckin && !checkinFeito) return { titulo: 'Faça seu check-in da semana', sub: '30 segundos: acompanhe sua evolução', cta: 'Fazer check-in', path: CAMINHO_CHECKIN };
-    const refazer = funilInicio && !estaAdiado(adiados, 'refazer', agora) ? cartaoDeRefazer(funilInicio, agora) : null;
+    const refazer = funilInicio && !estaAdiado(adiados, 'refazer', agora) ? cartaoDeRefazer(funilInicio, agora, rascunhos) : null;
     if (refazer) return comoQuestionario(refazer);
     return null; // tudo em dia → celebração
   })();

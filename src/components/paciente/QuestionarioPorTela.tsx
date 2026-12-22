@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, ChevronLeft, Loader2 } from 'lucide-react';
+import { Check, CheckCircle2, ChevronLeft, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { perguntasVisiveis, valoresDasRespostas, type Instrumento } from '@/lib/instrumentosClinicos';
+import { posicaoDasRespostas } from '@/lib/rascunhoQuestionario';
+import FaixaRetomando from '@/components/paciente/FaixaRetomando';
 
 interface Props {
   inst: Instrumento;
@@ -10,15 +12,22 @@ interface Props {
   onResponder: (perguntaId: string, indice: number) => void;
   onEnviar: () => void;
   enviando: boolean;
+  /** Veio de um rascunho: mostra "Continuando de onde você parou" com a opção de recomeçar. */
+  retomado?: boolean;
+  onRecomecar?: () => void;
+  /** O aparelho está guardando as respostas: mostra "Guardado neste aparelho". */
+  guardado?: boolean;
 }
 
 const ATRASO_AVANCO_MS = 260;
 
 // Uma pergunta por tela: tocar na resposta já avança, "Pergunta anterior" corrige, e uma tela de conferência
 // vem antes de enviar. Perguntas condicionais (como a de dificuldade do PHQ-9) entram só quando a condição vale.
-export default function QuestionarioPorTela({ inst, respostas, onResponder, onEnviar, enviando }: Props) {
-  const [passo, setPasso] = useState(0);
-  const [conferindo, setConferindo] = useState(false);
+// Se já chega com respostas (rascunho), abre na primeira pergunta sem resposta.
+export default function QuestionarioPorTela({ inst, respostas, onResponder, onEnviar, enviando, retomado = false, onRecomecar, guardado = false }: Props) {
+  const [inicio] = useState(() => posicaoDasRespostas(inst, respostas));
+  const [passo, setPasso] = useState(inicio.passo);
+  const [conferindo, setConferindo] = useState(inicio.conferindo);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
   const moverFoco = useRef(false);
@@ -86,8 +95,18 @@ export default function QuestionarioPorTela({ inst, respostas, onResponder, onEn
         >
           <div className="h-full rounded-full bg-primary transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${percentual}%` }} />
         </div>
-        <p role="status" className="text-xs text-muted-foreground tabular-nums">{conferindo ? 'Conferência final' : rotulo}</p>
+        <div className="flex items-baseline justify-between gap-2">
+          <p role="status" className="text-xs text-muted-foreground tabular-nums">{conferindo ? 'Conferência final' : rotulo}</p>
+          {guardado && (
+            <p className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              Guardado neste aparelho
+            </p>
+          )}
+        </div>
       </div>
+
+      {retomado && onRecomecar && <FaixaRetomando onRecomecar={onRecomecar} />}
 
       {conferindo ? (
         <div className="space-y-4 py-2">

@@ -16,8 +16,8 @@ interface Props {
   onContinuar: () => void;
 }
 
-// Aparece logo depois da resposta ao item 9 do PHQ-9, antes dos resultados, para free e premium. Não guarda nada
-// e não avisa ninguém: o que o profissional vinculado vê é outra decisão (privacidade) e fica fora deste componente.
+// Aparece na hora em que a pessoa responde o item 9 do PHQ-9 (não só ao enviar, para quem parar no meio também ver o apoio),
+// para free e premium. Não guarda nada e não avisa ninguém: o que o profissional vinculado vê é outra decisão (privacidade) e fica fora deste componente.
 export default function AcolhimentoItem9({ resposta, onContinuar }: Props) {
   const navigate = useNavigate();
   const titulo = useRef<HTMLHeadingElement>(null);

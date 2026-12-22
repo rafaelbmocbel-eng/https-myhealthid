@@ -557,3 +557,29 @@ decisões abaixo foram aprovadas como recomendadas.
   O nome oficial do questionário continua dentro do próprio questionário. O número de perguntas só aparece quando é fixo (o PHQ-9 e o
   PSFS não mostram, porque têm pergunta condicional ou atividades livres).
 - **Não muda:** o que o profissional vê, o que a pessoa compartilha, o banco de dados e o WhatsApp.
+
+### Rascunho do questionário: fechar no meio sem perder as respostas (decisão do Rafael, 22/12/2026)
+
+Antes, fechar um questionário com respostas marcadas mostrava "vão se perder" e apagava tudo. Tela de exemplo aprovada pelo Rafael
+("Como está", com as cinco recomendações).
+
+- **Onde fica:** só neste aparelho (`localStorage`, `src/lib/rascunhoQuestionario.ts`), uma chave por conta e por questionário.
+  Nada vai para o banco de dados, o profissional não vê rascunho, nada muda no WhatsApp. Apaga quando a pessoa envia, em "Começar de
+  novo", ao vencer o prazo, ao sair da conta e ao excluir a conta.
+- **Prazo:** 3 dias (`DIAS_DE_VALIDADE_DO_RASCUNHO`). As perguntas falam das últimas 2 semanas ou do último mês, então respostas mais
+  velhas já não mostram como a pessoa está. Vencido, some sozinho e o cartão volta a "Responder". Só abrir e fechar não renova o prazo.
+- **Guarda sozinho a cada resposta** e mostra "Guardado neste aparelho". Vale para todos os questionários, inclusive o PSFS (as
+  atividades escritas). O rascunho guarda também a pergunta extra do PHQ-9. O que não existe mais no questionário (pergunta ou opção
+  fora da lista) é ignorado ao ler.
+- **Fechar:** não pergunta nada, guarda e mostra "Respostas guardadas. Você continua de onde parou." Se o aparelho não deixar guardar
+  (janela privada, dados bloqueados), vale o aviso antigo "Sair do questionário? Suas respostas vão se perder", com "Continuar
+  respondendo" e "Sair e perder as respostas".
+- **Voltar:** abre na primeira pergunta sem resposta (na conferência final, se já respondeu tudo), com "Continuando de onde você
+  parou." e "Começar de novo".
+- **Cartões:** o do Início e o da lista do mapa passam a dizer "Continuar" e "Você parou na pergunta 4 de 7" (no PSFS, "suas
+  atividades estão guardadas"; se só falta enviar, "falta só enviar"). Na lista "Respondidos", "Refazer" vira "Continuar" quando há
+  rascunho. O link do Início (`?responder=`) também continua do rascunho.
+- **PHQ-9, pergunta 9 (segurança):** o acolhimento (mesma tela e mesmo texto já aprovados) agora aparece **na hora em que a pessoa
+  responde a pergunta 9 com qualquer resposta acima de "Nenhuma vez"**, e não só depois de enviar, porque com rascunho é mais comum
+  parar no meio. Mostra uma vez por resposta (trocar para outro valor acima de zero mostra de novo). Ao enviar, a resposta é gravada
+  como antes e a pessoa vai direto ao resultado, sem ver o acolhimento outra vez.

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Eye, EyeOff, Loader2, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { apagarTodosOsRascunhos } from '@/lib/rascunhoQuestionario';
 import { useWellnessAccess } from '@/hooks/useWellnessAccess';
 import {
   EMAIL_SUPORTE,
@@ -125,6 +126,7 @@ export function ExcluirContaClienteDialog({
   const loginComRetorno = `/paciente/login?proxima=${encodeURIComponent(retornoAposLogin)}`;
 
   const encerrarSessao = async (escopo: 'local' | 'global'): Promise<boolean> => {
+    apagarTodosOsRascunhos();
     try {
       const resposta = await supabase.auth.signOut({ scope: escopo });
       return !resposta?.error;

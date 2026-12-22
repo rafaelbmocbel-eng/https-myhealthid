@@ -97,6 +97,7 @@ beforeEach(() => {
     onchange: null,
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia;
+  window.localStorage.clear();
   h.respondidos = [PHQ4_COM_HUMOR];
   h.inseridos = [];
   h.sucesso.mockReset();
@@ -194,37 +195,58 @@ describe('PHQ-9 por tela', () => {
     await screen.findByText(/Pergunta extra/);
   });
 
-  it('resposta acima de zero na pergunta 9: grava, mostra o acolhimento e só depois o resultado', async () => {
+  it('resposta acima de zero na pergunta 9: o acolhimento aparece na hora, antes de enviar, e depois o questionário segue', async () => {
     montar();
     await abrirPhq9();
     await responderNove('Nenhuma vez', { 9: 'Vários dias' });
-    await screen.findByText(/Pergunta extra/);
-    tocar('Nenhuma dificuldade');
-    await enviar();
 
     expect(await screen.findByText('Agradecemos por você ter contado isso')).toBeTruthy();
-    expect(h.inseridos).toHaveLength(1);
-    expect(screen.queryByText('Respostas enviadas · PHQ-9')).toBeNull();
+    expect(h.inseridos).toHaveLength(0);
     const ligar = screen.getByRole('link', { name: /Ligar para o CVV \(188\)/ });
     expect(ligar.getAttribute('href')).toBe('tel:188');
 
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
-    expect(await screen.findByText('Respostas enviadas · PHQ-9')).toBeTruthy();
     await waitFor(() => expect(screen.queryByText('Agradecemos por você ter contado isso')).toBeNull());
+    await screen.findByText(/Pergunta extra/);
+    tocar('Nenhuma dificuldade');
+    await enviar();
+
+    expect(await screen.findByText('Respostas enviadas · PHQ-9')).toBeTruthy();
+    expect(h.inseridos).toHaveLength(1);
+    expect(screen.queryByText('Agradecemos por você ter contado isso')).toBeNull();
   });
 
   it('o acolhimento aparece para qualquer resposta acima de zero na pergunta 9', async () => {
     for (const rotulo of ['Mais da metade dos dias', 'Quase todos os dias']) {
-      h.inseridos = [];
       montar();
       await abrirPhq9();
       await responderNove('Nenhuma vez', { 9: rotulo });
-      await screen.findByText(/Pergunta extra/);
-      tocar('Nenhuma dificuldade');
-      await enviar();
       expect(await screen.findByText('Agradecemos por você ter contado isso')).toBeTruthy();
       cleanup();
+      window.localStorage.clear();
     }
+  });
+
+  it('"Nenhuma vez" na pergunta 9 não mostra o acolhimento', async () => {
+    montar();
+    await abrirPhq9();
+    await responderNove('Nenhuma vez');
+    await screen.findByText('Tudo pronto para enviar');
+    expect(screen.queryByText('Agradecemos por você ter contado isso')).toBeNull();
+  });
+
+  it('quem parar no meio depois da pergunta 9 já viu o apoio, e o rascunho não repete o acolhimento ao voltar', async () => {
+    montar();
+    await abrirPhq9();
+    await responderNove('Nenhuma vez', { 9: 'Vários dias' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
+    await screen.findByText(/Pergunta extra/);
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => expect(screen.queryByText(/Pergunta extra/)).toBeNull());
+
+    fireEvent.click(await screen.findByRole('button', { name: /Continuar/ }));
+    await screen.findByText(/Pergunta extra/);
+    expect(screen.queryByText('Agradecemos por você ter contado isso')).toBeNull();
   });
 });
 
@@ -311,9 +333,23 @@ describe('sair do questionário no meio', () => {
     expect(screen.queryByText('Sair do questionário?')).toBeNull();
   });
 
-  it('com respostas, pergunta antes; "Continuar respondendo" mantém tudo e sair descarta', async () => {
+  it('com respostas, fecha sem perguntar e guarda: o aviso "vão se perder" não aparece', async () => {
     montar();
     await abrirPhq9();
+    tocar('Vários dias');
+    await screen.findByText('Pergunta 2 de 9');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => expect(screen.queryByText('Pergunta 2 de 9')).toBeNull());
+    expect(screen.queryByText('Sair do questionário?')).toBeNull();
+    expect(h.sucesso).toHaveBeenCalledWith('Respostas guardadas. Você continua de onde parou.');
+    expect(h.inseridos).toHaveLength(0);
+  });
+
+  it('se o aparelho não deixar guardar, volta o aviso: continuar mantém tudo e sair descarta', async () => {
+    montar();
+    await abrirPhq9();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('bloqueado'); });
     tocar('Vários dias');
     await screen.findByText('Pergunta 2 de 9');
 
@@ -322,10 +358,12 @@ describe('sair do questionário no meio', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continuar respondendo' }));
     await waitFor(() => expect(screen.queryByText('Sair do questionário?')).toBeNull());
     expect(screen.getByText('Pergunta 2 de 9')).toBeTruthy();
+    expect(screen.queryByText('Guardado neste aparelho')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Sair e perder as respostas' }));
     await waitFor(() => expect(screen.queryByText('Pergunta 2 de 9')).toBeNull());
     expect(h.inseridos).toHaveLength(0);
+    vi.restoreAllMocks();
   });
 });

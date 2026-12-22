@@ -210,3 +210,37 @@ describe('"Agora não"', () => {
     expect(lerAdiados('pac-1')).toEqual({});
   });
 });
+
+describe('cartões com rascunho guardado', () => {
+  const funilSono = () => montarFunilDoInicio(SONO_BAIXO, [PARQ, PSFS])!;
+
+  it('o cartão do questionário diz "Continuar" e onde a pessoa parou, sem perder o resto da fila', () => {
+    const c = cartaoDeResponder(funilSono(), { isi: 'você parou na pergunta 4 de 7' });
+    expect(c?.cta).toBe('Continuar');
+    expect(c?.sub).toBe('ISI · você parou na pergunta 4 de 7. Suas respostas estão guardadas.');
+    expect(c?.titulo).toBe('Entenda melhor o seu sono');
+    expect(c?.fila).toBe('Falta 1 no seu mapa');
+  });
+
+  it('rascunho de outro questionário não muda o cartão', () => {
+    const c = cartaoDeResponder(funilSono(), { pss10: 'você parou na pergunta 2 de 10' });
+    expect(c?.cta).toBe('Responder');
+    expect(c?.sub).toContain('7 perguntas');
+  });
+
+  it('PSFS: a frase das atividades não repete "guardadas"', () => {
+    const funil = montarFunilDoInicio(SONO_BAIXO, [PARQ])!;
+    const c = cartaoDeResponder(funil, { psfs: 'suas atividades estão guardadas' });
+    expect(c?.sub).toBe('PSFS · suas atividades estão guardadas.');
+    expect(c?.cta).toBe('Continuar');
+  });
+
+  it('refazer também vira "Continuar" quando a pessoa já começou', () => {
+    const funil = montarFunilDoInicio(SONO_BAIXO, [PARQ, PSFS, linha('isi', 'insonia_moderada', 16, dia(9, 25))])!;
+    expect(cartaoDeRefazer(funil, AGORA)?.cta).toBe('Refazer');
+    const c = cartaoDeRefazer(funil, AGORA, { isi: 'você parou na pergunta 3 de 7' });
+    expect(c?.cta).toBe('Continuar');
+    expect(c?.titulo).toBe('Já dá para refazer o ISI');
+    expect(c?.sub).toBe('Você parou na pergunta 3 de 7. Suas respostas estão guardadas.');
+  });
+});

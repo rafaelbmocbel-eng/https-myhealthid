@@ -3,6 +3,7 @@
 import { INSTRUMENTOS, dividirFunil, instrumentosRecomendados, type InstrumentoId, type Instrumento } from '@/lib/instrumentosClinicos';
 import { ehMelhorFaixa, montarEvolucoes, type EvolucaoDoResultado, type LinhaDoHistorico } from '@/lib/evolucaoQuestionario';
 import { dataCurta } from '@/lib/formatoQuestionario';
+import { capitalizar, type FrasesDosRascunhos } from '@/lib/rascunhoQuestionario';
 
 /** Frases aprovadas pelo Rafael (22/12/2026): o título convida, o apoio diz do que se trata. Usadas no Início e nos cartões do mapa. */
 export const TEXTO_DO_QUESTIONARIO: Record<InstrumentoId, { titulo: string; apoio: string }> = {
@@ -65,7 +66,7 @@ export interface CartaoDeQuestionario {
   sub: string;
   /** "Faltam 3 no seu mapa"; nulo no refazer. */
   fila: string | null;
-  cta: 'Responder' | 'Refazer';
+  cta: 'Responder' | 'Refazer' | 'Continuar';
 }
 
 /** Só diz o número de perguntas quando ele é fixo (sem perguntas condicionais nem atividades livres). */
@@ -74,7 +75,13 @@ function numeroDePerguntas(inst: Instrumento): number | null {
   return inst.perguntas.length;
 }
 
-export function cartaoDeResponder(funil: FunilDoInicio): CartaoDeQuestionario | null {
+/** Fecha a frase do rascunho; a das atividades já diz que está guardada. */
+function comGuardado(frase: string): string {
+  return frase.endsWith('guardadas') ? `${frase}.` : `${frase}. Suas respostas estão guardadas.`;
+}
+
+/** `rascunhos`: o que a pessoa já começou e guardou neste aparelho; o cartão passa a dizer "Continuar". */
+export function cartaoDeResponder(funil: FunilDoInicio, rascunhos: FrasesDosRascunhos = {}): CartaoDeQuestionario | null {
   const id = funil.pendentes[0];
   if (!id) return null;
   const inst = INSTRUMENTOS[id];
@@ -82,18 +89,19 @@ export function cartaoDeResponder(funil: FunilDoInicio): CartaoDeQuestionario | 
   const n = numeroDePerguntas(inst);
   const detalhe = n ? `${inst.sigla} · ${n} perguntas · ${inst.tempoEstimado}` : `${inst.sigla} · ${inst.tempoEstimado}`;
   const faltam = funil.pendentes.length;
+  const frase = rascunhos[id];
   return {
     tipo: 'responder',
     instrumento: id,
     titulo: texto.titulo,
-    sub: `${detalhe}. ${texto.apoio}`,
+    sub: frase ? `${inst.sigla} · ${comGuardado(frase)}` : `${detalhe}. ${texto.apoio}`,
     fila: faltam === 1 ? 'Falta 1 no seu mapa' : `Faltam ${faltam} no seu mapa`,
-    cta: 'Responder',
+    cta: frase ? 'Continuar' : 'Responder',
   };
 }
 
 /** O que já passou do prazo de refazer e não estava na melhor faixa; o mais atrasado primeiro. */
-export function cartaoDeRefazer(funil: FunilDoInicio, agora: Date): CartaoDeQuestionario | null {
+export function cartaoDeRefazer(funil: FunilDoInicio, agora: Date, rascunhos: FrasesDosRascunhos = {}): CartaoDeQuestionario | null {
   const vencidas = funil.respondidos
     .map((id) => funil.evolucoes[id])
     .filter((e): e is EvolucaoDoResultado => {
@@ -106,12 +114,13 @@ export function cartaoDeRefazer(funil: FunilDoInicio, agora: Date): CartaoDeQues
   if (!e) return null;
   const sigla = INSTRUMENTOS[e.instrumento].sigla;
   const ultimo = e.pontos[e.pontos.length - 1];
+  const frase = rascunhos[e.instrumento];
   return {
     tipo: 'refazer',
     instrumento: e.instrumento,
     titulo: `Já dá para refazer o ${sigla}`,
-    sub: `Sua última resposta foi em ${dataCurta(ultimo.data, agora)}. Refazer mostra se mudou.`,
+    sub: frase ? capitalizar(comGuardado(frase)) : `Sua última resposta foi em ${dataCurta(ultimo.data, agora)}. Refazer mostra se mudou.`,
     fila: null,
-    cta: 'Refazer',
+    cta: frase ? 'Continuar' : 'Refazer',
   };
 }

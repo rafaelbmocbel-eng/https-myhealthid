@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode, useCallback,
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { withAuthLockRetry } from '@/lib/authLock';
+import { apagarTodosOsRascunhos } from '@/lib/rascunhoQuestionario';
 
 interface Profile {
   id: string;
@@ -212,6 +213,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
+    apagarTodosOsRascunhos();
     try {
       await withAuthLockRetry(() => supabase.auth.signOut());
     } catch (error) {

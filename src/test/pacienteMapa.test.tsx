@@ -62,6 +62,7 @@ function montar(endereco = '/paciente/mapa') {
 }
 
 beforeEach(() => {
+  window.localStorage.clear();
   h.paciente = { id: 'pac-1', terapeuta_id: null, nome: 'Ana', sobrenome: 'Lima', email: null, telefone: null, data_nascimento: null, avatar_url: null };
   h.scores = null;
   h.alertas = false;

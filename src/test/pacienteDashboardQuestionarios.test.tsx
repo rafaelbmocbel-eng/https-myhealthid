@@ -62,6 +62,7 @@ vi.mock('@/integrations/supabase/client', () => ({
 }));
 
 import PacienteDashboard from '@/pages/paciente/PacienteDashboard';
+import { guardarRascunho } from '@/lib/rascunhoQuestionario';
 
 // Quarta-feira, 04/11/2026. A semana atual começa na segunda 02/11.
 const AGORA = '2026-11-04T15:00:00Z';
@@ -241,5 +242,29 @@ describe('Início: questionário do mapa como próximo passo', () => {
     const item = (await screen.findByText('Questionários')).closest('button') as HTMLButtonElement;
     await waitFor(() => expect(item).toHaveTextContent('Próximo: ISI — Entenda melhor o seu sono'));
     expect(item.textContent).not.toMatch(/Gravidade/);
+  });
+});
+
+describe('Início: questionário começado e guardado', () => {
+  it('o cartão diz "Continuar" e em que pergunta a pessoa parou; o link abre o mesmo questionário', async () => {
+    montar(SONO_BAIXO, [PARQ, PSFS]);
+    guardarRascunho('pac-1', 'isi', { respostas: { q1: 2, q2: 1, q3: 1 }, atividades: null }, new Date());
+    renderizar();
+    const cartao = await cartaoDoTopo();
+    expect(within(cartao).getByText('ISI · você parou na pergunta 4 de 7. Suas respostas estão guardadas.')).toBeInTheDocument();
+    expect(within(cartao).getByText('Entenda melhor o seu sono')).toBeInTheDocument();
+    expect(within(cartao).getByText('Falta 1 no seu mapa')).toBeInTheDocument();
+    fireEvent.click(within(cartao).getByRole('button', { name: 'Continuar →' }));
+    expect(h.navigate).toHaveBeenCalledWith('/paciente/mapa?responder=isi');
+  });
+
+  it('rascunho com mais de 3 dias não aparece: volta o "Responder"', async () => {
+    montar(SONO_BAIXO, [PARQ, PSFS]);
+    guardarRascunho('pac-1', 'isi', { respostas: { q1: 2, q2: 1, q3: 1 }, atividades: null }, new Date(Date.now() - 1000));
+    vi.setSystemTime(new Date(Date.parse(AGORA) + 4 * 24 * 3600000));
+    renderizar();
+    const cartao = await cartaoDoTopo();
+    expect(within(cartao).getByRole('button', { name: 'Responder →' })).toBeInTheDocument();
+    expect(within(cartao).queryByText(/Você parou|você parou/)).toBeNull();
   });
 });
