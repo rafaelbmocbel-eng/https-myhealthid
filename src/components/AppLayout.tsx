@@ -27,6 +27,7 @@ import NotificationCenter from './NotificationCenter';
 import TrialBanner from './TrialBanner';
 import AudioHealthBanner from './AudioHealthBanner';
 import LogoIcon from './LogoIcon';
+import MenuDoApp from './MenuDoApp';
 
 import { ChevronLeft, ChevronRight, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -39,6 +40,7 @@ interface AppLayoutProps {
 export default function AppLayout({ children }: AppLayoutProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [menuAberto, setMenuAberto] = useState(false);
   const location = useLocation();
   // Páginas "imersivas" (estilo app/WhatsApp): ocupam toda a altura útil, sem
   // rodapé nem respiro ocioso. O conteúdo controla a própria rolagem.
@@ -100,9 +102,15 @@ export default function AppLayout({ children }: AppLayoutProps) {
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
           {isMobile ? (
-            <Link to="/hoje" aria-label="Ir para Hoje" className="flex h-10 items-center">
+            <button
+              type="button"
+              onClick={() => setMenuAberto(true)}
+              aria-label="Abrir o menu"
+              aria-haspopup="dialog"
+              className="flex h-10 w-10 items-center justify-center rounded-full tap-pop"
+            >
               <LogoIcon size={32} />
-            </Link>
+            </button>
           ) : (
             <button
               onClick={() => setCollapsed(c => !c)}
@@ -162,6 +170,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
       {/* Mobile bottom navigation */}
       {isMobile && <MobileBottomNav />}
+      {isMobile && <MenuDoApp open={menuAberto} onOpenChange={setMenuAberto} />}
 
       {/* Assistente da agenda: balão no canto, por texto ou voz */}
       <BalaoDoAssistente />

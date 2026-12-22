@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('@/components/AppSidebar', () => ({ default: () => <aside data-testid="menu-lateral" /> }));
 vi.mock('@/components/MobileBottomNav', () => ({ default: () => <nav data-testid="barra-de-baixo" /> }));
+vi.mock('@/components/MenuDoApp', () => ({
+  default: ({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="Menu completo" /> : null),
+}));
 vi.mock('@/components/QuickActions', () => ({ default: () => <div data-testid="acoes-do-topo" /> }));
 vi.mock('@/components/ThemeToggle', () => ({ default: () => null }));
 vi.mock('@/components/NotificationCenter', () => ({ default: () => null }));
@@ -52,12 +55,13 @@ describe('AppLayout no celular', () => {
     await waitFor(() => expect(screen.getByTestId('barra-de-baixo')).toBeInTheDocument());
   });
 
-  it('no celular não há botão de menu nem migalhas, e o logo leva para Hoje', async () => {
+  it('no celular não há migalhas, e tocar no logo abre o menu completo', async () => {
     abrir('/pacientes');
     await waitFor(() => expect(screen.getByTestId('barra-de-baixo')).toBeInTheDocument());
     expect(screen.queryByRole('navigation', { name: /breadcrumb/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /menu/i })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Ir para Hoje' })).toHaveAttribute('href', '/hoje');
+    expect(screen.queryByRole('dialog', { name: 'Menu completo' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir o menu' }));
+    expect(screen.getByRole('dialog', { name: 'Menu completo' })).toBeInTheDocument();
   });
 
   it('nenhuma tela interna tem rodapé de direitos autorais', async () => {

@@ -110,3 +110,50 @@ describe('Barra de baixo do profissional (celular)', () => {
     expect(within(folha).getByRole('link', { name: /Configurações/ })).toBeInTheDocument();
   });
 });
+
+import MenuDoApp from '@/components/MenuDoApp';
+
+describe('Menu completo (logo no topo)', () => {
+  function abrirMenu(rota = '/pacientes') {
+    return render(
+      <MemoryRouter initialEntries={[rota]}>
+        <MenuDoApp open onOpenChange={vi.fn()} />
+      </MemoryRouter>,
+    );
+  }
+
+  it('lista todas as áreas do menu de antes, inclusive as que ficam na barra de baixo', () => {
+    abrirMenu();
+    const menu = screen.getByRole('navigation', { name: 'Menu completo' });
+    expect(within(menu).getAllByRole('link').map(a => a.textContent)).toEqual([
+      'Hoje', 'Agenda', 'Pacientes', 'Aplicações', 'Zap', 'Financeiro',
+      'Minhas vendas', 'Minha clínica', 'Controle CASSI', 'Vitrine', 'Configurações',
+    ]);
+    expect(within(menu).getByRole('link', { name: 'Zap' })).toHaveAttribute('href', '/crm/inbox');
+    expect(within(menu).getByRole('link', { name: 'Financeiro' })).toHaveAttribute('href', '/pacientes?tab=financeiro');
+  });
+
+  it('marca a área atual e tem a saída da conta', () => {
+    abrirMenu('/pacientes');
+    expect(screen.getByRole('link', { name: 'Pacientes' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Hoje' })).not.toHaveAttribute('aria-current');
+    fireEvent.click(screen.getByRole('button', { name: 'Sair da conta' }));
+    expect(h.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('mostra os avisos de agenda, Vitrine e chancela', () => {
+    h.agenda = 2;
+    h.vitrine = 1;
+    h.chancela = 3;
+    abrirMenu();
+    expect(within(screen.getByRole('link', { name: /Agenda/ })).getByText('2')).toBeInTheDocument();
+    expect(within(screen.getByRole('link', { name: /Vitrine/ })).getByText('1')).toBeInTheDocument();
+    expect(within(screen.getByRole('link', { name: /Configurações/ })).getByText('3')).toBeInTheDocument();
+  });
+
+  it('o que o plano não libera não aparece', () => {
+    h.modulos = false;
+    abrirMenu();
+    expect(within(screen.getByRole('navigation', { name: 'Menu completo' })).getAllByRole('link').map(a => a.textContent)).toEqual(['Hoje', 'Minhas vendas', 'Controle CASSI', 'Configurações']);
+  });
+});
