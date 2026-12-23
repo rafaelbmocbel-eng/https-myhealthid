@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   user: { id: 'u-1', email: 'equipe@exemplo.com' } as { id: string; email: string } | null,
   perfil: null as string | null,
   erro: false,
+  dono: false,
 }));
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: h.user }) }));
@@ -16,6 +17,7 @@ vi.mock('@/hooks/useLenteAtiva', () => ({
 vi.mock('@/hooks/useClinicaContext', () => ({ useClinicaContext: () => ({ isSolo: true, loading: false }) }));
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
+    rpc: (nome: string) => Promise.resolve({ data: nome === 'eh_super_admin' ? h.dono : null, error: null }),
     from: () => {
       const b: Record<string, unknown> = {};
       b.select = () => b;
@@ -38,6 +40,7 @@ beforeEach(() => {
   h.user = { id: 'u-1', email: 'equipe@exemplo.com' };
   h.perfil = null;
   h.erro = false;
+  h.dono = false;
 });
 afterEach(() => cleanup());
 
@@ -81,6 +84,7 @@ describe('usePodeChancelarPlanoCliente', () => {
   });
 
   it('super-admin pode qualquer área, mesmo sem perfil', async () => {
+    h.dono = true;
     h.user = { id: 'u-9', email: 'RafaelBMocbel@gmail.com' };
     h.perfil = null;
     const { result } = renderHook(() => usePodeChancelarPlanoCliente('nutricao'), { wrapper: envoltorio() });

@@ -10,7 +10,10 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => ({}) 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', email: 'x@y.z' }, loading: false }) }));
 vi.mock('@/hooks/useAgenda', () => ({ useAgenda: () => ({ config: h.cfg, saveConfig: vi.fn(), loading: false }) }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
-vi.mock('@/hooks/useIsSuperAdmin', () => ({ useIsSuperAdmin: () => h.superAdmin }));
+vi.mock('@/hooks/useIsSuperAdmin', () => ({
+  useIsSuperAdmin: () => h.superAdmin,
+  useDonoDoApp: () => ({ ehDono: h.superAdmin, carregando: false }),
+}));
 vi.mock('@/hooks/useEquipeCientifica', () => ({ useEquipeCientifica: () => ({ ehEquipe: h.ehEquipe, loading: false }) }));
 vi.mock('@/hooks/useChancelaPendentes', () => ({ useChancelaPendentes: () => h.pendentes }));
 vi.mock('@/components/AppLayout', () => ({ default: ({ children }: { children: ReactNode }) => <>{children}</> }));

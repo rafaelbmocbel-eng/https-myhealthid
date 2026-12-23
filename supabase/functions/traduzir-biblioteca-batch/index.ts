@@ -13,7 +13,6 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
 };
 
-const SUPER_ADMINS = ["rafaelbmocbel@gmail.com"];
 const MAX_POR_RODADA = 300; // limita o custo por execução
 
 const SYSTEM = `Você é um tradutor especializado em educação física e fisioterapia. Traduza nomes de exercícios do inglês para o português do Brasil, usando a nomenclatura consagrada nas academias e clínicas brasileiras.
@@ -37,17 +36,16 @@ Deno.serve(async (req) => {
   const CRON_SECRET = Deno.env.get("CRON_SECRET");
   const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
 
-  // Autorização: cron (secret) OU super-admin logado (para o botão no Admin).
+  // Autorização: cron (secret) OU o dono do app logado no painel, com as duas etapas (botão no painel).
   const provided = req.headers.get("x-cron-secret") || new URL(req.url).searchParams.get("secret");
   let autorizado = !!CRON_SECRET && provided === CRON_SECRET;
   if (!autorizado) {
     const token = (req.headers.get("Authorization") || "").replace("Bearer ", "").trim();
     if (token) {
       try {
-        const authClient = createClient(SUPABASE_URL, ANON);
-        const { data } = await authClient.auth.getUser(token);
-        const email = data?.user?.email?.toLowerCase() || "";
-        if (SUPER_ADMINS.includes(email)) autorizado = true;
+        const authClient = createClient(SUPABASE_URL, ANON, { global: { headers: { Authorization: `Bearer ${token}` } } });
+        const { data: ehDono } = await authClient.rpc("eh_dono_do_painel");
+        if (ehDono === true) autorizado = true;
       } catch { /* token inválido → não autoriza */ }
     }
   }

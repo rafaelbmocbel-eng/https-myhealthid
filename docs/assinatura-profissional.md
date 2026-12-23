@@ -62,9 +62,9 @@ Vêm da tabela `planos` (nada de valor fixo no código, exceto a regra do anual)
    (`avisar_pagamento_plano`). Só pode haver **um aguardando por pessoa**.
 4. A tela passa a mostrar **Aguardando confirmação** (confirmamos em até 1 dia
    útil) e esconde os botões de pagar.
-5. Na **Administração › Pagamentos a confirmar** (fica no topo da página, com
-   selo no menu de Configurações): o administrador confere o Pix no extrato e
-   usa **Confirmar e ativar** ou **Recusar** (motivo obrigatório).
+5. No **Painel do dono › Pagamentos a confirmar** (endereço separado, com selo
+   na aba; veja `docs/painel-do-dono.md`): o administrador confere o Pix no
+   extrato e usa **Confirmar e ativar** ou **Recusar** (motivo obrigatório).
    - Antes de ativar, abre a pergunta **"Você viu este Pix no extrato?"**
      (proteção a mais em relação ao desenho, que previa um toque só).
    - Ativar cria/atualiza a assinatura com `origem = pix_manual`, `status = ativa`,
@@ -90,16 +90,19 @@ A caixa de aceite mostra `[texto a definir com o jurídico]`
 publicar texto jurídico sem o OK do Rafael.** O aceite é gravado
 (`aceitou_termos_em`), mas o conteúdo dos termos ainda não existe.
 
-## Receitas e vencimentos (Administração, só para o dono do app)
+## Receitas e vencimentos (Painel do dono)
 
-Seção só de leitura, logo depois de "Pagamentos a confirmar" e antes dos
-indicadores. Nenhum botão dela muda o acesso de alguém.
+Seção só de leitura, na aba **Receitas e vencimentos** do painel do dono
+(`admin.myhealthid.com.br`). Nenhum botão dela muda o acesso de alguém.
 
-- **Quem vê:** só o administrador do sistema, em quatro trancas independentes:
-  a página `/admin` manda os outros para `/hoje` (`useIsSuperAdmin`); a função de
-  borda `admin-metrics` responde 403; as funções do banco abaixo recusam quem não
-  é o dono (`so_o_administrador_do_sistema`, erro 42501) e o anônimo nem tem
-  permissão de chamá-las; o app do cliente (`AppPaciente`) não importa a página.
+- **Quem vê:** só o dono do app, depois do login em duas etapas (senha + código
+  do celular, valendo 30 minutos). A Administração **não existe mais** dentro do
+  app dos profissionais nem do cliente: a página, a rota `/admin` e a aba em
+  Configurações foram retiradas, e o pacote publicado desses apps não contém o
+  código do painel. No servidor, a função de borda `admin-metrics` e as funções do
+  banco abaixo respondem só com a trava do painel aberta (`eh_dono_do_painel()`;
+  erro 42501 `so_o_administrador_do_sistema` para quem não passa) e o anônimo nem
+  tem permissão de chamá-las. Detalhes em `docs/painel-do-dono.md`.
 - **Resumo:** "Recebido no mês" (Pix confirmados, pela data da confirmação no
   horário de Brasília; o anual entra inteiro no mês em que foi confirmado, e o
   MRR continua sendo a estimativa por mês), "Vencem em 7 dias", "A vencer em 30
@@ -165,11 +168,11 @@ Migração `20261223140000_receitas_vencimentos_admin.sql`:
 - Tela (receitas e vencimentos): `receitasLib.test.ts` (faixas, meses em Brasília,
   totais, gráfico, coluna "Plano até"), `adminReceitasVencimentos.test.tsx`
   (resumo, abas, comprovante, só leitura), `adminListaPlanoAte.test.tsx`
-  (só o dono entra, posição da seção, coluna e filtro "Vencendo").
+  (o que cada aba do painel mostra, coluna e filtro "Vencendo").
 
 ## Pendências (com o Rafael)
 
-- Cadastrar a chave Pix e o recebedor em Administração.
+- Cadastrar a chave Pix e o recebedor no Painel do dono (cartão "Chave Pix para receber", aba Pagamentos a confirmar).
 - Texto dos termos de contratação (jurídico).
 - Confirmar o preço do plano Clínica (R$ 397 / 20 profissionais) e se ele
   continua só por contato.

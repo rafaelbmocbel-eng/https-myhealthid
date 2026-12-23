@@ -7,7 +7,10 @@ vi.mock('@/hooks/usePlanoAtivo', () => ({
   usePlanoAtivo: () => ({ data: h.plano, isLoading: false }),
   temAcessoModulo: (p: { modulos: string[] } | null, m: string) => !!p?.modulos.includes(m),
 }));
-vi.mock('@/hooks/useIsSuperAdmin', () => ({ useIsSuperAdmin: () => h.superAdmin }));
+vi.mock('@/hooks/useIsSuperAdmin', () => ({
+  useIsSuperAdmin: () => h.superAdmin,
+  useDonoDoApp: () => ({ ehDono: h.superAdmin, carregando: false }),
+}));
 
 import { PlanoGate } from '@/components/planos/PlanoGate';
 

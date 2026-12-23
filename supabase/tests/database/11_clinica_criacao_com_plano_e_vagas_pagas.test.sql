@@ -64,7 +64,7 @@ select set_config('request.jwt.claims', '{"sub":"0e0e0e0e-0e0e-4e0e-8e0e-0e0e0e0
 set local role authenticated;
 select lives_ok($$ select public.criar_minha_clinica('Clínica do K') $$, 'plano Clínica em teste, dentro da validade, cria clínica');
 
-select set_config('request.jwt.claims', '{"sub":"0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f","role":"authenticated","email":"rafaelbmocbel@gmail.com"}', true);
+select set_config('request.jwt.claims', '{"sub":"0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f","role":"authenticated","email":"rafaelbmocbel@gmail.com","aal":"aal2","amr":[{"method":"totp","timestamp":' || extract(epoch from now())::bigint || '}]}', true);
 select lives_ok($$ select public.criar_minha_clinica('Clínica do sistema') $$, 'o administrador do sistema cria clínica mesmo sem assinatura');
 
 select set_config('request.jwt.claims', '{"sub":"a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1","role":"authenticated"}', true);
@@ -159,7 +159,7 @@ select throws_ok($$ select public.admin_clinicas() $$, '42501', 'so_o_administra
 select set_config('request.jwt.claims', '{"sub":"b1b1b1b1-b1b1-4b1b-8b1b-b1b1b1b1b1b1","role":"authenticated"}', true);
 select throws_ok($$ select public.admin_definir_vagas_clinica((select id from _ids where nome = 'A'), 10) $$, '42501', 'so_o_administrador_do_sistema', 'um membro também não');
 
-select set_config('request.jwt.claims', '{"sub":"0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f","role":"authenticated","email":"rafaelbmocbel@gmail.com"}', true);
+select set_config('request.jwt.claims', '{"sub":"0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f","role":"authenticated","email":"rafaelbmocbel@gmail.com","aal":"aal2","amr":[{"method":"totp","timestamp":' || extract(epoch from now())::bigint || '}]}', true);
 select is((select count(*)::int from jsonb_array_elements(public.admin_clinicas())), 3, 'o administrador do sistema vê as 3 clínicas criadas');
 select is((select (e ->> 'em_uso')::int from jsonb_array_elements(public.admin_clinicas()) e where e ->> 'dono_email' = 'dono.a@teste.invalid'), 3, 'e quantas vagas cada uma usa (dono + 2 profissionais)');
 select is((select (e ->> 'vagas')::int from jsonb_array_elements(public.admin_clinicas()) e where e ->> 'dono_email' = 'dono.a@teste.invalid'), 5, 'e quantas contratou');

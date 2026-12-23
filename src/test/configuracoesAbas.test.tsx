@@ -10,7 +10,10 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => ({}) 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', email: 'x@y.z' }, loading: false }) }));
 vi.mock('@/hooks/useAgenda', () => ({ useAgenda: () => ({ config: {}, saveConfig: vi.fn(), loading: false }) }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
-vi.mock('@/hooks/useIsSuperAdmin', () => ({ useIsSuperAdmin: () => h.superAdmin }));
+vi.mock('@/hooks/useIsSuperAdmin', () => ({
+  useIsSuperAdmin: () => h.superAdmin,
+  useDonoDoApp: () => ({ ehDono: h.superAdmin, carregando: false }),
+}));
 vi.mock('@/hooks/useEquipeCientifica', () => ({ useEquipeCientifica: () => ({ ehEquipe: h.ehEquipe, loading: false }) }));
 vi.mock('@/hooks/useChancelaPendentes', () => ({ useChancelaPendentes: () => h.pendentes }));
 vi.mock('@/components/AppLayout', () => ({ default: ({ children }: { children: ReactNode }) => <>{children}</> }));
@@ -37,7 +40,6 @@ function montar() {
           <Route path="/configuracoes" element={<Configuracoes />} />
           <Route path="/exercicios" element={<p>tela exercícios</p>} />
           <Route path="/chancela" element={<p>tela chancela</p>} />
-          <Route path="/admin" element={<p>tela admin</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -46,7 +48,7 @@ function montar() {
 
 afterEach(() => { cleanup(); h.superAdmin = false; h.ehEquipe = false; h.pendentes = 0; });
 
-describe('Configurações: Exercícios, Chancela e Admin', () => {
+describe('Configurações: Exercícios, Chancela e sem Admin', () => {
   it('Exercícios aparece para todos e abre a tela de exercícios', () => {
     montar();
     expect(screen.queryByRole('button', { name: /Chancela/ })).toBeNull();
@@ -64,10 +66,10 @@ describe('Configurações: Exercícios, Chancela e Admin', () => {
     expect(screen.getByText('tela chancela')).toBeInTheDocument();
   });
 
-  it('o dono do produto vê Admin', () => {
+  it('nem o dono do produto vê Admin aqui: o painel dele fica em outro endereço, com duas etapas', () => {
     h.superAdmin = true;
     montar();
-    fireEvent.click(screen.getByRole('button', { name: /Admin/ }));
-    expect(screen.getByText('tela admin')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Admin/ })).toBeNull();
+    expect(screen.queryByText('Administração do produto')).toBeNull();
   });
 });

@@ -1,13 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
 
-// Administração: só o dono entra, a seção Receitas e vencimentos fica logo depois de "Pagamentos a confirmar",
-// e a lista de profissionais ganha a coluna "Plano até" e o filtro "Vencendo".
+// Administração: cada aba do painel do dono mostra só a sua parte; a seção Receitas e vencimentos fica logo depois de
+// "Pagamentos a confirmar" (em "tudo"), e a lista de profissionais ganha a coluna "Plano até" e o filtro "Vencendo".
 
 const h = vi.hoisted(() => ({
-  ehDono: true,
   dados: null as unknown,
   invoke: vi.fn(),
   rpc: vi.fn(),
@@ -17,7 +16,6 @@ vi.mock('@/integrations/supabase/client', () => ({
   supabase: { functions: { invoke: (...args: unknown[]) => h.invoke(...args) }, rpc: (...args: unknown[]) => h.rpc(...args) },
 }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
-vi.mock('@/hooks/useIsSuperAdmin', () => ({ useIsSuperAdmin: () => h.ehDono }));
 vi.mock('@/hooks/useAdminMetrics', () => ({
   useAdminMetrics: () => ({ data: h.dados, isLoading: false, error: null, refetch: vi.fn(), isFetching: false }),
   atualizarPlano: vi.fn(), removerPlano: vi.fn(), concederPlano: vi.fn(), revogarCortesia: vi.fn(), grandfatherTodos: vi.fn(),
@@ -38,7 +36,7 @@ vi.mock('recharts', () => {
   };
 });
 
-import Admin from '@/pages/Admin';
+import Admin, { type AbaDoPainel } from '@/pages/Admin';
 
 // Hoje, nos testes: 23/12/2026 ao meio-dia em Brasília.
 const AGORA = new Date('2026-12-23T15:00:00Z');
@@ -78,15 +76,12 @@ function metricas() {
   };
 }
 
-function montar() {
+function montar(aba: AbaDoPainel = 'tudo') {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
     <QueryClientProvider client={cliente}>
-      <MemoryRouter initialEntries={['/admin']}>
-        <Routes>
-          <Route path="/admin" element={<Admin />} />
-          <Route path="/hoje" element={<div>Tela Hoje</div>} />
-        </Routes>
+      <MemoryRouter>
+        <Admin aba={aba} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -106,7 +101,6 @@ const nomesNaLista = () => {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(AGORA);
-  h.ehDono = true;
   h.dados = metricas();
   h.invoke.mockReset();
   h.rpc.mockReset();
@@ -116,25 +110,41 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('quem pode ver a Administração', () => {
-  it('quem não é o dono volta para a tela Hoje e não vê a seção nem a lista', () => {
-    h.ehDono = false;
-    montar();
-    expect(screen.getByText('Tela Hoje')).toBeTruthy();
-    expect(screen.queryByTestId('receitas-vencimentos')).toBeNull();
-    expect(screen.queryByText('Ana Moura')).toBeNull();
-    expect(screen.queryByText('Plano até')).toBeNull();
-    expect(h.rpc).not.toHaveBeenCalled();
-    expect(h.invoke).not.toHaveBeenCalled();
-  });
-
-  it('o dono vê a seção Receitas e vencimentos logo depois de "Pagamentos a confirmar" e antes dos indicadores', () => {
+describe('o que cada aba do painel mostra', () => {
+  it('em "tudo", a seção Receitas e vencimentos fica logo depois de "Pagamentos a confirmar" e antes dos indicadores', () => {
     montar();
     const pagamentos = screen.getByTestId('pagamentos-a-confirmar');
     const receitas = screen.getByTestId('receitas-vencimentos');
     expect(pagamentos.compareDocumentPosition(receitas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const indicador = screen.getByText(/^Vendas \(/);
     expect(receitas.compareDocumentPosition(indicador) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('aba Visão geral: indicadores e gráficos, sem a lista de profissionais nem os cartões de pagamento', () => {
+    montar('visao-geral');
+    expect(screen.getByText(/^Vendas \(/)).toBeTruthy();
+    expect(screen.queryByText('Plano até')).toBeNull();
+    expect(screen.queryByTestId('pagamentos-a-confirmar')).toBeNull();
+    expect(screen.queryByTestId('receitas-vencimentos')).toBeNull();
+  });
+
+  it('aba Profissionais: a lista com "Plano até" e as ferramentas, sem os indicadores', () => {
+    montar('profissionais');
+    expect(screen.getByText('Plano até')).toBeTruthy();
+    expect(screen.queryByText(/^Vendas \(/)).toBeNull();
+    expect(screen.queryByTestId('receitas-vencimentos')).toBeNull();
+  });
+
+  it('abas Receitas e Pagamentos mostram só o próprio cartão e não esperam as métricas gerais', () => {
+    const receitas = montar('receitas');
+    expect(screen.getByTestId('receitas-vencimentos')).toBeTruthy();
+    expect(screen.queryByTestId('pagamentos-a-confirmar')).toBeNull();
+    expect(h.invoke).not.toHaveBeenCalled();
+    receitas.unmount();
+    montar('pagamentos');
+    expect(screen.getByTestId('pagamentos-a-confirmar')).toBeTruthy();
+    expect(screen.queryByTestId('receitas-vencimentos')).toBeNull();
+    expect(h.invoke).not.toHaveBeenCalled();
   });
 });
 

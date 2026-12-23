@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useLenteAtiva, type PerfilProfissional } from './useLenteAtiva';
 import { useClinicaContext } from './useClinicaContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { useIsSuperAdmin } from '@/hooks/useIsSuperAdmin';
 import { supabase } from '@/integrations/supabase/client';
 
 // A CHANCELA (liberar/enviar um plano ao paciente) é ato do profissional
@@ -12,8 +13,6 @@ import { supabase } from '@/integrations/supabase/client';
 // dentro de uma clínica com vários profissionais). Exceção: a(s) conta(s)
 // super-admin (do dono do produto) liberam qualquer área.
 
-// Super-admin global (libera todas as áreas). Editar aqui para adicionar contas.
-const SUPER_ADMINS = ['rafaelbmocbel@gmail.com'];
 export type AreaChancela =
   | 'treino' | 'nutricao' | 'fisioterapia'
   | 'medicina' | 'psicologia' | 'terapia_ocupacional' | 'odontologia'
@@ -55,13 +54,12 @@ export interface Chancela {
 }
 
 export function usePodeChancelar(area: AreaChancela): Chancela {
-  const { user } = useAuth();
   const { data: lente, isLoading: lLoading } = useLenteAtiva();
   const { isSolo, loading: cLoading } = useClinicaContext();
   const exigido = PERFIL_EXIGIDO[area];
 
   // Super-admin (conta do dono do produto): libera qualquer área.
-  const isSuperAdmin = !!user?.email && SUPER_ADMINS.includes(user.email.toLowerCase());
+  const isSuperAdmin = useIsSuperAdmin();
 
   const loading = lLoading || cLoading;
   // Cada profissional libera apenas a área da SUA especialidade (mesmo dentro de
@@ -112,7 +110,7 @@ export function usePodeChancelarPlanoCliente(tipo: TipoPlanoCliente): Chancela {
     },
   });
 
-  const isSuperAdmin = !!user?.email && SUPER_ADMINS.includes(user.email.toLowerCase());
+  const isSuperAdmin = useIsSuperAdmin();
   const pode = podeChancelarPlanoCliente(tipo, perfil, isSuperAdmin);
   const ehProprio = podeChancelarPlanoCliente(tipo, perfil, false);
 

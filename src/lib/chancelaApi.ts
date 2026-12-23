@@ -220,9 +220,11 @@ export async function buscarMinhaVerificacao(userId: string): Promise<MinhaVerif
 // ── Administração (só o super-admin; o banco confere de novo dentro de cada RPC) ─
 
 export async function buscarProfissionaisAdmin(): Promise<ProfissionalAdmin[]> {
-  const { data, error } = await db().rpc('profissionais_admin');
-  lancar(error);
-  return lerProfissionaisAdmin(data);
+  const [lista, donas] = await Promise.all([db().rpc('profissionais_admin'), db().rpc('ids_das_contas_do_dono')]);
+  lancar(lista.error);
+  // Sem o aviso do banco, a lista segue: marcar a conta do dono é só um detalhe da fila de verificação.
+  const idsDasDonas = !donas.error && Array.isArray(donas.data) ? (donas.data as unknown[]).filter((v): v is string => typeof v === 'string') : [];
+  return lerProfissionaisAdmin(lista.data).map((p) => (idsDasDonas.includes(p.userId) ? { ...p, contaAdministradora: true } : p));
 }
 
 export interface ArgsVerificarProfissional {

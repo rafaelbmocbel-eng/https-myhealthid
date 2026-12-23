@@ -94,7 +94,7 @@ select set_config('request.jwt.claims', '{"sub":"a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a
 select throws_ok($$ select public.admin_definir_regra_clinica('88888888-0000-4000-8000-000000000001', 10, 99.5) $$, '42501', 'so_o_administrador_do_sistema', 'o dono não muda a regra do plano');
 select throws_ok($$ select public.admin_planos_clinica() $$, '42501', 'so_o_administrador_do_sistema', 'nem lista os planos de clínica');
 
-select set_config('request.jwt.claims', '{"sub":"f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f2f2","role":"authenticated","email":"rafaelbmocbel@gmail.com"}', true);
+select set_config('request.jwt.claims', '{"sub":"f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f2f2","role":"authenticated","email":"rafaelbmocbel@gmail.com","aal":"aal2","amr":[{"method":"totp","timestamp":' || extract(epoch from now())::bigint || '}]}', true);
 select throws_ok($$ select public.admin_definir_regra_clinica('88888888-0000-4000-8000-000000000003', 10, 50) $$, 'P0001', 'plano_invalido', 'só vale para plano que inclui clínica');
 select throws_ok($$ select public.admin_definir_regra_clinica('99999999-9999-4999-8999-999999999999', 10, 50) $$, 'P0001', 'plano_invalido', 'plano que não existe');
 select throws_ok($$ select public.admin_definir_regra_clinica('88888888-0000-4000-8000-000000000001', 0, 50) $$, 'P0001', 'inclusos_invalidos', 'zero incluídos é inválido');

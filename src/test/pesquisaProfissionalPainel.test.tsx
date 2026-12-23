@@ -6,6 +6,7 @@ type Linha = Record<string, unknown>;
 
 const h = vi.hoisted(() => ({
   profissionais: [] as Record<string, unknown>[],
+  contasDoDono: [] as string[],
   resumos: [] as Record<string, unknown>[],
   ultimas: {} as Record<string, unknown>,
   erros: {} as Record<string, string>,
@@ -15,7 +16,7 @@ const h = vi.hoisted(() => ({
   toastOk: vi.fn(),
 }));
 
-vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'adm-1', email: 'rafaelbmocbel@gmail.com' } }) }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'adm-1', email: 'dono@teste.invalid' } }) }));
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: (...a: unknown[]) => h.toastErro(...a), success: (...a: unknown[]) => h.toastOk(...a) }) }));
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
@@ -69,6 +70,7 @@ async function cartaoDaAna() {
 
 beforeEach(() => {
   h.profissionais = [pessoa()];
+  h.contasDoDono = [];
   h.resumos = [];
   h.ultimas = {};
   h.erros = {};
@@ -80,6 +82,7 @@ beforeEach(() => {
     if (h.erros[nome]) return { data: null, error: { message: h.erros[nome] } };
     if (nome === 'plano_cliente_config') return { data: { nutricao_premium_ativa: false, prazo_chancela_dias_uteis: 2 }, error: null };
     if (nome === 'profissionais_admin') return { data: h.profissionais, error: null };
+    if (nome === 'ids_das_contas_do_dono') return { data: h.contasDoDono, error: null };
     if (nome === 'pesquisas_profissionais_resumo') return { data: h.resumos, error: null };
     if (nome === 'pesquisa_profissional_ultima') return { data: h.ultimas[args.p_user_id as string] ?? null, error: null };
     return { data: null, error: null };
@@ -110,7 +113,8 @@ describe('Pesquisa na internet: antes de pesquisar', () => {
   });
 
   it('a conta do administrador não tem pesquisa', async () => {
-    h.profissionais = [pessoa({ user_id: 'u-rafael', nome: 'Rafael', sobrenome: 'Mocbel', email: 'rafaelbmocbel@gmail.com', verificado: true })];
+    h.contasDoDono = ['u-rafael'];
+    h.profissionais = [pessoa({ user_id: 'u-rafael', nome: 'Rafael', sobrenome: 'Mocbel', email: 'dono@teste.invalid', verificado: true })];
     renderizar();
     fireEvent.click(await screen.findByRole('button', { name: /^Todos/ }));
     expect(await screen.findByText(/Conta do administrador/)).toBeInTheDocument();

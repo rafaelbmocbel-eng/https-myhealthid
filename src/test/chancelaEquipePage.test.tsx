@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 const h = vi.hoisted(() => ({
   user: { id: 'rev-1', email: 'revisor@exemplo.com' },
   ehEquipe: true,
+  ehDono: false,
   pode: { treino: true, nutricao: true } as Record<string, boolean>,
   fila: {} as Record<string, unknown[]>,
   pendentes: 0,
@@ -124,6 +125,7 @@ async function abrirPlano(titulo: string | RegExp) {
 
 beforeEach(() => {
   h.ehEquipe = true;
+  h.ehDono = false;
   h.pode = { treino: true, nutricao: true };
   h.fila = { aguardando: [itemTreino(), itemNutricao], chancelado: [], recusado: [] };
   h.pendentes = 2;
@@ -139,6 +141,7 @@ beforeEach(() => {
   h.rpc.mockImplementation(async (nome: string, args?: Record<string, unknown>) => {
     if (h.rpcErro[nome]) return { data: null, error: { message: h.rpcErro[nome], hint: h.rpcHint[nome] ?? null } };
     if (nome === 'eh_equipe_cientifica') return { data: h.ehEquipe, error: null };
+    if (nome === 'eh_super_admin') return { data: h.ehDono, error: null };
     if (nome === 'plano_cliente_config') return { data: h.config, error: null };
     if (nome === 'profissionais_admin') return { data: h.profissionais, error: null };
     if (nome === 'fila_chancela') return { data: h.fila[(args?.p_status as string) ?? 'aguardando'] ?? [], error: null };
@@ -630,7 +633,8 @@ describe('Fila de chancela: aba Administração', () => {
   });
 
   it('o administrador vê a aba, e abri-la mostra a configuração e os profissionais sem consultar a fila', async () => {
-    h.user = { id: 'adm-1', email: 'rafaelbmocbel@gmail.com' };
+    h.user = { id: 'adm-1', email: 'dono@teste.invalid' };
+    h.ehDono = true;
     h.profissionais = [{
       user_id: 'u-9', nome: 'Ana', sobrenome: 'Souza', email: 'ana@exemplo.com', perfil_profissional: 'nutricionista',
       registro_profissional: 'CRN 12345', verificado: false, verificado_em: null, equipe_cientifica: false, equipe_areas: [], created_at: '2026-09-01T00:00:00Z',
@@ -658,7 +662,8 @@ describe('Fila de chancela: contador na aba Administração', () => {
   });
 
   it('mostra quantos profissionais aguardam verificação no rótulo da aba', async () => {
-    h.user = { id: 'adm-1', email: 'rafaelbmocbel@gmail.com' };
+    h.user = { id: 'adm-1', email: 'dono@teste.invalid' };
+    h.ehDono = true;
     h.profissionais = [
       aguardando('u-1'), aguardando('u-2'), aguardando('u-3'),
       aguardando('u-4', { verificado: true }), aguardando('u-5', { registro_profissional: null }),
@@ -669,7 +674,8 @@ describe('Fila de chancela: contador na aba Administração', () => {
   });
 
   it('sem pendentes o rótulo fica sem número', async () => {
-    h.user = { id: 'adm-1', email: 'rafaelbmocbel@gmail.com' };
+    h.user = { id: 'adm-1', email: 'dono@teste.invalid' };
+    h.ehDono = true;
     h.profissionais = [aguardando('u-4', { verificado: true })];
     renderizar();
     await screen.findByText('Maria, 34 anos');

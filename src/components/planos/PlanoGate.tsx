@@ -3,7 +3,7 @@ import { Lock, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { usePlanoAtivo, temAcessoModulo } from "@/hooks/usePlanoAtivo";
-import { useIsSuperAdmin } from "@/hooks/useIsSuperAdmin";
+import { useDonoDoApp } from "@/hooks/useIsSuperAdmin";
 
 interface PlanoGateProps {
   feature: string;
@@ -32,10 +32,10 @@ export function PlanoGate({
 }: PlanoGateProps) {
   const { data: plano, isLoading } = usePlanoAtivo();
   // O dono do produto tem tudo liberado, como no servidor (eh_super_admin, clinica_plano_ativo).
-  const superAdmin = useIsSuperAdmin();
+  const { ehDono: superAdmin, carregando: carregandoDono } = useDonoDoApp();
 
   if (liberar || superAdmin) return <>{children}</>;
-  if (isLoading) return null;
+  if (isLoading || carregandoDono) return null;
   if (temAcessoModulo(plano, feature)) return <>{children}</>;
   if (!showPaywall) return null;
 

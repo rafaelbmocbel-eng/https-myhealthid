@@ -8,7 +8,10 @@ const h = vi.hoisted(() => ({ ehEquipe: false, pendentes: 0 }));
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u-1', email: 'prof@exemplo.com' }, profile: { nome: 'Prof' }, signOut: vi.fn() }),
 }));
-vi.mock('@/hooks/useIsSuperAdmin', () => ({ useIsSuperAdmin: () => false }));
+vi.mock('@/hooks/useIsSuperAdmin', () => ({
+  useIsSuperAdmin: () => false,
+  useDonoDoApp: () => ({ ehDono: false, carregando: false }),
+}));
 vi.mock('@/hooks/useAgendamentoNotifications', () => ({ useAgendamentoNotifications: () => ({ pendingCount: 0, clearCount: vi.fn() }) }));
 vi.mock('@/hooks/useServicosAtivos', () => ({ useServicosAtivos: () => ({ servicos: {} }) }));
 vi.mock('@/hooks/useVitrineNotifications', () => ({ useVitrineNotifications: () => ({ pendingCount: 0 }) }));

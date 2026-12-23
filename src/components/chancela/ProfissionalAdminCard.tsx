@@ -11,7 +11,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { SUPER_ADMINS } from '@/hooks/useIsSuperAdmin';
 import {
   AREAS_EQUIPE, CHAVE_PROFISSIONAIS_ADMIN, areasDoPerfil, erroRegistroAlterado, mensagemErroAdmin, perfilHabilitaArea, rotuloPerfil,
   type AreaEquipe, type ProfissionalAdmin,
@@ -97,7 +96,7 @@ export default function ProfissionalAdminCard({ p, resumoPesquisa = null }: Card
   const [ocupado, setOcupado] = useState(false);
   const [modo, setModo] = useState<Modo | null>(null);
 
-  const contaAdministradora = !!p.email && SUPER_ADMINS.includes(p.email.toLowerCase());
+  const contaAdministradora = p.contaAdministradora === true;
   const podeEntrarNaEquipe = p.verificado || p.equipeCientifica;
   const semEmail = !p.email;
 

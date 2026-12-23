@@ -59,13 +59,37 @@ describe('chamadas das RPCs novas', () => {
   it('profissionais_admin é interpretado e plano_cliente_config cai no padrão seguro quando vem lixo', async () => {
     h.rpc.mockResolvedValueOnce({ data: [{ user_id: 'u-1', nome: 'Ana', verificado: true }], error: null });
     const lista = await buscarProfissionaisAdmin();
-    expect(h.rpc).toHaveBeenLastCalledWith('profissionais_admin');
+    expect(h.rpc).toHaveBeenCalledWith('profissionais_admin');
     expect(lista).toHaveLength(1);
     expect(lista[0]).toMatchObject({ userId: 'u-1', nome: 'Ana', verificado: true });
+    expect(lista[0].contaAdministradora).toBeUndefined();
 
     h.rpc.mockResolvedValueOnce({ data: 'lixo', error: null });
     expect(await buscarConfigPlanoCliente()).toEqual({ nutricao_premium_ativa: false, prazo_chancela_dias_uteis: 2 });
     expect(h.rpc).toHaveBeenLastCalledWith('plano_cliente_config');
+  });
+
+  it('a conta do dono vem marcada pelo banco (ids_das_contas_do_dono), sem lista de e-mails no navegador', async () => {
+    h.rpc.mockImplementation((nome: string) => {
+      if (nome === 'profissionais_admin') {
+        return Promise.resolve({ data: [{ user_id: 'u-dono', nome: 'Conta do dono' }, { user_id: 'u-pro', nome: 'Profissional' }], error: null });
+      }
+      if (nome === 'ids_das_contas_do_dono') return Promise.resolve({ data: ['u-dono'], error: null });
+      return Promise.resolve({ data: null, error: null });
+    });
+    const lista = await buscarProfissionaisAdmin();
+    expect(lista.find((p) => p.userId === 'u-dono')?.contaAdministradora).toBe(true);
+    expect(lista.find((p) => p.userId === 'u-pro')?.contaAdministradora).toBeUndefined();
+  });
+
+  it('se o banco não responder quem é o dono, a lista segue sem marcação', async () => {
+    h.rpc.mockImplementation((nome: string) => {
+      if (nome === 'profissionais_admin') return Promise.resolve({ data: [{ user_id: 'u-1', nome: 'Ana' }], error: null });
+      return Promise.resolve({ data: null, error: { message: 'falhou' } });
+    });
+    const lista = await buscarProfissionaisAdmin();
+    expect(lista).toHaveLength(1);
+    expect(lista[0].contaAdministradora).toBeUndefined();
   });
 
   it('definir_config_plano_cliente leva a chave e o valor tipado', async () => {

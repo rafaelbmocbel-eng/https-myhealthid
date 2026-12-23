@@ -15,7 +15,10 @@ const h = vi.hoisted(() => ({
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u-1', email: 'prof@exemplo.com' }, profile: { nome: 'Prof' }, signOut: vi.fn() }),
 }));
-vi.mock('@/hooks/useIsSuperAdmin', () => ({ useIsSuperAdmin: () => h.superAdmin }));
+vi.mock('@/hooks/useIsSuperAdmin', () => ({
+  useIsSuperAdmin: () => h.superAdmin,
+  useDonoDoApp: () => ({ ehDono: h.superAdmin, carregando: false }),
+}));
 vi.mock('@/hooks/useAgendamentoNotifications', () => ({ useAgendamentoNotifications: () => ({ pendingCount: 0, clearCount: vi.fn() }) }));
 vi.mock('@/hooks/useServicosAtivos', () => ({ useServicosAtivos: () => ({ servicos: {} }) }));
 vi.mock('@/hooks/useVitrineNotifications', () => ({ useVitrineNotifications: () => ({ pendingCount: 0 }) }));

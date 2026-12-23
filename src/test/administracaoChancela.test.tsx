@@ -7,13 +7,14 @@ type Linha = Record<string, unknown>;
 const h = vi.hoisted(() => ({
   config: { nutricao_premium_ativa: false, prazo_chancela_dias_uteis: 2 } as Record<string, unknown>,
   profissionais: [] as Record<string, unknown>[],
+  contasDoDono: [] as string[],
   erros: {} as Record<string, string>,
   rpc: vi.fn(),
   toastErro: vi.fn(),
   toastOk: vi.fn(),
 }));
 
-vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'adm-1', email: 'rafaelbmocbel@gmail.com' } }) }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'adm-1', email: 'dono@teste.invalid' } }) }));
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: (...a: unknown[]) => h.toastErro(...a), success: (...a: unknown[]) => h.toastOk(...a) }) }));
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: { rpc: (...a: unknown[]) => h.rpc(...a), functions: { invoke: vi.fn() } },
@@ -44,6 +45,7 @@ const chamadas = (nome: string) => h.rpc.mock.calls.filter(([n]) => n === nome);
 beforeEach(() => {
   h.config = { nutricao_premium_ativa: false, prazo_chancela_dias_uteis: 2 };
   h.profissionais = [];
+  h.contasDoDono = [];
   h.erros = {};
   h.toastErro.mockReset();
   h.toastOk.mockReset();
@@ -52,6 +54,7 @@ beforeEach(() => {
     if (h.erros[nome]) return { data: null, error: { message: h.erros[nome] } };
     if (nome === 'plano_cliente_config') return { data: h.config, error: null };
     if (nome === 'profissionais_admin') return { data: h.profissionais, error: null };
+    if (nome === 'ids_das_contas_do_dono') return { data: h.contasDoDono, error: null };
     if (nome === 'definir_config_plano_cliente') {
       h.config = { ...h.config, [args.p_chave as string]: args.p_valor };
       return { data: null, error: null };
@@ -138,7 +141,8 @@ describe('Administração: verificação dos profissionais', () => {
   });
 
   it('a conta do administrador não tem botões de verificação nem de equipe', async () => {
-    h.profissionais = [pessoa({ user_id: 'u-rafael', nome: 'Rafael', sobrenome: 'Mocbel', email: 'rafaelbmocbel@gmail.com', verificado: true, equipe_cientifica: true })];
+    h.contasDoDono = ['u-rafael'];
+    h.profissionais = [pessoa({ user_id: 'u-rafael', nome: 'Rafael', sobrenome: 'Mocbel', email: 'dono@teste.invalid', verificado: true, equipe_cientifica: true })];
     renderizar();
     fireEvent.click(await screen.findByRole('button', { name: /^Todos/ }));
     expect(await screen.findByText(/Conta do administrador/)).toBeInTheDocument();

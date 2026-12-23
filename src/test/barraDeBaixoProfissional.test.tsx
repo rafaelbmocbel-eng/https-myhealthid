@@ -5,7 +5,10 @@ import { MemoryRouter } from 'react-router-dom';
 const h = vi.hoisted(() => ({ signOut: vi.fn(), agenda: 0, vitrine: 0, chancela: 0, modulos: true }));
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ signOut: h.signOut }) }));
-vi.mock('@/hooks/useIsSuperAdmin', () => ({ useIsSuperAdmin: () => false }));
+vi.mock('@/hooks/useIsSuperAdmin', () => ({
+  useIsSuperAdmin: () => false,
+  useDonoDoApp: () => ({ ehDono: false, carregando: false }),
+}));
 vi.mock('@/hooks/useAgendamentoNotifications', () => ({ useAgendamentoNotifications: () => ({ pendingCount: h.agenda, clearCount: vi.fn() }) }));
 vi.mock('@/hooks/useServicosAtivos', () => ({ useServicosAtivos: () => ({ servicos: {} }) }));
 vi.mock('@/hooks/useVitrineNotifications', () => ({ useVitrineNotifications: () => ({ pendingCount: h.vitrine }) }));

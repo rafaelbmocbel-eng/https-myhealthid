@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { createContext, useContext, useMemo, useState } from 'react';
 import { Loader2, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -92,7 +92,11 @@ function irParaPagamentosAConfirmar() {
   alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+// No painel do dono os pagamentos ficam em outra aba: quem monta a tela diz como chegar lá. Sem isso, rola até o cartão na mesma página.
+const AbrirPagamentosContext = createContext<(() => void) | null>(null);
+
 function LinhaDeVencimento({ item, agora }: { item: VencimentoComFaixa; agora: Date }) {
+  const abrirPagamentos = useContext(AbrirPagamentosContext) ?? irParaPagamentosAConfirmar;
   const emCarencia = item.faixa === 'carencia';
   const tomDoPrazo = emCarencia ? 'perigo' : item.faixa === 'sete_dias' ? 'aviso' : 'neutro';
   // No celular, cada pessoa é um cartão de 2 colunas (nome e prazo / plano e valor / data e aviso / botão).
@@ -121,7 +125,7 @@ function LinhaDeVencimento({ item, agora }: { item: VencimentoComFaixa; agora: D
       </div>
       <div className={`col-span-2 row-start-4 mt-1 sm:mt-0 ${solta} ${item.avisou_pagamento ? '' : 'hidden sm:block'}`}>
         {item.avisou_pagamento && (
-          <Button type="button" size="sm" className="h-8 w-full px-2.5 text-xs sm:h-7 sm:w-auto" onClick={irParaPagamentosAConfirmar}>
+          <Button type="button" size="sm" className="h-8 w-full px-2.5 text-xs sm:h-7 sm:w-auto" onClick={abrirPagamentos}>
             Abrir pagamento
           </Button>
         )}
@@ -317,7 +321,7 @@ function MesNaTabela({ mes, quantidade, total, recolhido, podeRecolher, aoAltern
   );
 }
 
-export default function ReceitasVencimentosCard() {
+export default function ReceitasVencimentosCard({ aoAbrirPagamentos }: { aoAbrirPagamentos?: () => void } = {}) {
   const [aba, setAba] = useState<Aba>('vencimentos');
   const agora = useMemo(() => new Date(), []);
   const vencimentos = useVencimentosDoPlano();
@@ -331,74 +335,76 @@ export default function ReceitasVencimentosCard() {
   const abas: Array<[Aba, string]> = [['vencimentos', 'Vencimentos'], ['pagamentos', 'Pagamentos recebidos']];
 
   return (
-    <Card data-testid="receitas-vencimentos">
-      <CardHeader className="pb-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2 text-sm"><Wallet className="h-4 w-4 text-primary" /> Receitas e vencimentos</CardTitle>
-          <div role="tablist" aria-label="Abas da seção" className="inline-flex gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5">
-            {abas.map(([chave, rotulo]) => (
-              <button
-                key={chave}
-                type="button"
-                role="tab"
-                aria-selected={aba === chave}
-                onClick={() => setAba(chave)}
-                className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${aba === chave ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
-              >
-                {rotulo}
-              </button>
-            ))}
+    <AbrirPagamentosContext.Provider value={aoAbrirPagamentos ?? null}>
+      <Card data-testid="receitas-vencimentos">
+        <CardHeader className="pb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2 text-sm"><Wallet className="h-4 w-4 text-primary" /> Receitas e vencimentos</CardTitle>
+            <div role="tablist" aria-label="Abas da seção" className="inline-flex gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5">
+              {abas.map(([chave, rotulo]) => (
+                <button
+                  key={chave}
+                  type="button"
+                  role="tab"
+                  aria-selected={aba === chave}
+                  onClick={() => setAba(chave)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${aba === chave ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+                >
+                  {rotulo}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-          <Numero
-            testId="numero-recebido"
-            destaque
-            rotulo={`Recebido em ${mes.nome}`}
-            valor={reaisResumo(mes.total)}
-            detalhe={`${plural(mes.quantidade, 'pagamento', 'pagamentos')} · ${mes.nomeDoMesAnterior}: ${reaisResumo(mes.totalDoMesAnterior)}`}
-          />
-          <Numero
-            testId="numero-sete-dias"
-            tom="aviso"
-            rotulo="Vencem em 7 dias"
-            valor={String(resumoDeVencimentos.seteDias.quantidade)}
-            detalhe={`${reaisResumo(resumoDeVencimentos.seteDias.valor)} se renovarem`}
-          />
-          <Numero
-            testId="numero-trinta-dias"
-            rotulo="A vencer em 30 dias"
-            valor={String(resumoDeVencimentos.ateTrintaDias.quantidade)}
-            detalhe={`${reaisResumo(resumoDeVencimentos.ateTrintaDias.valor)} se todos renovarem`}
-          />
-          <Numero
-            testId="numero-carencia"
-            tom="perigo"
-            rotulo="Na carência"
-            valor={String(resumoDeVencimentos.carencia.quantidade)}
-            detalhe="vencido, ainda com acesso"
-          />
-        </div>
-
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-          <GraficoDeBarras barras={barras} />
-          <div className="flex flex-col gap-2">
-            <b className="text-[13px]">Como ler estes números</b>
-            <p className="text-[12.5px] text-muted-foreground">
-              <b className="text-foreground">Recebido</b> é o Pix que você confirmou, no mês em que confirmou. O plano anual entra inteiro nesse mês.
-            </p>
-            <p className="text-[12.5px] text-muted-foreground">
-              <b className="text-foreground">MRR</b>, nos indicadores logo abaixo, é uma estimativa por mês. Continua lá, sem mudar.
-            </p>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+            <Numero
+              testId="numero-recebido"
+              destaque
+              rotulo={`Recebido em ${mes.nome}`}
+              valor={reaisResumo(mes.total)}
+              detalhe={`${plural(mes.quantidade, 'pagamento', 'pagamentos')} · ${mes.nomeDoMesAnterior}: ${reaisResumo(mes.totalDoMesAnterior)}`}
+            />
+            <Numero
+              testId="numero-sete-dias"
+              tom="aviso"
+              rotulo="Vencem em 7 dias"
+              valor={String(resumoDeVencimentos.seteDias.quantidade)}
+              detalhe={`${reaisResumo(resumoDeVencimentos.seteDias.valor)} se renovarem`}
+            />
+            <Numero
+              testId="numero-trinta-dias"
+              rotulo="A vencer em 30 dias"
+              valor={String(resumoDeVencimentos.ateTrintaDias.quantidade)}
+              detalhe={`${reaisResumo(resumoDeVencimentos.ateTrintaDias.valor)} se todos renovarem`}
+            />
+            <Numero
+              testId="numero-carencia"
+              tom="perigo"
+              rotulo="Na carência"
+              valor={String(resumoDeVencimentos.carencia.quantidade)}
+              detalhe="vencido, ainda com acesso"
+            />
           </div>
-        </div>
 
-        <div role="tabpanel">
-          {aba === 'vencimentos' ? <AbaVencimentos agora={agora} /> : <AbaPagamentos />}
-        </div>
-      </CardContent>
-    </Card>
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            <GraficoDeBarras barras={barras} />
+            <div className="flex flex-col gap-2">
+              <b className="text-[13px]">Como ler estes números</b>
+              <p className="text-[12.5px] text-muted-foreground">
+                <b className="text-foreground">Recebido</b> é o Pix que você confirmou, no mês em que confirmou. O plano anual entra inteiro nesse mês.
+              </p>
+              <p className="text-[12.5px] text-muted-foreground">
+                <b className="text-foreground">MRR</b>, nos indicadores da Visão geral, é uma estimativa por mês. Continua lá, sem mudar.
+              </p>
+            </div>
+          </div>
+
+          <div role="tabpanel">
+            {aba === 'vencimentos' ? <AbaVencimentos agora={agora} /> : <AbaPagamentos />}
+          </div>
+        </CardContent>
+      </Card>
+    </AbrirPagamentosContext.Provider>
   );
 }

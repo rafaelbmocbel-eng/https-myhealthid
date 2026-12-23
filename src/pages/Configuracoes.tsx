@@ -14,9 +14,8 @@ import {
   CalendarDays, Clock, Save, Loader2, CheckCircle2, Users, Link2, Copy,
   ExternalLink, RefreshCw, Plus, UserPlus, UserCog, Building2, Bell, Sparkles, Sun,
   Database, PartyPopper, ArrowRight, BookOpen, LayoutGrid, Brain, Gift, Download, Store,
-  Dumbbell, ShieldCheck, TrendingUp, ChevronRight, ArrowLeft, CreditCard,
+  Dumbbell, ShieldCheck, ChevronRight, ArrowLeft, CreditCard,
 } from 'lucide-react';
-import { useIsSuperAdmin } from '@/hooks/useIsSuperAdmin';
 import { useEquipeCientifica } from '@/hooks/useEquipeCientifica';
 import { useChancelaPendentes } from '@/hooks/useChancelaPendentes';
 import { ROTA_CHANCELA } from '@/lib/chancela';
@@ -28,7 +27,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import EquipeManager from '@/components/equipe/EquipeManager';
 import AiCreditsBanner from '@/components/AiCreditsBanner';
 import MeuPlano from '@/components/assinatura/MeuPlano';
-import { useAdminPagamentosPendentes } from '@/hooks/useAdminPagamentosPlano';
 import ConfigClinica from '@/components/configuracoes/ConfigClinica';
 import TurnosEditor from '@/components/configuracoes/TurnosEditor';
 import AusenciasManager from '@/components/configuracoes/AusenciasManager';
@@ -80,7 +78,6 @@ const DESCRICAO_DA_SECAO: Record<string, string> = {
   layout: 'Mostrar e ocultar abas do app',
   exportar: 'Baixar todos os seus dados',
   chancela: 'Planos aguardando chancela',
-  admin: 'Administração do produto',
 };
 
 // No celular, Configurações abre como lista de seções, em grupos.
@@ -88,7 +85,7 @@ const GRUPOS_DE_SECOES: { titulo: string; ids: string[] }[] = [
   { titulo: 'Consultório', ids: ['clinica', 'equipe', 'agenda', 'home'] },
   { titulo: 'Clientes', ids: ['links', 'notif', 'myid', 'recompensas', 'vitrine'] },
   { titulo: 'Conteúdo', ids: ['exercicios', 'base-cientifica', 'eventos'] },
-  { titulo: 'Conta e app', ids: ['ia', 'layout', 'exportar', 'chancela', 'admin'] },
+  { titulo: 'Conta e app', ids: ['ia', 'layout', 'exportar', 'chancela'] },
 ];
 
 const LARGURA_DO_CELULAR = 768;
@@ -112,17 +109,14 @@ export default function Configuracoes() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [tab, setTab] = useState<TabId>('clinica');
-  const isSuperAdmin = useIsSuperAdmin();
   const { ehEquipe } = useEquipeCientifica();
   const chancelaPendentes = useChancelaPendentes();
-  const pagamentosAConfirmar = useAdminPagamentosPendentes(isSuperAdmin);
   const location = useLocation();
   const estreita = useTelaEstreita();
-  // Chancela só para a equipe científica e Admin só para o dono do produto (saíram do menu lateral).
+  // Chancela só para a equipe científica (saiu do menu lateral).
   const abas: TabItem[] = [
     ...TABS,
     ...(ehEquipe ? [{ id: 'chancela', label: 'Chancela', icon: ShieldCheck, kind: 'link', to: ROTA_CHANCELA, badge: chancelaPendentes, badgeRotulo: 'aguardando chancela' } as const] : []),
-    ...(isSuperAdmin ? [{ id: 'admin', label: 'Admin', icon: TrendingUp, kind: 'link', to: '/admin', badge: pagamentosAConfirmar, badgeRotulo: 'pagamentos a confirmar' } as const] : []),
   ];
 
   useEffect(() => { setForm(config); }, [config]);

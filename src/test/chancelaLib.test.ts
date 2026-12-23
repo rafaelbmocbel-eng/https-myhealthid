@@ -434,9 +434,9 @@ describe('administração: leitura e filtros', () => {
 
   it('a conta do administrador não conta como aguardando verificação (não há botão Verificar para ela)', () => {
     const lista = lerProfissionaisAdmin([
-      profissional({ user_id: 'adm', email: 'RafaelBMocbel@gmail.com', registro_profissional: 'CREFITO 3/1234-F' }),
-      profissional({ user_id: 'p', email: 'ana@exemplo.com' }),
-    ]);
+      profissional({ user_id: 'adm', email: 'dono@teste.invalid', registro_profissional: 'CREFITO 3/1234-F' }),
+      profissional({ user_id: 'p', email: 'p@teste.invalid' }),
+    ]).map((p) => (p.userId === 'adm' ? { ...p, contaAdministradora: true } : p));
     expect(contarProfissionaisAdmin(lista)).toMatchObject({ todos: 2, pendentes: 1 });
     expect(filtrarProfissionaisAdmin(lista, 'pendentes').map((p) => p.userId)).toEqual(['p']);
     expect(filtrarProfissionaisAdmin(lista, 'todos')).toHaveLength(2);

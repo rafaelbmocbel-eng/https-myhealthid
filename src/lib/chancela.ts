@@ -10,7 +10,6 @@ import {
   JUSTIFICATIVA_MIN_CARACTERES, formatarDataBR, justificativaValida, lerGovernanca,
   type GovernancaLida, type NivelRisco, type TipoPlanoGov,
 } from '@/lib/governanca';
-import { ehEmailDeSuperAdmin } from '@/lib/superAdmins';
 
 export const ROTA_CHANCELA = '/chancela';
 
@@ -518,6 +517,8 @@ export interface ProfissionalAdmin {
   verificado: boolean;
   verificadoEm: string | null;
   equipeCientifica: boolean;
+  /** Conta do dono do app (o banco informa; não há lista de e-mails no navegador). */
+  contaAdministradora?: boolean;
   equipeAreas: AreaEquipe[];
   criadoEm: string | null;
 }
@@ -579,7 +580,7 @@ export const FILTROS_PROFISSIONAIS: readonly { id: FiltroProfissionais; rotulo: 
 
 function passaFiltro(p: ProfissionalAdmin, filtro: FiltroProfissionais): boolean {
   // A conta do administrador não tem o que verificar (o cartão não oferece o botão), então não aguarda verificação.
-  if (filtro === 'pendentes') return !p.verificado && !!p.registro && !ehEmailDeSuperAdmin(p.email);
+  if (filtro === 'pendentes') return !p.verificado && !!p.registro && !p.contaAdministradora;
   if (filtro === 'verificados') return p.verificado;
   if (filtro === 'equipe') return p.equipeCientifica;
   return true;

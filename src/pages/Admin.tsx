@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { normalizarBusca } from '@/lib/utils';
-import { Navigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ResponsiveContainer, LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Cell,
@@ -10,7 +9,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { useIsSuperAdmin } from '@/hooks/useIsSuperAdmin';
 import { useAdminMetrics, atualizarPlano, removerPlano, concederPlano, revogarCortesia, grandfatherTodos, criarLinkParceiro, revogarLinkParceiro, traduzirBibliotecaBatch, type PeriodoAdmin } from '@/hooks/useAdminMetrics';
 import { MODULOS_CATALOGO, MODULOS_KEYS } from '@/lib/modulosPlano';
 import { PageHeader } from '@/components/ui/page-header';
@@ -135,8 +133,24 @@ const tooltipStyle = {
   labelStyle: { color: 'hsl(var(--foreground))' },
 };
 
-export default function Admin() {
-  const isSuper = useIsSuperAdmin();
+export type AbaDoPainel = 'tudo' | 'visao-geral' | 'receitas' | 'pagamentos' | 'profissionais';
+
+interface AdminProps {
+  /** Qual parte do painel mostrar. 'tudo' junta todas, na ordem original. */
+  aba?: AbaDoPainel;
+  /** No painel do dono os pagamentos a confirmar ficam em outra aba. */
+  aoAbrirPagamentos?: () => void;
+}
+
+// Receitas e pagamentos têm os próprios dados: não esperam as métricas gerais carregarem.
+export default function Admin({ aba = 'tudo', aoAbrirPagamentos }: AdminProps) {
+  if (aba === 'pagamentos') return <PagamentosPlanoCard />;
+  if (aba === 'receitas') return <ReceitasVencimentosCard aoAbrirPagamentos={aoAbrirPagamentos} />;
+  return <AdminMetricas aba={aba} aoAbrirPagamentos={aoAbrirPagamentos} />;
+}
+
+function AdminMetricas({ aba, aoAbrirPagamentos }: { aba: AbaDoPainel; aoAbrirPagamentos?: () => void }) {
+  const mostra = (...partes: AbaDoPainel[]) => aba === 'tudo' || partes.includes(aba);
   const [periodo, setPeriodo] = useState<PeriodoAdmin>('12m');
   const { data, isLoading, error, refetch, isFetching } = useAdminMetrics(periodo);
   const { toast } = useToast();
@@ -165,8 +179,6 @@ export default function Admin() {
   const [parceiroLabel, setParceiroLabel] = useState('');
   const [criandoLink, setCriandoLink] = useState(false);
   const [copiado, setCopiado] = useState<string | null>(null);
-
-  if (!isSuper) return <Navigate to="/hoje" replace />;
 
   const traduzirBib = async () => {
     setTraduzindoBib(true);
@@ -370,10 +382,11 @@ export default function Admin() {
         }
       />
 
-      <PagamentosPlanoCard />
+      {aba === 'tudo' && <PagamentosPlanoCard />}
 
-      <ReceitasVencimentosCard />
+      {aba === 'tudo' && <ReceitasVencimentosCard aoAbrirPagamentos={aoAbrirPagamentos} />}
 
+      {mostra('visao-geral') && (<>
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         <Kpi icon={DollarSign} label="MRR total" valor={fmtBRL(r.mrr_total)} sub={`Pro ${fmtBRL(r.mrr_profissionais)} · Alunos ${fmtBRL(r.mrr_alunos)}`} tom="good" />
@@ -443,6 +456,9 @@ export default function Admin() {
         </ChartCard>
       </div>
 
+      </>)}
+
+      {mostra('profissionais') && (<>
       {/* Profissionais — quem são, de onde são, plano/status */}
       <Card>
         <CardHeader className="pb-2">
@@ -767,6 +783,9 @@ export default function Admin() {
         </CardContent>
       </Card>
 
+      </>)}
+
+      {mostra('visao-geral') && (<>
       {/* Custo / uso de IA — Guardião de Custo */}
       {data.ai_uso && (
         <Card>
@@ -817,7 +836,10 @@ export default function Admin() {
         </Card>
       )}
 
+      </>)}
+
       {/* Ferramentas — tradução automática da biblioteca de exercícios */}
+      {mostra('profissionais') && (
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-sm flex items-center gap-2"><Layers className="h-4 w-4 text-primary" /> Biblioteca de exercícios — tradução automática</CardTitle>
@@ -830,7 +852,9 @@ export default function Admin() {
           </Button>
         </CardContent>
       </Card>
+      )}
 
+      {mostra('visao-geral') && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Clínicas */}
         <Card>
@@ -870,6 +894,7 @@ export default function Admin() {
           </CardContent>
         </Card>
       </div>
+      )}
     </div>
   );
 }

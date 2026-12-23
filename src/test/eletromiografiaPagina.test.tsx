@@ -27,7 +27,10 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'prof-1
 vi.mock('@/components/AppLayout', () => ({ default: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock('sonner', () => ({ toast: { success: h.sucesso, error: h.erro } }));
 vi.mock('@/lib/pdf/entrega', () => ({ baixarBlob: (blob: Blob, nome: string) => h.baixar(blob, nome) }));
-vi.mock('@/hooks/useIsSuperAdmin', () => ({ useIsSuperAdmin: () => h.superAdmin }));
+vi.mock('@/hooks/useIsSuperAdmin', () => ({
+  useIsSuperAdmin: () => h.superAdmin,
+  useDonoDoApp: () => ({ ehDono: h.superAdmin, carregando: false }),
+}));
 vi.mock('@/hooks/usePlanoAtivo', async (importarOriginal) => {
   const original = await importarOriginal<typeof import('@/hooks/usePlanoAtivo')>();
   return { ...original, usePlanoAtivo: () => ({ data: h.plano, isLoading: false }) };

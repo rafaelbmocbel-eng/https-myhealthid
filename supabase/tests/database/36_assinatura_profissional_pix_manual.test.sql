@@ -7,7 +7,9 @@ create or replace function public.eh_super_admin() returns boolean language sql 
   select lower(coalesce(auth.jwt() ->> 'email', '')) = 'adm@teste.invalid' $$;
 
 create function public._pgtap_eu(quem uuid, email text default null) returns void language sql as $$
-  select set_config('request.jwt.claims', json_build_object('sub', quem, 'role', 'authenticated', 'email', email)::text, true) $$;
+  select set_config('request.jwt.claims', json_build_object('sub', quem, 'role', 'authenticated', 'email', email,
+    'aal', case when email is null then 'aal1' else 'aal2' end,
+    'amr', case when email is null then '[]'::json else json_build_array(json_build_object('method', 'totp', 'timestamp', extract(epoch from now())::bigint)) end)::text, true) $$;
 
 insert into auth.users (id, email) values
   ('a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1', 'a@teste.invalid'),

@@ -13,7 +13,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "dev:paciente": "vite --config vite.config.paciente.ts",
-    "build:paciente": "vite build --config vite.config.paciente.ts"
+    "build:paciente": "vite build --config vite.config.paciente.ts",
+    "dev:admin": "vite --config vite.config.admin.ts",
+    "build:admin": "vite build --config vite.config.admin.ts"
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "^8.3.0",

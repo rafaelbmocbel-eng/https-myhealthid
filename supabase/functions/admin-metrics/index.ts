@@ -3,8 +3,10 @@
 // evolução mensal, inadimplência, vendas e formas de pagamento. Também permite
 // gerenciar os planos (preço/nome/ativo).
 //
-// Acesso: SOMENTE super-admin (por e-mail). Agrega com service role (as tabelas
-// têm RLS por usuário; um painel global precisa ler todo mundo com segurança).
+// Acesso: SOMENTE o dono do app, com as duas etapas (senha + código do celular feito nos últimos
+// 30 minutos). Quem decide é o banco (painel_estado); a função não guarda lista de e-mails.
+// Agrega com service role (as tabelas têm RLS por usuário; um painel global precisa ler todo mundo
+// com segurança).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { FILTRO_SO_PROFISSIONAL } from "../_shared/origem-avaliacao.ts";
 import { executarPremiumCliente } from "../_shared/premium-cliente.ts";
@@ -14,7 +16,6 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const SUPER_ADMINS = ["rafaelbmocbel@gmail.com"];
 
 function ymd(d: string | null): string | null {
   if (!d) return null;
@@ -35,17 +36,22 @@ function ultimos12Meses(agoraIso: string): string[] {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
-  // ── Auth: precisa ser super-admin (por e-mail) ──
+  // ── Auth: precisa ser o dono do app com as duas etapas (decisão do banco) ──
   const authHeader = req.headers.get("Authorization") || req.headers.get("authorization") || "";
   const token = authHeader.replace("Bearer ", "").trim();
   if (!token) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
-  const authClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!);
-  const { data: userData, error: userErr } = await authClient.auth.getUser(token);
-  const email = userData?.user?.email?.toLowerCase() || "";
-  if (userErr || !email || !SUPER_ADMINS.includes(email)) {
+  const authClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data: estado, error: estadoErr } = await authClient.rpc("painel_estado");
+  const ehDono = !estadoErr && estado?.dono === true;
+  if (!ehDono) {
     return new Response(JSON.stringify({ error: "Acesso restrito ao administrador." }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
+  if (estado?.codigo_valido !== true) {
+    return new Response(JSON.stringify({ error: "Digite o código do celular para continuar.", codigo: "painel_pede_codigo" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
