@@ -65,6 +65,7 @@ export default function PacienteHistoria() {
   const [erroCarregar, setErroCarregar] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [pacienteId, setPacienteId] = useState<string | null>(null);
+  const [temProfissional, setTemProfissional] = useState(true);
   const [activeVoice, setActiveVoice] = useState<keyof Omit<HistoriaAtual, 'atualizado_em'> | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -76,12 +77,13 @@ export default function PacienteHistoria() {
     try {
       const { data, error } = await (supabase as any)
         .from('pacientes')
-        .select('id, queixa_principal, historia_atual')
+        .select('id, queixa_principal, historia_atual, terapeuta_id')
         .eq('user_id', user.id)
         .maybeSingle();
       if (error) throw error;
       if (data) {
         setPacienteId(data.id);
+        setTemProfissional(!!data.terapeuta_id);
         const ha = data.historia_atual as HistoriaAtual | null;
         setHistoria({
           queixa: ha?.queixa || data.queixa_principal || '',
@@ -351,12 +353,14 @@ export default function PacienteHistoria() {
               {enviando
                 ? <Loader2 className="icon-sm animate-spin" />
                 : <Send className="icon-sm" />}
-              {enviando ? 'Enviando…' : 'Enviar para meu profissional'}
+              {enviando ? 'Enviando…' : temProfissional ? 'Enviar para meu profissional' : 'Salvar minha história'}
             </Button>
             <p className="text-[11px] text-muted-foreground text-center max-w-xs">
               {camposPreenchidos < 2
-                ? 'Preencha pelo menos 2 campos para enviar.'
-                : 'Seu profissional recebe uma notificação e pode revisar antes da consulta.'}
+                ? `Preencha pelo menos 2 campos para ${temProfissional ? 'enviar' : 'salvar'}.`
+                : temProfissional
+                  ? 'Seu profissional recebe uma notificação e pode revisar antes da consulta.'
+                  : 'Guardamos sua história. Quando você tiver um profissional, ele revisa antes da consulta.'}
             </p>
           </div>
 

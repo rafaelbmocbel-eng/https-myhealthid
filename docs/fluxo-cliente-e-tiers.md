@@ -603,3 +603,8 @@ Desenho aprovado pelo Rafael antes de construir. O fluxo de entrada (MyID, hist�
   e ele entra na fila de revisão do Avatar, como já ocorre com o histórico clínico. O aviso "Nova história contada" e a leitura da IA da
   avaliação inicial só acontecem quando há profissional (se o cliente reenviar depois de conectado, rodam normalmente). O cliente vê
   "História guardada". Quem já tem profissional não muda. Rascunho nunca enviado não vira relato sozinho.
+- **Botão e texto de baixo de "Conte o que está acontecendo"** (`PacienteHistoria`; desenho aprovado pelo Rafael em 23/12/2026): quem
+  não tem profissional vê "Salvar minha história" e "Guardamos sua história. Quando você tiver um profissional, ele revisa antes da
+  consulta."; com menos de 2 campos, "Preencha pelo menos 2 campos para salvar." Quem tem profissional vê o mesmo de antes ("Enviar
+  para meu profissional" e o aviso de notificação). É o mesmo critério que o Histórico Clínico já usava (`terapeuta_id` do cadastro,
+  lido ao abrir a tela). O que é enviado e guardado não muda.
