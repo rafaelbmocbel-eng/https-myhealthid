@@ -746,7 +746,7 @@ export default function PatientIntegratedDashboard({
                             return { ring: r, perda: r.perda ?? p.perda_pontos, critico: p.gatilho_critico };
                           })
                           .sort((a, b) => b.perda - a.perda);
-                        const totalPerdido = ranked.reduce((s, x) => s + x.perda, 0);
+                        const totalPerdido = Math.round(ranked.reduce((s, x) => s + x.perda, 0) * 10) / 10;
                         return (
                           <div>
                             {analisePerdas && (
@@ -823,7 +823,7 @@ export default function PatientIntegratedDashboard({
                               <p className="flex items-center justify-between">
                                 <span className="text-muted-foreground">MyID final</span>
                                 <span className="font-mono font-bold" style={{ color: interpretation.color }}>
-                                  100 − {totalPerdido} = {Math.max(0, 100 - totalPerdido)}/100
+                                  100 − {totalPerdido} = {Math.round(Math.max(0, 100 - totalPerdido) * 10) / 10}/100
                                 </span>
                               </p>
                               {Math.round(myidScore) !== (100 - totalPerdido) && (
