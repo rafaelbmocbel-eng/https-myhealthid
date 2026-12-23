@@ -328,7 +328,7 @@ export default function EscalasPsicologiaCard({ pacienteId }: Props) {
             </div>
           )}
 
-          <div className="flex gap-2 justify-end pt-2">
+          <div data-rodape-folha className="flex gap-2 justify-end pt-2">
             <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
             <Button onClick={salvar} disabled={!completo || saving}>
               {saving && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}

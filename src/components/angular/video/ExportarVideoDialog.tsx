@@ -470,7 +470,7 @@ export default function ExportarVideoDialog({
 
   return (
     <Dialog open={aberto} onOpenChange={(o) => { if (!o) fechar(); }}>
-      <DialogContent ref={conteudoRef} data-testid="dialogo-exportar-video" onOpenAutoFocus={(e) => e.preventDefault()} className="flex h-[100dvh] max-h-[100dvh] w-full max-w-5xl flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-auto sm:max-h-[94dvh] sm:w-[calc(100%-2rem)] sm:rounded-lg [&>button]:top-[calc(env(safe-area-inset-top,0px)+0.75rem)] sm:[&>button]:top-3">
+      <DialogContent semFolha ref={conteudoRef} data-testid="dialogo-exportar-video" onOpenAutoFocus={(e) => e.preventDefault()} className="flex h-[100dvh] max-h-[100dvh] w-full max-w-5xl flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-auto sm:max-h-[94dvh] sm:w-[calc(100%-2rem)] sm:rounded-lg [&>button]:top-[calc(env(safe-area-inset-top,0px)+0.75rem)] sm:[&>button]:top-3">
         <DialogHeader className="shrink-0 border-b border-border/60 px-4 py-3" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))', paddingLeft: 'max(1rem, env(safe-area-inset-left))' }}>
           <DialogTitle className="text-base">Baixar vídeo analisado</DialogTitle>
           <DialogDescription className="text-xs">Com as marcações, o gráfico e as métricas. Pode sair em câmera lenta e já no formato do Instagram.</DialogDescription>

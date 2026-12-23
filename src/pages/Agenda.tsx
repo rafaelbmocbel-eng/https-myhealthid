@@ -2695,7 +2695,7 @@ export default function Agenda() {
             </div>
 
             {/* Actions */}
-            <div className="flex gap-2 pt-1">
+            <div data-rodape-folha className="flex gap-2 pt-1">
               <Button className="flex-1 bg-primary text-primary-foreground gap-2" onClick={handleSave} disabled={submitting}>
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                 {modal.agendamento ? 'Salvar' : 'Agendar'}

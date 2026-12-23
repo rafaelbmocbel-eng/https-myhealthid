@@ -21,7 +21,7 @@ function blocosDeMedia(): { cabecalho: string; corpo: string }[] {
   return blocos;
 }
 
-const comPiso = blocosDeMedia().filter(b => b.corpo.includes('.app-profissional'));
+const comPiso = blocosDeMedia().filter(b => b.corpo.includes('.app-profissional') && b.corpo.includes('font-size'));
 const base = comPiso.find(b => b.cabecalho === '@media (pointer: coarse)');
 
 describe('piso de 12 px nas letras do app do profissional', () => {

@@ -1615,7 +1615,7 @@ function GuiaEditor({ paciente, guia, ultimaGuia, onClose, onSaved }: {
               Arquivar guia (mandar pro histórico)
             </Button>
           )}
-          <div className="flex gap-2 pt-1">
+          <div data-rodape-folha className="flex gap-2 pt-1">
             {editandoExistente && (
               <Button variant="ghost" size="icon" className="shrink-0" title="Excluir guia"
                 disabled={excluir.isPending}
@@ -2415,7 +2415,7 @@ function ConfigCassiDialog({ onClose }: { onClose: () => void }) {
               </div>
             </div>
 
-            <div className="flex gap-2 pt-1">
+            <div data-rodape-folha className="flex gap-2 pt-1">
               <Button variant="outline" className="flex-1" onClick={onClose}>Cancelar</Button>
               <Button className="flex-1 gap-1.5" disabled={salvar.isPending} onClick={() => salvar.mutate()}>
                 {salvar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Salvar
@@ -3438,7 +3438,7 @@ function RelatorioProducao({ mes, onClose }: { mes: string; onClose: () => void 
           </div>
         </div>
 
-        <div className="no-print flex gap-2">
+        <div data-rodape-folha className="no-print flex gap-2">
           <Button variant="outline" className="flex-1" onClick={onClose}>Fechar</Button>
           <Button variant="outline" className="flex-1 gap-1.5" disabled={!pronto} onClick={() => window.print()}>
             <FileText className="h-4 w-4" /> Imprimir
@@ -3660,7 +3660,7 @@ function RelatorioSnapshotView({ dados, onClose }: { dados: any; onClose: () => 
           </div>
         </div>
 
-        <div className="no-print flex gap-2">
+        <div data-rodape-folha className="no-print flex gap-2">
           <Button variant="outline" className="flex-1" onClick={onClose}>Fechar</Button>
           <Button variant="outline" className="flex-1 gap-1.5" onClick={() => window.print()}><FileText className="h-4 w-4" /> Imprimir</Button>
           <Button className="flex-1 gap-1.5" disabled={gerandoPdf} onClick={baixarPdf}>

@@ -336,6 +336,108 @@
     }
   }
 
+  /* Janelas de formulário do profissional: folha que sobe de baixo no celular e
+     rodapé de botões sempre à vista. A marca app-profissional vai no body, então
+     vale também para o que abre fora da tela (portal do Radix); o portal do cliente
+     não tem a marca e não muda. [data-state] aparece nas regras só para passar na
+     frente das classes data-[state=...]: do Tailwind, que têm a mesma especificidade
+     e vêm depois. Sem !important. */
+  .app-profissional [data-folha][data-state] {
+    --folha-px: 1rem;
+    --folha-pb: 1rem;
+  }
+  [data-folha-alca] {
+    display: none;
+  }
+  @media (min-width: 640px) {
+    .app-profissional [data-folha][data-state] {
+      --folha-px: 1.5rem;
+      --folha-pb: 1.5rem;
+    }
+  }
+  @media (max-width: 639px) {
+    .app-profissional [data-folha][data-state] {
+      --folha-pb: calc(1rem + env(safe-area-inset-bottom, 0px));
+      --tw-translate-x: 0px;
+      --tw-translate-y: 0px;
+      --tw-enter-translate-x: 0;
+      --tw-enter-translate-y: 100%;
+      --tw-enter-scale: 1;
+      --tw-enter-opacity: 1;
+      --tw-exit-translate-x: 0;
+      --tw-exit-translate-y: 100%;
+      --tw-exit-scale: 1;
+      --tw-exit-opacity: 1;
+      left: 0;
+      right: 0;
+      top: auto;
+      bottom: 0;
+      width: 100%;
+      max-width: none;
+      max-height: 92dvh;
+      border-width: 1px 0 0;
+      border-radius: 1.375rem 1.375rem 0 0;
+      overscroll-behavior: contain;
+    }
+    .app-profissional [data-folha][data-state]:not([data-padding-proprio]) {
+      padding-top: 1.5rem;
+      padding-bottom: var(--folha-pb);
+    }
+    .app-profissional [data-folha]:not([data-padding-proprio]) [data-folha-alca] {
+      display: block;
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 1.75rem;
+      z-index: 20;
+      touch-action: none;
+    }
+    .app-profissional [data-folha]:not([data-padding-proprio]) [data-folha-alca]::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 0.5rem;
+      width: 2.75rem;
+      height: 0.3125rem;
+      margin-left: -1.375rem;
+      border-radius: 9999px;
+      background: hsl(var(--muted-foreground) / 0.35);
+    }
+    .app-profissional [data-folha]:not([data-padding-proprio]) [data-fechar-reserva] {
+      touch-action: none;
+    }
+    .app-profissional [data-folha][data-state]:not([data-padding-proprio]) [data-rodape-padrao] {
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .app-profissional [data-folha][data-state]:not([data-padding-proprio]) [data-rodape-padrao] > * {
+      flex: 1 1 8rem;
+      margin: 0;
+    }
+  }
+  @media (max-width: 639px), (pointer: coarse) {
+    .app-profissional [data-folha][data-state]:not([data-padding-proprio]):has(> [data-rodape-folha]) {
+      display: flex;
+      flex-direction: column;
+    }
+    .app-profissional [data-folha][data-state]:not([data-padding-proprio]):has(> [data-rodape-folha]) > :not([data-rodape-folha]) {
+      flex-shrink: 0;
+    }
+    .app-profissional [data-folha][data-state]:not([data-padding-proprio]) [data-rodape-folha] {
+      position: sticky;
+      bottom: calc(-1 * var(--folha-pb));
+      z-index: 5;
+      margin-left: calc(-1 * var(--folha-px));
+      margin-right: calc(-1 * var(--folha-px));
+      margin-bottom: calc(-1 * var(--folha-pb));
+      padding: 0.75rem var(--folha-px) calc(0.75rem + env(safe-area-inset-bottom, 0px));
+      background: hsl(var(--background));
+      border-top: 1px solid hsl(var(--border));
+    }
+  }
+
   /* Fix for iOS input zoom — prevent zoom on focus for inputs smaller than 16px */
   @media screen and (max-width: 767px) {
     input, select, textarea {

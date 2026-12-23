@@ -1649,7 +1649,7 @@ export default function Pacientes() {
               <p className="text-[11px] text-amber-600">⚠ Termo LGPD ainda não registrado para este paciente</p>
             ))}
 
-            <div className="flex gap-3 pt-2">
+            <div data-rodape-folha className="flex gap-3 pt-2">
               <Button variant="outline" className="flex-1" onClick={() => { if (!modal.paciente) void clearDraft(novoDraftKey); setModal({ open: false }); }}>Cancelar</Button>
               <Button className="flex-1 rounded-xl" onClick={handleSave} disabled={submitting}>
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Salvar'}
@@ -1717,7 +1717,7 @@ export default function Pacientes() {
                 <strong>Aceite LGPD:</strong> o paciente autorizou (verbalmente / em consulta) o tratamento dos dados pessoais e de saúde.
               </Label>
             </div>
-            <div className="flex gap-3 pt-1">
+            <div data-rodape-folha className="flex gap-3 pt-1">
               <Button variant="outline" className="flex-1" onClick={() => { void clearDraft(rapidoDraftKey); setQuickModal(false); }}>Cancelar</Button>
               <Button className="flex-1" onClick={handleQuickSave} disabled={submitting}>
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Criar e gerar link'}
