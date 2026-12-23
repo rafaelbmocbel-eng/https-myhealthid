@@ -19,6 +19,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { erroDaFuncao } from '@/lib/fnError';
+import { cn } from '@/lib/utils';
+import { BLOCO_DE_LISTA_NO_CELULAR, CARTAO_SOLTO_NO_CELULAR } from '@/lib/cartaoSolto';
 
 // ── Tipos ──────────────────────────────────────────────────────────────────
 
@@ -349,8 +351,8 @@ export default function HistoricoClinicoCard() {
     dados.historico_familiar.condicoes.length > 0;
 
   return (
-    <Card>
-      <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-1">
+    <Card className={CARTAO_SOLTO_NO_CELULAR}>
+      <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-1 max-sm:px-0 max-sm:pt-0">
         <div>
           <h2 className="flex items-center gap-2 text-base font-semibold">
             <ClipboardList className="h-4 w-4 text-primary" /> Histórico Clínico Estratégico
@@ -377,11 +379,11 @@ export default function HistoricoClinicoCard() {
         </div>
       </div>
 
-      <CardContent className="pt-3 pb-5">
-        <Accordion type="multiple" className="space-y-2">
+      <CardContent className="pt-3 pb-5 max-sm:px-0 max-sm:pb-0">
+        <Accordion type="multiple" className={cn('space-y-2 max-sm:space-y-0 max-sm:divide-y max-sm:divide-border/40', BLOCO_DE_LISTA_NO_CELULAR)}>
 
           {/* ── 1. Doenças crônicas ── */}
-          <AccordionItem value="doencas" className="border rounded-lg px-4">
+          <AccordionItem value="doencas" className="border rounded-lg px-4 max-sm:rounded-none max-sm:border-0">
             <AccordionTrigger className="py-3 hover:no-underline">
               <span className="flex items-center gap-2 text-sm font-semibold">
                 <Activity className="h-4 w-4 text-red-500" />
@@ -415,7 +417,7 @@ export default function HistoricoClinicoCard() {
           </AccordionItem>
 
           {/* ── 2. Cirurgias e internações ── */}
-          <AccordionItem value="cirurgias" className="border rounded-lg px-4">
+          <AccordionItem value="cirurgias" className="border rounded-lg px-4 max-sm:rounded-none max-sm:border-0">
             <AccordionTrigger className="py-3 hover:no-underline">
               <span className="flex items-center gap-2 text-sm font-semibold">
                 <Scissors className="h-4 w-4 text-orange-500" />
@@ -467,7 +469,7 @@ export default function HistoricoClinicoCard() {
           </AccordionItem>
 
           {/* ── 3. Medicamentos em uso ── */}
-          <AccordionItem value="medicamentos" className="border rounded-lg px-4">
+          <AccordionItem value="medicamentos" className="border rounded-lg px-4 max-sm:rounded-none max-sm:border-0">
             <AccordionTrigger className="py-3 hover:no-underline">
               <span className="flex items-center gap-2 text-sm font-semibold">
                 <Pill className="h-4 w-4 text-blue-500" />
@@ -519,7 +521,7 @@ export default function HistoricoClinicoCard() {
           </AccordionItem>
 
           {/* ── 4. Alergias ── */}
-          <AccordionItem value="alergias" className="border rounded-lg px-4">
+          <AccordionItem value="alergias" className="border rounded-lg px-4 max-sm:rounded-none max-sm:border-0">
             <AccordionTrigger className="py-3 hover:no-underline">
               <span className="flex items-center gap-2 text-sm font-semibold">
                 <AlertTriangle className="h-4 w-4 text-yellow-500" />
@@ -561,7 +563,7 @@ export default function HistoricoClinicoCard() {
           </AccordionItem>
 
           {/* ── 5. Saúde mental ── */}
-          <AccordionItem value="saude_mental" className="border rounded-lg px-4">
+          <AccordionItem value="saude_mental" className="border rounded-lg px-4 max-sm:rounded-none max-sm:border-0">
             <AccordionTrigger className="py-3 hover:no-underline">
               <span className="flex items-center gap-2 text-sm font-semibold">
                 <Brain className="h-4 w-4 text-purple-500" />
@@ -607,7 +609,7 @@ export default function HistoricoClinicoCard() {
           </AccordionItem>
 
           {/* ── 6. Histórico familiar ── */}
-          <AccordionItem value="historico_familiar" className="border rounded-lg px-4">
+          <AccordionItem value="historico_familiar" className="border rounded-lg px-4 max-sm:rounded-none max-sm:border-0">
             <AccordionTrigger className="py-3 hover:no-underline">
               <span className="flex items-center gap-2 text-sm font-semibold">
                 <Users className="h-4 w-4 text-emerald-500" />

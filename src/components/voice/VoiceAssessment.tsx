@@ -2457,7 +2457,7 @@ ${assessment.insights_baseados_evidencia?.map((i: any) => `- ${i.insight} (${i.r
           </div>
 
           {!isRecording && (
-            <div className="flex items-start gap-3 mb-3 p-3 rounded-lg border">
+            <div className="flex items-start gap-3 mb-3 p-3 rounded-lg border max-sm:rounded-none max-sm:border-0 max-sm:border-y max-sm:border-border/40 max-sm:px-0">
               <Switch
                 id="filtro-ruido-celular"
                 checked={filtroRuido}
@@ -2580,7 +2580,7 @@ ${assessment.insights_baseados_evidencia?.map((i: any) => `- ${i.insight} (${i.r
             />
           </div>
           {!appendMode && (
-            <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.04] p-3 space-y-1.5">
+            <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.04] p-3 space-y-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:pt-1 max-sm:dark:bg-transparent">
               <p className="text-sm font-semibold">Condutas e técnicas do terapeuta <span className="font-normal text-muted-foreground">(opcional)</span></p>
               <p className="text-xs text-muted-foreground">
                 O que você já quer avaliar ou tratar. Entra obrigatoriamente na diretriz, evolui pelas fases e a literatura complementa. No plano, aparece com ★.

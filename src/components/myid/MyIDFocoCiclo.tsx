@@ -1,5 +1,6 @@
 import { Target } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { RESUMO_SEM_CAIXA_NO_CELULAR } from '@/lib/cartaoSolto';
 import { Button } from '@/components/ui/button';
 import type { ComparacaoFoco } from '@/utils/myid/focoCiclo';
 
@@ -47,7 +48,7 @@ export function MyIDFocoCiclo({ dimensoes, comparacao, rotulos, inicio, baseAuse
   );
 
   return (
-    <section aria-label="Foco do ciclo" className="rounded-lg border border-border/40 bg-background/60 px-3 py-3 space-y-2">
+    <section aria-label="Foco do ciclo" className={cn('rounded-lg border border-border/40 bg-background/60 px-3 py-3 space-y-2', RESUMO_SEM_CAIXA_NO_CELULAR)}>
       <p className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-muted-foreground font-semibold">
         <Target className="h-3 w-3" aria-hidden="true" />
         Foco do ciclo

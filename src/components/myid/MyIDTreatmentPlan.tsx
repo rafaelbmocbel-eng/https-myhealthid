@@ -2,6 +2,8 @@ import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Wind, Brain, Activity, Sparkles, Calendar } from 'lucide-react';
+import { BLOCO_DE_LISTA_NO_CELULAR, LINHA_DE_BLOCO_NO_CELULAR, SECAO_SEM_CAIXA_NO_CELULAR } from '@/lib/cartaoSolto';
+import { cn } from '@/lib/utils';
 
 interface PerdaItem {
     key: string;
@@ -186,7 +188,7 @@ export default function MyIDTreatmentPlan({ drivers, myidScore, redFlags }: MyID
 
             <CardContent className="space-y-5">
                 {/* ─── BLOCO 1: REGULAÇÃO AUTONÔMICA (sempre presente) ─── */}
-                <div className="rounded-lg border border-sky-200 dark:border-sky-900/40 bg-sky-50/50 dark:bg-sky-950/10 p-4 space-y-3">
+                <div className={cn('rounded-lg border border-sky-200 dark:border-sky-900/40 bg-sky-50/50 dark:bg-sky-950/10 p-4 space-y-3', SECAO_SEM_CAIXA_NO_CELULAR)}>
                     <div className="flex items-center gap-2">
                         <Wind className="h-4 w-4 text-sky-600" />
                         <h4 className="font-semibold text-sm">Respiração — controle do sistema autônomo</h4>
@@ -194,16 +196,16 @@ export default function MyIDTreatmentPlan({ drivers, myidScore, redFlags }: MyID
                     <p className="text-xs text-muted-foreground">
                         O ritmo respiratório é a forma mais direta de regular o sistema nervoso autônomo. Reduz dor crônica, ansiedade e melhora o sono.
                     </p>
-                    <div className="grid sm:grid-cols-3 gap-2">
-                        <div className="rounded-md bg-background border border-border/40 p-2.5">
+                    <div className={cn('grid sm:grid-cols-3 gap-2 max-sm:gap-0 max-sm:divide-y max-sm:divide-border/40', BLOCO_DE_LISTA_NO_CELULAR)}>
+                        <div className={cn('rounded-md bg-background border border-border/40 p-2.5', LINHA_DE_BLOCO_NO_CELULAR)}>
                             <div className="text-xs font-semibold mb-0.5">Coerência cardíaca 5/5</div>
                             <p className="text-[11px] text-muted-foreground">Inspire 5s, expire 5s, por 5 min. <strong>3x ao dia</strong> (manhã, meio-dia, noite).</p>
                         </div>
-                        <div className="rounded-md bg-background border border-border/40 p-2.5">
+                        <div className={cn('rounded-md bg-background border border-border/40 p-2.5', LINHA_DE_BLOCO_NO_CELULAR)}>
                             <div className="text-xs font-semibold mb-0.5">Respiração 4-7-8</div>
                             <p className="text-[11px] text-muted-foreground">Inspire 4s, segure 7s, expire 8s. Use em <strong>picos de dor ou ansiedade</strong>.</p>
                         </div>
-                        <div className="rounded-md bg-background border border-border/40 p-2.5">
+                        <div className={cn('rounded-md bg-background border border-border/40 p-2.5', LINHA_DE_BLOCO_NO_CELULAR)}>
                             <div className="text-xs font-semibold mb-0.5">Box 4-4-4-4</div>
                             <p className="text-[11px] text-muted-foreground">Inspire/segure/expire/segure por 4s cada. Use <strong>antes de situações estressantes</strong>.</p>
                         </div>
@@ -211,7 +213,7 @@ export default function MyIDTreatmentPlan({ drivers, myidScore, redFlags }: MyID
                 </div>
 
                 {/* ─── BLOCO 2: MINDFULNESS ─── */}
-                <div className="rounded-lg border border-violet-200 dark:border-violet-900/40 bg-violet-50/50 dark:bg-violet-950/10 p-4 space-y-3">
+                <div className={cn('rounded-lg border border-violet-200 dark:border-violet-900/40 bg-violet-50/50 dark:bg-violet-950/10 p-4 space-y-3', SECAO_SEM_CAIXA_NO_CELULAR)}>
                     <div className="flex items-center gap-2">
                         <Brain className="h-4 w-4 text-violet-600" />
                         <h4 className="font-semibold text-sm">Mindfulness — atenção plena para dor crônica</h4>
@@ -219,16 +221,16 @@ export default function MyIDTreatmentPlan({ drivers, myidScore, redFlags }: MyID
                     <p className="text-xs text-muted-foreground">
                         Mindfulness ensina o cérebro a se relacionar com a dor sem amplificá-la. Evidência sólida para dor persistente, ansiedade e estresse.
                     </p>
-                    <div className="grid sm:grid-cols-3 gap-2">
-                        <div className="rounded-md bg-background border border-border/40 p-2.5">
+                    <div className={cn('grid sm:grid-cols-3 gap-2 max-sm:gap-0 max-sm:divide-y max-sm:divide-border/40', BLOCO_DE_LISTA_NO_CELULAR)}>
+                        <div className={cn('rounded-md bg-background border border-border/40 p-2.5', LINHA_DE_BLOCO_NO_CELULAR)}>
                             <div className="text-xs font-semibold mb-0.5">Body scan</div>
                             <p className="text-[11px] text-muted-foreground">Escaneamento do corpo, 10-20 min, deitado(a). <strong>3-5x por semana</strong>.</p>
                         </div>
-                        <div className="rounded-md bg-background border border-border/40 p-2.5">
+                        <div className={cn('rounded-md bg-background border border-border/40 p-2.5', LINHA_DE_BLOCO_NO_CELULAR)}>
                             <div className="text-xs font-semibold mb-0.5">Pausa consciente</div>
                             <p className="text-[11px] text-muted-foreground">A cada 2h: pare 1 min, respire e observe sensações <strong>sem julgar</strong>.</p>
                         </div>
-                        <div className="rounded-md bg-background border border-border/40 p-2.5">
+                        <div className={cn('rounded-md bg-background border border-border/40 p-2.5', LINHA_DE_BLOCO_NO_CELULAR)}>
                             <div className="text-xs font-semibold mb-0.5">Caminhada mindful</div>
                             <p className="text-[11px] text-muted-foreground">10 min focando nos passos e respiração. Combina <strong>movimento + regulação</strong>.</p>
                         </div>
@@ -237,14 +239,14 @@ export default function MyIDTreatmentPlan({ drivers, myidScore, redFlags }: MyID
 
                 {/* ─── BLOCO 3: FOCO PERSONALIZADO ─── */}
                 {focusItems.length > 0 && (
-                    <div className="rounded-lg border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50/50 dark:bg-emerald-950/10 p-4 space-y-3">
+                    <div className={cn('rounded-lg border border-emerald-200 dark:border-emerald-900/40 bg-emerald-50/50 dark:bg-emerald-950/10 p-4 space-y-3', SECAO_SEM_CAIXA_NO_CELULAR)}>
                         <div className="flex items-center gap-2">
                             <Activity className="h-4 w-4 text-emerald-600" />
                             <h4 className="font-semibold text-sm">Intervenções específicas para o seu caso</h4>
                         </div>
-                        <div className="space-y-2.5">
+                        <div className={cn('space-y-2.5 max-sm:space-y-0 max-sm:divide-y max-sm:divide-border/40', BLOCO_DE_LISTA_NO_CELULAR)}>
                             {focusItems.map((f, idx) => (
-                                <div key={f.key} className="rounded-md bg-background border border-border/40 p-3">
+                                <div key={f.key} className={cn('rounded-md bg-background border border-border/40 p-3', LINHA_DE_BLOCO_NO_CELULAR)}>
                                     <div className="flex items-center gap-2 mb-1.5">
                                         <Badge className="text-[10px] h-4 bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-100">
                                             #{idx + 1} · {f.label}

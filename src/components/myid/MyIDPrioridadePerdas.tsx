@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { RESUMO_SEM_CAIXA_NO_CELULAR } from '@/lib/cartaoSolto';
 import type { AnalisePerdas } from '@/utils/myid/prioridadePerdas';
 
 const fmt = (n: number, casas = 1) => n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
@@ -32,7 +33,7 @@ export function MyIDOndeEstaoAsPerdas({ analise, rotulos, scoreExibido, maiores 
   const maxPerda = maior.perda;
 
   return (
-    <section aria-label="Onde estão as perdas" className="rounded-lg border border-border/40 bg-background/60 px-3 py-3 space-y-2.5">
+    <section aria-label="Onde estão as perdas" className={cn('rounded-lg border border-border/40 bg-background/60 px-3 py-3 space-y-2.5', RESUMO_SEM_CAIXA_NO_CELULAR)}>
       <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground font-semibold">Onde estão as perdas</p>
 
       <p className="text-[12.5px] leading-snug text-foreground/90">
@@ -103,7 +104,7 @@ export function MyIDFechamentoDaConta({ analise, corDaNota }: FechamentoProps) {
   );
 
   return (
-    <div className="mt-3 rounded-lg border border-border/40 bg-background/60 px-3 py-2 text-[12.5px] space-y-0.5" aria-label="Fechamento da conta do MyID">
+    <div className={cn('mt-3 rounded-lg border border-border/40 bg-background/60 px-3 py-2 text-[12.5px] space-y-0.5', RESUMO_SEM_CAIXA_NO_CELULAR)} aria-label="Fechamento da conta do MyID">
       {linha(`Dimensões (${itens.length})`, `−${fmt(totalDimensoes)} pts`)}
       {sinaisDeAlerta && sinaisDeAlerta.ativos > 0 && linha(
         `Sinais de alerta (${sinaisDeAlerta.ativos} × 3 pts${sinaisDeAlerta.pontos < sinaisDeAlerta.ativos * 3 ? ', teto de 15' : ''})`,

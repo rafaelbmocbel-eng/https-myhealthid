@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
+import { CARTAO_SOLTO_NO_CELULAR } from '@/lib/cartaoSolto';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -91,8 +93,8 @@ export default function AnamneseNutricionalCard({ pacienteId }: { pacienteId: st
   );
 
   return (
-    <Card className="overflow-hidden">
-      <button onClick={() => setAberto(v => !v)} className="w-full text-left p-4 flex items-center gap-3">
+    <Card className={cn('overflow-hidden', CARTAO_SOLTO_NO_CELULAR)}>
+      <button onClick={() => setAberto(v => !v)} className="w-full text-left p-4 flex items-center gap-3 max-sm:py-3">
         <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
           {preenchida ? <Check className="h-5 w-5" /> : <ClipboardList className="h-5 w-5" />}
         </div>

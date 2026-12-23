@@ -18,6 +18,7 @@ import {
 import AvatarClinicoCard from '@/components/avatar/AvatarClinicoCard';
 import CondicoesSistemicasCard from '@/components/avatar/CondicoesSistemicasCard';
 import { cn } from '@/lib/utils';
+import { RESUMO_SEM_CAIXA_NO_CELULAR } from '@/lib/cartaoSolto';
 import { calcularPerdaDimensao } from '@/utils/myid/lossTable';
 import { scoresDoResultado } from '@/utils/myid/scores';
 import { getMyIDFingerprintData, getMyIDSeverityColor, getMyIDInterpretation } from '@/utils/myidCalculations';
@@ -668,8 +669,8 @@ export default function PatientIntegratedDashboard({
                   })()}
 
                   {/* Resumo explicativo — aberto por padrão para o profissional */}
-                  <details open={isProfessional} className="mt-5 group rounded-xl border border-border/40 bg-muted/20 open:bg-muted/30 transition-colors">
-                    <summary className="flex items-center justify-between gap-2 cursor-pointer select-none px-4 py-3 list-none [&::-webkit-details-marker]:hidden">
+                  <details open={isProfessional} className={cn('mt-5 group rounded-xl border border-border/40 bg-muted/20 open:bg-muted/30 transition-colors', isProfessional && 'max-sm:rounded-none max-sm:border-0 max-sm:border-t max-sm:border-border/40 max-sm:bg-transparent max-sm:open:bg-transparent')}>
+                    <summary className={cn('flex items-center justify-between gap-2 cursor-pointer select-none px-4 py-3 list-none [&::-webkit-details-marker]:hidden', isProfessional && 'max-sm:px-0')}>
                       <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
                         <Sparkles className="icon-sm text-primary" />
                         Entenda este resultado
@@ -714,7 +715,7 @@ export default function PatientIntegratedDashboard({
                         </p>
                       </div>
                     ) : (
-                    <div className="px-4 pb-4 pt-1 text-sm leading-relaxed text-foreground/85 space-y-3">
+                    <div className="px-4 pb-4 pt-1 text-sm leading-relaxed text-foreground/85 space-y-3 max-sm:px-0">
                       <p className="text-[12.5px]">
                         Cada anel parte de uma <span className="font-medium">nota de 0 a 10</span> e desconta uma quantidade de pontos do seu MyID (que começa em <span className="font-mono">100</span>).
                         Abaixo, do <span className="font-semibold text-destructive">mais crítico</span> ao menos, mostramos quanto cada anel tirou — e a soma é o que falta para 100.
@@ -815,7 +816,7 @@ export default function PatientIntegratedDashboard({
                             {analisePerdas ? (
                               <MyIDFechamentoDaConta analise={analisePerdas} corDaNota={interpretation.color} />
                             ) : (
-                            <div className="mt-3 rounded-lg border border-border/40 bg-background/60 px-3 py-2 text-[12.5px] space-y-0.5">
+                            <div className={cn('mt-3 rounded-lg border border-border/40 bg-background/60 px-3 py-2 text-[12.5px] space-y-0.5', RESUMO_SEM_CAIXA_NO_CELULAR)}>
                               <p className="flex items-center justify-between">
                                 <span className="text-muted-foreground">Total perdido</span>
                                 <span className="font-mono font-semibold text-foreground">{totalPerdido} pts</span>

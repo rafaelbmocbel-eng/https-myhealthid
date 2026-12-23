@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
+import { BLOCO_DE_LISTA_NO_CELULAR, CARTAO_SOLTO_NO_CELULAR, LINHA_DE_BLOCO_NO_CELULAR } from '@/lib/cartaoSolto';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -197,6 +199,8 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
   const agora = funil ? grupos.agora : [...grupos.agora, ...grupos.depois];
   const depois = funil ? grupos.depois : [];
   const respondidos = grupos.respondidos;
+  const mostraAnamnese = !funil && data.temMyid && tierConhecido && !semPlano;
+  const temLinhas = agora.length > 0 || depois.length > 0 || respondidos.length > 0 || mostraAnamnese;
   const inst = aberto ? INSTRUMENTOS[aberto] : null;
 
 
@@ -248,7 +252,7 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
     const frase = rascunhos[id];
     return (
       <button key={id} onClick={() => abrir(id)}
-        className="w-full flex items-center gap-3 p-3 rounded-xl border border-border/40 hover:bg-muted/40 text-left transition-colors">
+        className={cn('w-full flex items-center gap-3 p-3 rounded-xl border border-border/40 hover:bg-muted/40 text-left transition-colors', LINHA_DE_BLOCO_NO_CELULAR)}>
         <Sparkles className="h-5 w-5 text-violet-500 shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold">{TEXTO_DO_QUESTIONARIO[id].titulo}</p>
@@ -262,8 +266,8 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
   };
 
   return (
-    <Card>
-      <CardContent className="p-4 space-y-3">
+    <Card className={CARTAO_SOLTO_NO_CELULAR}>
+      <CardContent className="p-4 space-y-3 max-sm:p-0 max-sm:space-y-3">
         <div className="flex items-center gap-2">
           <div className="w-10 h-10 rounded-xl bg-violet-500/10 text-violet-600 flex items-center justify-center shrink-0">
             <ClipboardCheck className="h-5 w-5" />
@@ -283,9 +287,9 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
             Complete primeiro o Questionário MyID — ele define quais destes você precisa responder.
           </p>
         ) : (
-          <div className="space-y-2">
+          <div className={cn('space-y-2', temLinhas && 'max-sm:space-y-0 max-sm:divide-y max-sm:divide-border/40', temLinhas && BLOCO_DE_LISTA_NO_CELULAR)}>
             {agora.length === 0 && respondidos.length > 0 && (
-              <div className="flex items-center gap-2 rounded-xl bg-emerald-500/5 border border-emerald-500/20 px-3 py-2">
+              <div className="flex items-center gap-2 rounded-xl bg-emerald-500/5 border border-emerald-500/20 px-3 py-2 max-sm:rounded-none max-sm:border-0 max-sm:px-4 max-sm:py-3">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                 <p className="text-[12px] font-medium text-emerald-700 dark:text-emerald-400">
                   {funil ? 'Você respondeu todos os questionários do seu mapa.' : 'Você respondeu todos os questionários do seu plano.'}
@@ -296,20 +300,20 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
             {agora.map(cartaoPendente)}
 
             {depois.length > 0 && (
-              <div className="rounded-xl border border-border/40 overflow-hidden">
+              <div className="rounded-xl border border-border/40 overflow-hidden max-sm:rounded-none max-sm:border-0">
                 <button onClick={() => setDepoisAberto(v => !v)} aria-expanded={depoisAberto}
-                  className="w-full flex items-center gap-2 px-3 py-2 bg-muted/30 text-left">
+                  className="w-full flex items-center gap-2 px-3 py-2 bg-muted/30 text-left max-sm:px-4 max-sm:py-3">
                   <span className="text-xs font-semibold flex-1">Para depois ({depois.length})</span>
                   <ChevronRight className={`h-4 w-4 text-muted-foreground transition-transform ${depoisAberto ? 'rotate-90' : ''}`} />
                 </button>
-                {depoisAberto && <div className="p-2 space-y-2">{depois.map(cartaoPendente)}</div>}
+                {depoisAberto && <div className="p-2 space-y-2 max-sm:p-0 max-sm:space-y-0 max-sm:divide-y max-sm:divide-border/40">{depois.map(cartaoPendente)}</div>}
               </div>
             )}
 
             {respondidos.length > 0 && (
-              <div className="rounded-xl border border-border/40 overflow-hidden">
+              <div className="rounded-xl border border-border/40 overflow-hidden max-sm:rounded-none max-sm:border-0">
                 <button onClick={() => setHistAberto(v => !v)} aria-expanded={histAberto}
-                  className="w-full flex items-center gap-2 px-3 py-2 bg-muted/30 text-left">
+                  className="w-full flex items-center gap-2 px-3 py-2 bg-muted/30 text-left max-sm:px-4 max-sm:py-3">
                   <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
                   <span className="text-xs font-semibold flex-1">Respondidos ({respondidos.length})</span>
                   <ChevronRight className={`h-4 w-4 text-muted-foreground transition-transform ${histAberto ? 'rotate-90' : ''}`} />
@@ -333,6 +337,12 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
                 )}
               </div>
             )}
+
+            {mostraAnamnese && (
+              <div className="pt-2 max-sm:pt-0">
+                <AnamneseNutricionalCard pacienteId={pacienteId} />
+              </div>
+            )}
           </div>
         )}
 
@@ -348,11 +358,6 @@ export default function QuestionariosClinicosSection({ pacienteId, variante = 'p
           </button>
         )}
 
-        {!funil && data.temMyid && tierConhecido && !semPlano && (
-          <div className="pt-1">
-            <AnamneseNutricionalCard pacienteId={pacienteId} />
-          </div>
-        )}
       </CardContent>
 
       <Dialog open={!!aberto} onOpenChange={(o) => { if (!o) tentarSair(); }}>

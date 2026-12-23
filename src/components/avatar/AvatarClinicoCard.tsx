@@ -15,6 +15,7 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { REGIONS, STRUCTURES } from '@/components/presencial/Body3DAvatar';
 import { VISCERAL_REGIONS, VISCERAL_STRUCTURES } from '@/utils/anatomia/regioesViscerais';
 import { cn } from '@/lib/utils';
+import { ITEM_DE_PAINEL_AMARELO_NO_CELULAR } from '@/lib/cartaoSolto';
 import {
   useEventosAnatomicos, useSaveEventoAnatomico, useDeleteEventoAnatomico,
   corEvento, type EventoAnatomico, type SistemaCorporal, type StatusEvento, type OrigemAchado, type TipoDiagnostico,
@@ -1915,7 +1916,7 @@ export default function AvatarClinicoCard({ pacienteId, isProfessional = true }:
                           ].filter(c => c.valor)
                         : [];
                       return (
-                        <div key={ev.id} className="rounded-md bg-white/80 dark:bg-background/60 border border-amber-100 dark:border-amber-900/40 p-3 space-y-2.5">
+                        <div key={ev.id} className={cn('rounded-md bg-white/80 dark:bg-background/60 border border-amber-100 dark:border-amber-900/40 p-3 space-y-2.5', ITEM_DE_PAINEL_AMARELO_NO_CELULAR)}>
                           {campos.length > 0 ? (
                             <div className="space-y-1.5">
                               {campos.map(c => (
@@ -1986,7 +1987,7 @@ export default function AvatarClinicoCard({ pacienteId, isProfessional = true }:
                       const textoOriginal = linhasNota.find((l: string) => l.startsWith('Resposta:'))?.replace('Resposta:', '').trim();
 
                       return (
-                        <div key={ev.id} className="rounded-lg bg-white/80 dark:bg-background/60 border border-amber-100 dark:border-amber-900/30 p-3 space-y-2">
+                        <div key={ev.id} className={cn('rounded-lg bg-white/80 dark:bg-background/60 border border-amber-100 dark:border-amber-900/30 p-3 space-y-2', ITEM_DE_PAINEL_AMARELO_NO_CELULAR)}>
                           {/* Header: categoria + região + data */}
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex flex-wrap gap-1">
