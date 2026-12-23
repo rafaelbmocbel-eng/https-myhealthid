@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import AppErrorBoundary from './AppErrorBoundary';
+import MarcaProfissional from './MarcaProfissional';
 import { registrarLimpezaDeCacheDoUsuario } from '@/lib/contaCliente';
 
 /**
@@ -110,6 +111,7 @@ export default function ProfessionalGuard({ children }: { children: ReactNode })
 
   return (
     <AppErrorBoundary resetKey={location.pathname}>
+      <MarcaProfissional />
       {children}
     </AppErrorBoundary>
   );

@@ -266,3 +266,20 @@ describe('Agenda: sensação de toque', () => {
     await waitFor(() => expect(h.refresh).toHaveBeenCalledTimes(1));
   });
 });
+
+describe('Agenda: letra mínima no celular', () => {
+  const abreviados = () => [...document.querySelectorAll('span.sm\\:hidden')].map(e => e.textContent ?? '').filter(x => /^(seg|ter|qua|qui|sex|sáb|dom)$/.test(x));
+  const inteiros = () => [...document.querySelectorAll('span.hidden.sm\\:inline')].map(e => e.textContent ?? '').filter(x => /^(segunda|terça|quarta|quinta|sexta|sábado|domingo)$/.test(x));
+
+  it('na vista Semana cada dia tem a versão de 3 letras (celular) e o nome inteiro (a partir de 640px)', () => {
+    montar();
+    expect(abreviados().sort()).toEqual(['dom', 'qua', 'qui', 'sex', 'seg', 'sáb', 'ter'].sort());
+    expect(inteiros().sort()).toEqual(['domingo', 'quarta', 'quinta', 'sexta', 'segunda', 'sábado', 'terça'].sort());
+  });
+
+  it('na vista Dia o nome do dia continua inteiro, sem versão abreviada', () => {
+    abrirComoCelular();
+    montar();
+    expect(abreviados()).toHaveLength(0);
+  });
+});

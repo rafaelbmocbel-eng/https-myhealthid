@@ -1017,7 +1017,7 @@ export default function Pacientes() {
                 disabled={!clickable}
                 onClick={() => { if (clickable) setChip(active ? 'todos' : k.key); }}
                 className={cn(
-                  'shrink-0 flex items-center gap-1.5 rounded-full border pl-3 pr-2.5 py-1.5 transition-colors',
+                  'shrink-0 flex items-center gap-1 sm:gap-1.5 rounded-full border pl-2.5 pr-2 sm:pl-3 sm:pr-2.5 py-1.5 transition-colors',
                   active
                     ? 'border-primary/50 bg-muted/40 ring-1 ring-primary/20'
                     : 'border-border/40 bg-card',

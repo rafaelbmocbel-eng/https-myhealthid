@@ -1790,7 +1790,12 @@ export default function Agenda() {
                     )}
                   >
                     <div className={cn('text-[10px] font-semibold uppercase text-muted-foreground', isToday(day) && 'text-primary')}>
-                      {format(day, 'EEE', { locale: ptBR })}
+                      {viewMode === 'semana' ? (
+                        <>
+                          <span className="sm:hidden">{format(day, 'EEE', { locale: ptBR }).slice(0, 3)}</span>
+                          <span className="hidden sm:inline">{format(day, 'EEE', { locale: ptBR })}</span>
+                        </>
+                      ) : format(day, 'EEE', { locale: ptBR })}
                     </div>
                     <div className={cn(
                       'text-base font-black mx-auto mt-0.5 w-8 h-8 flex items-center justify-center rounded-full',

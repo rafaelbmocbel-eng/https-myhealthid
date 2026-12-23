@@ -290,6 +290,52 @@
     }
   }
 
+  /* Letra mínima de 12 px no app do profissional, só em tela de toque.
+     A classe app-profissional fica no body (MarcaProfissional), então vale também
+     para janelas e menus que abrem fora da tela. Vence os utilitários do Tailwind
+     por especificidade, por isso cada regra pula quem fica MAIOR em tela maior
+     (sm:text-sm etc.): nesses, o piso vale só até o ponto em que a variante assume.
+     Rótulo em maiúscula com espaço entre letras fica em 11 px, porque a 12 px aperta. */
+  @media (pointer: coarse) {
+    .app-profissional :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\]):not(:is([class*="sm:text-sm"], [class*="sm:text-base"], [class*="sm:text-lg"], [class*="sm:text-xl"], [class*="sm:text-2xl"], [class*="sm:text-3xl"]), :is([class*="md:text-sm"], [class*="md:text-base"], [class*="md:text-lg"], [class*="md:text-xl"], [class*="md:text-2xl"], [class*="md:text-3xl"]), :is([class*="lg:text-sm"], [class*="lg:text-base"], [class*="lg:text-lg"], [class*="lg:text-xl"], [class*="lg:text-2xl"], [class*="lg:text-3xl"])) {
+      font-size: 12px;
+    }
+    .app-profissional :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\]):not(:is([class*="sm:text-sm"], [class*="sm:text-base"], [class*="sm:text-lg"], [class*="sm:text-xl"], [class*="sm:text-2xl"], [class*="sm:text-3xl"]), :is([class*="md:text-sm"], [class*="md:text-base"], [class*="md:text-lg"], [class*="md:text-xl"], [class*="md:text-2xl"], [class*="md:text-3xl"]), :is([class*="lg:text-sm"], [class*="lg:text-base"], [class*="lg:text-lg"], [class*="lg:text-xl"], [class*="lg:text-2xl"], [class*="lg:text-3xl"])):is(.uppercase, [class*="tracking-wide"], [class*="tracking-["]) {
+      font-size: 11px;
+      letter-spacing: 0.06em;
+    }
+  }
+  @media (pointer: coarse) and (max-width: 639px) {
+    .app-profissional :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\]):is([class*="sm:text-sm"], [class*="sm:text-base"], [class*="sm:text-lg"], [class*="sm:text-xl"], [class*="sm:text-2xl"], [class*="sm:text-3xl"]) {
+      font-size: 12px;
+    }
+  }
+  @media (pointer: coarse) and (max-width: 767px) {
+    .app-profissional :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\]):is([class*="md:text-sm"], [class*="md:text-base"], [class*="md:text-lg"], [class*="md:text-xl"], [class*="md:text-2xl"], [class*="md:text-3xl"]):not(:is([class*="sm:text-sm"], [class*="sm:text-base"], [class*="sm:text-lg"], [class*="sm:text-xl"], [class*="sm:text-2xl"], [class*="sm:text-3xl"])) {
+      font-size: 12px;
+    }
+  }
+  @media (pointer: coarse) and (max-width: 1023px) {
+    .app-profissional :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\]):is([class*="lg:text-sm"], [class*="lg:text-base"], [class*="lg:text-lg"], [class*="lg:text-xl"], [class*="lg:text-2xl"], [class*="lg:text-3xl"]):not(:is([class*="sm:text-sm"], [class*="sm:text-base"], [class*="sm:text-lg"], [class*="sm:text-xl"], [class*="sm:text-2xl"], [class*="sm:text-3xl"]), :is([class*="md:text-sm"], [class*="md:text-base"], [class*="md:text-lg"], [class*="md:text-xl"], [class*="md:text-2xl"], [class*="md:text-3xl"])) {
+      font-size: 12px;
+    }
+  }
+  @media (pointer: coarse) and (min-width: 640px) {
+    .app-profissional :is(.sm\:text-\[8px\], .sm\:text-\[9px\], .sm\:text-\[10px\], .sm\:text-\[11px\]):not(:is([class*="md:text-sm"], [class*="md:text-base"], [class*="md:text-lg"], [class*="md:text-xl"], [class*="md:text-2xl"], [class*="md:text-3xl"]), :is([class*="lg:text-sm"], [class*="lg:text-base"], [class*="lg:text-lg"], [class*="lg:text-xl"], [class*="lg:text-2xl"], [class*="lg:text-3xl"])) {
+      font-size: 12px;
+    }
+  }
+  @media (pointer: coarse) and (min-width: 768px) {
+    .app-profissional :is(.md\:text-\[8px\], .md\:text-\[9px\], .md\:text-\[10px\], .md\:text-\[11px\]):not(:is([class*="lg:text-sm"], [class*="lg:text-base"], [class*="lg:text-lg"], [class*="lg:text-xl"], [class*="lg:text-2xl"], [class*="lg:text-3xl"])) {
+      font-size: 12px;
+    }
+  }
+  @media (pointer: coarse) and (min-width: 1024px) {
+    .app-profissional :is(.lg\:text-\[8px\], .lg\:text-\[9px\], .lg\:text-\[10px\], .lg\:text-\[11px\]) {
+      font-size: 12px;
+    }
+  }
+
   /* Fix for iOS input zoom — prevent zoom on focus for inputs smaller than 16px */
   @media screen and (max-width: 767px) {
     input, select, textarea {
