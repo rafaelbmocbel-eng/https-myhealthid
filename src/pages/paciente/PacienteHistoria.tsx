@@ -175,11 +175,18 @@ export default function PacienteHistoria() {
         .filter(a => a.resposta.length >= 3);
       const { data, error } = await supabase.functions.invoke('historia-paciente', { body: { answers } });
       if (error) throw await erroDaFuncao(error);
-      const tipo = (data as any)?.tipo;
-      toast({
-        title: tipo === 'inicial' ? '✅ História enviada' : '✅ Atualização enviada',
-        description: 'Seu profissional foi notificado e vai revisar antes da consulta.',
-      });
+      const resposta = data as { tipo?: string; sem_profissional?: boolean } | null;
+      if (resposta?.sem_profissional) {
+        toast({
+          title: '✅ História guardada',
+          description: 'Você ainda não tem um profissional conectado. Assim que se conectar, ele recebe a sua história e revisa antes da consulta.',
+        });
+      } else {
+        toast({
+          title: resposta?.tipo === 'inicial' ? '✅ História enviada' : '✅ Atualização enviada',
+          description: 'Seu profissional foi notificado e vai revisar antes da consulta.',
+        });
+      }
     } catch (e: any) {
       const msg = e?.message || '';
       if (msg.includes('24h') || msg.includes('Você já enviou')) {

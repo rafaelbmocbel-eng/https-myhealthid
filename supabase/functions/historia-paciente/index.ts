@@ -1,6 +1,8 @@
 // Edge function: paciente conta sua história de dor por voz/texto.
 // Junta as respostas, chama voice-assessment (IA clínica) e salva em avaliacoes_voz.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { gravarRelatoNoAvatar, queixaDoRelato } from "../_shared/relato-paciente.ts";
+import type { BancoDoRelato } from "../_shared/relato-paciente.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -60,6 +62,30 @@ Deno.serve(async (req) => {
     if (pacErr || !paciente) {
       return new Response(JSON.stringify({ error: "paciente_nao_encontrado" }), {
         status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Sem profissional vinculado: o relato fica guardado sem dono e o gatilho do banco o entrega quando o cliente se
+    // conectar. A leitura da IA, o registro da avaliação e o aviso dependem de um profissional e ficam para depois.
+    if (!paciente.terapeuta_id) {
+      try {
+        await gravarRelatoNoAvatar(admin as unknown as BancoDoRelato, {
+          pacienteId: paciente.id,
+          terapeutaId: null,
+          respostas: filled,
+        });
+      } catch (e) {
+        console.error("[historia-paciente] relato sem profissional não gravado:", e);
+        return new Response(JSON.stringify({ error: "Não foi possível guardar sua história." }), {
+          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const queixaSemProfissional = queixaDoRelato(filled);
+      if (queixaSemProfissional) {
+        await admin.from("pacientes").update({ queixa_principal: queixaSemProfissional }).eq("id", paciente.id);
+      }
+      return new Response(JSON.stringify({ ok: true, sem_profissional: true }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
@@ -152,8 +178,7 @@ Deno.serve(async (req) => {
     }
 
     // Atualiza queixa_principal no perfil do paciente
-    const queixaPrincipal = assessment?.queixa_principal ||
-      filled.find((a: Answer) => a.pergunta.toLowerCase().includes("queixa"))?.resposta || null;
+    const queixaPrincipal = queixaDoRelato(filled, assessment?.queixa_principal);
     if (queixaPrincipal) {
       await admin
         .from("pacientes")
@@ -161,43 +186,16 @@ Deno.serve(async (req) => {
         .eq("id", paciente.id);
     }
 
-    // Upsert relato_paciente no Avatar Clínico (apenas se houver terapeuta_id)
-    if (paciente.terapeuta_id) {
-      try {
-        const textoAvatar = filled
-          .map((a: Answer) => `${a.pergunta}\n${a.resposta}`)
-          .join("\n\n");
-        const { data: existingEvento } = await admin
-          .from("eventos_clinicos_anatomicos")
-          .select("id")
-          .eq("paciente_id", paciente.id)
-          .eq("tipo_diagnostico", "relato_paciente")
-          .eq("origem", "autocadastro_paciente")
-          .maybeSingle();
-        const eventoData = {
-          paciente_id: paciente.id,
-          terapeuta_id: paciente.terapeuta_id,
-          // Relato livre (pode ser ombro, joelho...): sem região presumida; o
-          // profissional classifica. "coluna_lombar" nem existia no mapa.
-          regiao_id: "geral",
-          sistema: "musculoesqueletico",
-          tipo_diagnostico: "relato_paciente",
-          origem: "autocadastro_paciente",
-          tipo_achado: textoAvatar,
-          severidade: 1,
-          status: "ativo",
-          // Relato não revisado não aparece para o cliente (regra: profissional revisa antes).
-          visivel_paciente: false,
-          metadata: { avaliacao_voz_id: inserted.id, respostas: filled },
-        };
-        if (existingEvento) {
-          await admin.from("eventos_clinicos_anatomicos").update(eventoData).eq("id", existingEvento.id);
-        } else {
-          await admin.from("eventos_clinicos_anatomicos").insert(eventoData);
-        }
-      } catch (e) {
-        console.warn("[historia-paciente] avatar upsert ignorado:", e);
-      }
+    // Upsert relato_paciente no Avatar Clínico
+    try {
+      await gravarRelatoNoAvatar(admin as unknown as BancoDoRelato, {
+        pacienteId: paciente.id,
+        terapeutaId: paciente.terapeuta_id,
+        respostas: filled,
+        avaliacaoVozId: inserted.id,
+      });
+    } catch (e) {
+      console.warn("[historia-paciente] avatar upsert ignorado:", e);
     }
 
     // Notifica o profissional

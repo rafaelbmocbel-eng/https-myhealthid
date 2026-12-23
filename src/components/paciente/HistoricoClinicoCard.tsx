@@ -21,6 +21,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { erroDaFuncao } from '@/lib/fnError';
 import { cn } from '@/lib/utils';
 import { BLOCO_DE_LISTA_NO_CELULAR, CARTAO_SOLTO_NO_CELULAR } from '@/lib/cartaoSolto';
+import { COLUNAS_DO_CADASTRO, colunasDoCadastroParaAtualizar, resumoDoHistoricoParaCadastro } from '@/lib/historico/resumoDoCadastro';
+import type { LeitorDoCadastro } from '@/lib/historico/resumoDoCadastro';
 
 // ── Tipos ──────────────────────────────────────────────────────────────────
 
@@ -166,29 +168,22 @@ export default function HistoricoClinicoCard() {
         const now = new Date().toISOString();
         const payload: HistoricoClinico = { ...dados, atualizado_em: now };
 
-        // Sumários para campos legados do perfil
-        const condicoes = [
-          ...dados.doencas_cronicas.condicoes,
-          ...dados.saude_mental.condicoes,
-        ].join(', ');
-        const meds = dados.medicamentos.items
-          .filter(m => m.nome.trim())
-          .map(m => `${m.nome}${m.dose ? ` ${m.dose}` : ''}${m.frequencia ? `, ${m.frequencia}` : ''}`)
-          .join('; ');
-        const alerg = [
-          dados.alergias.medicamentos,
-          dados.alergias.alimentos,
-          dados.alergias.outros,
-        ].filter(Boolean).join('; ');
+        // O cadastro (condições, medicamentos, alergias) também é digitado pela equipe: só trocamos o resumo que este
+        // formulário mesmo escreveu antes. Se não der para ler o cadastro, guardamos só o histórico.
+        const { data: atual, error: erroLeitura } = await (supabase as unknown as LeitorDoCadastro)
+          .from('pacientes')
+          .select(COLUNAS_DO_CADASTRO)
+          .eq('id', pacienteId)
+          .maybeSingle();
+        const resumos = erroLeitura || !atual ? {} : colunasDoCadastroParaAtualizar({
+          cadastro: atual,
+          anterior: resumoDoHistoricoParaCadastro(atual.historico_clinico),
+          novo: resumoDoHistoricoParaCadastro(payload),
+        });
 
         const { error } = await (supabase as any)
           .from('pacientes')
-          .update({
-            historico_clinico: payload,
-            ...(condicoes ? { condicoes_preexistentes: condicoes } : {}),
-            ...(meds ? { medicamentos_uso: meds } : {}),
-            ...(alerg ? { alergias: alerg } : {}),
-          })
+          .update({ historico_clinico: payload, ...resumos })
           .eq('id', pacienteId);
         if (error) throw error;
 

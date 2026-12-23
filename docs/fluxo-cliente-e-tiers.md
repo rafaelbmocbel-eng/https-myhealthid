@@ -583,3 +583,23 @@ Antes, fechar um questionário com respostas marcadas mostrava "vão se perder" 
   responde a pergunta 9 com qualquer resposta acima de "Nenhuma vez"**, e não só depois de enviar, porque com rascunho é mais comum
   parar no meio. Mostra uma vez por resposta (trocar para outro valor acima de zero mostra de novo). Ao enviar, a resposta é gravada
   como antes e a pessoa vai direto ao resultado, sem ver o acolhimento outra vez.
+
+### Histórico do cliente: origem no aviso do profissional e história de quem ainda não tem profissional (decisão do Rafael, 23/12/2026)
+
+Desenho aprovado pelo Rafael antes de construir. O fluxo de entrada (MyID, histórico clínico, contar o caso) não muda.
+
+- **Cadastro compartilhado:** as colunas `condicoes_preexistentes`, `medicamentos_uso` e `alergias` de `pacientes` também são digitadas
+  pela equipe e preenchidas no cadastro do cliente. O formulário "Histórico Clínico Estratégico" só troca o resumo nelas quando a
+  coluna está vazia ou ainda guarda o resumo que o próprio formulário escreveu antes (`src/lib/historico/resumoDoCadastro.ts`). Se o
+  cliente esvazia um bloco, o resumo antigo dele sai do cadastro, desde que ninguém tenha mexido. O texto da equipe nunca é trocado.
+  O histórico completo do cliente continua inteiro em `historico_clinico`. O que já estava gravado não foi alterado.
+- **Aviso "Checar antes de iniciar"** (`SafetyBanner`): lê o formulário do cliente e o cadastro e mostra os dois lado a lado. A
+  linha que vem do cliente leva a etiqueta "do cliente · não confirmado" e o aviso no rodapé pede para perguntar antes de prescrever.
+  Texto só do cadastro aparece como antes. Se cadastro e formulário dizem o mesmo, sai uma linha só, com a etiqueta.
+- **"Contar minha história" sem profissional vinculado** (função `historia-paciente`): antes dava erro, porque o registro da avaliação
+  e o aviso exigem um profissional, e nada era guardado além do rascunho. Agora o relato fica guardado em
+  `eventos_clinicos_anatomicos` sem profissional (`terapeuta_id` nulo, `visivel_paciente` falso), sem chamar a IA, sem registro de
+  avaliação e sem aviso. Quando o cliente se conecta a um profissional, o gatilho `trg_herdar_eventos_anatomicos` entrega o relato a ele
+  e ele entra na fila de revisão do Avatar, como já ocorre com o histórico clínico. O aviso "Nova história contada" e a leitura da IA da
+  avaliação inicial só acontecem quando há profissional (se o cliente reenviar depois de conectado, rodam normalmente). O cliente vê
+  "História guardada". Quem já tem profissional não muda. Rascunho nunca enviado não vira relato sozinho.
