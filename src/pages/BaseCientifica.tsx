@@ -256,11 +256,11 @@ export default function BaseCientifica() {
         <Link to="/catalogo-evidencia" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary mt-2 hover:underline">
           <Sparkles className="h-4 w-4" /> Revisar e liberar exercícios gerados →
         </Link>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 max-sm:gap-0 max-sm:divide-y max-sm:divide-border/40 max-sm:border-t max-sm:border-border/40">
           {AREAS.map((a) => {
             const busy = ingestingArea === a.key;
             return (
-              <div key={a.key} className="flex items-center justify-between gap-2 border border-border/40 rounded-xl p-3">
+              <div key={a.key} className="flex items-center justify-between gap-2 border border-border/40 rounded-xl p-3 max-sm:rounded-none max-sm:border-0 max-sm:px-0">
                 <div className="min-w-0">
                   <div className="font-medium text-sm">{a.label}</div>
                   <div className="text-caption text-muted-foreground">

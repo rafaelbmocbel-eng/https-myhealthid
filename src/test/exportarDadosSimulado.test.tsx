@@ -85,7 +85,7 @@ describe('ExportarDados e as linhas simuladas de agente_disparos', () => {
     const manifesto = JSON.parse(h.arquivos['_manifest.json']) as { tables: Array<{ table: string; rows: number }>; total_rows: number };
     expect(manifesto.tables.find((t) => t.table === 'agente_disparos')?.rows).toBe(1);
     expect(manifesto.total_rows).toBe(1);
-    expect(screen.getByText('agente_disparos').parentElement?.parentElement).toHaveTextContent('1 linhas');
+    expect(screen.getByText('agente_disparos').parentElement?.parentElement).toHaveTextContent(/1 linha$/);
   });
 
   it('só com linhas simuladas a tabela não gera arquivo', async () => {

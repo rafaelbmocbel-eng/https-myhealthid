@@ -315,19 +315,19 @@ export default function DinamometriaInicio() {
 
         {/* Histórico */}
         {pac && (
-          <Card className="p-4 space-y-3">
+          <Card className={cn('p-4 space-y-3 max-sm:space-y-2.5', CARTAO_SOLTO_NO_CELULAR)}>
             <p className="font-semibold flex items-center gap-2"><History className="h-4 w-4 text-primary" /> Histórico de testes</p>
             {carregandoHist ? (
               <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
             ) : !historico?.testes.length && !historico?.treinos.length ? (
               <p className="text-sm text-muted-foreground">Nenhum teste ou treino ainda. O primeiro aparece aqui assim que for salvo.</p>
             ) : (
-              <div className="space-y-2">
+              <div className={cn('space-y-2 max-sm:space-y-0 max-sm:divide-y max-sm:divide-border/40', BLOCO_DE_LISTA_NO_CELULAR)}>
                 {historico?.testes.map((t) => {
                   const aberto = abertoId === t.id;
                   return (
-                    <div key={t.id} className="rounded-xl border border-border/60 overflow-hidden">
-                      <button className="w-full flex items-center gap-3 p-3 text-left hover:bg-muted/40" onClick={() => setAbertoId(aberto ? null : t.id)} aria-expanded={aberto}>
+                    <div key={t.id} className="rounded-xl border border-border/60 overflow-hidden max-sm:rounded-none max-sm:border-0">
+                      <button className="w-full flex items-center gap-3 p-3 max-sm:px-4 text-left hover:bg-muted/40" onClick={() => setAbertoId(aberto ? null : t.id)} aria-expanded={aberto}>
                         <span className="h-9 w-9 shrink-0 rounded-lg bg-primary/10 text-primary flex items-center justify-center"><Dumbbell className="h-4 w-4" /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm font-semibold">Teste de força · {t.regioes}</span>
@@ -336,7 +336,7 @@ export default function DinamometriaInicio() {
                         <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', aberto && 'rotate-180')} />
                       </button>
                       {aberto && (
-                        <div className="px-3 pb-3 space-y-2 border-t border-border/50 pt-2.5">
+                        <div className="px-3 pb-3 space-y-2 border-t border-border/50 pt-2.5 max-sm:px-4">
                           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Laudo</p>
                           {t.laudo ? t.laudo.split('\n\n').map((p, i) => <p key={i} className="text-sm leading-relaxed">{p}</p>) : <p className="text-sm text-muted-foreground">{t.resumo || 'Sem laudo em texto.'}</p>}
                           <div className="flex flex-wrap gap-2 justify-between">
@@ -355,8 +355,8 @@ export default function DinamometriaInicio() {
                 {historico?.treinos.map((t) => {
                   const aberto = abertoId === t.id;
                   return (
-                    <div key={t.id} className="rounded-xl border border-border/60 overflow-hidden">
-                      <button className="w-full flex items-center gap-3 p-3 text-left hover:bg-muted/40" onClick={() => setAbertoId(aberto ? null : t.id)} aria-expanded={aberto}>
+                    <div key={t.id} className="rounded-xl border border-border/60 overflow-hidden max-sm:rounded-none max-sm:border-0">
+                      <button className="w-full flex items-center gap-3 p-3 max-sm:px-4 text-left hover:bg-muted/40" onClick={() => setAbertoId(aberto ? null : t.id)} aria-expanded={aberto}>
                         <span className="h-9 w-9 shrink-0 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center"><Target className="h-4 w-4" /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm font-semibold truncate">{t.titulo}</span>
@@ -365,7 +365,7 @@ export default function DinamometriaInicio() {
                         <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', aberto && 'rotate-180')} />
                       </button>
                       {aberto && (
-                        <div className="px-3 pb-3 border-t border-border/50 pt-2.5 space-y-1">
+                        <div className="px-3 pb-3 border-t border-border/50 pt-2.5 space-y-1 max-sm:px-4">
                           {(t.descricao || '').split('\n').map((l, i) => <p key={i} className="text-sm leading-relaxed">{l}</p>)}
                           <div className="flex justify-end pt-1">
                             <Button size="sm" variant="ghost" className="gap-1.5 text-red-600 hover:text-red-700 hover:bg-red-50" onClick={() => setExcluir({ id: t.id, tipo: 'treino', titulo: `${t.titulo} (${dataBR(t.data)})` })}>

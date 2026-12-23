@@ -231,14 +231,14 @@ export default function ExportarDados() {
         </Card>
 
         {results.length > 0 && (
-          <Card>
-            <CardHeader>
+          <Card className={CARTAO_SOLTO_NO_CELULAR}>
+            <CardHeader className="max-sm:p-0 max-sm:pb-3">
               <CardTitle className="flex items-center gap-2 text-sm">
                 <Database className="icon-sm" /> Detalhes por tabela
               </CardTitle>
             </CardHeader>
-            <CardContent>
-              <div className="max-h-96 overflow-auto rounded-xl border border-border/40 divide-y divide-border/40">
+            <CardContent className="max-sm:p-0">
+              <div className="max-h-96 overflow-auto rounded-xl border border-border/40 divide-y divide-border/40 max-sm:rounded-lg max-sm:bg-card max-sm:shadow-xs">
                 {results.map(r => (
                   <div key={r.table} className="flex items-center justify-between px-3 py-2 text-xs">
                     <div className="flex items-center gap-2 min-w-0">
@@ -250,7 +250,7 @@ export default function ExportarDados() {
                       <span className="font-mono truncate">{r.table}</span>
                     </div>
                     <span className={r.error ? 'text-destructive' : 'text-muted-foreground tabular-nums'}>
-                      {r.error ? r.error : `${r.rows.toLocaleString('pt-BR')} linhas`}
+                      {r.error ? r.error : `${r.rows.toLocaleString('pt-BR')} ${r.rows === 1 ? 'linha' : 'linhas'}`}
                     </span>
                   </div>
                 ))}
