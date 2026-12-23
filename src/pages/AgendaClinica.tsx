@@ -318,7 +318,7 @@ export default function AgendaClinica() {
     <AppLayout>
     <div className="px-4 py-4 space-y-4 max-w-full">
       <div className="flex items-center gap-2 flex-wrap">
-        <Button asChild variant="ghost" size="icon" className="h-8 w-8"><Link to="/agenda" aria-label="Voltar para a agenda"><ArrowLeft className="h-4 w-4" /></Link></Button>
+        <Button asChild variant="ghost" size="icon" className="hidden h-8 w-8 md:inline-flex"><Link to="/agenda" aria-label="Voltar para a agenda"><ArrowLeft className="h-4 w-4" /></Link></Button>
         <h1 className="text-lg font-black">Agenda da clínica</h1>
         <Button asChild size="sm" variant="outline" className="ml-auto gap-1.5">
           <Link to="/assistente-clinica"><Sparkles className="h-4 w-4" /> Assistente</Link>

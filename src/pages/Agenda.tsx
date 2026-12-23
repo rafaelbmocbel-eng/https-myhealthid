@@ -1959,13 +1959,13 @@ export default function Agenda() {
             {viewMode !== 'mes' && (
               <div className="sm:min-w-[400px] relative" style={{ display: 'grid', gridTemplateColumns: `48px repeat(${days.length}, 1fr)` }}>
                 {/* Day headers */}
-                {!semCabecalhoDoDia && <div ref={headerRef} className="border-b border-r bg-card/80 sticky top-0 z-10" />}
+                {!semCabecalhoDoDia && <div ref={headerRef} className="border-b border-r bg-card sticky top-0 z-30" />}
                 {!semCabecalhoDoDia && days.map(day => (
                   <div
                     key={day.toISOString()}
                     onClick={() => { if (viewMode === 'semana') { setCurrentDate(day); setViewMode('dia'); } }}
                     className={cn(
-                      'border-b border-r text-center py-2 sticky top-0 z-10 bg-card/95 backdrop-blur',
+                      'border-b border-r text-center py-2 sticky top-0 z-30 bg-card/95 backdrop-blur',
                       viewMode === 'semana' && 'cursor-pointer hover:bg-accent/20 transition-colors',
                       isToday(day) ? 'bg-primary/5' : ''
                     )}

@@ -1,53 +1,22 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
-
-// Top-level routes onde o botão "voltar" não deve aparecer
-const TOP_LEVEL = new Set<string>([
-  '/',
-  '/inicio-app',
-  '/hoje',
-  '/agenda',
-  '/pacientes',
-  '/eventos',
-  '/configuracoes',
-  '/crm',
-  '/base-cientifica',
-  '/aplicacoes',
-  '/auth',
-  '/paciente/dashboard',
-  '/paciente/login',
-]);
-
-// Prefixos de rotas onde NÃO mostrar o botão flutuante (portal já tem nav inferior + topo dedicado)
-const HIDDEN_PREFIXES = [
-  '/portaldocliente/',
-  '/avaliacao/',
-  '/myid/responder/',
-  '/funil/',
-  '/evento/',
-  '/cadastro/',
-  '/pacientes/', // perfil já tem botão voltar no header do card
-  '/controle-cassi', // já tem "Voltar" no header próprio
-  '/configuracoes/layout', // editor de layout já tem back próprio
-  '/editarpaciente', // já tem back próprio
-];
+import { telaPedeSetaDeVoltar, useHaCabecalhoComSeta } from '@/lib/voltarDaTela';
 
 /**
- * Botão flutuante "voltar" para mobile.
- * Aparece em qualquer rota interna que não seja top-level e dispara `history.back()`,
- * preservando o comportamento nativo do gesto de voltar do sistema.
+ * Seta flutuante de voltar para as telas de celular que não têm o cabeçalho do app
+ * (páginas públicas). Nas telas do profissional a seta fica dentro do cabeçalho (AppLayout).
+ * Volta no histórico, como o gesto de voltar do sistema.
  */
 export default function GlobalBackButton() {
   const navigate = useNavigate();
   const location = useLocation();
   const isMobile = useIsMobile();
+  const haCabecalhoComSeta = useHaCabecalhoComSeta();
 
   if (!isMobile) return null;
-  if (TOP_LEVEL.has(location.pathname)) return null;
-  if (HIDDEN_PREFIXES.some((p) => location.pathname.startsWith(p))) return null;
-  // Patient portal já tem header próprio
-  if (location.pathname.startsWith('/paciente/')) return null;
+  if (haCabecalhoComSeta) return null;
+  if (!telaPedeSetaDeVoltar(location.pathname)) return null;
   if (typeof window !== 'undefined' && window.history.length <= 1) return null;
 
   const handleBack = () => {

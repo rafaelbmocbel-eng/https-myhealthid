@@ -1,5 +1,5 @@
-import { useState, useLayoutEffect, useMemo, Fragment } from 'react';
-import { useLocation, Link } from 'react-router-dom';
+import { useState, useEffect, useLayoutEffect, useMemo, Fragment } from 'react';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -29,8 +29,9 @@ import AudioHealthBanner from './AudioHealthBanner';
 import LogoIcon from './LogoIcon';
 import MenuDoApp from './MenuDoApp';
 
-import { ChevronLeft, ChevronRight, Menu } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { registrarCabecalhoComSeta, telaPedeSetaDeVoltar } from '@/lib/voltarDaTela';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -42,10 +43,19 @@ export default function AppLayout({ children }: AppLayoutProps) {
   const [isMobile, setIsMobile] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const mostrarSetaDeVoltar = isMobile && telaPedeSetaDeVoltar(location.pathname);
   // Páginas "imersivas" (estilo app/WhatsApp): ocupam toda a altura útil, sem
   // rodapé nem respiro ocioso. O conteúdo controla a própria rolagem.
   const immersive = useMemo(() => location.pathname === '/crm', [location.pathname]);
   const breadcrumbs = useMemo(() => getProfessionalBreadcrumbs(location.pathname), [location.pathname]);
+
+  useEffect(() => registrarCabecalhoComSeta(), []);
+
+  const voltar = () => {
+    if (window.history.length > 1) navigate(-1);
+    else navigate('/hoje');
+  };
 
   useLayoutEffect(() => {
     let rafId: number;
@@ -70,7 +80,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
   const sidebarW = isMobile ? 0 : sidebarCollapsed ? 72 : 224;
 
   return (
-    <div className={cn('app-toque min-h-screen min-h-[100dvh] bg-background relative', immersive && 'h-[100dvh] overflow-hidden')}>
+    <div className={cn('app-toque min-h-screen min-h-[100dvh] bg-background relative overflow-x-clip', immersive && 'h-[100dvh] overflow-hidden')}>
       {/* Background decoration — hidden on mobile to avoid GPU overdraw */}
       <div className="hidden md:block absolute top-0 right-0 w-[50vw] h-[50vh] bg-primary/5 rounded-full blur-[120px] -translate-y-1/2 translate-x-1/2 pointer-events-none" />
       <div className="hidden md:block absolute bottom-0 left-0 w-[30vw] h-[30vh] bg-accent/5 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/2 pointer-events-none" />
@@ -102,15 +112,27 @@ export default function AppLayout({ children }: AppLayoutProps) {
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
           {isMobile ? (
-            <button
-              type="button"
-              onClick={() => setMenuAberto(true)}
-              aria-label="Abrir o menu"
-              aria-haspopup="dialog"
-              className="flex h-10 w-10 items-center justify-center rounded-full tap-pop"
-            >
-              <LogoIcon size={32} />
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setMenuAberto(true)}
+                aria-label="Abrir o menu"
+                aria-haspopup="dialog"
+                className="flex h-10 w-10 items-center justify-center rounded-full tap-pop"
+              >
+                <LogoIcon size={32} />
+              </button>
+              {mostrarSetaDeVoltar && (
+                <button
+                  type="button"
+                  onClick={voltar}
+                  aria-label="Voltar"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border/60 bg-card/80 text-foreground tap-pop"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </button>
+              )}
+            </>
           ) : (
             <button
               onClick={() => setCollapsed(c => !c)}

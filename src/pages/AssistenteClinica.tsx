@@ -25,7 +25,7 @@ export default function AssistenteClinica() {
     <AppLayout>
       <div className="px-4 py-4 space-y-4 max-w-2xl mx-auto">
         <div className="flex items-center gap-2">
-          <Button asChild variant="ghost" size="icon" className="h-8 w-8"><Link to={textos.voltarPara} aria-label={textos.voltarRotulo}><ArrowLeft className="h-4 w-4" /></Link></Button>
+          <Button asChild variant="ghost" size="icon" className="hidden h-8 w-8 md:inline-flex"><Link to={textos.voltarPara} aria-label={textos.voltarRotulo}><ArrowLeft className="h-4 w-4" /></Link></Button>
           <h1 className="text-lg font-black">{textos.titulo}</h1>
         </div>
         {podeEscolher && <SeletorDoEscopo escopos={escopos} escopo={escopo} aoEscolher={escolher} />}

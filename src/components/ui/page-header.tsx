@@ -23,9 +23,8 @@ interface PageHeaderProps {
 export function PageHeader({ title, subtitle, eyebrow, icon, actions, className, back }: PageHeaderProps) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  // No celular, o botão de voltar flutuante global (GlobalBackButton) já cobre a
-  // navegação — então o botão inline do cabeçalho só aparece no desktop, evitando
-  // DUAS setas de voltar na mesma tela.
+  // No celular a seta de voltar já está no cabeçalho do app (AppLayout) — então o
+  // botão inline só aparece no desktop, evitando DUAS setas de voltar na mesma tela.
   const mostrarBack = !!back && !isMobile;
 
   const handleBack = () => {

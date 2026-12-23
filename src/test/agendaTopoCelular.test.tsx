@@ -112,7 +112,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); window.i
 
 const botaoDosAtalhos = () => screen.queryByRole('button', { name: /^Atalhos da agenda/ });
 const tiraDeAtalhos = () => document.querySelector<HTMLElement>('div.order-4');
-const cabecalhosDaGrade = () => document.querySelectorAll('.sticky.top-0.z-10');
+const cabecalhosDaGrade = () => document.querySelectorAll('.sticky.top-0.z-30');
 
 describe('Topo da Agenda no celular, ideia 1: atalhos numa folha', () => {
   it('no celular a tira de atalhos some e aparece o botão ⋯ ao lado de Dia/Semana/Mês', () => {
