@@ -1082,3 +1082,16 @@
 .avatar-glow-reprodutor     { --glow-color: hsl(var(--sistema-reprodutor)    / 0.25); }
 .avatar-glow-linfatico      { --glow-color: hsl(var(--sistema-linfatico)     / 0.25); }
 .avatar-glow-musculoesqueletico { --glow-color: hsl(var(--sistema-musculoesqueletico) / 0.25); }
+
+/* Anel do toque longo na Agenda: enche no mesmo tempo que o toque leva para valer. */
+@keyframes agenda-anel-encher {
+  from { stroke-dashoffset: var(--volta); }
+  to { stroke-dashoffset: 0; }
+}
+.agenda-anel-encher {
+  stroke-dashoffset: var(--volta);
+  animation: agenda-anel-encher 500ms linear forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .agenda-anel-encher { animation: none; stroke-dashoffset: 0; }
+}

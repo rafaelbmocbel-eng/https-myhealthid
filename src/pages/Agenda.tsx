@@ -9,7 +9,7 @@ import { ptBR } from 'date-fns/locale';
 import {
   ChevronLeft, ChevronRight, Plus, Users, X, Loader2, Trash2, Save,
   Lock, Clock, CheckCircle2, AlertCircle, Calendar, CalendarDays, MessageCircle,
-  Smartphone, CreditCard, Info, DollarSign, Repeat, Mic, ClipboardCheck, MoreHorizontal
+  Smartphone, CreditCard, Info, DollarSign, Repeat, Mic, ClipboardCheck, MoreHorizontal, ChevronDown
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -19,6 +19,7 @@ import NumberField from '@/components/ui/number-field';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -51,6 +52,10 @@ import { BarraDePendentes } from '@/components/agenda/BarraDePendentes';
 import { AgendaEsqueleto } from '@/components/agenda/AgendaEsqueleto';
 import { PuxarParaAtualizar } from '@/components/PuxarParaAtualizar';
 import { useHaptics } from '@/hooks/useHaptics';
+import { useToqueGrosso } from '@/hooks/useToqueGrosso';
+import { AvisoToqueLongo, type AvisoToqueLongoHandle } from '@/components/agenda/AvisoToqueLongo';
+import { useDeslizarDias } from '@/hooks/useDeslizarDias';
+import { TOQUE_LONGO_MS } from '@/lib/gestosAgenda';
 import { campoLocal, localInicial, precisaEscolherLocal } from '@/lib/clinica/locais';
 
 // Painéis auxiliares — lazy para manter o chunk principal da Agenda menor
@@ -115,9 +120,11 @@ interface FormData {
 
 // Mini calendar component
 function MiniCalendar({
-  current, selected, onChange, agendamentos,
+  current, selected, onChange, agendamentos, toque = false,
 }: {
   current: Date; selected: Date; onChange: (d: Date) => void; agendamentos: Agendamento[];
+  /** No celular: dias de 40 px e setas de 44 px, para o dedo. Sem o cartão em volta (o balão já tem borda). */
+  toque?: boolean;
 }) {
   const [nav, setNav] = useState(new Date(current));
   const start = startOfMonth(nav);
@@ -129,21 +136,23 @@ function MiniCalendar({
   const hasAg = (d: Date) => agendamentos.some(ag => isSameDay(parseISO(ag.data_inicio), d));
 
   return (
-    <div className="clinical-card p-4 w-full select-none">
+    <div className={cn('w-full select-none', toque ? 'p-1' : 'clinical-card p-4')}>
       <div className="flex items-center justify-between mb-3">
-        <button aria-label="Mês anterior" title="Mês anterior" onClick={() => setNav(d => subMonths(d, 1))} className="p-1 rounded hover:bg-accent">
+        <button aria-label="Mês anterior" title="Mês anterior" onClick={() => setNav(d => subMonths(d, 1))}
+          className={cn('rounded hover:bg-accent', toque ? 'grid h-11 w-11 place-items-center' : 'p-1')}>
           <ChevronLeft className="h-4 w-4" />
         </button>
-        <span className="text-xs font-semibold capitalize">
+        <span className={cn('font-semibold capitalize', toque ? 'text-base' : 'text-xs')}>
           {format(nav, 'MMMM yyyy', { locale: ptBR })}
         </span>
-        <button aria-label="Próximo mês" title="Próximo mês" onClick={() => setNav(d => addMonths(d, 1))} className="p-1 rounded hover:bg-accent">
+        <button aria-label="Próximo mês" title="Próximo mês" onClick={() => setNav(d => addMonths(d, 1))}
+          className={cn('rounded hover:bg-accent', toque ? 'grid h-11 w-11 place-items-center' : 'p-1')}>
           <ChevronRight className="h-4 w-4" />
         </button>
       </div>
       <div className="grid grid-cols-7 mb-1">
         {['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((d, i) => (
-          <div key={i} className="text-[10px] font-medium text-muted-foreground text-center py-1">{d}</div>
+          <div key={i} className={cn('font-medium text-muted-foreground text-center py-1', toque ? 'text-xs' : 'text-[10px]')}>{d}</div>
         ))}
       </div>
       <div className="grid grid-cols-7 gap-y-0.5">
@@ -157,7 +166,8 @@ function MiniCalendar({
               key={i}
               onClick={() => onChange(day)}
               className={cn(
-                'relative h-7 w-7 mx-auto flex flex-col items-center justify-center rounded-full text-[11px] font-medium transition-all',
+                'relative mx-auto flex flex-col items-center justify-center rounded-full font-medium transition-all',
+                toque ? 'h-10 w-10 text-sm' : 'h-7 w-7 text-[11px]',
                 !inMonth && 'opacity-30',
                 active && 'bg-primary text-primary-foreground',
                 !active && today && 'ring-1 ring-primary text-primary',
@@ -175,7 +185,7 @@ function MiniCalendar({
       <div className="mt-3 pt-3 border-t">
         <button
           onClick={() => { onChange(new Date()); setNav(new Date()); }}
-          className="text-[11px] text-primary hover:underline w-full text-center"
+          className={cn('text-primary hover:underline w-full text-center', toque ? 'min-h-11 text-sm font-medium' : 'text-[11px]')}
         >
           Ir para hoje
         </button>
@@ -239,6 +249,9 @@ export default function Agenda() {
   const [voiceSessionModal, setVoiceSessionModal] = useState<{ open: boolean; agendamento?: Agendamento }>({ open: false });
   const gridRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
+  const toqueGrosso = useToqueGrosso();
+  const [calAberto, setCalAberto] = useState(false);
+  const avisoToqueLongoRef = useRef<AvisoToqueLongoHandle>(null);
   const [headerHeight, setHeaderHeight] = useState(52);
   const [searchParams, setSearchParams] = useSearchParams();
   const prefillHandledRef = useRef(false);
@@ -420,21 +433,42 @@ export default function Agenda() {
     if (!cellPointerIsTouchRef.current) return; // desktop: o onClick cuida
     cellPressPosRef.current = { x: e.clientX, y: e.clientY };
     if (cellPressTimerRef.current) clearTimeout(cellPressTimerRef.current);
+    const r = e.currentTarget.getBoundingClientRect();
+    avisoToqueLongoRef.current?.mostrar({
+      x: e.clientX, y: e.clientY,
+      rect: { left: r.left, top: r.top, width: r.width, height: r.height },
+      rotulo: format(slotStart, viewMode === 'semana' ? 'EEE HH:mm' : 'HH:mm', { locale: ptBR }),
+    });
     cellPressTimerRef.current = setTimeout(() => {
       cellPressTimerRef.current = null;
+      avisoToqueLongoRef.current?.esconder();
       try { navigator.vibrate?.(30); } catch { /* aparelho sem vibração */ }
       openNew(slotStart);
-    }, 500);
+    }, TOQUE_LONGO_MS);
   };
   const handleCellPressMove = (e: React.PointerEvent) => {
     if (!cellPressTimerRef.current || !cellPressPosRef.current) return;
     const dx = Math.abs(e.clientX - cellPressPosRef.current.x);
     const dy = Math.abs(e.clientY - cellPressPosRef.current.y);
-    if (dx > 10 || dy > 10) { clearTimeout(cellPressTimerRef.current); cellPressTimerRef.current = null; }
+    if (dx > 10 || dy > 10) {
+      clearTimeout(cellPressTimerRef.current);
+      cellPressTimerRef.current = null;
+      avisoToqueLongoRef.current?.esconder();
+    }
   };
   const handleCellPressEnd = () => {
     if (cellPressTimerRef.current) { clearTimeout(cellPressTimerRef.current); cellPressTimerRef.current = null; }
+    avisoToqueLongoRef.current?.esconder();
   };
+
+  // Deslizar a grade para os lados troca o dia/semana/mês (só toque). navPrev/navNext moram depois
+  // dos retornos antecipados, então a troca chega por uma ref.
+  const trocarPeriodoRef = useRef<(direcao: 1 | -1) => void>(() => undefined);
+  useDeslizarDias(gridRef, {
+    ativo: !authLoading && !!user && !loading && !(erro && agendamentos.length === 0) && viewMode !== 'controle',
+    aoTrocar: (direcao) => trocarPeriodoRef.current(direcao),
+    bloqueado: () => !!draggingRef.current,
+  });
 
   const handleDragStart = useCallback((e: React.MouseEvent | React.TouchEvent, ag: Agendamento, dayIdx: number) => {
     const isTouch = 'touches' in e;
@@ -489,6 +523,28 @@ export default function Agenda() {
     }, HOLD);
   }, []);
 
+  // Para onde o cartão cai se soltar agora (encaixe de 15 em 15 min). Usado ao soltar e no aviso
+  // que acompanha o dedo, para os dois dizerem sempre o mesmo horário.
+  const calcularDestinoArraste = (d: NonNullable<typeof dragging>, delta: { dy: number; dx: number }) => {
+    const pxPerMin = SLOT_HEIGHT / SLOT_MINUTES;
+    const minutesDelta = Math.round(delta.dy / pxPerMin / 15) * 15;
+    const newStartMin = Math.max(startHour * 60, Math.min(endHour * 60 - d.durationMin, d.origStartMin + minutesDelta));
+
+    let newDayIndex = d.dayIndex;
+    if (viewMode === 'semana' && gridRef.current) {
+      const colWidth = (gridRef.current.clientWidth - 48) / daysRef.current.length;
+      const dayShift = Math.round(delta.dx / colWidth);
+      newDayIndex = Math.max(0, Math.min(daysRef.current.length - 1, d.dayIndex + dayShift));
+    }
+
+    const newDay = viewMode === 'semana' ? daysRef.current[newDayIndex] : parseISO(d.ag.data_inicio);
+    const newStart = setMinutes(setHours(new Date(newDay), Math.floor(newStartMin / 60)), newStartMin % 60);
+    const newEnd = new Date(newStart.getTime() + d.durationMin * 60000);
+    return { newStart, newEnd, newStartMin, newDayIndex };
+  };
+  const calcularDestinoRef = useRef(calcularDestinoArraste);
+  calcularDestinoRef.current = calcularDestinoArraste;
+
   useEffect(() => {
     if (!dragging) return;
     let autoScrollId: number | null = null;
@@ -542,24 +598,8 @@ export default function Agenda() {
         justDraggedRef.current = true;
         setTimeout(() => { justDraggedRef.current = false; }, 400);
       }
-      // Snap to 15-min increments
-      const pxPerMin = SLOT_HEIGHT / SLOT_MINUTES;
-      const minutesDelta = Math.round(delta.dy / pxPerMin / 15) * 15;
-      const newStartMin = Math.max(startHour * 60, Math.min(endHour * 60 - d.durationMin, d.origStartMin + minutesDelta));
-
-      let newDayIndex = d.dayIndex;
-      if (viewMode === 'semana' && gridRef.current) {
-        const colWidth = (gridRef.current.clientWidth - 48) / daysRef.current.length;
-        const dayShift = Math.round(delta.dx / colWidth);
-        newDayIndex = Math.max(0, Math.min(daysRef.current.length - 1, d.dayIndex + dayShift));
-      }
-
       const origStart = parseISO(d.ag.data_inicio);
-      const newDay = viewMode === 'semana' ? daysRef.current[newDayIndex] : origStart;
-      const newH = Math.floor(newStartMin / 60);
-      const newM = newStartMin % 60;
-      const newStart = setMinutes(setHours(new Date(newDay), newH), newM);
-      const newEnd = new Date(newStart.getTime() + d.durationMin * 60000);
+      const { newStart, newEnd } = calcularDestinoRef.current(d, delta);
 
       setDragging(null);
       setDragDelta({ dy: 0, dx: 0 });
@@ -675,6 +715,11 @@ export default function Agenda() {
     else setCurrentDate(d => addWeeks(d, 1));
   };
 
+  trocarPeriodoRef.current = (direcao) => {
+    vibrate('tick');
+    if (direcao > 0) navNext(); else navPrev();
+  };
+
   const getAgForDay = (day: Date) => agendamentos.filter(ag => isSameDay(parseISO(ag.data_inicio), day));
 
   // Position an agendamento on the slot grid
@@ -743,6 +788,15 @@ export default function Agenda() {
       return s < ae && e > as;
     }).length;
   };
+
+  // Em tela de toque, enquanto o cartão está no dedo: para onde ele cai e se o horário está cheio.
+  const avisoDoArraste = (() => {
+    if (!toqueGrosso || !dragging) return null;
+    const destino = calcularDestinoArraste(dragging, dragDelta);
+    if (destino.newStart.getTime() === parseISO(dragging.ag.data_inicio).getTime()) return null;
+    const lotado = countOverlapping(destino.newStart.toISOString(), destino.newEnd.toISOString(), dragging.ag.id) >= config.vagas_por_horario;
+    return { ...destino, lotado };
+  })();
 
   const openEdit = (ag: Agendamento) => {
     setForm({
@@ -1412,6 +1466,25 @@ export default function Agenda() {
   return (
     <AppLayout>
       <PuxarParaAtualizar aoAtualizar={refresh} />
+      <AvisoToqueLongo ref={avisoToqueLongoRef} />
+      {dragging && avisoDoArraste && (
+        <div
+          aria-hidden="true"
+          data-testid="aviso-do-arraste"
+          className={cn(
+            'pointer-events-none fixed z-[70] -translate-x-1/2 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold text-white shadow-lg',
+            avisoDoArraste.lotado ? 'bg-destructive' : 'bg-primary',
+          )}
+          style={{
+            left: Math.min(Math.max(dragging.startX + dragDelta.dx, 90), window.innerWidth - 90),
+            top: Math.max(8, dragging.startY + dragDelta.dy - 76),
+          }}
+        >
+          {avisoDoArraste.lotado
+            ? `Horário lotado · máx. ${config.vagas_por_horario}`
+            : `${format(avisoDoArraste.newStart, "dd/MM 'às' HH:mm")} – ${format(avisoDoArraste.newEnd, 'HH:mm')}`}
+        </div>
+      )}
       <div className="flex flex-col h-screen overflow-hidden">
         {/* Top toolbar */}
         {/* No celular os grupos viram linhas (setas + Agendar, data, Dia/Semana/Mês, atalhos); do tablet para cima segue a barra de uma linha. */}
@@ -1420,7 +1493,31 @@ export default function Agenda() {
             <Button variant="outline" size="icon" className="h-10 w-10 md:h-8 md:w-8" aria-label="Anterior" title="Anterior" onClick={navPrev}><ChevronLeft className="h-4 w-4" /></Button>
             <Button variant="ghost" size="sm" className="h-10 text-sm md:h-8 md:text-xs" onClick={() => setCurrentDate(new Date())}>Hoje</Button>
             <Button variant="outline" size="icon" className="h-10 w-10 md:h-8 md:w-8" aria-label="Próximo" title="Próximo" onClick={navNext}><ChevronRight className="h-4 w-4" /></Button>
-            <span className="order-2 basis-full text-lg font-bold first-letter:uppercase md:order-none md:basis-auto md:ml-1 md:text-sm md:font-semibold">{headerLabel()}</span>
+            {toqueGrosso && viewMode !== 'controle' ? (
+              <Popover open={calAberto} onOpenChange={setCalAberto}>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`${headerLabel()}. Abrir calendário`}
+                    className="order-2 -my-1 flex basis-full items-center gap-1.5 py-1 text-left text-lg font-bold md:order-none md:basis-auto md:ml-1 md:text-sm md:font-semibold"
+                  >
+                    <span className="first-letter:uppercase">{headerLabel()}</span>
+                    <ChevronDown className={cn('h-5 w-5 shrink-0 text-muted-foreground transition-transform', calAberto && 'rotate-180')} aria-hidden="true" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="start" collisionPadding={12} className="w-[min(22rem,calc(100vw-1.5rem))] p-3">
+                  <MiniCalendar
+                    toque
+                    current={currentDate}
+                    selected={currentDate}
+                    onChange={(d) => { setCurrentDate(d); setCalAberto(false); }}
+                    agendamentos={agendamentos}
+                  />
+                </PopoverContent>
+              </Popover>
+            ) : (
+              <span className="order-2 basis-full text-lg font-bold first-letter:uppercase md:order-none md:basis-auto md:ml-1 md:text-sm md:font-semibold">{headerLabel()}</span>
+            )}
             <AtalhoAgendaClinica className="hidden md:inline-flex h-8 text-xs" />
             <AtalhoAssistente className="hidden md:inline-flex h-8 text-xs" />
           </div>
@@ -1707,7 +1804,7 @@ export default function Agenda() {
               </Suspense>
             </div>
           ) : (
-          <div className="flex-1 overflow-auto" ref={gridRef}>
+          <div className="flex-1 overflow-auto [@media(pointer:coarse)]:touch-pan-y [@media(pointer:coarse)]:touch-pinch-zoom" ref={gridRef}>
 
             {/* ===== MONTH VIEW ===== */}
             {viewMode === 'mes' && (() => {
@@ -1917,6 +2014,19 @@ export default function Agenda() {
 
                     return (
                       <div key={`overlay-${di}`} className="relative pointer-events-none" style={{ height: totalHeight, overflow: 'hidden' }}>
+                        {dragging && avisoDoArraste && avisoDoArraste.newDayIndex === di && (
+                          <div
+                            data-testid="destino-do-arraste"
+                            className={cn(
+                              'absolute inset-x-0 z-[5] border-y-2',
+                              avisoDoArraste.lotado ? 'border-destructive bg-destructive/15' : 'border-primary bg-primary/15',
+                            )}
+                            style={{
+                              top: ((avisoDoArraste.newStartMin - startHour * 60) / SLOT_MINUTES) * SLOT_HEIGHT,
+                              height: (dragging.durationMin / SLOT_MINUTES) * SLOT_HEIGHT,
+                            }}
+                          />
+                        )}
                         {/* Normal appointments (1-3 overlap) — side-by-side columns */}
                         {normalAgs.map(ag => {
                           const pos = getAgPos(ag);
@@ -2126,6 +2236,7 @@ export default function Agenda() {
                                 <div
                                   className={cn('px-2 py-1 flex flex-nowrap items-center gap-1 overflow-x-auto overflow-y-hidden', !isExpanded && 'flex-1 min-h-0')}
                                   style={{ touchAction: 'pan-y' }}
+                                  data-sem-deslizar
                                   onTouchStart={e => e.stopPropagation()}
                                   onPointerDown={e => {
                                     e.stopPropagation();
