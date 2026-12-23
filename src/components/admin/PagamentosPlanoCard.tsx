@@ -18,7 +18,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
 import {
   useAdminPagamentosPlano,
   useConfirmarPagamentoDePlano,
@@ -27,16 +26,11 @@ import {
   useRecusarPagamentoDePlano,
   type PagamentoAConfirmar,
 } from '@/hooks/useAdminPagamentosPlano';
+import { abrirComprovante } from '@/lib/assinatura/comprovante';
 import { dataCompleta, quandoAvisou, reaisCompleto } from '@/lib/assinatura/planoProfissional';
 
 const MOTIVO_MAXIMO = 300;
-
-async function abrirComprovante(caminho: string): Promise<string | null> {
-  const { data, error } = await supabase.storage.from('comprovantes-assinatura').createSignedUrl(caminho, 300);
-  if (error || !data) return null;
-  window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
-  return data.signedUrl;
-}
+export const ID_DOS_PAGAMENTOS_A_CONFIRMAR = 'pagamentos-a-confirmar';
 
 function LinhaDePagamento({ pagamento }: { pagamento: PagamentoAConfirmar }) {
   const { toast } = useToast();
@@ -221,7 +215,7 @@ export default function PagamentosPlanoCard() {
   const total = data?.length ?? 0;
 
   return (
-    <Card>
+    <Card id={ID_DOS_PAGAMENTOS_A_CONFIRMAR}>
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-sm">
           <CreditCard className="h-4 w-4 text-primary" /> Pagamentos a confirmar

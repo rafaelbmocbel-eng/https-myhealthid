@@ -179,7 +179,7 @@ Deno.serve(async (req) => {
     const umAnoAtras = new Date(Date.now() - 365 * 24 * 3600_000).toISOString();
 
     const [
-      clinicasRes, membrosRes, profilesRes, assinRes, planosRes, wellnessRes, vendasRes, configRes, parceiroLinksRes,
+      clinicasRes, membrosRes, profilesRes, assinRes, planosRes, wellnessRes, vendasRes, configRes, parceiroLinksRes, pedidosPixRes,
     ] = await Promise.all([
       admin.from("clinicas").select("id, nome, ativa, limite_profissionais, dono_user_id, created_at"),
       admin.from("clinica_membros").select("clinica_id, user_id"),
@@ -190,6 +190,7 @@ Deno.serve(async (req) => {
       admin.from("vendas").select("valor_total, forma_pagamento, status, data_venda").gte("data_venda", umAnoAtras),
       admin.from("config_clinica").select("terapeuta_id, cidade, uf, razao_social"),
       admin.from("parceiro_links").select("id, token, label, ativo, created_at").order("created_at", { ascending: false }),
+      admin.from("pedidos_pagamento_plano").select("assinatura_id, periodo, decidido_em").eq("status", "confirmado").not("assinatura_id", "is", null).order("decidido_em", { ascending: false }),
     ]);
 
     const clinicas = clinicasRes.data || [];
@@ -258,6 +259,9 @@ Deno.serve(async (req) => {
         assinByUser[a.user_id] = a;
       }
     });
+    // Período do último Pix confirmado de cada assinatura (mensal ou anual). A lista vem do mais novo ao mais antigo; vale o primeiro de cada assinatura.
+    const periodoPorAssinatura: Record<string, string> = {};
+    (pedidosPixRes.data || []).forEach((o: any) => { if (!(o.assinatura_id in periodoPorAssinatura)) periodoPorAssinatura[o.assinatura_id] = o.periodo; });
     const profissionaisLista = profiles.map((p: any) => {
       const cfg = configByTerapeuta[p.user_id];
       const assin = assinByUser[p.user_id];
@@ -278,6 +282,7 @@ Deno.serve(async (req) => {
         status_assinatura: assin?.status || "sem assinatura",
         origem: assin?.origem || null,
         data_fim: assin?.data_fim || null,
+        periodo: assin ? periodoPorAssinatura[assin.id] || null : null,
         ultima_atividade: ultimaAtividade[p.user_id] || null,
         cadastrado_em: p.created_at,
       };

@@ -90,6 +90,38 @@ A caixa de aceite mostra `[texto a definir com o jurídico]`
 publicar texto jurídico sem o OK do Rafael.** O aceite é gravado
 (`aceitou_termos_em`), mas o conteúdo dos termos ainda não existe.
 
+## Receitas e vencimentos (Administração, só para o dono do app)
+
+Seção só de leitura, logo depois de "Pagamentos a confirmar" e antes dos
+indicadores. Nenhum botão dela muda o acesso de alguém.
+
+- **Quem vê:** só o administrador do sistema, em quatro trancas independentes:
+  a página `/admin` manda os outros para `/hoje` (`useIsSuperAdmin`); a função de
+  borda `admin-metrics` responde 403; as funções do banco abaixo recusam quem não
+  é o dono (`so_o_administrador_do_sistema`, erro 42501) e o anônimo nem tem
+  permissão de chamá-las; o app do cliente (`AppPaciente`) não importa a página.
+- **Resumo:** "Recebido no mês" (Pix confirmados, pela data da confirmação no
+  horário de Brasília; o anual entra inteiro no mês em que foi confirmado, e o
+  MRR continua sendo a estimativa por mês), "Vencem em 7 dias", "A vencer em 30
+  dias" (inclui os de 7 dias) e "Na carência" (venceu, mas o acesso ainda vale
+  por 3 dias). Gráfico dos últimos 6 meses.
+- **Aba Vencimentos:** grupos Na carência, Até 7 dias e 8 a 30 dias, com o valor
+  da renovação (anual = 10 meses de preço) e se a pessoa já avisou o Pix; para
+  quem avisou, "Abrir pagamento" rola até "Pagamentos a confirmar". Cortesia e
+  fundador (sem data de fim) não entram.
+- **Aba Pagamentos recebidos:** Pix confirmados e recusados dos últimos 12 meses,
+  por mês, com subtotal, "renovação", "cobre até", motivo da recusa e "Ver
+  comprovante" (link assinado de 5 minutos do balde privado). Meses mais antigos
+  ficam recolhidos.
+- **Lista de profissionais:** coluna "Plano até" (data e dias; âmbar até 7 dias,
+  vermelho na carência), "· mensal/anual" ao lado do plano de quem paga, e filtro
+  "Vencendo" (carência + até 30 dias, só plano pago por Pix).
+- **Não existe:** lembrete automático e exportação para planilha (ficaram de fora
+  de propósito; dá para acrescentar "Copiar lembrete" e "Copiar tabela").
+
+Código: `src/lib/assinatura/receitas.ts` (regras puras),
+`src/hooks/useReceitasVencimentos.ts`, `src/components/admin/ReceitasVencimentosCard.tsx`.
+
 ## Banco (migração `20261223120000_assinatura_profissional_pix_manual.sql`)
 
 - `config_pix_plataforma` — chave, recebedor, cidade (uma linha só).
@@ -106,6 +138,19 @@ publicar texto jurídico sem o OK do Rafael.** O aceite é gravado
 - `admin-metrics` (edge function): MRR e "ativos" passam a ignorar plano vencido
   (com a mesma carência), para um Pix que venceu não contar para sempre.
 
+Migração `20261223140000_receitas_vencimentos_admin.sql`:
+
+- `pedidos_pagamento_plano.valido_ate` — até quando o plano ficou valendo depois
+  da confirmação (preenchida por `admin_confirmar_pagamento_plano`; pedidos
+  antigos ficam sem a data).
+- `admin_pagamentos_recebidos(p_meses)` — Pix confirmados e recusados desde o
+  início do mês de 12 meses atrás (aceita de 1 a 36), do mais novo ao mais antigo.
+- `admin_vencimentos_plano()` — planos pagos por Pix ativos e vigentes que vencem
+  em até 30 dias ou estão na carência; não lista quem já tem outro plano ativo que
+  dura mais.
+- `admin-metrics` devolve também o `periodo` (mensal/anual) do último Pix
+  confirmado de cada profissional, para a coluna de plano da lista.
+
 ## Testes
 
 - Banco: `supabase/tests/database/36_assinatura_profissional_pix_manual.test.sql`
@@ -113,6 +158,14 @@ publicar texto jurídico sem o OK do Rafael.** O aceite é gravado
   depois de vencer, carência, recusa, trava de plano de clínica, storage).
 - Tela: `src/test/assinaturaProfissionalLib.test.ts` (regras puras e código Pix),
   `meuPlanoTela.test.tsx`, `adminPagamentosPlano.test.tsx`, `trialBannerAssinatura.test.tsx`.
+- Banco (receitas e vencimentos): `37_receitas_vencimentos_admin.test.sql`
+  (34 verificações: privilégios, só o dono, faixas de vencimento, exclusões,
+  valor de renovação, janela de meses, "renovação", "cobre até" gravado na
+  confirmação).
+- Tela (receitas e vencimentos): `receitasLib.test.ts` (faixas, meses em Brasília,
+  totais, gráfico, coluna "Plano até"), `adminReceitasVencimentos.test.tsx`
+  (resumo, abas, comprovante, só leitura), `adminListaPlanoAte.test.tsx`
+  (só o dono entra, posição da seção, coluna e filtro "Vencendo").
 
 ## Pendências (com o Rafael)
 

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { mensagemErroAssinatura, type Periodo } from '@/lib/assinatura/planoProfissional';
 import type { ChavePixDaPlataforma } from '@/lib/assinatura/pix';
+import { CHAVE_DAS_RECEITAS } from '@/hooks/useReceitasVencimentos';
 
 export interface PagamentoAConfirmar {
   id: string;
@@ -60,7 +61,10 @@ export function useConfirmarPagamentoDePlano() {
       if (error) throw new Error(mensagemErroAssinatura(error.message));
       return data as string;
     },
-    onSettled: () => { void qc.invalidateQueries({ queryKey: CHAVE_DA_FILA }); },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: CHAVE_DA_FILA });
+      void qc.invalidateQueries({ queryKey: CHAVE_DAS_RECEITAS });
+    },
   });
 }
 
@@ -71,7 +75,10 @@ export function useRecusarPagamentoDePlano() {
       const { error } = await banco.rpc('admin_recusar_pagamento_plano', { p_pedido_id: pedidoId, p_motivo: motivo });
       if (error) throw new Error(mensagemErroAssinatura(error.message));
     },
-    onSettled: () => { void qc.invalidateQueries({ queryKey: CHAVE_DA_FILA }); },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: CHAVE_DA_FILA });
+      void qc.invalidateQueries({ queryKey: CHAVE_DAS_RECEITAS });
+    },
   });
 }
 

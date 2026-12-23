@@ -17,6 +17,8 @@ import { PageHeader } from '@/components/ui/page-header';
 import PremiumClienteCard from '@/components/admin/PremiumClienteCard';
 import ClinicasVagasCard from '@/components/admin/ClinicasVagasCard';
 import PagamentosPlanoCard from '@/components/admin/PagamentosPlanoCard';
+import ReceitasVencimentosCard from '@/components/admin/ReceitasVencimentosCard';
+import { periodoCurto, planoAteDoProfissional, type PlanoAte } from '@/lib/assinatura/receitas';
 import {
   Loader2, RefreshCw, TrendingUp, Building2, Users, GraduationCap, AlertTriangle, CreditCard, DollarSign, Trash2, Layers, Check, Gift, X, Link2, Copy,
 } from 'lucide-react';
@@ -57,6 +59,22 @@ function categoriaAssinante(p: { origem: string | null; status_assinatura: strin
   if (p.status_assinatura === 'trial' || p.origem === 'trial_signup') return 'trial';
   if (p.status_assinatura === 'ativa') return 'pagante';
   return 'sem';
+}
+
+const TOM_DO_PLANO_ATE: Record<PlanoAte['tom'], string> = {
+  neutro: 'text-muted-foreground',
+  aviso: 'text-amber-700 dark:text-amber-400 font-semibold',
+  perigo: 'text-destructive font-semibold',
+};
+
+function PlanoAteCelula({ plano }: { plano: PlanoAte }) {
+  if (plano.principal === '—') return <span className="text-muted-foreground">—</span>;
+  return (
+    <div data-testid="plano-ate">
+      <div className={plano.detalhe === null ? 'text-muted-foreground' : ''}>{plano.principal}</div>
+      {plano.detalhe && <div className={`text-[11px] ${TOM_DO_PLANO_ATE[plano.tom]}`}>{plano.detalhe}</div>}
+    </div>
+  );
 }
 
 const CAT_BADGE: Record<string, { label: string; cls: string }> = {
@@ -303,6 +321,8 @@ export default function Admin() {
   const planoData = data.assinaturas_profissionais.por_plano.map((p) => ({ nome: p.nome, mrr: p.mrr, ativas: p.ativas }));
   const formaData = data.vendas.por_forma_pagamento.map((f) => ({ nome: f.forma, valor: f.valor }));
 
+  const agora = new Date();
+  const planoAteDe = (p: (typeof data.profissionais_lista)[number]): PlanoAte => planoAteDoProfissional(p, agora);
   const buscaLower = normalizarBusca(busca);
   const profFiltrados = data.profissionais_lista.filter((p) => {
     if (filtroEsp !== 'todas' && p.especialidade !== filtroEsp) return false;
@@ -311,6 +331,7 @@ export default function Admin() {
       const d = diasDesde(p.ultima_atividade);
       if (filtroCat === 'usando' && !(d != null && d <= 14)) return false;
       else if (filtroCat === 'parados' && (d != null && d <= 14)) return false;
+      else if (filtroCat === 'vencendo' && !planoAteDe(p).vencendo) return false;
       else if (['pagante', 'trial', 'cortesia', 'fundador', 'sem'].includes(filtroCat) && cat !== filtroCat) return false;
     }
     if (!buscaLower) return true;
@@ -322,6 +343,7 @@ export default function Admin() {
     acc[categoriaAssinante(p)] = (acc[categoriaAssinante(p)] || 0) + 1;
     const d = diasDesde(p.ultima_atividade);
     if (d != null && d <= 14) acc.usando = (acc.usando || 0) + 1;
+    if (planoAteDe(p).vencendo) acc.vencendo = (acc.vencendo || 0) + 1;
     return acc;
   }, {});
 
@@ -349,6 +371,8 @@ export default function Admin() {
       />
 
       <PagamentosPlanoCard />
+
+      <ReceitasVencimentosCard />
 
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -435,6 +459,7 @@ export default function Admin() {
               ['cortesia', `Cortesia (${fmtInt(catCount.cortesia || 0)})`],
               ['fundador', `Fundador (${fmtInt(catCount.fundador || 0)})`],
               ['sem', `Sem plano (${fmtInt(catCount.sem || 0)})`],
+              ['vencendo', `Vencendo (${fmtInt(catCount.vencendo || 0)})`],
               ['usando', `● Usando (${fmtInt(catCount.usando || 0)})`],
               ['parados', `○ Parados`],
             ] as [string, string][]).map(([k, label]) => (
@@ -456,13 +481,14 @@ export default function Admin() {
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto max-h-[28rem] overflow-y-auto">
-            <table className="w-full text-sm min-w-[720px]">
+            <table className="w-full text-sm min-w-[820px]">
               <thead className="sticky top-0 bg-card">
                 <tr className="text-left text-xs text-muted-foreground border-b border-border">
                   <th className="py-2 pr-3">Profissional</th>
                   <th className="py-2 pr-3">Situação</th>
                   <th className="py-2 pr-3">Atividade</th>
                   <th className="py-2 pr-3">Plano</th>
+                  <th className="py-2 pr-3">Plano até</th>
                   <th className="py-2 pr-3">De onde</th>
                   <th className="py-2 pr-3">Cadastro</th>
                 </tr>
@@ -484,7 +510,11 @@ export default function Admin() {
                       )}
                     </td>
                     <td className="py-2 pr-3"><Atividade ultima={p.ultima_atividade} /></td>
-                    <td className="py-2 pr-3">{p.plano}</td>
+                    <td className="py-2 pr-3">
+                      {p.plano}
+                      {categoriaAssinante(p) === 'pagante' && p.periodo && <span className="text-muted-foreground"> · {periodoCurto(p.periodo)}</span>}
+                    </td>
+                    <td className="py-2 pr-3 whitespace-nowrap"><PlanoAteCelula plano={planoAteDe(p)} /></td>
                     <td className="py-2 pr-3">
                       {p.cidade || p.uf ? <span>{[p.cidade, p.uf].filter(Boolean).join(' / ')}</span> : <span className="text-muted-foreground">—</span>}
                       {p.clinica && <div className="text-[11px] text-muted-foreground">{p.clinica}</div>}
@@ -492,7 +522,7 @@ export default function Admin() {
                     <td className="py-2 pr-3 text-xs text-muted-foreground whitespace-nowrap">{p.cadastrado_em ? new Date(p.cadastrado_em).toLocaleDateString('pt-BR') : '—'}</td>
                   </tr>
                 ))}
-                {profFiltrados.length === 0 && <tr><td colSpan={6} className="py-6 text-center text-muted-foreground text-xs">Nenhum profissional encontrado.</td></tr>}
+                {profFiltrados.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-muted-foreground text-xs">Nenhum profissional encontrado.</td></tr>}
               </tbody>
             </table>
           </div>
