@@ -7,12 +7,18 @@ import { format, parseISO } from '@/lib/dateSafe';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 
-export default function SalaEsperaVirtual() {
+interface Props {
+  /** Quando a folha de atalhos do celular abre o painel, quem manda no estado é a Agenda. */
+  aberto?: boolean;
+  onAbertoChange?: (aberto: boolean) => void;
+}
+
+export default function SalaEsperaVirtual({ aberto, onAbertoChange }: Props = {}) {
   const { aguardando, semCheckIn, isLoading, checkIn, desfazerCheckIn } = useSalaEspera();
   const total = aguardando.length + semCheckIn.length;
 
   return (
-    <Sheet>
+    <Sheet open={aberto} onOpenChange={onAbertoChange}>
       <SheetTrigger asChild>
         <Button variant="outline" size="sm" className="h-10 md:h-9 gap-1.5 rounded-full md:rounded-md text-sm md:text-xs relative">
           <DoorOpen className="h-4 w-4 md:h-3.5 md:w-3.5" />

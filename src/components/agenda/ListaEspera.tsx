@@ -34,7 +34,13 @@ const NOVO_DEFAULT: NovoItem = {
   data_preferida: '', horario_preferido_inicio: '', observacoes: '',
 };
 
-export default function ListaEspera() {
+interface Props {
+  /** Quando a folha de atalhos do celular abre o painel, quem manda no estado é a Agenda. */
+  aberto?: boolean;
+  onAbertoChange?: (aberto: boolean) => void;
+}
+
+export default function ListaEspera({ aberto, onAbertoChange }: Props = {}) {
   const { data, isLoading, adicionar, notificar, remover } = useListaEspera();
   const [addOpen, setAddOpen] = useState(false);
   const [novo, setNovo] = useState<NovoItem>(NOVO_DEFAULT);
@@ -57,7 +63,7 @@ export default function ListaEspera() {
 
   return (
     <>
-      <Sheet>
+      <Sheet open={aberto} onOpenChange={onAbertoChange}>
         <SheetTrigger asChild>
           <Button variant="outline" size="sm" className="h-10 md:h-9 gap-1.5 rounded-full md:rounded-md text-sm md:text-xs relative">
             <Users className="h-4 w-4 md:h-3.5 md:w-3.5" />

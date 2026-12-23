@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -22,6 +22,9 @@ interface Props {
   equipe: MembroEquipe[];
   onAgendar: (inicio: Date, membroId?: string) => void;
   onAbrir: (ag: Agendamento) => void;
+  /** Quando a folha de atalhos do celular abre o painel, quem manda no estado é a Agenda. */
+  aberto?: boolean;
+  onAbertoChange?: (aberto: boolean) => void;
 }
 
 // Horários do dia pelas MESMAS regras da agenda pública: turnos do dia (ou o
@@ -54,11 +57,17 @@ const nomePaciente = (ag: Agendamento, pacientes: Paciente[]) => {
   return p ? `${p.nome} ${p.sobrenome || ''}`.trim() : ag.titulo || 'Paciente';
 };
 
-export default function EncontrarVagas({ agendamentos, pacientes, config, equipe, onAgendar, onAbrir }: Props) {
-  const [aberto, setAberto] = useState(false);
+export default function EncontrarVagas({ agendamentos, pacientes, config, equipe, onAgendar, onAbrir, aberto: abertoDeFora, onAbertoChange }: Props) {
+  const [abertoInterno, setAbertoInterno] = useState(false);
+  const aberto = abertoDeFora ?? abertoInterno;
+  const setAberto = (v: boolean) => { if (onAbertoChange) onAbertoChange(v); else setAbertoInterno(v); };
   const [periodo, setPeriodo] = useState<Periodo>('semana');
   const [membroId, setMembroId] = useState<string>('todos');
   const [diasVisiveis, setDiasVisiveis] = useState(7);
+
+  useEffect(() => {
+    if (aberto) setDiasVisiveis(7);
+  }, [aberto]);
 
   const equipeAtiva = useMemo(() => equipe.filter(m => m.ativo !== false), [equipe]);
 
@@ -135,7 +144,7 @@ export default function EncontrarVagas({ agendamentos, pacientes, config, equipe
   const rotuloDia = (d: Date) => format(d, "EEE, dd/MM", { locale: ptBR });
 
   return (
-    <Sheet open={aberto} onOpenChange={(v) => { setAberto(v); if (v) setDiasVisiveis(7); }}>
+    <Sheet open={aberto} onOpenChange={setAberto}>
       <SheetTrigger asChild>
         <Button size="sm" variant="outline" className="h-10 md:h-9 px-3 rounded-full md:rounded-xl gap-1.5 text-sm" title="Encontrar vagas livres">
           <CalendarSearch className="h-4 w-4" /> <span>Vagas</span>

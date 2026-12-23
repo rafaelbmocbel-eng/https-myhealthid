@@ -9,7 +9,8 @@ import { ptBR } from 'date-fns/locale';
 import {
   ChevronLeft, ChevronRight, Plus, Users, X, Loader2, Trash2, Save,
   Lock, Clock, CheckCircle2, AlertCircle, Calendar, CalendarDays, MessageCircle,
-  Smartphone, CreditCard, Info, DollarSign, Repeat, Mic, ClipboardCheck, MoreHorizontal, ChevronDown
+  Smartphone, CreditCard, Info, DollarSign, Repeat, Mic, ClipboardCheck, MoreHorizontal, ChevronDown,
+  CalendarSearch, DoorOpen,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -28,7 +29,7 @@ import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/components/AppLayout';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAgenda, Agendamento, Paciente } from '@/hooks/useAgenda';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { cn, normalizarBusca } from '@/lib/utils';
 import { useAgendamentoNotifications } from '@/hooks/useAgendamentoNotifications';
 import { supabase } from '@/integrations/supabase/client';
@@ -53,6 +54,10 @@ import { AgendaEsqueleto } from '@/components/agenda/AgendaEsqueleto';
 import { PuxarParaAtualizar } from '@/components/PuxarParaAtualizar';
 import { useHaptics } from '@/hooks/useHaptics';
 import { useToqueGrosso } from '@/hooks/useToqueGrosso';
+import { useCelularEstreito, useMediaQuery } from '@/hooks/useMediaQuery';
+import { useClinicaContext } from '@/hooks/useClinicaContext';
+import { useListaEspera, useSalaEspera } from '@/hooks/useListaEspera';
+import { FolhaAtalhosAgenda, type AtalhoDaFolha } from '@/components/agenda/FolhaAtalhosAgenda';
 import { AvisoToqueLongo, type AvisoToqueLongoHandle } from '@/components/agenda/AvisoToqueLongo';
 import { useDeslizarDias } from '@/hooks/useDeslizarDias';
 import { TOQUE_LONGO_MS } from '@/lib/gestosAgenda';
@@ -251,6 +256,17 @@ export default function Agenda() {
   const headerRef = useRef<HTMLDivElement>(null);
   const toqueGrosso = useToqueGrosso();
   const [calAberto, setCalAberto] = useState(false);
+  const navigate = useNavigate();
+  const { papel: papelNaClinica } = useClinicaContext();
+  const { data: listaDeEspera } = useListaEspera();
+  const { aguardando: naSalaDeEspera } = useSalaEspera();
+  // No celular os atalhos ficam numa folha de baixo e, quando o aparelho é largo o bastante, a data sobe para a linha das setas.
+  const celular = useCelularEstreito();
+  const larguraDaDataNaLinha = useMediaQuery('(min-width: 375px)');
+  const [folhaDeAtalhosAberta, setFolhaDeAtalhosAberta] = useState(false);
+  const [vagasAberto, setVagasAberto] = useState(false);
+  const [listaDeEsperaAberta, setListaDeEsperaAberta] = useState(false);
+  const [salaDeEsperaAberta, setSalaDeEsperaAberta] = useState(false);
   const avisoToqueLongoRef = useRef<AvisoToqueLongoHandle>(null);
   const [headerHeight, setHeaderHeight] = useState(52);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -373,7 +389,7 @@ export default function Agenda() {
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [loading, viewMode]);
+  }, [loading, viewMode, celular]);
 
   // Auto-scroll to current time on day/week view
   useEffect(() => {
@@ -1094,6 +1110,17 @@ export default function Agenda() {
     }
   };
 
+  const dataNaLinha = celular && larguraDaDataNaLinha && viewMode !== 'controle';
+  // Na vista Dia do celular o título já diz o dia: o cabeçalho "QUARTA 23" da grade só gasta altura.
+  const semCabecalhoDoDia = celular && viewMode === 'dia';
+  const headerLabelCurto = () => {
+    if (viewMode === 'dia') return format(currentDate, 'EEEEEE, d MMM', { locale: ptBR });
+    if (viewMode === 'mes') return format(currentDate, 'MMM yyyy', { locale: ptBR });
+    const start = startOfWeek(currentDate, { weekStartsOn: 1 });
+    const end = endOfWeek(currentDate, { weekStartsOn: 1 });
+    if (start.getMonth() === end.getMonth()) return `${format(start, 'd')} – ${format(end, 'd MMM', { locale: ptBR })}`;
+    return `${format(start, 'd MMM', { locale: ptBR })} – ${format(end, 'd MMM', { locale: ptBR })}`;
+  };
   const headerLabel = () => {
     if (viewMode === 'dia') return format(currentDate, "EEEE, d 'de' MMMM yyyy", { locale: ptBR });
     if (viewMode === 'mes') return format(currentDate, "MMMM 'de' yyyy", { locale: ptBR });
@@ -1463,6 +1490,26 @@ export default function Agenda() {
     </AppLayout>
   );
 
+  const agoraDoExpediente = new Date();
+  const pendentesHoje = agendamentos.filter(ag =>
+    ag.paciente_id &&
+    isToday(parseISO(ag.data_inicio)) &&
+    (ag.status === 'confirmado' || ag.status === 'pendente') &&
+    parseISO(ag.data_fim) <= agoraDoExpediente,
+  ).length;
+
+  const atalhosDaFolha: AtalhoDaFolha[] = [
+    { chave: 'vagas', rotulo: 'Vagas', icone: <CalendarSearch className="h-5 w-5" />, aoEscolher: () => setVagasAberto(true) },
+    { chave: 'lista-de-espera', rotulo: 'Lista de espera', icone: <Users className="h-5 w-5" />, selo: listaDeEspera.length, corDoSelo: 'ambar', aoEscolher: () => setListaDeEsperaAberta(true) },
+    { chave: 'sala-de-espera', rotulo: 'Sala de espera', icone: <DoorOpen className="h-5 w-5" />, selo: naSalaDeEspera.length, corDoSelo: 'verde', aoEscolher: () => setSalaDeEsperaAberta(true) },
+    { chave: 'fechar-expediente', rotulo: 'Fechar expediente', icone: <ClipboardCheck className="h-5 w-5" />, selo: pendentesHoje, corDoSelo: 'ambar', aoEscolher: () => setShowFechaExpediente(true) },
+    { chave: 'turma', rotulo: 'Turma', icone: <Users className="h-5 w-5" />, aoEscolher: abrirTurma },
+    { chave: 'bloqueios', rotulo: 'Férias e bloqueios', icone: <Lock className="h-5 w-5" />, aoEscolher: () => setShowBloqueioLote(true) },
+  ];
+  if (papelNaClinica === 'dono' || papelNaClinica === 'recepcao') {
+    atalhosDaFolha.push({ chave: 'agenda-da-clinica', rotulo: 'Agenda da clínica', icone: <Users className="h-5 w-5" />, aoEscolher: () => navigate('/agenda-clinica') });
+  }
+
   return (
     <AppLayout>
       <PuxarParaAtualizar aoAtualizar={refresh} />
@@ -1490,19 +1537,26 @@ export default function Agenda() {
         {/* No celular os grupos viram linhas (setas + Agendar, data, Dia/Semana/Mês, atalhos); do tablet para cima segue a barra de uma linha. */}
         <div className="border-b bg-card px-4 py-3 flex flex-wrap items-center gap-x-2 gap-y-3 md:gap-3 justify-between shrink-0">
           <div className="contents md:flex md:items-center md:gap-2">
-            <Button variant="outline" size="icon" className="h-10 w-10 md:h-8 md:w-8" aria-label="Anterior" title="Anterior" onClick={navPrev}><ChevronLeft className="h-4 w-4" /></Button>
-            <Button variant="ghost" size="sm" className="h-10 text-sm md:h-8 md:text-xs" onClick={() => setCurrentDate(new Date())}>Hoje</Button>
-            <Button variant="outline" size="icon" className="h-10 w-10 md:h-8 md:w-8" aria-label="Próximo" title="Próximo" onClick={navNext}><ChevronRight className="h-4 w-4" /></Button>
+            <div className={cn('flex items-center md:contents', dataNaLinha ? 'gap-1' : 'gap-2')}>
+              <Button variant="outline" size="icon" className="h-10 w-10 md:h-8 md:w-8" aria-label="Anterior" title="Anterior" onClick={navPrev}><ChevronLeft className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="sm" className={cn('h-10 text-sm md:h-8 md:text-xs', dataNaLinha && 'w-[46px] px-0')} onClick={() => setCurrentDate(new Date())}>Hoje</Button>
+              <Button variant="outline" size="icon" className="h-10 w-10 md:h-8 md:w-8" aria-label="Próximo" title="Próximo" onClick={navNext}><ChevronRight className="h-4 w-4" /></Button>
+            </div>
             {toqueGrosso && viewMode !== 'controle' ? (
               <Popover open={calAberto} onOpenChange={setCalAberto}>
                 <PopoverTrigger asChild>
                   <button
                     type="button"
                     aria-label={`${headerLabel()}. Abrir calendário`}
-                    className="order-2 -my-1 flex basis-full items-center gap-1.5 py-1 text-left text-lg font-bold md:order-none md:basis-auto md:ml-1 md:text-sm md:font-semibold"
+                    className={cn(
+                      '-my-1 flex items-center py-1 text-left font-bold',
+                      dataNaLinha
+                        ? 'order-1 min-w-0 flex-1 basis-0 gap-1 text-[17px]'
+                        : 'order-2 basis-full gap-1.5 text-lg md:order-none md:basis-auto md:ml-1 md:text-sm md:font-semibold',
+                    )}
                   >
-                    <span className="first-letter:uppercase">{headerLabel()}</span>
-                    <ChevronDown className={cn('h-5 w-5 shrink-0 text-muted-foreground transition-transform', calAberto && 'rotate-180')} aria-hidden="true" />
+                    <span className={cn('first-letter:uppercase', dataNaLinha && 'min-w-0 truncate')}>{dataNaLinha ? headerLabelCurto() : headerLabel()}</span>
+                    <ChevronDown className={cn('shrink-0 text-muted-foreground transition-transform', dataNaLinha ? 'h-4 w-4' : 'h-5 w-5', calAberto && 'rotate-180')} aria-hidden="true" />
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="start" collisionPadding={12} className="w-[min(22rem,calc(100vw-1.5rem))] p-3">
@@ -1516,26 +1570,63 @@ export default function Agenda() {
                 </PopoverContent>
               </Popover>
             ) : (
-              <span className="order-2 basis-full text-lg font-bold first-letter:uppercase md:order-none md:basis-auto md:ml-1 md:text-sm md:font-semibold">{headerLabel()}</span>
+              <span
+                className={cn(
+                  'font-bold first-letter:uppercase',
+                  dataNaLinha
+                    ? 'order-1 min-w-0 flex-1 basis-0 truncate text-[17px]'
+                    : 'order-2 basis-full text-lg md:order-none md:basis-auto md:ml-1 md:text-sm md:font-semibold',
+                )}
+              >
+                {dataNaLinha ? headerLabelCurto() : headerLabel()}
+              </span>
             )}
             <AtalhoAgendaClinica className="hidden md:inline-flex h-8 text-xs" />
             <AtalhoAssistente className="hidden md:inline-flex h-8 text-xs" />
           </div>
           <div className="contents md:flex md:flex-wrap md:items-center md:gap-2">
-            <div className="order-3 basis-full flex gap-0.5 rounded-xl bg-muted/50 p-0.5 text-sm md:order-none md:basis-auto md:text-xs">
-              {(['dia', 'semana', 'mes', 'controle'] as ViewMode[]).map(v => (
-                <button key={v} onClick={() => setViewMode(v)}
-                  className={cn('flex-1 md:flex-none px-2.5 md:px-3 py-2 md:py-1.5 rounded-lg font-medium transition-all capitalize text-center',
-                    viewMode === v ? 'bg-background text-foreground shadow-sm ring-1 ring-border/40' : 'text-muted-foreground hover:text-foreground')}>
-                  {v === 'dia' ? 'Dia' : v === 'semana' ? 'Semana' : v === 'mes' ? 'Mês' : 'Controle'}
-                </button>
-              ))}
+            <div className="order-3 basis-full flex items-center gap-2 md:order-none md:basis-auto md:contents">
+              <div className="flex min-w-0 flex-1 gap-0.5 rounded-xl bg-muted/50 p-0.5 text-sm md:flex-none md:text-xs">
+                {(['dia', 'semana', 'mes', 'controle'] as ViewMode[]).map(v => (
+                  <button key={v} onClick={() => setViewMode(v)}
+                    className={cn('flex-1 md:flex-none px-2.5 md:px-3 py-2 md:py-1.5 rounded-lg font-medium transition-all capitalize text-center',
+                      viewMode === v ? 'bg-background text-foreground shadow-sm ring-1 ring-border/40' : 'text-muted-foreground hover:text-foreground')}>
+                    {v === 'dia' ? 'Dia' : v === 'semana' ? 'Semana' : v === 'mes' ? 'Mês' : 'Controle'}
+                  </button>
+                ))}
+              </div>
+              {celular && (
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="relative h-10 w-10 shrink-0"
+                  aria-label={pendentesHoje > 0 ? `Atalhos da agenda. ${pendentesHoje} para fechar expediente` : 'Atalhos da agenda'}
+                  onClick={() => setFolhaDeAtalhosAberta(true)}
+                >
+                  <MoreHorizontal className="h-5 w-5" />
+                  {pendentesHoje > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-white" aria-hidden="true">
+                      {pendentesHoje}
+                    </span>
+                  )}
+                </Button>
+              )}
             </div>
-            <Button size="sm" className="order-1 ml-auto md:order-none md:ml-0 bg-primary text-primary-foreground gap-1 h-10 md:h-9 px-3 rounded-xl shadow-md text-sm" onClick={() => openNew()}>
-              <Plus className="h-4 w-4" /> <span>Agendar</span>
+            <Button
+              size="sm"
+              aria-label={dataNaLinha ? 'Agendar' : undefined}
+              className={cn(
+                'order-1 ml-auto md:order-none md:ml-0 bg-primary text-primary-foreground gap-1 h-10 md:h-9 px-3 rounded-xl shadow-md text-sm',
+                dataNaLinha && 'order-2 ml-0 w-10 shrink-0 px-0',
+              )}
+              onClick={() => openNew()}
+            >
+              <Plus className="h-4 w-4" /> {!dataNaLinha && <span>Agendar</span>}
             </Button>
-            <div className="order-4 w-[calc(100%+2rem)] flex gap-2 overflow-x-auto scrollbar-none -mx-4 px-4 pt-2 -mt-2 pb-0.5 [&>*]:shrink-0 sm:w-full sm:flex-wrap sm:overflow-visible sm:mx-0 sm:px-0 md:order-none md:contents">
+            <div className={cn('order-4 w-[calc(100%+2rem)] flex gap-2 overflow-x-auto scrollbar-none -mx-4 px-4 pt-2 -mt-2 pb-0.5 [&>*]:shrink-0 sm:w-full sm:flex-wrap sm:overflow-visible sm:mx-0 sm:px-0 md:order-none md:contents', celular && 'hidden')}>
             <EncontrarVagas
+              aberto={vagasAberto}
+              onAbertoChange={setVagasAberto}
               agendamentos={agendamentos as any}
               pacientes={pacientes as any}
               config={config as any}
@@ -1544,39 +1635,28 @@ export default function Agenda() {
               onAbrir={(ag) => openEdit(ag as any)}
             />
             <Suspense fallback={null}>
-              <ListaEspera />
-              <SalaEsperaVirtual />
+              <ListaEspera aberto={listaDeEsperaAberta} onAbertoChange={setListaDeEsperaAberta} />
+              <SalaEsperaVirtual aberto={salaDeEsperaAberta} onAbertoChange={setSalaDeEsperaAberta} />
             </Suspense>
             {/* Botão Fechar Expediente */}
-            {(() => {
-              const now = new Date();
-              const pendentesHoje = agendamentos.filter(ag =>
-                ag.paciente_id &&
-                isToday(parseISO(ag.data_inicio)) &&
-                (ag.status === 'confirmado' || ag.status === 'pendente') &&
-                parseISO(ag.data_fim) <= now,
-              ).length;
-              return (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className={cn(
-                    'h-10 md:h-9 gap-1.5 rounded-full md:rounded-md text-sm md:text-xs relative',
-                    pendentesHoje > 0 && 'border-amber-400 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/30',
-                  )}
-                  onClick={() => setShowFechaExpediente(true)}
-                  title="Fechar expediente — confirmar atendimentos do dia"
-                >
-                  <ClipboardCheck className="h-4 w-4 md:h-3.5 md:w-3.5" />
-                  <span>Fechar expediente</span>
-                  {pendentesHoje > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center">
-                      {pendentesHoje}
-                    </span>
-                  )}
-                </Button>
-              );
-            })()}
+            <Button
+              variant="outline"
+              size="sm"
+              className={cn(
+                'h-10 md:h-9 gap-1.5 rounded-full md:rounded-md text-sm md:text-xs relative',
+                pendentesHoje > 0 && 'border-amber-400 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/30',
+              )}
+              onClick={() => setShowFechaExpediente(true)}
+              title="Fechar expediente — confirmar atendimentos do dia"
+            >
+              <ClipboardCheck className="h-4 w-4 md:h-3.5 md:w-3.5" />
+              <span>Fechar expediente</span>
+              {pendentesHoje > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center">
+                  {pendentesHoje}
+                </span>
+              )}
+            </Button>
             <Button variant="outline" size="sm" className="md:hidden h-10 gap-1.5 rounded-full text-sm" onClick={abrirTurma}>
               <Users className="h-4 w-4" /> Turma
             </Button>
@@ -1603,6 +1683,10 @@ export default function Agenda() {
             </DropdownMenu>
           </div>
         </div>
+
+        {celular && (
+          <FolhaAtalhosAgenda aberta={folhaDeAtalhosAberta} aoMudar={setFolhaDeAtalhosAberta} atalhos={atalhosDaFolha} />
+        )}
 
         {/* Painel de agendamentos pendentes */}
         {pendentes.length > 0 && (
@@ -1875,8 +1959,8 @@ export default function Agenda() {
             {viewMode !== 'mes' && (
               <div className="sm:min-w-[400px] relative" style={{ display: 'grid', gridTemplateColumns: `48px repeat(${days.length}, 1fr)` }}>
                 {/* Day headers */}
-                <div ref={headerRef} className="border-b border-r bg-card/80 sticky top-0 z-10" />
-                {days.map(day => (
+                {!semCabecalhoDoDia && <div ref={headerRef} className="border-b border-r bg-card/80 sticky top-0 z-10" />}
+                {!semCabecalhoDoDia && days.map(day => (
                   <div
                     key={day.toISOString()}
                     onClick={() => { if (viewMode === 'semana') { setCurrentDate(day); setViewMode('dia'); } }}
@@ -1969,7 +2053,7 @@ export default function Agenda() {
                     position: 'absolute',
                     top: 0, left: 0, right: 0,
                     // offset by header height
-                    marginTop: `${headerHeight}px`,
+                    marginTop: semCabecalhoDoDia ? 0 : `${headerHeight}px`,
                   }}
                 >
                   {/* Empty time-label column */}
