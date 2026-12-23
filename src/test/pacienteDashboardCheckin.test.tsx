@@ -159,22 +159,39 @@ describe('Início: MyID pendente (o MyID continua sendo o primeiro passo)', () =
     expect(h.navigate).toHaveBeenCalledWith('/paciente/checkin');
   });
 
-  it('entra na lista de primeiros passos (depois do MyID) sem travar o onboarding', async () => {
+  it('antes do MyID o check-in é só o cartão avulso: não se repete dentro de "Mais para fazer"', async () => {
     renderizar();
-    const item = (await screen.findByText('Check-in da semana')).closest('button') as HTMLButtonElement;
-    expect(item).toHaveTextContent('30 segundos: acompanhe sua evolução');
+    await screen.findByText('Check-in da semana (30 s)');
+    const mais = screen.getByRole('button', { name: /Mais para fazer/ });
+    expect(mais).toHaveTextContent('Questionários e exames');
+    expect(mais).not.toHaveTextContent(/check-in/i);
+    fireEvent.click(mais);
+    expect(screen.queryByText('Check-in da semana')).toBeNull();
     const rotulos = Array.from(document.querySelectorAll('button p.text-sm.font-semibold')).map((p) => p.textContent);
-    expect(rotulos.indexOf('Avaliação MyID')).toBeGreaterThanOrEqual(0);
-    expect(rotulos.indexOf('Check-in da semana')).toBeGreaterThan(rotulos.indexOf('Avaliação MyID'));
+    expect(rotulos).toContain('Avaliação MyID');
+  });
+
+  it('com o MyID feito e o checklist ainda aberto, o check-in entra em "Mais para fazer" sem travar o onboarding', async () => {
+    montarCenario({ myid: true, historico: false });
+    renderizar();
+    await proximaAcao();
+    expect(screen.queryByText('Check-in da semana (30 s)')).toBeNull();
+    const mais = await screen.findByRole('button', { name: /Mais para fazer/ });
+    expect(mais).toHaveTextContent('check-in');
+    fireEvent.click(mais);
+    const item = screen.getByText('Check-in da semana').closest('button') as HTMLButtonElement;
+    expect(item).toHaveTextContent('30 segundos: acompanhe sua evolução');
     fireEvent.click(item);
     expect(h.navigate).toHaveBeenCalledWith('/paciente/checkin');
   });
 
-  it('com o check-in já feito nesta semana, o cartão secundário some e o item do checklist fica concluído', async () => {
+  it('com o check-in já feito nesta semana, o cartão secundário some e o item da lista fica concluído', async () => {
     h.serie = [resposta(SEMANA)];
     renderizar();
+    fireEvent.click(await screen.findByRole('button', { name: /Mais para fazer/ }));
     const rotulo = await screen.findByText('Check-in da semana');
-    expect(rotulo.className).toContain('line-through');
+    expect(rotulo.className).not.toContain('line-through');
+    expect(rotulo.className).toContain('text-muted-foreground');
     expect(rotulo.closest('button')).toBeDisabled();
     expect(screen.queryByText('Check-in da semana (30 s)')).toBeNull();
     expect(await proximaAcao()).toHaveTextContent('Fazer meu MyID');
@@ -245,6 +262,7 @@ describe('Início: MyID concluído', () => {
     montarCenario({ myid: true, historico: false, historia: true });
     renderizar();
     expect(await proximaAcao()).toHaveTextContent('Falta pouco!');
+    fireEvent.click(await screen.findByRole('button', { name: /Mais para fazer/ }));
     expect(await screen.findByText('Check-in da semana')).toBeInTheDocument();
     expect(screen.queryByText('Check-in da semana (30 s)')).toBeNull();
   });
@@ -271,8 +289,9 @@ describe('Início: pedido de domingo respondido na segunda (resposta gravada na 
   it('MyID pendente: o passo do check-in fica feito, o cartão secundário some e a próxima ação segue sendo o MyID', async () => {
     h.serie = [resposta(SEMANA, '2026-11-09T13:10:00+00:00')];
     renderizar();
+    fireEvent.click(await screen.findByRole('button', { name: /Mais para fazer/ }));
     const rotulo = await screen.findByText('Check-in da semana');
-    expect(rotulo.className).toContain('line-through');
+    expect(rotulo.className).not.toContain('line-through');
     expect(rotulo.closest('button')).toBeDisabled();
     expect(screen.queryByText('Check-in da semana (30 s)')).toBeNull();
     expect(await proximaAcao()).toHaveTextContent('Fazer meu MyID');

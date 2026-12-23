@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import {
   CalendarDays, ChevronRight,
   Trophy, Star, Flame, ClipboardList, Fingerprint, Loader2, Sparkles, Clock,
-  CheckCircle2, Circle, ClipboardCheck,
+  ClipboardCheck,
 } from 'lucide-react';
 import { format, parseISO, differenceInDays } from '@/lib/dateSafe';
 import { ptBR } from 'date-fns/locale';
@@ -40,9 +40,9 @@ import {
 import { adiarCartao, estaAdiado, lerAdiados, type Adiados, type CartaoAdiavel } from '@/lib/adiamentoDoCartao';
 import { frasesDosRascunhos } from '@/lib/rascunhoQuestionario';
 import CartaoQuestionarioDoInicio from '@/components/paciente/CartaoQuestionarioDoInicio';
+import PrimeirosPassosCard, { type PassoDoInicio } from '@/components/paciente/PrimeirosPassosCard';
 import { CAMINHO_MAPA, caminhoParaResponder } from '@/utils/myid/mapaCliente';
 import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
 
 interface PacienteInfo {
   id: string;
@@ -327,7 +327,7 @@ export default function PacienteDashboard() {
   const questionariosOk = myidConcluido && stats.pendentes === 0 && !proxQuestionario;
 
   // Núcleo (o que o cliente faz sozinho) — só ele decide se o onboarding acabou.
-  const passosNucleo = [
+  const passosNucleo: PassoDoInicio[] = [
     { done: cadastroCompleto, label: 'Cadastro completo', sub: 'Seus dados básicos', path: '/paciente/perfil' },
     { done: myidConcluido, label: 'Avaliação MyID', sub: 'Descubra seu perfil de saúde', path: '/paciente/questionarios' },
     { done: historicoFeito, label: 'Histórico clínico', sub: 'Doenças, cirurgias e traumas — monta seu avatar', path: '/paciente/questionarios?foco=historico' },
@@ -337,14 +337,14 @@ export default function PacienteDashboard() {
   // com o profissional; no free os questionários moram no "Seu mapa").
   const mostrarCheckin = checkin.disponivel;
   const checkinFeito = checkin.respondeuEstaSemana;
-  const passosExtras = [
-    { done: questionariosOk, label: 'Questionários', sub: proxQuestionario ? `Próximo: ${INSTRUMENTOS[proxQuestionario].sigla} — ${TEXTO_DO_QUESTIONARIO[proxQuestionario].titulo}` : (questSemPlano ? 'Veja o seu mapa e o que responder' : 'PAR-Q+, nutricional e físico'), path: questSemPlano ? CAMINHO_MAPA : '/paciente/questionarios?foco=plano' },
-    { done: nExames > 0, label: 'Exames presenciais', sub: 'Bioimpedância, pisada, dinamometria — com seu profissional', path: '/paciente/exames' },
-    ...(mostrarCheckin ? [{ done: checkinFeito, label: 'Check-in da semana', sub: '30 segundos: acompanhe sua evolução', path: CAMINHO_CHECKIN }] : []),
+  // Antes do MyID o check-in já aparece como cartão avulso logo abaixo — não repete na lista.
+  const checkinAvulso = mostrarCheckin && !myidConcluido && !checkinFeito;
+  const passosExtras: PassoDoInicio[] = [
+    { done: questionariosOk, label: 'Questionários', curto: 'questionários', sub: proxQuestionario ? `Próximo: ${INSTRUMENTOS[proxQuestionario].sigla} — ${TEXTO_DO_QUESTIONARIO[proxQuestionario].titulo}` : (questSemPlano ? 'Veja o seu mapa e o que responder' : 'PAR-Q+, nutricional e físico'), path: questSemPlano ? CAMINHO_MAPA : '/paciente/questionarios?foco=plano' },
+    { done: nExames > 0, label: 'Exames presenciais', curto: 'exames', sub: 'Bioimpedância, pisada, dinamometria — com seu profissional', path: '/paciente/exames' },
+    ...(mostrarCheckin && !checkinAvulso ? [{ done: checkinFeito, label: 'Check-in da semana', curto: 'check-in', sub: '30 segundos: acompanhe sua evolução', path: CAMINHO_CHECKIN }] : []),
   ];
-  const onboardingSteps = [...passosNucleo, ...passosExtras];
   const onboardingCompleto = passosNucleo.every(s => s.done);
-  const proxPasso = onboardingSteps.findIndex(s => !s.done);
 
   // PRÓXIMA MELHOR AÇÃO — um único próximo passo, lido do estado do cliente, pra
   // ele nunca ficar sem saber o que fazer. Ordem: onboarding → contexto do dia.
@@ -538,53 +538,13 @@ export default function PacienteDashboard() {
           {/* Onboarding — primeiros passos (some quando tudo feito) */}
           {aba === 'passos' && !onboardingCompleto && (
             <V i={1}>
-              <Card className="border-primary/20 bg-primary/[0.03]">
-                <CardContent className="p-4">
-                  <p className="text-xs font-bold uppercase tracking-wider text-primary mb-3">
-                    Seus primeiros passos
-                  </p>
-                  <div className="space-y-3">
-                    {onboardingSteps.map((step, idx) => {
-                      const isNext = idx === proxPasso;
-                      return (
-                        <button
-                          key={idx}
-                          disabled={step.done}
-                          onClick={() => !step.done && navigate(step.path)}
-                          className={cn(
-                            'w-full flex items-center gap-3 text-left transition-all rounded-xl px-3 py-2.5',
-                            step.done
-                              ? 'opacity-50 cursor-default'
-                              : isNext
-                              ? 'bg-primary/8 hover:bg-primary/12 active:scale-[0.98]'
-                              : 'hover:bg-muted/60 active:scale-[0.98]',
-                          )}
-                        >
-                          {step.done
-                            ? <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0" />
-                            : <Circle className={cn('h-5 w-5 shrink-0', isNext ? 'text-primary' : 'text-muted-foreground/40')} />
-                          }
-                          <div className="flex-1 min-w-0">
-                            <p className={cn('text-sm font-semibold truncate', step.done ? 'line-through text-muted-foreground' : 'text-foreground')}>
-                              {step.label}
-                            </p>
-                            {!step.done && (
-                              <p className="text-[11px] text-muted-foreground truncate">{step.sub}</p>
-                            )}
-                          </div>
-                          {isNext && <ChevronRight className="h-4 w-4 text-primary shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </CardContent>
-              </Card>
+              <PrimeirosPassosCard nucleo={passosNucleo} extras={passosExtras} onAbrir={(path) => navigate(path)} />
             </V>
           )}
 
           {/* Check-in antes do MyID é permitido, mas só como atalho secundário: o MyID
               continua sendo o primeiro passo (a próxima ação acima não muda). */}
-          {aba === 'passos' && mostrarCheckin && !myidConcluido && !checkinFeito && (
+          {aba === 'passos' && checkinAvulso && (
             <V i={2}>
               <button
                 onClick={() => navigate(CAMINHO_CHECKIN)}

@@ -239,6 +239,7 @@ describe('Início: questionário do mapa como próximo passo', () => {
     montar(SONO_BAIXO, [PARQ, PSFS]);
     h.paciente = { ...(h.paciente as Registro), historico_clinico: null };
     renderizar();
+    fireEvent.click(await screen.findByRole('button', { name: /Mais para fazer/ }));
     const item = (await screen.findByText('Questionários')).closest('button') as HTMLButtonElement;
     await waitFor(() => expect(item).toHaveTextContent('Próximo: ISI — Entenda melhor o seu sono'));
     expect(item.textContent).not.toMatch(/Gravidade/);
