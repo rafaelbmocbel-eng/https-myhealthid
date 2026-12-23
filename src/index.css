@@ -263,6 +263,33 @@
     }
   }
 
+  /* Tela de toque, só no app do profissional (AppLayout): cartões e linhas clicáveis respondem
+     ao dedo e segurar não seleciona texto. Usa a propriedade `scale`, que soma com qualquer
+     `transform` que o elemento já tenha. Campos de digitar e .select-text continuam selecionáveis. */
+  @media (pointer: coarse) {
+    .app-toque :is(button, [role="button"], [role="tab"], [role="menuitem"], summary, nav, .cursor-pointer, .toque) {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .app-toque :is(input, textarea, [contenteditable="true"], .select-text),
+    .app-toque :is([contenteditable="true"], .select-text) * {
+      -webkit-user-select: text;
+      user-select: text;
+      -webkit-touch-callout: default;
+    }
+    .app-toque :is(.cursor-pointer, .toque):not(button, a, input, select, textarea, label, tr, td, th) {
+      transition: scale 110ms ease, opacity 110ms ease;
+    }
+    .app-toque .cursor-pointer:not(button, a, input, select, textarea, label, tr, td, th):active {
+      opacity: 0.88;
+    }
+    .app-toque .toque:active {
+      scale: 0.98;
+      opacity: 0.9;
+    }
+  }
+
   /* Fix for iOS input zoom — prevent zoom on focus for inputs smaller than 16px */
   @media screen and (max-width: 767px) {
     input, select, textarea {

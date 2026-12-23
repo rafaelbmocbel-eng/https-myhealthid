@@ -4,6 +4,7 @@ import { PlanoGate } from '@/components/planos/PlanoGate';
 import { PacienteSchema } from '@/lib/validations';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import AppLayout from '@/components/AppLayout';
+import { PuxarParaAtualizar } from '@/components/PuxarParaAtualizar';
 import { SkeletonList } from '@/components/ui/skeleton-list';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -892,6 +893,7 @@ export default function Pacientes() {
 
   return (
     <AppLayout>
+      <PuxarParaAtualizar />
       <div className="container py-4 sm:py-6 max-w-6xl">
         {/* Hero — clean & airy */}
         <div className="mb-5 sm:mb-7">
@@ -1099,7 +1101,7 @@ export default function Pacientes() {
               const proxima = proximaSessao[p.id];
               const nSessoes = sessoesCount[p.id] || 0;
               return (
-                <div key={p.id} className="clinical-card group relative overflow-hidden p-3 sm:p-4 pl-4 sm:pl-5 hover:shadow-md hover:-translate-y-0.5 hover:border-[hsl(var(--gold)/0.45)] transition-all cursor-pointer" onClick={() => navigate(`/pacientes/${p.id}`)}>
+                <div key={p.id} className="toque clinical-card group relative overflow-hidden p-3 sm:p-4 pl-4 sm:pl-5 hover:shadow-md hover:-translate-y-0.5 hover:border-[hsl(var(--gold)/0.45)] transition-all cursor-pointer" onClick={() => navigate(`/pacientes/${p.id}`)}>
                   {/* Faixa lateral na cor do status */}
                   <span className={cn('absolute left-0 top-0 bottom-0 w-1', status.color)} aria-hidden />
                   <div className="flex items-center gap-3 sm:gap-4">

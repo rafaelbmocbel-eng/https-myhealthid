@@ -48,6 +48,9 @@ import { SeletorDeLocal } from '@/components/agenda/SeletorDeLocal';
 import { AtalhoAgendaClinica } from '@/components/agenda/AtalhoAgendaClinica';
 import { AtalhoAssistente } from '@/components/agenda/AtalhoAssistente';
 import { BarraDePendentes } from '@/components/agenda/BarraDePendentes';
+import { AgendaEsqueleto } from '@/components/agenda/AgendaEsqueleto';
+import { PuxarParaAtualizar } from '@/components/PuxarParaAtualizar';
+import { useHaptics } from '@/hooks/useHaptics';
 import { campoLocal, localInicial, precisaEscolherLocal } from '@/lib/clinica/locais';
 
 // Painéis auxiliares — lazy para manter o chunk principal da Agenda menor
@@ -226,8 +229,10 @@ export default function Agenda() {
   const [savingPayment, setSavingPayment] = useState(false);
   // Trava de duplo-clique nos botões dos agendamentos pendentes (recusar/confirmar).
   const [pendenteBusy, setPendenteBusy] = useState<string | null>(null);
+  const { vibrate } = useHaptics();
   const runPendente = async (id: string, fn: (id: string) => any) => {
     if (pendenteBusy) return;
+    vibrate('tick');
     setPendenteBusy(id);
     try { await fn(id); } finally { setPendenteBusy(null); }
   };
@@ -1267,6 +1272,7 @@ export default function Agenda() {
 
   const handleSessaoStatus = async (ag: Agendamento, status: 'atendido' | 'faltou' | 'pendente') => {
     if (!user) return;
+    vibrate('tick');
     try {
       if (status === 'pendente') {
         const { error } = await supabase.from('controle_sessoes').delete().eq('agendamento_id', ag.id);
@@ -1389,13 +1395,7 @@ export default function Agenda() {
     });
   };
 
-  if (loading) return (
-    <AppLayout>
-      <div className="flex items-center justify-center h-96">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    </AppLayout>
-  );
+  if (loading) return <AgendaEsqueleto />;
 
   // Falha ao carregar (rede/servidor): não mostrar um dia "vazio" — oferecer retry.
   if (erro && agendamentos.length === 0) return (
@@ -1411,6 +1411,7 @@ export default function Agenda() {
 
   return (
     <AppLayout>
+      <PuxarParaAtualizar aoAtualizar={refresh} />
       <div className="flex flex-col h-screen overflow-hidden">
         {/* Top toolbar */}
         {/* No celular os grupos viram linhas (setas + Agendar, data, Dia/Semana/Mês, atalhos); do tablet para cima segue a barra de uma linha. */}
@@ -1946,8 +1947,9 @@ export default function Agenda() {
                               onClick={e => { if (!dragging && !justDraggedRef.current) { e.stopPropagation(); openEdit(ag); } }}
                               onMouseDown={e => { e.stopPropagation(); handleDragStart(e, ag, di); }}
                               onTouchStart={e => { e.stopPropagation(); handleDragStart(e, ag, di); }}
+                              data-sem-puxar
                               className={cn(
-                                'absolute rounded-md border border-l-[3px] overflow-hidden cursor-grab select-none pointer-events-auto',
+                                'toque absolute rounded-md border border-l-[3px] overflow-hidden cursor-grab select-none pointer-events-auto',
                                 estreito ? 'px-1 py-0.5' : 'px-2 py-1',
                                 'hover:brightness-[0.98] hover:shadow-sm transition-all z-10',
                                 isDraggingThis && 'opacity-50 shadow-lg ring-2 ring-primary/40 cursor-grabbing',

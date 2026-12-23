@@ -70,7 +70,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
   const sidebarW = isMobile ? 0 : sidebarCollapsed ? 72 : 224;
 
   return (
-    <div className={cn('min-h-screen min-h-[100dvh] bg-background relative', immersive && 'h-[100dvh] overflow-hidden')}>
+    <div className={cn('app-toque min-h-screen min-h-[100dvh] bg-background relative', immersive && 'h-[100dvh] overflow-hidden')}>
       {/* Background decoration — hidden on mobile to avoid GPU overdraw */}
       <div className="hidden md:block absolute top-0 right-0 w-[50vw] h-[50vh] bg-primary/5 rounded-full blur-[120px] -translate-y-1/2 translate-x-1/2 pointer-events-none" />
       <div className="hidden md:block absolute bottom-0 left-0 w-[30vw] h-[30vh] bg-accent/5 rounded-full blur-[100px] translate-y-1/2 -translate-x-1/2 pointer-events-none" />

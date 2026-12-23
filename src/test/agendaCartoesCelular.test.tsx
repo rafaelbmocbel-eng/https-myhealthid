@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -20,6 +20,8 @@ const h = vi.hoisted(() => {
     pacientes,
     agendamentos: [] as Array<Record<string, unknown>>,
     atualizar: vi.fn(),
+    refresh: vi.fn(),
+    loading: false,
     toast: vi.fn(),
   };
 });
@@ -67,7 +69,7 @@ vi.mock('@/hooks/useAgenda', () => ({
     agendamentos: h.agendamentos,
     pacientes: h.pacientes,
     config: h.config,
-    loading: false,
+    loading: h.loading,
     erro: null,
     createAgendamento: vi.fn(),
     createBatchAgendamentos: vi.fn(),
@@ -76,7 +78,7 @@ vi.mock('@/hooks/useAgenda', () => ({
     deleteAgendamento: vi.fn(),
     deleteFutureAgendamentos: vi.fn(),
     createPaciente: vi.fn(),
-    refresh: vi.fn(),
+    refresh: h.refresh,
   }),
 }));
 
@@ -99,7 +101,14 @@ function montar() {
   );
 }
 
+const vibrar = vi.fn();
+const matchMediaOriginal = window.matchMedia;
+
 beforeEach(() => {
+  h.loading = false;
+  h.refresh.mockReset();
+  vibrar.mockClear();
+  Object.defineProperty(navigator, 'vibrate', { value: vibrar, configurable: true, writable: true });
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   Element.prototype.scrollIntoView = vi.fn();
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -110,7 +119,7 @@ beforeEach(() => {
     atendimento('a3', 'p2', 13, 'pendente'),
   ];
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); window.innerWidth = 1024; });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); window.innerWidth = 1024; window.matchMedia = matchMediaOriginal; });
 
 const abrirComoCelular = () => { window.innerWidth = 390; };
 
@@ -197,5 +206,63 @@ describe('Agenda no celular: aviso de pendentes em barra de uma linha', () => {
     h.agendamentos = h.agendamentos.filter(a => a.status !== 'pendente');
     montar();
     expect(screen.queryByRole('button', { name: /pendente/ })).toBeNull();
+  });
+});
+
+describe('Agenda: sensação de toque', () => {
+  it('enquanto carrega mostra a grade em cinza e não a rodinha no meio da tela vazia', () => {
+    h.loading = true;
+    const { container } = montar();
+    expect(screen.getByText('Carregando a agenda')).toBeInTheDocument();
+    expect(container.querySelector('.animate-spin')).toBeNull();
+    expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(5);
+  });
+
+  it('o cartão de atendimento responde ao toque e não inicia o puxar para atualizar', () => {
+    abrirComoCelular();
+    montar();
+    const cartao = screen.getByText('Falta registrar').closest('[data-sem-puxar]') as HTMLElement | null;
+    expect(cartao).not.toBeNull();
+    expect(cartao!.className).toMatch(/(^|\s)toque(\s|$)/);
+  });
+
+  it('Confirmar um pendente dá uma vibração leve', async () => {
+    montar();
+    fireEvent.click(screen.getByRole('button', { name: /1 pendente/ }));
+    const folha = await screen.findByRole('dialog');
+    fireEvent.click(within(folha).getByRole('button', { name: /^Confirmar$/ }));
+    expect(vibrar).toHaveBeenCalledWith(10);
+  });
+
+  it('Recusar um pendente dá uma vibração leve', async () => {
+    montar();
+    fireEvent.click(screen.getByRole('button', { name: /1 pendente/ }));
+    const folha = await screen.findByRole('dialog');
+    fireEvent.click(within(folha).getByRole('button', { name: /Recusar/ }));
+    expect(vibrar).toHaveBeenCalledWith(10);
+  });
+
+  it('marcar Atendido num cartão dá uma vibração leve', () => {
+    montar();
+    fireEvent.click(screen.getByTitle('Atendido'));
+    expect(vibrar).toHaveBeenCalledWith(10);
+  });
+
+  it('puxar a tela para baixo, no topo, atualiza a agenda', async () => {
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('coarse'), media: query, onchange: null,
+      addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    const { container } = montar();
+    const alvo = container.querySelector('h1, header, div') as HTMLElement;
+    const dedo = (tipo: string, y: number) => {
+      const ev = new Event(tipo, { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'touches', { value: tipo === 'touchend' ? [] : [{ clientX: 120, clientY: y }] });
+      act(() => { alvo.dispatchEvent(ev); });
+    };
+    dedo('touchstart', 100);
+    for (let y = 120; y <= 320; y += 20) dedo('touchmove', y);
+    dedo('touchend', 320);
+    await waitFor(() => expect(h.refresh).toHaveBeenCalledTimes(1));
   });
 });

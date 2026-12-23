@@ -12,6 +12,9 @@ import { useChancelaPendentes } from '@/hooks/useChancelaPendentes';
 import AppLayout from '@/components/AppLayout';
 import OnboardingGuide from '@/components/onboarding/OnboardingGuide';
 import PainelAtencaoHoje from '@/components/hoje/PainelAtencaoHoje';
+import { StatChip } from '@/components/hoje/StatChip';
+import { PuxarParaAtualizar } from '@/components/PuxarParaAtualizar';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { contarEventosDeHoje } from '@/lib/eventosHoje';
@@ -45,7 +48,7 @@ export default function Hoje() {
   const today = new Date();
   const todayLabel = format(today, "EEEE, d 'de' MMMM", { locale: ptBR });
 
-  const { data: stats } = useQuery({
+  const { data: stats, isError: statsErro } = useQuery({
     queryKey: ['hoje-stats', user?.id],
     queryFn: async () => {
       const pac = await supabase.from('pacientes')
@@ -129,6 +132,7 @@ export default function Hoje() {
     ? `${proxima.pacientes.nome || ''} ${proxima.pacientes.sobrenome || ''}`.trim()
     : proxima?.titulo || 'Sessão agendada';
 
+  const carregandoNumeros = !stats && !statsErro;
   const nHoje = stats?.hoje ?? 0;
   const agendaSub = nHoje === 0
     ? 'Nenhuma sessão hoje'
@@ -136,6 +140,7 @@ export default function Hoje() {
 
   return (
     <AppLayout>
+      <PuxarParaAtualizar />
       <div className="md:h-[100dvh] md:overflow-hidden flex flex-col">
         <div className="flex-1 min-h-0 overflow-y-auto max-w-md sm:max-w-3xl lg:max-w-6xl w-full mx-auto px-3 sm:px-6 lg:px-10 pt-2 sm:pt-3 pb-2 sm:pb-3 flex flex-col gap-2 sm:gap-3">
 
@@ -202,9 +207,9 @@ export default function Hoje() {
 
               {/* Stats inline */}
               <section className="grid grid-cols-3 gap-2">
-                <StatChip label="Hoje" value={stats?.hoje ?? 0} accent />
-                <StatChip label="Pacientes" value={stats?.pacientes ?? 0} />
-                <StatChip label="Avaliações" value={stats?.avaliacoes ?? 0} />
+                <StatChip label="Hoje" value={stats?.hoje ?? 0} accent carregando={carregandoNumeros} />
+                <StatChip label="Pacientes" value={stats?.pacientes ?? 0} carregando={carregandoNumeros} />
+                <StatChip label="Avaliações" value={stats?.avaliacoes ?? 0} carregando={carregandoNumeros} />
               </section>
             </div>
 
@@ -226,7 +231,9 @@ export default function Hoje() {
                 <div>
                   <div className="text-[9px] sm:text-[10px] font-semibold tracking-[0.18em] uppercase opacity-75">Minha agenda</div>
                   <div className="text-lg sm:text-xl lg:text-2xl font-bold leading-tight">Agenda</div>
-                  <div className="text-[11px] sm:text-xs opacity-85 mt-0.5 truncate">{agendaSub}</div>
+                  {carregandoNumeros
+                    ? <Skeleton className="mt-1 h-3 w-24 bg-white/25" />
+                    : <div className="text-[11px] sm:text-xs opacity-85 mt-0.5 truncate">{agendaSub}</div>}
                 </div>
               </button>
 
@@ -356,24 +363,5 @@ function PillBtn({
       </div>
       <span className="text-xs sm:text-sm font-semibold truncate">{label}</span>
     </button>
-  );
-}
-
-function StatChip({ label, value, accent }: { label: string; value: number; accent?: boolean }) {
-  return (
-    <div className={`rounded-xl px-2 py-2 sm:py-2.5 text-center border ${
-      accent
-        ? 'bg-primary/5 border-primary/15'
-        : 'bg-card border-border/40'
-    } shadow-xs`}>
-      <div
-        className={`kpi-hero text-xl sm:text-2xl leading-none ${accent ? 'text-gradient-gold' : 'text-foreground'}`}
-      >
-        {value}
-      </div>
-      <div className="text-[9px] sm:text-[10px] font-semibold tracking-[0.18em] uppercase text-muted-foreground mt-1">
-        {label}
-      </div>
-    </div>
   );
 }
