@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidarFontesClinicas } from '@/hooks/useFontesClinicas';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Bluetooth, BluetoothOff, CheckCircle2, ChevronDown, Dumbbell, FileText, History, Loader2, Trash2, Search, Target, UserPlus } from 'lucide-react';
+import { Bluetooth, BluetoothOff, CheckCircle2, ChevronDown, ChevronRight, Dumbbell, FileText, History, Loader2, Trash2, Search, Target, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '@/components/AppLayout';
 import BarraDinamometria from '@/components/dinamometria/BarraDinamometria';
@@ -19,7 +19,11 @@ import { bluetoothDisponivel, celula, ehIosNoNavegador, type StatusCelula } from
 import { REGIOES } from '@/lib/dinamometria/analise';
 import BateriaCelula from '@/components/dinamometria/BateriaCelula';
 import { cn, normalizarBusca } from '@/lib/utils';
+import { BLOCO_DE_LISTA_NO_CELULAR, CARTAO_SOLTO_NO_CELULAR } from '@/lib/cartaoSolto';
 import { lerDadosAvaliacao, salvarDadosAvaliacao, type LadoDin } from '@/lib/dinamometria/dadosAvaliacao';
+
+// Teste de força e Treino: dois cartões lado a lado no computador; no celular, duas linhas de um só bloco.
+const OPCAO_DE_MODO = 'rounded-xl border-2 border-border p-4 text-left hover:border-primary hover:bg-primary/5 transition-colors disabled:pointer-events-none max-sm:flex max-sm:items-center max-sm:gap-3 max-sm:rounded-none max-sm:border-0 max-sm:px-4 max-sm:py-3';
 
 interface Pac { id: string; nome: string; sobrenome: string | null; data_nascimento: string | null; sexo: string | null; genero?: string | null }
 
@@ -202,11 +206,11 @@ export default function DinamometriaInicio() {
 
   return (
     <AppLayout>
-      <div className="max-w-3xl mx-auto px-4 md:px-6 pb-6 space-y-4">
+      <div className="max-w-3xl mx-auto px-4 md:px-6 pb-6 space-y-4 max-sm:space-y-[22px]">
         <BarraDinamometria titulo="Início" cliente={pac ? `${pac.nome} ${pac.sobrenome || ''}`.trim() : 'Célula, cliente e modo'} voltar="/aplicacoes" />
 
         {/* 1. Célula */}
-        <Card className="p-4 space-y-2">
+        <Card className={cn('p-4 space-y-2', CARTAO_SOLTO_NO_CELULAR)}>
           <p className="font-semibold flex items-center gap-2"><span className="h-6 w-6 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">1</span> Célula de carga</p>
           {!bluetoothDisponivel() ? (
             <p className="text-sm text-muted-foreground flex items-start gap-1.5"><BluetoothOff className="h-4 w-4 mt-0.5 shrink-0" /> {ehIosNoNavegador() ? 'No iPhone, o Safari e o Chrome não têm Bluetooth. Abra o My Health ID no app Bluefy (grátis na App Store) ou use o app nativo.' : 'Bluetooth indisponível neste navegador. Use o Chrome no Android ou no computador.'} Sem a célula, dá para seguir e importar o Excel.</p>
@@ -226,7 +230,7 @@ export default function DinamometriaInicio() {
         </Card>
 
         {/* 2. Paciente */}
-        <Card className="p-4 space-y-3">
+        <Card className={cn('p-4 space-y-3', CARTAO_SOLTO_NO_CELULAR)}>
           <p className="font-semibold flex items-center gap-2"><span className="h-6 w-6 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">2</span> Paciente</p>
           {!pac ? (
             <>
@@ -234,21 +238,23 @@ export default function DinamometriaInicio() {
                 <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input className="pl-9" placeholder="Buscar paciente pelo nome" value={busca} onChange={(e) => setBusca(e.target.value)} />
               </div>
-              <div className="max-h-72 overflow-y-auto divide-y rounded-lg border">
+              <div className={cn('space-y-3 max-sm:space-y-0', BLOCO_DE_LISTA_NO_CELULAR)}>
+              <div className="max-h-72 overflow-y-auto divide-y rounded-lg border max-sm:rounded-none max-sm:border-0">
                 {isLoading ? (
                   <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
                 ) : filtrados.length === 0 ? (
                   <p className="p-4 text-sm text-muted-foreground">Nenhum paciente encontrado.</p>
                 ) : filtrados.map((p) => (
-                  <button key={p.id} className="w-full text-left px-3 py-2.5 hover:bg-muted text-sm flex justify-between gap-2" onClick={() => setPacId(p.id)}>
+                  <button key={p.id} className="w-full text-left px-3 py-2.5 hover:bg-muted text-sm flex justify-between gap-2 max-sm:px-4" onClick={() => setPacId(p.id)}>
                     <span className="font-medium truncate">{p.nome} {p.sobrenome}</span>
                     {idade(p.data_nascimento) != null && <span className="text-xs text-muted-foreground shrink-0">{idade(p.data_nascimento)} anos</span>}
                   </button>
                 ))}
               </div>
-              <Button asChild variant="ghost" size="sm" className="gap-1.5 text-muted-foreground">
+              <Button asChild variant="ghost" size="sm" className="gap-1.5 text-muted-foreground max-sm:h-11 max-sm:w-full max-sm:justify-start max-sm:rounded-none max-sm:border-t max-sm:px-4">
                 <Link to="/aplicacoes"><UserPlus className="h-4 w-4" /> Cadastrar paciente novo</Link>
               </Button>
+              </div>
             </>
           ) : (
             <>
@@ -377,24 +383,32 @@ export default function DinamometriaInicio() {
         )}
 
         {/* 3. Modo */}
-        <Card className={cn('p-4 space-y-3', !pac && 'opacity-60')}>
+        <Card className={cn('p-4 space-y-3', CARTAO_SOLTO_NO_CELULAR, !pac && 'opacity-60')}>
           <p className="font-semibold flex items-center gap-2"><span className="h-6 w-6 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">3</span> Como usar</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className={cn('grid grid-cols-1 sm:grid-cols-2 gap-3 max-sm:gap-0 max-sm:divide-y', BLOCO_DE_LISTA_NO_CELULAR)}>
             <button
               disabled={!pac || salvando}
               onClick={() => seguir('teste')}
-              className="rounded-xl border-2 border-border p-4 text-left space-y-1 hover:border-primary hover:bg-primary/5 transition-colors disabled:pointer-events-none"
+              className={OPCAO_DE_MODO}
             >
-              <p className="font-semibold flex items-center gap-2"><Dumbbell className="h-4 w-4 text-primary" /> Teste de força</p>
-              <p className="text-xs text-muted-foreground">Avaliação por articulação: os dois lados, agonista e antagonista, simetria, razão, fadiga e laudo.</p>
+              <Dumbbell className="hidden h-5 w-5 shrink-0 text-primary max-sm:block" />
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="font-semibold flex items-center gap-2"><Dumbbell className="h-4 w-4 text-primary max-sm:hidden" /> Teste de força</p>
+                <p className="text-xs text-muted-foreground">Avaliação por articulação: os dois lados, agonista e antagonista, simetria, razão, fadiga e laudo.</p>
+              </div>
+              <ChevronRight className="hidden h-4 w-4 shrink-0 text-muted-foreground max-sm:block" />
             </button>
             <button
               disabled={!pac || salvando}
               onClick={() => seguir('treino')}
-              className="rounded-xl border-2 border-border p-4 text-left space-y-1 hover:border-primary hover:bg-primary/5 transition-colors disabled:pointer-events-none"
+              className={OPCAO_DE_MODO}
             >
-              <p className="font-semibold flex items-center gap-2"><Target className="h-4 w-4 text-primary" /> Treino</p>
-              <p className="text-xs text-muted-foreground">Isometria com alvo (% do último teste ou kg), tempo no alvo e registro da sessão no prontuário.</p>
+              <Target className="hidden h-5 w-5 shrink-0 text-primary max-sm:block" />
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="font-semibold flex items-center gap-2"><Target className="h-4 w-4 text-primary max-sm:hidden" /> Treino</p>
+                <p className="text-xs text-muted-foreground">Isometria com alvo (% do último teste ou kg), tempo no alvo e registro da sessão no prontuário.</p>
+              </div>
+              <ChevronRight className="hidden h-4 w-4 shrink-0 text-muted-foreground max-sm:block" />
             </button>
           </div>
           {salvando && <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Salvando cadastro…</p>}

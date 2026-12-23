@@ -10,6 +10,8 @@ import { Download, Loader2, CheckCircle2, AlertCircle, FileArchive, Database } f
 import { useToast } from '@/hooks/use-toast';
 import { PageHeader } from '@/components/ui/page-header';
 import { linhasParaExportar, soDoProfissional } from '@/lib/exportarLinhas';
+import { cn } from '@/lib/utils';
+import { CARTAO_SOLTO_NO_CELULAR } from '@/lib/cartaoSolto';
 
 // Tables to export. Supabase RLS already scopes rows to the logged-in user (terapeuta_id),
 // so a plain SELECT * returns only what the user owns.
@@ -175,8 +177,8 @@ export default function ExportarDados() {
           subtitle="Baixe um ZIP com CSV de todas as tabelas do seu app."
         />
 
-        <Card className="mb-4">
-          <CardHeader>
+        <Card className={cn('mb-4', CARTAO_SOLTO_NO_CELULAR)}>
+          <CardHeader className="max-sm:p-0 max-sm:pb-3">
             <CardTitle className="flex items-center gap-2">
               <FileArchive className="icon-sm text-primary" />
               O que está incluído
@@ -187,7 +189,7 @@ export default function ExportarDados() {
               O histórico de clientes de colegas da clínica não vai neste arquivo.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-3 max-sm:p-0">
             <div className="rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40 p-3 text-xs text-amber-900 dark:text-amber-200 flex gap-2">
               <AlertCircle className="icon-sm shrink-0 mt-0.5" />
               <div>
