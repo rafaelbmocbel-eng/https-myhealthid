@@ -75,6 +75,7 @@ const BibliotecaExercicios = lazyWithRetry(() => import("./pages/BibliotecaExerc
 const CatalogoEvidencia = lazyWithRetry(() => import("./pages/CatalogoEvidencia"));
 const ChancelaEquipe = lazyWithRetry(() => import("./pages/ChancelaEquipe"));
 const Hoje = lazyWithRetry(() => import("./pages/Hoje"));
+const ClientesSumidos = lazyWithRetry(() => import("./pages/ClientesSumidos"));
 const ExportarDados = lazyWithRetry(() => import("./pages/ExportarDados"));
 const Vitrine = lazyWithRetry(() => import("./pages/Vitrine"));
 const AuthConfirm = lazyWithRetry(() => import("./pages/AuthConfirm"));
@@ -109,6 +110,7 @@ const PacienteChat = lazyWithRetry(() => import("./pages/paciente/PacienteChat")
 const PacientePlano = lazyWithRetry(() => import("./pages/paciente/PacientePlano"));
 const PacienteHistoria = lazyWithRetry(() => import("./pages/paciente/PacienteHistoria"));
 const PacienteRecompensas = lazyWithRetry(() => import("./pages/paciente/PacienteRecompensas"));
+const PacienteCartao = lazyWithRetry(() => import("./pages/paciente/PacienteCartao"));
 const PacienteProfissionais = lazyWithRetry(() => import("./pages/paciente/PacienteProfissionais"));
 const WellnessCadastro = lazyWithRetry(() => import("./pages/WellnessCadastro"));
 
@@ -193,6 +195,7 @@ const App = () => (
                 <Route path="/studio-personal-id" element={<Navigate to="/pacientes" replace />} />
                 <Route path="/agenda" element={<ProfessionalGuard><Agenda /></ProfessionalGuard>} />
                 <Route path="/hoje" element={<ProfessionalGuard><Hoje /></ProfessionalGuard>} />
+                <Route path="/clientes-que-sumiram" element={<ProfessionalGuard><ClientesSumidos /></ProfessionalGuard>} />
                 <Route path="/pacientes" element={<ProfessionalGuard><Pacientes /></ProfessionalGuard>} />
                 <Route path="/controle-cassi" element={<ProfessionalGuard><ControleCassi /></ProfessionalGuard>} />
                 <Route path="/pendencias" element={<Navigate to="/inicio-app" replace />} />
@@ -277,6 +280,7 @@ const App = () => (
                 <Route path="/paciente/plano" element={<ProtectedPatientRoute><PacientePlano /></ProtectedPatientRoute>} />
                 <Route path="/paciente/historia" element={<ProtectedPatientRoute><PacienteHistoria /></ProtectedPatientRoute>} />
                 <Route path="/paciente/recompensas" element={<ProtectedPatientRoute><PacienteRecompensas /></ProtectedPatientRoute>} />
+                <Route path="/paciente/cartao" element={<ProtectedPatientRoute><PacienteCartao /></ProtectedPatientRoute>} />
                 <Route path="/paciente/profissionais" element={<ProtectedPatientRoute><PacienteProfissionais /></ProtectedPatientRoute>} />
 
                 {/* Wellness public signup (freemium) */}

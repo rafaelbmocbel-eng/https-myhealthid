@@ -18,7 +18,7 @@ Código: regras em `src/lib/atencaoHoje.ts` (testadas em `src/test/atencaoHoje.t
 | Parou de evoluir | As últimas 3 avaliações variaram menos de 8 pontos cada e a nota ainda não é Excelente (85+) | Acompanhar | `avaliacoes_identidade` (regra `detectarEstagnacao`, em `src/utils/myid/estagnacao.ts`) |
 
 Os cortes de tempo ficam todos em `LIMITES_ATENCAO` (`src/lib/atencaoHoje.ts`). Eles existem para a lista continuar útil: sem o teto de
-90 dias, quem sumiu há meses lotaria o painel (esses clientes seguem em "clientes sumidos", no CRM).
+90 dias, quem sumiu há meses lotaria o painel (esses clientes seguem na tela "Clientes que sumiram", em `/clientes-que-sumiram`).
 
 - "Sessão marcada" = agendamento futuro que não esteja cancelado, faltou ou bloqueado.
 - "Sessão feita" = agendamento `concluido` ou `confirmado` que já passou, ou sessão `realizada` no controle de sessões.

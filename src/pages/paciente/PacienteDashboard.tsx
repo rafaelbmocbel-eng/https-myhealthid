@@ -25,6 +25,7 @@ const PlanoPersonalizadoSection = lazy(() => import('@/pages/paciente/PacientePl
 import EvolucaoAoVivoResultado from '@/components/paciente/EvolucaoAoVivoResultado';
 import MyIDPDFButton from '@/components/paciente/MyIDPDFButton';
 import BloqueioPortalCard from '@/components/paciente/BloqueioPortalCard';
+import CartaoDeCuidadoAtalho from '@/components/paciente/CartaoDeCuidadoAtalho';
 import { usePacienteNotifications } from '@/hooks/usePacienteNotifications';
 import ReacaoPosSessaoCard from '@/components/paciente/ReacaoPosSessaoCard';
 import { useWellnessAccess } from '@/hooks/useWellnessAccess';
@@ -745,6 +746,13 @@ export default function PacienteDashboard() {
                 </div>
               </div>
             </V>
+          )}
+
+          {/* Cartão de cuidado — parte da Jornada */}
+          {aba === 'jornada' && paciente && (
+          <V i={11}>
+            <CartaoDeCuidadoAtalho pacienteId={paciente.id} />
+          </V>
           )}
 
           {/* Recompensas — parte da Jornada */}

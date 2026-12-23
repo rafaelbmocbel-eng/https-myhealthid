@@ -6,6 +6,7 @@ export interface BreadcrumbEntry {
 const PROFESSIONAL_ROUTES: { path: string; label: string }[] = [
   { path: '/agenda', label: 'Agenda' },
   { path: '/pacientes', label: 'Pacientes' },
+  { path: '/clientes-que-sumiram', label: 'Clientes que sumiram' },
   { path: '/crm', label: 'CRM' },
   { path: '/eventos', label: 'Eventos' },
   { path: '/configuracoes', label: 'Configurações' },
@@ -50,6 +51,7 @@ const PATIENT_ROUTES: { path: string; label: string }[] = [
   { path: '/paciente/plano', label: 'Plano' },
   { path: '/paciente/historia', label: 'Histórico' },
   { path: '/paciente/recompensas', label: 'Recompensas' },
+  { path: '/paciente/cartao', label: 'Cartão de cuidado' },
   { path: '/paciente/avatar', label: 'Meu Avatar Clínico' },
 ];
 

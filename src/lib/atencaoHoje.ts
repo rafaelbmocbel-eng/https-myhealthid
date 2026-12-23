@@ -7,7 +7,7 @@ export type MotivoAtencao = 'alerta' | 'piorou' | 'faltou' | 'sem' | 'parou';
 export type PrazoAtencao = 'hoje' | 'semana' | 'acompanhar';
 
 // Cortes que mantêm a lista útil: sem eles, quem sumiu há meses (82 na clínica em dez/2026) lotaria o painel,
-// e esses clientes já aparecem em "clientes sumidos" no CRM.
+// e esses clientes aparecem na tela "Clientes que sumiram" (docs/cartao-de-cuidado.md).
 export const LIMITES_ATENCAO = {
   diasSemSessaoMin: 30,
   diasSemSessaoMax: 90,

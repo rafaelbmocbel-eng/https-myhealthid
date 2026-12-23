@@ -99,6 +99,11 @@ export default function PainelAtencaoHoje() {
       Como a lista é montada
     </Button>
   );
+  const linkDosSumidos = (
+    <Button type="button" variant="link" className="min-h-11 px-1 font-semibold underline" onClick={() => navigate('/clientes-que-sumiram')}>
+      Clientes que sumiram
+    </Button>
+  );
   const linhaDosEscondidos = escondidos.length > 0 && (
     <>
       <span>
@@ -119,6 +124,7 @@ export default function PainelAtencaoHoje() {
           <span>Ninguém precisa de atenção agora.</span>
           <span className="ml-auto flex flex-wrap items-center gap-x-3">
             {linhaDosEscondidos}
+            {linkDosSumidos}
             {linkDasRegras}
           </span>
         </div>
@@ -239,6 +245,7 @@ export default function PainelAtencaoHoje() {
       {!vazio && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground" aria-live="polite">
           {linhaDosEscondidos}
+          {linkDosSumidos}
           {linkDasRegras}
         </div>
       )}
@@ -255,7 +262,7 @@ export default function PainelAtencaoHoje() {
             <li><strong>Sinal de alerta ({ROTULO_DO_PRAZO.hoje}).</strong> O último MyID tem pelo menos 1 sinal de alerta marcado, nos últimos {LIMITES_ATENCAO.diasMyidMax} dias.</li>
             <li><strong>Piorou ({ROTULO_DO_PRAZO.semana}).</strong> A nota do MyID caiu 8 pontos ou mais desde a avaliação anterior, o mesmo corte da tela de evolução.</li>
             <li><strong>Faltou ({ROTULO_DO_PRAZO.semana}).</strong> Faltou na última sessão, nos últimos {LIMITES_ATENCAO.diasFaltouMax} dias, e não há sessão marcada depois.</li>
-            <li><strong>Sem sessão ({ROTULO_DO_PRAZO.acompanhar}).</strong> Entre {LIMITES_ATENCAO.diasSemSessaoMin} e {LIMITES_ATENCAO.diasSemSessaoMax} dias sem sessão e sem nova sessão marcada. Quem sumiu há mais tempo fica no CRM, em clientes sumidos.</li>
+            <li><strong>Sem sessão ({ROTULO_DO_PRAZO.acompanhar}).</strong> Entre {LIMITES_ATENCAO.diasSemSessaoMin} e {LIMITES_ATENCAO.diasSemSessaoMax} dias sem sessão e sem nova sessão marcada. Quem sumiu há mais tempo fica em "Clientes que sumiram".</li>
             <li><strong>Parou de evoluir ({ROTULO_DO_PRAZO.acompanhar}).</strong> As últimas 3 avaliações variaram menos de 8 pontos e a nota ainda não é Excelente.</li>
           </ul>
           <ul className="flex flex-col gap-2 text-sm text-muted-foreground border-t border-border pt-3">

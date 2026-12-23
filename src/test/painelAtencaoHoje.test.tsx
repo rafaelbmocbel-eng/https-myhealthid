@@ -128,6 +128,6 @@ describe('PainelAtencaoHoje', () => {
     abrir();
     fireEvent.click(screen.getByRole('button', { name: 'Como a lista é montada' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText(/Quem sumiu há mais tempo fica no CRM/)).toBeInTheDocument();
+    expect(screen.getByText(/Quem sumiu há mais tempo fica em "Clientes que sumiram"/)).toBeInTheDocument();
   });
 });

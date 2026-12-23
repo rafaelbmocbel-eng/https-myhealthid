@@ -51,6 +51,7 @@ const PacienteChat = lazyWithRetry(() => import("./pages/paciente/PacienteChat")
 const PacientePlano = lazyWithRetry(() => import("./pages/paciente/PacientePlano"));
 const PacienteHistoria = lazyWithRetry(() => import("./pages/paciente/PacienteHistoria"));
 const PacienteRecompensas = lazyWithRetry(() => import("./pages/paciente/PacienteRecompensas"));
+const PacienteCartao = lazyWithRetry(() => import("./pages/paciente/PacienteCartao"));
 const PacienteProfissionais = lazyWithRetry(() => import("./pages/paciente/PacienteProfissionais"));
 const PacienteAvatar = lazyWithRetry(() => import("./pages/paciente/PacienteAvatar"));
 const PacientePlanoIA = lazyWithRetry(() => import("./pages/paciente/PacientePlanoIA"));
@@ -156,6 +157,7 @@ const AppPaciente = () => (
                 <Route path="/paciente/plano" element={<ProtectedPatientRoute><PacientePlano /></ProtectedPatientRoute>} />
                 <Route path="/paciente/historia" element={<ProtectedPatientRoute><PacienteHistoria /></ProtectedPatientRoute>} />
                 <Route path="/paciente/recompensas" element={<ProtectedPatientRoute><PacienteRecompensas /></ProtectedPatientRoute>} />
+                <Route path="/paciente/cartao" element={<ProtectedPatientRoute><PacienteCartao /></ProtectedPatientRoute>} />
                 <Route path="/paciente/profissionais" element={<ProtectedPatientRoute><PacienteProfissionais /></ProtectedPatientRoute>} />
                 <Route path="/paciente/avatar" element={<ProtectedPatientRoute><PacienteAvatar /></ProtectedPatientRoute>} />
                 <Route path="/paciente/plano-ia" element={<ProtectedPatientRoute><PacientePlanoIA /></ProtectedPatientRoute>} />
