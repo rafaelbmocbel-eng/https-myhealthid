@@ -19,7 +19,7 @@ import { lazyWithRetry } from "./lib/lazyWithRetry";
 import { AuthProvider } from "./contexts/AuthContext";
 import { LayoutConfigProvider } from "./contexts/LayoutConfigContext";
 import { isAuthLockTimeoutError } from "./lib/authLock";
-import { Loader2 } from "lucide-react";
+import TelaDeCarregamento from "./components/TelaDeCarregamento";
 
 // ALL pages lazy-loaded for optimal code-splitting.
 // lazyWithRetry tolerates chunk-load errors (stale chunk after a deploy, network
@@ -140,11 +140,7 @@ const queryClient = new QueryClient({
 });
 
 function LazyFallback() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <Loader2 className="h-6 w-6 animate-spin text-primary" />
-    </div>
-  );
+  return <TelaDeCarregamento />;
 }
 
 // Prefetch de rotas mais usadas em idle, para navegação instantânea.

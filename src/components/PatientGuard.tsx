@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import TelaDeCarregamento from './TelaDeCarregamento';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import AppErrorBoundary from './AppErrorBoundary';
@@ -94,11 +94,7 @@ export default function ProfessionalGuard({ children }: { children: ReactNode })
       return <Navigate to="/auth" replace state={{ from: location.pathname }} />;
     }
 
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-      </div>
-    );
+    return <TelaDeCarregamento />;
   }
 
   if (role === 'patient') {

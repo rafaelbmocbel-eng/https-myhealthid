@@ -11,7 +11,7 @@ import ScrollToTop from "./components/ScrollToTop";
 import { lazyWithRetry } from "./lib/lazyWithRetry";
 import { AuthProvider } from "./contexts/AuthContext";
 import { isAuthLockTimeoutError } from "./lib/authLock";
-import { Loader2 } from "lucide-react";
+import TelaDeCarregamento from "./components/TelaDeCarregamento";
 
 // Páginas públicas (links compartilhados pelo profissional que o paciente recebe)
 const AvaliacaoPublica = lazyWithRetry(() => import("./pages/AvaliacaoPublica"));
@@ -82,11 +82,7 @@ const queryClient = new QueryClient({
 });
 
 function LazyFallback() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <Loader2 className="h-6 w-6 animate-spin text-primary" />
-    </div>
-  );
+  return <TelaDeCarregamento />;
 }
 
 // Prefetch em idle das rotas mais usadas pelo paciente

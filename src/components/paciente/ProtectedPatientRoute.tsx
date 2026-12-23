@@ -2,7 +2,7 @@ import { ReactNode, useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
-import { Loader2 } from 'lucide-react';
+import TelaDeCarregamento from '@/components/TelaDeCarregamento';
 import PortalErrorBoundary from './PortalErrorBoundary';
 import PortalErrorState from './PortalErrorState';
 import { registrarLimpezaDeCacheDoUsuario } from '@/lib/contaCliente';
@@ -96,11 +96,7 @@ export default function ProtectedPatientRoute({ children }: Props) {
   }, [user, authLoading, authReady, retryCount]);
 
   if (authLoading || !authReady || checking) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
+    return <TelaDeCarregamento spinner="h-8 w-8" />;
   }
 
   if (!user) {
