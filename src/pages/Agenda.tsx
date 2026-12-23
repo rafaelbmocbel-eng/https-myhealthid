@@ -47,6 +47,7 @@ import { useLocaisParaAgenda } from '@/hooks/useLocaisDaClinica';
 import { SeletorDeLocal } from '@/components/agenda/SeletorDeLocal';
 import { AtalhoAgendaClinica } from '@/components/agenda/AtalhoAgendaClinica';
 import { AtalhoAssistente } from '@/components/agenda/AtalhoAssistente';
+import { BarraDePendentes } from '@/components/agenda/BarraDePendentes';
 import { campoLocal, localInicial, precisaEscolherLocal } from '@/lib/clinica/locais';
 
 // Painéis auxiliares — lazy para manter o chunk principal da Agenda menor
@@ -1507,7 +1508,25 @@ export default function Agenda() {
 
         {/* Painel de agendamentos pendentes */}
         {pendentes.length > 0 && (
-          <div className="border-b bg-amber-50 dark:bg-amber-950/30 px-4 py-3 shrink-0">
+          <>
+          <BarraDePendentes
+            pendentes={pendentes.map(ag => {
+              const pac = pacientes.find(p => p.id === ag.paciente_id);
+              const inicio = parseISO(ag.data_inicio);
+              return {
+                id: ag.id,
+                nome: pac ? `${pac.nome} ${pac.sobrenome}` : ag.titulo || 'Auto-agendamento',
+                hora: format(inicio, 'HH:mm'),
+                quando: format(inicio, "EEEE, d 'de' MMM 'às' HH:mm", { locale: ptBR }),
+                ponto: ag.paciente_id ? <MyIDFreshnessDot info={getFreshnessInfo(myidFreshnessMap, ag.paciente_id)} size="sm" /> : undefined,
+              };
+            })}
+            ocupadoId={pendenteBusy}
+            onConfirmar={(id) => runPendente(id, handleConfirmar)}
+            onConfirmarWhatsApp={(id) => runPendente(id, handleConfirmarWhatsApp)}
+            onRecusar={(id) => runPendente(id, handleRecusar)}
+          />
+          <div className="hidden sm:block border-b bg-amber-50 dark:bg-amber-950/30 px-4 py-3 shrink-0">
             <div className="flex items-center gap-2 mb-2">
               <AlertCircle className="h-4 w-4 text-amber-600" />
               <span className="text-sm font-bold text-amber-800 dark:text-amber-200">
@@ -1547,6 +1566,7 @@ export default function Agenda() {
               })}
             </div>
           </div>
+          </>
         )}
 
         {/* Lembrete de encerramento do expediente — abre o drawer */}
@@ -1694,7 +1714,7 @@ export default function Agenda() {
               const weekRows: Date[][] = [];
               for (let i = 0; i < monthDays.length; i += 7) weekRows.push(monthDays.slice(i, i + 7));
               return (
-                <div className="min-w-[400px]">
+                <div className="sm:min-w-[400px]">
                   {/* Day-of-week header */}
                   <div className="grid grid-cols-7 border-b sticky top-0 bg-card/95 backdrop-blur z-10">
                     {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map(d => (
@@ -1755,7 +1775,7 @@ export default function Agenda() {
 
             {/* ===== DAY / WEEK VIEW ===== */}
             {viewMode !== 'mes' && (
-              <div className="min-w-[400px] relative" style={{ display: 'grid', gridTemplateColumns: `48px repeat(${days.length}, 1fr)` }}>
+              <div className="sm:min-w-[400px] relative" style={{ display: 'grid', gridTemplateColumns: `48px repeat(${days.length}, 1fr)` }}>
                 {/* Day headers */}
                 <div ref={headerRef} className="border-b border-r bg-card/80 sticky top-0 z-10" />
                 {days.map(day => (
@@ -1914,6 +1934,11 @@ export default function Agenda() {
                           const primeiroNome = (ag.pacientes?.nome || nomeCompleto).split(' ')[0];
                           const isDraggingThis = dragging?.ag.id === ag.id;
                           const sc = STATUS_CONFIG[ag.status] || STATUS_CONFIG.confirmado;
+                          const faltaRegistrar = ag.status === 'confirmado' && parseISO(ag.data_fim) < new Date();
+                          let etiquetaToque: string | null = null;
+                          if (faltaRegistrar) etiquetaToque = estreito ? 'Registrar' : 'Falta registrar';
+                          else if (ag.status === 'concluido') etiquetaToque = 'Atendido';
+                          else if (ag.status === 'faltou') etiquetaToque = 'Faltou';
 
                           return (
                             <div
@@ -1971,12 +1996,28 @@ export default function Agenda() {
                                   {ag.tipo_atendimento ? TIPO_LABELS[ag.tipo_atendimento] : ''}
                                 </div>
                               )}
+                              {/* Em tela de toque os mini botões saem: a janela do atendimento já tem Atendido, Faltou e Pagar em botões grandes. */}
                               {pos.height > 55 && ag.status === 'confirmado' && parseISO(ag.data_fim) < new Date() && (
-                                <div className="flex gap-0.5 mt-0.5">
+                                <div className="flex gap-0.5 mt-0.5 [@media(pointer:coarse)]:hidden">
                                   <button title="Atendido" className="text-[8px] h-5 w-5 flex items-center justify-center rounded bg-emerald-500 text-white hover:bg-emerald-600 transition-colors font-bold shadow-sm" onClick={(e) => { e.stopPropagation(); handleSessaoStatus(ag, 'atendido'); }}><CheckCircle2 className="h-3 w-3" /></button>
                                   <button title="Faltou" className="text-[8px] h-5 w-5 flex items-center justify-center rounded bg-orange-500 text-white hover:bg-orange-600 transition-colors font-bold shadow-sm" onClick={(e) => { e.stopPropagation(); handleSessaoStatus(ag, 'faltou'); }}><X className="h-3 w-3" /></button>
                                   <button title="Pagar" className="text-[8px] h-5 w-5 flex items-center justify-center rounded bg-amber-500 text-white hover:bg-amber-600 transition-colors font-bold shadow-sm" onClick={(e) => { e.stopPropagation(); setPaymentModal({ open: true, patientId: ag.paciente_id || '', agendamentoId: ag.id, valor: '0', data: format(new Date(), 'yyyy-MM-dd') }); }}><DollarSign className="h-3 w-3" /></button>
                                 </div>
+                              )}
+                              {viewMode === 'dia' && etiquetaToque && pos.height > 40 && (
+                                <span className={cn(
+                                  'mt-0.5 inline-block rounded-full px-2 text-[10px] font-bold leading-4 [@media(pointer:fine)]:hidden',
+                                  faltaRegistrar && 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200',
+                                  !faltaRegistrar && ag.status === 'concluido' && 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200',
+                                  !faltaRegistrar && ag.status === 'faltou' && 'bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-200',
+                                )}>{etiquetaToque}</span>
+                              )}
+                              {viewMode !== 'dia' && faltaRegistrar && (
+                                <span
+                                  title="Falta registrar"
+                                  aria-label="Falta registrar"
+                                  className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-amber-500 [@media(pointer:fine)]:hidden"
+                                />
                               )}
                             </div>
                           );

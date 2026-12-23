@@ -97,7 +97,7 @@ export default function BalaoDoAssistente() {
       aria-label="Abrir o assistente"
       title="Assistente: peça por texto ou voz"
       className={cn(
-        'fixed right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl shadow-primary/30',
+        'fixed right-2 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl shadow-primary/30',
         'bottom-[var(--balao-embaixo)] transition-transform active:scale-90 md:bottom-6 md:right-6 md:h-14 md:w-14',
       )}
       style={{ '--balao-embaixo': 'calc(env(safe-area-inset-bottom) + 76px)' } as React.CSSProperties}

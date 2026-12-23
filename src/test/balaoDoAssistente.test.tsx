@@ -55,6 +55,18 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
+describe('tamanho do balão no celular', () => {
+  it('é um pouco menor e fica mais rente à borda para não cobrir o canto da agenda (e volta ao tamanho cheio no computador)', () => {
+    abrirTela('/agenda');
+    const classes = botao().className;
+    expect(classes).toMatch(/(^|\s)h-11(\s|$)/);
+    expect(classes).toMatch(/(^|\s)w-11(\s|$)/);
+    expect(classes).toMatch(/(^|\s)right-2(\s|$)/);
+    expect(classes).toMatch(/md:right-6/);
+    expect(classes).toMatch(/md:h-14/);
+  });
+});
+
 describe('onde o balão aparece', () => {
   it.each([
     ['/agenda', false], ['/hoje', false], ['/clinica', false], ['/agenda-clinica', false],

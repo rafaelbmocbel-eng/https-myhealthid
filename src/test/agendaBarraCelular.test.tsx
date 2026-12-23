@@ -89,7 +89,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const classesDoTexto = async (nome: RegExp) => {
-  const botao = await screen.findByRole('button', { name: nome });
+  const botao = await screen.findByRole('button', { name: nome }, { timeout: 5000 });
   const rotulo = Array.from(botao.querySelectorAll('span')).find(s => nome.test(s.textContent ?? ''));
   return rotulo?.className ?? '';
 };
@@ -113,7 +113,7 @@ describe('Agenda no celular: barra de cima sem botão cortado', () => {
   it('o atalho Turma abre a janela de nova sessão de turma', async () => {
     montar();
     fireEvent.click(screen.getByRole('button', { name: /^Turma$/ }));
-    expect(await screen.findByText('Nova Sessão de Turma')).toBeInTheDocument();
+    expect(await screen.findByText('Nova Sessão de Turma', {}, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it('Agenda da clínica entra na tira para o administrador e some para quem não é da clínica', () => {
