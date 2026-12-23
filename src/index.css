@@ -234,8 +234,15 @@
      não em html/body (evita impedir o OS de dormir a tela por inatividade) */
   main, .overflow-y-auto, .overflow-y-scroll {
     -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
     touch-action: pan-y;
+  }
+
+  /* "contain" só em janelas e listas flutuantes. Em caixa de rolagem comum ele impede o arrastar de passar
+     para a página: no celular, uma caixa .overflow-y-auto que não tem o que rolar engolia o gesto e a
+     página (ex.: "Hoje") não descia. */
+  :is([role="dialog"], [role="listbox"], [role="menu"], [data-radix-popper-content-wrapper], [cmdk-list]) :is(.overflow-y-auto, .overflow-y-scroll),
+  :is([role="dialog"], [role="listbox"], [role="menu"], [cmdk-list]):is(.overflow-y-auto, .overflow-y-scroll) {
+    overscroll-behavior: contain;
   }
 
   /* Acessibilidade: respeita "reduzir movimento" do sistema (sensibilidade

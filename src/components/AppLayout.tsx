@@ -38,9 +38,13 @@ interface AppLayoutProps {
   title?: string;
 }
 
+// Cada página monta o próprio AppLayout. Se o estado nascesse como "computador", o primeiro quadro de toda
+// troca de página no celular sairia com o menu escuro e o conteúdo espremido, deslizando por 300 ms.
+const larguraDaJanela = () => (typeof window === 'undefined' ? 1280 : window.innerWidth);
+
 export default function AppLayout({ children }: AppLayoutProps) {
-  const [collapsed, setCollapsed] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => larguraDaJanela() < 1024);
+  const [isMobile, setIsMobile] = useState(() => larguraDaJanela() < 768);
   const [menuAberto, setMenuAberto] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
