@@ -14,7 +14,7 @@ import {
   CalendarDays, Clock, Save, Loader2, CheckCircle2, Users, Link2, Copy,
   ExternalLink, RefreshCw, Plus, UserPlus, UserCog, Building2, Bell, Sparkles, Sun,
   Database, PartyPopper, ArrowRight, BookOpen, LayoutGrid, Brain, Gift, Download, Store,
-  Dumbbell, ShieldCheck, TrendingUp, ChevronRight, ArrowLeft,
+  Dumbbell, ShieldCheck, TrendingUp, ChevronRight, ArrowLeft, CreditCard,
 } from 'lucide-react';
 import { useIsSuperAdmin } from '@/hooks/useIsSuperAdmin';
 import { useEquipeCientifica } from '@/hooks/useEquipeCientifica';
@@ -27,6 +27,8 @@ import { useToast } from '@/hooks/use-toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import EquipeManager from '@/components/equipe/EquipeManager';
 import AiCreditsBanner from '@/components/AiCreditsBanner';
+import MeuPlano from '@/components/assinatura/MeuPlano';
+import { useAdminPagamentosPendentes } from '@/hooks/useAdminPagamentosPlano';
 import ConfigClinica from '@/components/configuracoes/ConfigClinica';
 import TurnosEditor from '@/components/configuracoes/TurnosEditor';
 import AusenciasManager from '@/components/configuracoes/AusenciasManager';
@@ -41,7 +43,7 @@ type TabId = 'clinica' | 'home' | 'agenda' | 'equipe' | 'links' | 'notif' | 'myi
 
 type TabItem =
   | { id: TabId; label: string; icon: React.ComponentType<any>; kind: 'panel' }
-  | { id: string; label: string; icon: React.ComponentType<any>; kind: 'link'; to: string; badge?: number };
+  | { id: string; label: string; icon: React.ComponentType<any>; kind: 'link'; to: string; badge?: number; badgeRotulo?: string };
 
 const TABS: TabItem[] = [
   { id: 'clinica', label: 'Clínica', icon: Building2, kind: 'panel' },
@@ -55,7 +57,7 @@ const TABS: TabItem[] = [
   { id: 'notif', label: 'Avisos', icon: Bell, kind: 'panel' },
   { id: 'myid', label: 'MyID Auto', icon: Brain, kind: 'panel' },
   { id: 'recompensas', label: 'Recompensas', icon: Gift, kind: 'panel' },
-  { id: 'ia', label: 'IA', icon: Sparkles, kind: 'panel' },
+  { id: 'ia', label: 'Meu plano', icon: CreditCard, kind: 'panel' },
   { id: 'vitrine', label: 'Vitrine', icon: Store, kind: 'panel' },
   { id: 'layout', label: 'Layout', icon: LayoutGrid, kind: 'link', to: '/configuracoes/layout' },
   { id: 'exportar', label: 'Exportar dados', icon: Download, kind: 'link', to: '/configuracoes/exportar' },
@@ -74,7 +76,7 @@ const DESCRICAO_DA_SECAO: Record<string, string> = {
   exercicios: 'Biblioteca de exercícios',
   'base-cientifica': 'Estudos que sustentam as avaliações da IA',
   eventos: 'Seus eventos',
-  ia: 'Créditos de IA e planos',
+  ia: 'Seu plano, pagamento e uso de IA',
   layout: 'Mostrar e ocultar abas do app',
   exportar: 'Baixar todos os seus dados',
   chancela: 'Planos aguardando chancela',
@@ -113,13 +115,14 @@ export default function Configuracoes() {
   const isSuperAdmin = useIsSuperAdmin();
   const { ehEquipe } = useEquipeCientifica();
   const chancelaPendentes = useChancelaPendentes();
+  const pagamentosAConfirmar = useAdminPagamentosPendentes(isSuperAdmin);
   const location = useLocation();
   const estreita = useTelaEstreita();
   // Chancela só para a equipe científica e Admin só para o dono do produto (saíram do menu lateral).
   const abas: TabItem[] = [
     ...TABS,
-    ...(ehEquipe ? [{ id: 'chancela', label: 'Chancela', icon: ShieldCheck, kind: 'link', to: ROTA_CHANCELA, badge: chancelaPendentes } as const] : []),
-    ...(isSuperAdmin ? [{ id: 'admin', label: 'Admin', icon: TrendingUp, kind: 'link', to: '/admin' } as const] : []),
+    ...(ehEquipe ? [{ id: 'chancela', label: 'Chancela', icon: ShieldCheck, kind: 'link', to: ROTA_CHANCELA, badge: chancelaPendentes, badgeRotulo: 'aguardando chancela' } as const] : []),
+    ...(isSuperAdmin ? [{ id: 'admin', label: 'Admin', icon: TrendingUp, kind: 'link', to: '/admin', badge: pagamentosAConfirmar, badgeRotulo: 'pagamentos a confirmar' } as const] : []),
   ];
 
   useEffect(() => { setForm(config); }, [config]);
@@ -210,7 +213,7 @@ export default function Configuracoes() {
                               <span
                                 className="flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white"
                                 style={{ background: 'hsl(32 90% 50%)' }}
-                                aria-label={`${avisos} aguardando chancela`}
+                                aria-label={`${avisos} ${item.kind === 'link' ? item.badgeRotulo ?? '' : ''}`.trim()}
                               >
                                 {avisos > 9 ? '9+' : avisos}
                               </span>
@@ -249,7 +252,7 @@ export default function Configuracoes() {
                         <span
                           className="flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
                           style={{ background: 'hsl(32 90% 50%)' }}
-                          aria-label={`${t.badge} aguardando chancela`}
+                          aria-label={`${t.badge} ${t.badgeRotulo ?? ''}`.trim()}
                         >
                           {t.badge > 9 ? '9+' : t.badge}
                         </span>
@@ -397,6 +400,7 @@ export default function Configuracoes() {
 
           {/* IA */}
           <TabsContent value="ia" className="mt-0 space-y-4">
+            <MeuPlano />
             <AiCreditsBanner />
             <div className="clinical-card">
               <div className="flex items-center gap-2 mb-2">
@@ -407,9 +411,6 @@ export default function Configuracoes() {
                 Cada análise automática de MyID, transcrição de áudio do WhatsApp e geração de protocolo
                 consome créditos. Os créditos são renovados mensalmente conforme o plano.
               </p>
-              <Button asChild variant="outline" size="sm" className="mt-3 rounded-xl gap-2">
-                <Link to="/precos"><Sparkles className="icon-xs" /> Ver planos</Link>
-              </Button>
             </div>
           </TabsContent>
         </Tabs>
