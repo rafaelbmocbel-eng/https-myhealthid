@@ -66,16 +66,16 @@ export default function RankingDePontos({ itens, ordem, niveis, visiveis, porPag
               >
                 {i + 1}
               </span>
-              <div className="flex min-w-0 flex-1 flex-col sm:w-[200px] sm:flex-none">
+              <div className="flex min-w-0 flex-[1_1_9rem] flex-col sm:w-[200px] sm:flex-none">
                 <button
                   type="button"
-                  className="self-start truncate text-left text-sm font-bold underline-offset-2 hover:underline focus-visible:underline"
+                  className="max-w-full self-start whitespace-normal break-words text-left text-sm font-bold underline-offset-2 hover:underline focus-visible:underline sm:truncate sm:whitespace-nowrap"
                   aria-label={`Ver o cartão de ${nomeDoItem(item)}`}
                   onClick={() => aoVer(item)}
                 >
                   {nomeDoItem(item)}
                 </button>
-                {item.profissional_nome && <span className={cn('truncate text-xs', TEXTO_SUAVE)}>{item.profissional_nome}</span>}
+                {item.profissional_nome && <span className={cn('break-words text-xs sm:truncate', TEXTO_SUAVE)}>{item.profissional_nome}</span>}
                 <span className={cn('text-xs sm:hidden', TEXTO_SUAVE)}>{textoSecundarioDoRanking(item, ordem)}</span>
               </div>
               <span className="flex-none sm:w-[84px]"><SeloDoNivel nivel={item.nivel} /></span>
