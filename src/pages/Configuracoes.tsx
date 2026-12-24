@@ -14,10 +14,11 @@ import {
   CalendarDays, Clock, Save, Loader2, CheckCircle2, Users, Link2, Copy,
   ExternalLink, RefreshCw, Plus, UserPlus, UserCog, Building2, Bell, Sparkles, Sun,
   Database, PartyPopper, ArrowRight, BookOpen, LayoutGrid, Brain, Gift, Download, Store,
-  Dumbbell, ShieldCheck, ChevronRight, ArrowLeft, CreditCard,
+  Dumbbell, ShieldCheck, ChevronRight, ArrowLeft, CreditCard, Award,
 } from 'lucide-react';
 import { useEquipeCientifica } from '@/hooks/useEquipeCientifica';
 import { useChancelaPendentes } from '@/hooks/useChancelaPendentes';
+import { useClinicaContext } from '@/hooks/useClinicaContext';
 import { ROTA_CHANCELA } from '@/lib/chancela';
 import { cn } from '@/lib/utils';
 import { getAgendaUrl, getBaseUrl } from '@/utils/linkUrls';
@@ -55,6 +56,7 @@ const TABS: TabItem[] = [
   { id: 'notif', label: 'Avisos', icon: Bell, kind: 'panel' },
   { id: 'myid', label: 'MyID Auto', icon: Brain, kind: 'panel' },
   { id: 'recompensas', label: 'Recompensas', icon: Gift, kind: 'panel' },
+  { id: 'bonus', label: 'Bônus do cliente', icon: Award, kind: 'link', to: '/configuracoes/bonus' },
   { id: 'ia', label: 'Meu plano', icon: CreditCard, kind: 'panel' },
   { id: 'vitrine', label: 'Vitrine', icon: Store, kind: 'panel' },
   { id: 'layout', label: 'Layout', icon: LayoutGrid, kind: 'link', to: '/configuracoes/layout' },
@@ -70,6 +72,7 @@ const DESCRICAO_DA_SECAO: Record<string, string> = {
   notif: 'Quais avisos você recebe',
   myid: 'Avisos automáticos do MyID',
   recompensas: 'Recompensas dos clientes',
+  bonus: 'Valores, catálogo e limites dos bônus',
   vitrine: 'Sua vitrine pública',
   exercicios: 'Biblioteca de exercícios',
   'base-cientifica': 'Estudos que sustentam as avaliações da IA',
@@ -83,7 +86,7 @@ const DESCRICAO_DA_SECAO: Record<string, string> = {
 // No celular, Configurações abre como lista de seções, em grupos.
 const GRUPOS_DE_SECOES: { titulo: string; ids: string[] }[] = [
   { titulo: 'Consultório', ids: ['clinica', 'equipe', 'agenda', 'home'] },
-  { titulo: 'Clientes', ids: ['links', 'notif', 'myid', 'recompensas', 'vitrine'] },
+  { titulo: 'Clientes', ids: ['links', 'notif', 'myid', 'recompensas', 'bonus', 'vitrine'] },
   { titulo: 'Conteúdo', ids: ['exercicios', 'base-cientifica', 'eventos'] },
   { titulo: 'Conta e app', ids: ['ia', 'layout', 'exportar', 'chancela'] },
 ];
@@ -111,11 +114,14 @@ export default function Configuracoes() {
   const [tab, setTab] = useState<TabId>('clinica');
   const { ehEquipe } = useEquipeCientifica();
   const chancelaPendentes = useChancelaPendentes();
+  const { contexto: contextoDaClinica, isSolo, loading: carregandoClinica } = useClinicaContext();
+  // Só quem define o programa vê o atalho: o administrador da clínica ou o profissional sem clínica.
+  const defineOsBonus = !carregandoClinica && (isSolo || contextoDaClinica?.papel === 'dono');
   const location = useLocation();
   const estreita = useTelaEstreita();
   // Chancela só para a equipe científica (saiu do menu lateral).
   const abas: TabItem[] = [
-    ...TABS,
+    ...TABS.filter(t => t.id !== 'bonus' || defineOsBonus),
     ...(ehEquipe ? [{ id: 'chancela', label: 'Chancela', icon: ShieldCheck, kind: 'link', to: ROTA_CHANCELA, badge: chancelaPendentes, badgeRotulo: 'aguardando chancela' } as const] : []),
   ];
 

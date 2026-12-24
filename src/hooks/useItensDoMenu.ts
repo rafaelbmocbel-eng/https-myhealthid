@@ -1,6 +1,6 @@
 import {
   CalendarDays, Users, Settings, MessageCircle,
-  Sun, DollarSign, Store, ClipboardList, LayoutGrid, ShoppingCart, Building2, Award, type LucideIcon,
+  Sun, DollarSign, Store, ClipboardList, LayoutGrid, ShoppingCart, Building2, Award, Gift, type LucideIcon,
 } from 'lucide-react';
 import { useClinicaContext } from '@/hooks/useClinicaContext';
 import { useIsSuperAdmin } from '@/hooks/useIsSuperAdmin';
@@ -16,10 +16,14 @@ export interface ItemDoMenu {
   hasBadge?: boolean;
   vitrineBadge?: boolean;
   chancelaBadge?: boolean;
+  /** Aviso com a quantidade de trocas de bônus esperando entrega. */
+  bonusBadge?: boolean;
   serviceKey?: ServiceKey;
   modulo?: string;
   /** Recepção não vê o cartão de cuidado dos clientes (só o profissional que atende e o administrador). */
   ocultoParaRecepcao?: boolean;
+  /** A recepção não vê os cartões, então tem esta página só com as trocas de bônus para entregar. */
+  soParaRecepcao?: boolean;
   separatorAfter?: boolean;
   match?: string;
   queryFlag?: string;
@@ -34,7 +38,8 @@ export const ITENS_DO_MENU: ItemDoMenu[] = [
   // Pacientes só fica ativo quando NÃO está na sub-aba financeira (senão colidia
   // com o item "Financeiro", que abre /pacientes?tab=financeiro).
   { label: 'Pacientes', href: '/pacientes', icon: Users, modulo: 'pacientes', queryExclude: 'tab=financeiro' },
-  { label: 'Cartões', href: '/cartoes-dos-clientes', icon: Award, ocultoParaRecepcao: true },
+  { label: 'Cartões', href: '/cartoes-dos-clientes', icon: Award, ocultoParaRecepcao: true, bonusBadge: true },
+  { label: 'Trocas de bônus', href: '/trocas-de-bonus', icon: Gift, soParaRecepcao: true, bonusBadge: true },
   { label: 'Aplicações', href: '/aplicacoes', icon: LayoutGrid, modulo: 'aplicacoes' },
   // Zap navega pra /crm/inbox (redireciona pra /crm?tab=inbox → pathname /crm).
   { label: 'Zap', href: '/crm/inbox', icon: MessageCircle, separatorAfter: true, modulo: 'crm', match: '/crm' },
@@ -70,6 +75,7 @@ export function useItensDoMenu(): ItemDoMenu[] {
   const recepcao = contextoClinica?.papel === 'recepcao';
   return ITENS_DO_MENU.filter(item =>
     !(item.ocultoParaRecepcao && recepcao) &&
+    !(item.soParaRecepcao && !recepcao) &&
     (!item.serviceKey || servicos[item.serviceKey]) &&
     (!item.modulo || isSuperAdmin || temAcessoModulo(plano, item.modulo) || (item.href === '/clinica' && !!contextoClinica)),
   );

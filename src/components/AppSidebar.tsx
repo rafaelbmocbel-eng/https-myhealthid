@@ -4,6 +4,7 @@ import { LogOut, User } from 'lucide-react';
 import LogoIcon from '@/components/LogoIcon';
 import { useAuth } from '@/contexts/AuthContext';
 import { useChancelaPendentes } from '@/hooks/useChancelaPendentes';
+import { useTrocasPendentes } from '@/hooks/useBonusDaEquipe';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAgendamentoNotifications } from '@/hooks/useAgendamentoNotifications';
@@ -24,6 +25,7 @@ const AppSidebar = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
   const { pendingCount: vitrinePending } = useVitrineNotifications();
 
   const chancelaPendentes = useChancelaPendentes();
+  const trocasPendentes = useTrocasPendentes();
   const visibleItems = useItensDoMenu();
   const isActive = (item: Parameters<typeof itemEstaAtivo>[0]) => itemEstaAtivo(item, location.pathname, location.search);
 
@@ -72,6 +74,7 @@ const AppSidebar = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
           const showBadge = item.hasBadge && pendingCount > 0;
           const showVitrineBadge = item.vitrineBadge && vitrinePending > 0;
           const showChancelaBadge = item.chancelaBadge && chancelaPendentes > 0;
+          const showBonusBadge = item.bonusBadge && trocasPendentes > 0;
           const needsSep = item.separatorAfter && idx < visibleItems.length - 1;
 
           const handleClick = () => {
@@ -139,6 +142,20 @@ const AppSidebar = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
                   {chancelaPendentes > 9 ? '9+' : chancelaPendentes}
                 </span>
               )}
+              {showBonusBadge && (
+                <span
+                  className={cn(
+                    'flex items-center justify-center text-[10px] font-bold rounded-full shrink-0',
+                    collapsed
+                      ? 'absolute -top-0.5 -right-0.5 h-4 w-4'
+                      : 'ml-auto h-5 min-w-5 px-1',
+                  )}
+                  style={{ background: 'hsl(42 90% 62%)', color: 'hsl(222 45% 16%)' }}
+                  aria-label={`${trocasPendentes} ${trocasPendentes === 1 ? 'troca para entregar' : 'trocas para entregar'}`}
+                >
+                  {trocasPendentes > 9 ? '9+' : trocasPendentes}
+                </span>
+              )}
             </Link>
           );
 
@@ -150,6 +167,7 @@ const AppSidebar = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
                 {showBadge && ` (${pendingCount} pendente${pendingCount > 1 ? 's' : ''})`}
                 {showVitrineBadge && ` (${vitrinePending} solicitaç${vitrinePending > 1 ? 'ões' : 'ão'})`}
                 {showChancelaBadge && ` (${chancelaPendentes} aguardando chancela)`}
+                {showBonusBadge && ` (${trocasPendentes} ${trocasPendentes === 1 ? 'troca para entregar' : 'trocas para entregar'})`}
               </TooltipContent>
             </Tooltip>
           ) : linkEl;

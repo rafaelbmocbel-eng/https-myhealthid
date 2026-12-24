@@ -8,6 +8,7 @@ const PROFESSIONAL_ROUTES: { path: string; label: string }[] = [
   { path: '/pacientes', label: 'Pacientes' },
   { path: '/clientes-que-sumiram', label: 'Clientes que sumiram' },
   { path: '/cartoes-dos-clientes', label: 'Cartões dos clientes' },
+  { path: '/trocas-de-bonus', label: 'Trocas de bônus' },
   { path: '/crm', label: 'CRM' },
   { path: '/eventos', label: 'Eventos' },
   { path: '/configuracoes', label: 'Configurações' },

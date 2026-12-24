@@ -18,6 +18,7 @@ vi.mock('@/hooks/useVitrineNotifications', () => ({ useVitrineNotifications: () 
 vi.mock('@/hooks/usePlanoAtivo', () => ({ usePlanoAtivo: () => ({ data: null }), temAcessoModulo: () => true }));
 vi.mock('@/hooks/useEquipeCientifica', () => ({ useEquipeCientifica: () => ({ ehEquipe: h.ehEquipe, loading: false }) }));
 vi.mock('@/hooks/useChancelaPendentes', () => ({ useChancelaPendentes: () => (h.ehEquipe ? h.pendentes : 0) }));
+vi.mock('@/hooks/useBonusDaEquipe', () => ({ useTrocasPendentes: () => 0 }));
 vi.mock('@/hooks/useClinicaContext', () => ({ useClinicaContext: () => ({ contexto: null }) }));
 
 import AppSidebar from '@/components/AppSidebar';

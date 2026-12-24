@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useAgendamentoNotifications } from '@/hooks/useAgendamentoNotifications';
 import { useVitrineNotifications } from '@/hooks/useVitrineNotifications';
 import { useChancelaPendentes } from '@/hooks/useChancelaPendentes';
+import { useTrocasPendentes } from '@/hooks/useBonusDaEquipe';
 import { useItensDoMenu, itemEstaAtivo, type ItemDoMenu } from '@/hooks/useItensDoMenu';
 import { useHaptics } from '@/hooks/useHaptics';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
@@ -31,6 +32,7 @@ export default function MobileBottomNav() {
   const { pendingCount } = useAgendamentoNotifications();
   const { pendingCount: vitrinePending } = useVitrineNotifications();
   const chancelaPendentes = useChancelaPendentes();
+  const trocasPendentes = useTrocasPendentes();
   const itens = useItensDoMenu();
   const { vibrate } = useHaptics();
   const [maisAberto, setMaisAberto] = useState(false);
@@ -39,11 +41,13 @@ export default function MobileBottomNav() {
   const naBarra = itens.filter(i => HREFS_NA_BARRA.includes(i.href));
   const noMais = itens.filter(i => !HREFS_NA_BARRA.includes(i.href));
   const maisAtivo = noMais.some(ativo);
-  const contadorDoMais = vitrinePending + chancelaPendentes;
+  const trocasNoMais = noMais.some(i => i.bonusBadge) ? trocasPendentes : 0;
+  const contadorDoMais = vitrinePending + chancelaPendentes + trocasNoMais;
 
   const contadorDoItem = (item: ItemDoMenu) => {
     if (item.vitrineBadge) return { n: vitrinePending, cor: 'hsl(142 70% 40%)' };
     if (item.chancelaBadge) return { n: chancelaPendentes, cor: 'hsl(32 90% 50%)' };
+    if (item.bonusBadge) return { n: trocasPendentes, cor: 'hsl(42 90% 40%)' };
     return { n: 0, cor: '' };
   };
 

@@ -46,7 +46,9 @@ Os três benefícios do desenho são **promessas feitas ao cliente**; o app só 
 - Ouro: prioridade para escolher horário
 - Platina: reavaliação completa incluída
 
-Não há desconto em dinheiro de propósito (regras dos conselhos profissionais sobre oferta de vantagem; confirmar com advogado antes).
+O cartão em si não dá desconto. O desconto pequeno (no máximo 10% numa sessão, uma vez por mês) e os brindes vêm da troca de
+**bônus** (ver `docs/bonus-do-cliente.md`), que o Rafael pediu depois. As regras dos conselhos profissionais sobre oferta de vantagem
+continuam valendo: confirmar com advogado e contador antes de ligar o programa.
 
 ### Relação com o XP e as Recompensas
 
@@ -94,7 +96,8 @@ O texto padrão é editável na tela (só vale a variável `{nome}`, de 1 a 1000
 ## O cartão visto pela equipe (app do profissional)
 
 Rafael pediu para a **equipe ver como estão os cartões** dos clientes (clínica e profissionais precisam saber quem vem todo mês e
-como está o crédito). O cartão em si **não dá crédito nem desconto**: o crédito é o pacote de sessões (ver `docs/cobranca-e-pacotes.md`).
+como está o crédito). O cartão em si **não dá crédito nem desconto**: o crédito é o pacote de sessões (ver `docs/cobranca-e-pacotes.md`) e o que o cliente
+troca por brinde ou desconto são os bônus (ver `docs/bonus-do-cliente.md`).
 Desenho aprovado: Artifact "Cartão da equipe e cobrança" (privado do Rafael). Migração: `20261224130000_cartao_para_a_equipe.sql`.
 
 ### Onde aparece

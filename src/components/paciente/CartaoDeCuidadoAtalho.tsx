@@ -1,14 +1,19 @@
 import { useNavigate } from 'react-router-dom';
 import { ChevronRight, CalendarCheck } from 'lucide-react';
 import { useCartaoCuidado } from '@/hooks/useCartaoCuidado';
+import { useBonusDoCliente } from '@/hooks/useBonusDoCliente';
+import { textoDoAtalhoDeBonus } from '@/lib/bonusDoCliente';
 import { NOME_DO_NIVEL, resumoParaAtalho } from '@/lib/cartaoCuidado';
 
 /** Atalho do cartão de cuidado na Jornada: mostra o andamento do mês e abre a tela inteira. */
 export default function CartaoDeCuidadoAtalho({ pacienteId }: { pacienteId: string }) {
   const navigate = useNavigate();
   const { data: cartao } = useCartaoCuidado(pacienteId);
+  const { data: bonus } = useBonusDoCliente(pacienteId);
+  const textoDoBonus = textoDoAtalhoDeBonus(bonus);
 
-  const resumo = cartao ? resumoParaAtalho(cartao) : 'Seus carimbos do mês e o seu nível';
+  const resumoDoCartao = cartao ? resumoParaAtalho(cartao) : 'Seus carimbos do mês e o seu nível';
+  const resumo = textoDoBonus ? `${resumoDoCartao} · ${textoDoBonus}` : resumoDoCartao;
   const nivel = cartao?.nivel ? NOME_DO_NIVEL[cartao.nivel] : null;
 
   return (

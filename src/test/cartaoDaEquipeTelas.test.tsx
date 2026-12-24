@@ -113,7 +113,7 @@ describe('Cartão no perfil do cliente', () => {
     expect(screen.getByText('Crédito de sessões: pacote')).toBeInTheDocument();
     expect(screen.getByText('Pacote ativo')).toBeInTheDocument();
     expect(screen.getByText(/restantes/)).toBeInTheDocument();
-    expect(screen.getByText('Este é o saldo que vale para fazer sessões. O cartão não dá sessão grátis nem desconto.')).toBeInTheDocument();
+    expect(screen.getByText('Este é o saldo que vale para fazer sessões. Os carimbos e os pontos do cartão não dão sessão grátis nem desconto.')).toBeInTheDocument();
     expect(h.rpc).toHaveBeenCalledWith('cartao_cuidado_da_equipe', { p_paciente_id: PACIENTE });
   });
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-const h = vi.hoisted(() => ({ signOut: vi.fn(), agenda: 0, vitrine: 0, chancela: 0, modulos: true }));
+const h = vi.hoisted(() => ({ signOut: vi.fn(), agenda: 0, vitrine: 0, chancela: 0, trocas: 0, papel: null as 'dono' | 'profissional' | 'recepcao' | null, modulos: true }));
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ signOut: h.signOut }) }));
 vi.mock('@/hooks/useIsSuperAdmin', () => ({
@@ -14,7 +14,8 @@ vi.mock('@/hooks/useServicosAtivos', () => ({ useServicosAtivos: () => ({ servic
 vi.mock('@/hooks/useVitrineNotifications', () => ({ useVitrineNotifications: () => ({ pendingCount: h.vitrine }) }));
 vi.mock('@/hooks/usePlanoAtivo', () => ({ usePlanoAtivo: () => ({ data: null }), temAcessoModulo: () => h.modulos }));
 vi.mock('@/hooks/useChancelaPendentes', () => ({ useChancelaPendentes: () => h.chancela }));
-vi.mock('@/hooks/useClinicaContext', () => ({ useClinicaContext: () => ({ contexto: null }) }));
+vi.mock('@/hooks/useClinicaContext', () => ({ useClinicaContext: () => ({ contexto: h.papel ? { papel: h.papel } : null }) }));
+vi.mock('@/hooks/useBonusDaEquipe', () => ({ useTrocasPendentes: () => h.trocas }));
 
 import MobileBottomNav from '@/components/MobileBottomNav';
 
@@ -31,6 +32,8 @@ beforeEach(() => {
   h.agenda = 0;
   h.vitrine = 0;
   h.chancela = 0;
+  h.trocas = 0;
+  h.papel = null;
   h.modulos = true;
 });
 afterEach(() => cleanup());
@@ -153,6 +156,29 @@ describe('Menu completo (logo no topo)', () => {
     expect(within(screen.getByRole('link', { name: /Agenda/ })).getByText('2')).toBeInTheDocument();
     expect(within(screen.getByRole('link', { name: /Vitrine/ })).getByText('1')).toBeInTheDocument();
     expect(within(screen.getByRole('link', { name: /Configurações/ })).getByText('3')).toBeInTheDocument();
+  });
+
+  it('Cartões mostra o aviso das trocas de bônus para entregar', () => {
+    h.trocas = 3;
+    abrirMenu();
+    expect(within(screen.getByRole('link', { name: /Cartões/ })).getByText('3')).toBeInTheDocument();
+  });
+
+  it('a recepção não vê Cartões, mas tem a página só das trocas de bônus, com o aviso', () => {
+    h.papel = 'recepcao';
+    h.trocas = 2;
+    abrirMenu();
+    const menu = screen.getByRole('navigation', { name: 'Menu completo' });
+    expect(within(menu).queryByRole('link', { name: /Cartões/ })).toBeNull();
+    const trocas = within(menu).getByRole('link', { name: /Trocas de bônus/ });
+    expect(trocas).toHaveAttribute('href', '/trocas-de-bonus');
+    expect(within(trocas).getByText('2')).toBeInTheDocument();
+  });
+
+  it('quem não é da recepção não vê a página de trocas da recepção', () => {
+    h.papel = 'profissional';
+    abrirMenu();
+    expect(within(screen.getByRole('navigation', { name: 'Menu completo' })).queryByRole('link', { name: /Trocas de bônus/ })).toBeNull();
   });
 
   it('o que o plano não libera não aparece', () => {

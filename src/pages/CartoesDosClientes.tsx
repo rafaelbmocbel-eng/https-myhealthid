@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import AppLayout from '@/components/AppLayout';
@@ -6,8 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import GavetaDoCartao from '@/components/cartao/GavetaDoCartao';
 import RankingDePontos from '@/components/cartao/RankingDePontos';
+import TrocasDeBonus from '@/components/cartao/TrocasDeBonus';
 import { Selo, SeloDoNivel, TEXTO_SUAVE } from '@/components/cartao/Selos';
 import { useCartoesDosClientes, useEntregaDeBeneficio } from '@/hooks/useCartaoDaEquipe';
+import { useTrocasPendentes } from '@/hooks/useBonusDaEquipe';
 import { NOME_DO_NIVEL, soOMes } from '@/lib/cartaoCuidado';
 import {
   BENEFICIOS_VISIVEIS, FILTROS_DOS_CARTOES, ORDEM_DOS_NIVEIS, ORDENS_DO_RANKING, ORDENS_DOS_CARTOES, POR_PAGINA_DOS_CARTOES,
@@ -90,7 +92,7 @@ function CartaoDoResumo({ rotulo, valor, legenda }: { rotulo: string; valor: str
 
 function Alternador<T extends string>({ rotulo, opcoes, valor, aoEscolher }: {
   rotulo: string;
-  opcoes: [T, string][];
+  opcoes: [T, ReactNode][];
   valor: T;
   aoEscolher: (v: T) => void;
 }) {
@@ -114,9 +116,23 @@ function Alternador<T extends string>({ rotulo, opcoes, valor, aoEscolher }: {
   );
 }
 
+const TITULOS_DAS_VISOES: Record<VisaoDosCartoes, string> = {
+  lista: 'Cartões dos clientes',
+  ranking: 'Ranking de pontos',
+  trocas: 'Trocas e bônus',
+};
+
+const TEXTOS_DAS_VISOES: Record<VisaoDosCartoes, string> = {
+  lista: 'Quem está em cada nível, quem pode perder a sequência, quantos pontos cada cliente tem e quais benefícios estão para entregar. Os números vêm dos registros do app, não de anotação manual.',
+  ranking: 'Quem mais vem ao cuidado. Cada carimbo do cartão vale 1 ponto (até 6 por mês). Só a equipe vê esta tela: o cliente não vê a posição de ninguém.',
+  trocas: 'O que os clientes pediram com os bônus e ainda não foi entregue. Quem atende e a recepção entregam; o saldo de cada cliente só aparece para o administrador e o profissional responsável.',
+};
+
 export default function CartoesDosClientes() {
   const [parametros, setParametros] = useSearchParams();
-  const visao: VisaoDosCartoes = parametros.get('visao') === 'ranking' ? 'ranking' : 'lista';
+  const visaoPedida = parametros.get('visao');
+  const visao: VisaoDosCartoes = visaoPedida === 'ranking' || visaoPedida === 'trocas' ? visaoPedida : 'lista';
+  const trocasPendentes = useTrocasPendentes();
   const [escopo, setEscopo] = useState<EscopoDosCartoes>('meus');
   const meus = useCartoesDosClientes('meus');
   const clinica = useCartoesDosClientes('clinica', escopo === 'clinica');
@@ -170,8 +186,8 @@ export default function CartoesDosClientes() {
     setVisiveis(POR_PAGINA_DOS_CARTOES);
     setParametros(anteriores => {
       const proximos = new URLSearchParams(anteriores);
-      if (nova === 'ranking') proximos.set('visao', 'ranking');
-      else proximos.delete('visao');
+      if (nova === 'lista') proximos.delete('visao');
+      else proximos.set('visao', nova);
       return proximos;
     }, { replace: true });
   };
@@ -196,15 +212,11 @@ export default function CartoesDosClientes() {
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1.5">
-            <h1 className="h-page">{visao === 'ranking' ? 'Ranking de pontos' : 'Cartões dos clientes'}</h1>
-            <p className={cn('m-0 max-w-[62ch] text-[15px] leading-normal', TEXTO_SUAVE)}>
-              {visao === 'ranking'
-                ? 'Quem mais vem ao cuidado. Cada carimbo do cartão vale 1 ponto (até 6 por mês). Só a equipe vê esta tela: o cliente não vê a posição de ninguém.'
-                : 'Quem está em cada nível, quem pode perder a sequência, quantos pontos cada cliente tem e quais benefícios estão para entregar. Os números vêm dos registros do app, não de anotação manual.'}
-            </p>
+            <h1 className="h-page">{TITULOS_DAS_VISOES[visao]}</h1>
+            <p className={cn('m-0 max-w-[62ch] text-[15px] leading-normal', TEXTO_SUAVE)}>{TEXTOS_DAS_VISOES[visao]}</p>
           </div>
           <div className="flex flex-col items-start gap-2 sm:items-end">
-            {podeVerAClinica && (
+            {podeVerAClinica && visao !== 'trocas' && (
               <Alternador<EscopoDosCartoes>
                 rotulo="Quais clientes mostrar"
                 opcoes={[['meus', 'Meus clientes'], ['clinica', 'Clínica toda']]}
@@ -214,26 +226,44 @@ export default function CartoesDosClientes() {
             )}
             <Alternador<VisaoDosCartoes>
               rotulo="Como mostrar"
-              opcoes={[['lista', 'Lista'], ['ranking', 'Ranking de pontos']]}
+              opcoes={[
+                ['lista', 'Lista'],
+                ['ranking', 'Ranking de pontos'],
+                ['trocas', (
+                  <span className="flex items-center gap-2">
+                    Trocas e bônus
+                    {trocasPendentes > 0 && (
+                      <span
+                        className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#F2C45A] px-1.5 text-xs font-bold text-[#172745]"
+                        aria-label={`${trocasPendentes} ${trocasPendentes === 1 ? 'troca para entregar' : 'trocas para entregar'}`}
+                      >
+                        {trocasPendentes}
+                      </span>
+                    )}
+                  </span>
+                )],
+              ]}
               valor={visao}
               aoEscolher={trocarVisao}
             />
           </div>
         </header>
 
-        {isError && (
+        {visao !== 'trocas' && isError && (
           <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
             <span>Não consegui carregar os cartões agora. Confira a conexão e tente de novo.</span>
             <Button type="button" variant="outline" size="sm" className="min-h-10" onClick={() => void refetch()}>Tentar de novo</Button>
           </div>
         )}
 
-        {isPending && !isError && (
+        {visao !== 'trocas' && isPending && !isError && (
           <div className="flex flex-col gap-4" aria-busy="true" aria-label="Carregando">
             <Skeleton className="h-28 w-full rounded-2xl" />
             <Skeleton className="h-64 w-full rounded-2xl" />
           </div>
         )}
+
+        {visao === 'trocas' && <TrocasDeBonus />}
 
         {data && visao === 'ranking' && (
           <>

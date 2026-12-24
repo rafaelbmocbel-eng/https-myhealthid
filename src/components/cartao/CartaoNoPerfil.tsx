@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
+import BonusNaGaveta from '@/components/cartao/BonusNaGaveta';
 import { Selo, SeloDoNivel, TEXTO_SUAVE } from '@/components/cartao/Selos';
 import { SemAcessoAoCartao, useCartaoDaEquipe, useEntregaDeBeneficio } from '@/hooks/useCartaoDaEquipe';
 import {
@@ -269,7 +270,7 @@ function CreditoDeSessoes({ cartao }: { cartao: CartaoDaEquipe }) {
         <div className="flex flex-col gap-1">
           <h3 className="text-[17px] font-bold tracking-tight">Crédito de sessões: pacote</h3>
           <p className={cn('m-0 max-w-[62ch] text-[13px] leading-normal', TEXTO_SUAVE)}>
-            Este é o saldo que vale para fazer sessões. O cartão não dá sessão grátis nem desconto.
+            Este é o saldo que vale para fazer sessões. Os carimbos e os pontos do cartão não dão sessão grátis nem desconto.
           </p>
         </div>
         <Selo tom={pacote.tom}>{pacote.selo}</Selo>
@@ -327,6 +328,7 @@ export default function CartaoNoPerfil({ pacienteId }: { pacienteId: string }) {
       {data && (
         <>
           <NivelDoCliente cartao={data} />
+          <BonusNaGaveta pacienteId={pacienteId} />
           <MesDoCliente cartao={data} />
           <Beneficios cartao={data} />
           <UltimosMeses cartao={data} />

@@ -24,6 +24,7 @@ vi.mock('@/hooks/useServicosAtivos', () => ({ useServicosAtivos: () => ({ servic
 vi.mock('@/hooks/useVitrineNotifications', () => ({ useVitrineNotifications: () => ({ pendingCount: 0 }) }));
 vi.mock('@/hooks/useEquipeCientifica', () => ({ useEquipeCientifica: () => ({ ehEquipe: false, loading: false }) }));
 vi.mock('@/hooks/useChancelaPendentes', () => ({ useChancelaPendentes: () => 0 }));
+vi.mock('@/hooks/useBonusDaEquipe', () => ({ useTrocasPendentes: () => 0 }));
 // O cliente do Supabase exige variáveis de ambiente que o teste não tem; a regra real de temAcessoModulo vem do módulo original.
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth: { getUser: vi.fn() }, rpc: vi.fn() } }));
 // Mantém a regra real de temAcessoModulo; só o plano vem do teste.

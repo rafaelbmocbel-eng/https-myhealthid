@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Activity, CalendarCheck, Check, ClipboardCheck, Dumbbell, FileText, Lock, PauseCircle, type LucideIcon,
 } from 'lucide-react';
@@ -7,6 +8,7 @@ import PacienteLayout from '@/components/paciente/PacienteLayout';
 import ProtectedPatientRoute from '@/components/paciente/ProtectedPatientRoute';
 import PortalSkeleton from '@/components/paciente/PortalSkeleton';
 import PortalErrorState from '@/components/paciente/PortalErrorState';
+import BonusDoCliente from '@/components/paciente/BonusDoCliente';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -14,6 +16,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { usePacientePortal } from '@/hooks/usePacientePortal';
 import { useCartaoCuidado, usePausaDoCartao } from '@/hooks/useCartaoCuidado';
+import { useBonusDoCliente } from '@/hooks/useBonusDoCliente';
 import {
   FORMAS_DE_GANHAR, NOME_DO_CARIMBO, NOME_DO_NIVEL, dataCurta, etapasDoCaminho, larguraDaLinhaDoCaminho,
   lugaresDoCartao, nomeDoMes, porcentagemDoMes, situacaoDosBeneficios, soOMes, textoDaSequencia,
@@ -214,11 +217,51 @@ function Beneficios({ cartao }: { cartao: CartaoDeCuidado }) {
   );
 }
 
+type AbaDoCartao = 'cartao' | 'bonus';
+
+function AbasDoCartao({ aba, aoEscolher }: { aba: AbaDoCartao; aoEscolher: (nova: AbaDoCartao) => void }) {
+  const abas: [AbaDoCartao, string][] = [['cartao', 'Meu cartão'], ['bonus', 'Bônus']];
+  return (
+    <div role="tablist" aria-label="Seções do cartão" className="flex border-b border-border">
+      {abas.map(([chave, nome]) => (
+        <button
+          key={chave}
+          type="button"
+          role="tab"
+          id={`aba-${chave}`}
+          aria-selected={aba === chave}
+          aria-controls="painel-do-cartao"
+          onClick={() => aoEscolher(chave)}
+          className={cn(
+            'min-h-[48px] flex-1 border-b-[3px] text-sm font-semibold',
+            aba === chave ? 'border-[#F2C45A] text-foreground' : cn('border-transparent', TEXTO_SUAVE),
+          )}
+        >
+          {nome}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function PacienteCartao() {
   const { paciente, isLoading: carregandoPaciente, isError: erroDoPaciente, refetch: tentarPaciente } = usePacientePortal();
   const { data: cartao, isPending, isError, refetch } = useCartaoCuidado(paciente?.id);
   const { pausar, retomar } = usePausaDoCartao(paciente?.id);
+  const { data: bonus } = useBonusDoCliente(paciente?.id);
+  const [parametros, setParametros] = useSearchParams();
   const [confirmando, setConfirmando] = useState(false);
+  const temBonus = bonus?.ativo === true;
+  const aba: AbaDoCartao = temBonus && parametros.get('aba') === 'bonus' ? 'bonus' : 'cartao';
+
+  const escolherAba = (nova: AbaDoCartao) => {
+    setParametros(anteriores => {
+      const proximos = new URLSearchParams(anteriores);
+      if (nova === 'bonus') proximos.set('aba', 'bonus');
+      else proximos.delete('aba');
+      return proximos;
+    }, { replace: true });
+  };
 
   const trocarPausa = async (acao: 'pausar' | 'retomar') => {
     try {
@@ -251,6 +294,18 @@ export default function PacienteCartao() {
           <p className={cn('m-0 text-sm', TEXTO_SUAVE)}>{nomeDoMes(cartao.mes)}</p>
         </header>
 
+        {temBonus && <AbasDoCartao aba={aba} aoEscolher={escolherAba} />}
+
+        <div
+          role={temBonus ? 'tabpanel' : undefined}
+          id="painel-do-cartao"
+          aria-labelledby={temBonus ? `aba-${aba}` : undefined}
+          className="flex flex-col gap-7"
+        >
+        {aba === 'bonus' && bonus ? (
+          <BonusDoCliente pacienteId={paciente.id} bonus={bonus} />
+        ) : (
+        <>
         <CartaoDoMes cartao={cartao} />
         <ComoGanhar meta={cartao.meta} />
         <Caminho cartao={cartao} />
@@ -277,6 +332,9 @@ export default function PacienteCartao() {
             {cartao.pausado ? 'Retomar o cartão' : 'Pausar o cartão'}
           </Button>
         </section>
+        </>
+        )}
+        </div>
 
         <AlertDialog open={confirmando} onOpenChange={setConfirmando}>
           <AlertDialogContent>

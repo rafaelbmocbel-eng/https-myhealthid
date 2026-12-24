@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import type { CartaoDeCuidado } from '@/lib/cartaoCuidado';
 
@@ -45,9 +46,13 @@ function servidor(c: CartaoDeCuidado | null, erro: string | null = null) {
   });
 }
 
-function abrir() {
+function abrir(endereco = '/paciente/cartao') {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={cliente}><PacienteCartao /></QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={cliente}>
+      <MemoryRouter initialEntries={[endereco]}><PacienteCartao /></MemoryRouter>
+    </QueryClientProvider>,
+  );
 }
 
 beforeEach(() => {
