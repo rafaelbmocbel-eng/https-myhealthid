@@ -1,4 +1,5 @@
 import AppLayout from '@/components/AppLayout';
+import ConvitesDosClientes from '@/components/cartao/ConvitesDosClientes';
 import TrocasDeBonus from '@/components/cartao/TrocasDeBonus';
 import { TEXTO_SUAVE } from '@/components/cartao/Selos';
 import { cn } from '@/lib/utils';
@@ -15,6 +16,10 @@ export default function PaginaDeTrocasDeBonus() {
           </p>
         </header>
         <TrocasDeBonus />
+        <section aria-label="Convites" className="flex flex-col gap-4">
+          <h2 className="text-[19px] font-bold tracking-tight">Convites dos clientes</h2>
+          <ConvitesDosClientes />
+        </section>
       </div>
     </AppLayout>
   );

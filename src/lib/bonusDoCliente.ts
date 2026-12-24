@@ -6,7 +6,7 @@ import type { ChaveDoNivel } from '@/lib/cartaoCuidado';
 export type TipoDeItem = 'brinde' | 'desconto' | 'sessao';
 export type PeriodoDoLimite = 'mes' | 'trimestre' | 'semestre';
 export type SituacaoDaTroca = 'pedido' | 'entregue' | 'cancelado' | 'recusado' | 'vencido';
-export type RegraDeGanho = 'carimbo' | 'mes_completo' | 'mes_sem_faltar' | 'pagamento' | 'nivel';
+export type RegraDeGanho = 'carimbo' | 'mes_completo' | 'mes_sem_faltar' | 'pagamento' | 'nivel' | 'convite' | 'boas_vindas';
 
 export interface ItemDeTroca {
   id: string;
@@ -42,6 +42,15 @@ export interface RegrasDeGanho {
   niveis: Record<ChaveDoNivel, number>;
 }
 
+/** O que o bônus já traz sobre os convites: basta para saber se a aba Convidar existe e quanto cada lado ganha. */
+export interface ResumoDosConvites {
+  ativo: boolean;
+  amigo: number;
+  familiar: number;
+  convidado: number;
+  por_mes: number;
+}
+
 export interface BonusDoCliente {
   ativo: boolean;
   saldo?: number;
@@ -53,6 +62,7 @@ export interface BonusDoCliente {
   regras?: RegrasDeGanho;
   itens?: ItemDeTroca[];
   pedidos?: PedidoDeTroca[];
+  convites?: ResumoDosConvites;
 }
 
 export interface LancamentoDoExtrato {
@@ -168,7 +178,7 @@ export function textoDaProximaMeta(meta: ProximaMeta | null): string {
 }
 
 export interface FormaDeGanharBonus {
-  chave: 'carimbo' | 'mes_completo' | 'pagamento' | 'mes_sem_faltar' | 'nivel';
+  chave: 'carimbo' | 'mes_completo' | 'pagamento' | 'mes_sem_faltar' | 'nivel' | 'convite';
   titulo: string;
   detalhe: string;
   valor: string;
@@ -209,6 +219,19 @@ export function formasDeGanharBonus(bonus: BonusDoCliente): FormaDeGanharBonus[]
       detalhe: niveis.map(n => `${NOME_DO_NIVEL_CURTO[n]} ${r.niveis[n].toLocaleString('pt-BR')}`).join(' · '),
       valor: menor === maior ? sinalDoValor(menor) : `${sinalDoValor(menor)} a ${sinalDoValor(maior)}`,
     });
+  }
+  const convites = bonus.convites;
+  if (convites?.ativo) {
+    const menor = Math.min(convites.amigo, convites.familiar);
+    const maior = Math.max(convites.amigo, convites.familiar);
+    if (maior > 0) {
+      formas.push({
+        chave: 'convite',
+        titulo: 'Convidar um amigo ou familiar',
+        detalhe: `quando a pessoa fizer a 1ª sessão · até ${convites.por_mes} por mês`,
+        valor: menor === maior || menor === 0 ? sinalDoValor(maior) : `${sinalDoValor(menor)} a ${sinalDoValor(maior)}`,
+      });
+    }
   }
   return formas;
 }

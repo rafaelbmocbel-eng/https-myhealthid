@@ -25,6 +25,7 @@ const PREFIXOS_COM_VOLTAR_PROPRIO = [
   '/funil/',
   '/evento/',
   '/cadastro/',
+  '/convite/',
   '/pacientes/',
   '/controle-cassi',
   '/configuracoes/layout',

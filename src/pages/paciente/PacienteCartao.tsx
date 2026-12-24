@@ -9,6 +9,7 @@ import ProtectedPatientRoute from '@/components/paciente/ProtectedPatientRoute';
 import PortalSkeleton from '@/components/paciente/PortalSkeleton';
 import PortalErrorState from '@/components/paciente/PortalErrorState';
 import BonusDoCliente from '@/components/paciente/BonusDoCliente';
+import ConvidarAmigos from '@/components/paciente/ConvidarAmigos';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -217,10 +218,11 @@ function Beneficios({ cartao }: { cartao: CartaoDeCuidado }) {
   );
 }
 
-type AbaDoCartao = 'cartao' | 'bonus';
+type AbaDoCartao = 'cartao' | 'bonus' | 'convidar';
 
-function AbasDoCartao({ aba, aoEscolher }: { aba: AbaDoCartao; aoEscolher: (nova: AbaDoCartao) => void }) {
+function AbasDoCartao({ aba, comConvidar, aoEscolher }: { aba: AbaDoCartao; comConvidar: boolean; aoEscolher: (nova: AbaDoCartao) => void }) {
   const abas: [AbaDoCartao, string][] = [['cartao', 'Meu cartão'], ['bonus', 'Bônus']];
+  if (comConvidar) abas.push(['convidar', 'Convidar']);
   return (
     <div role="tablist" aria-label="Seções do cartão" className="flex border-b border-border">
       {abas.map(([chave, nome]) => (
@@ -252,13 +254,17 @@ export default function PacienteCartao() {
   const [parametros, setParametros] = useSearchParams();
   const [confirmando, setConfirmando] = useState(false);
   const temBonus = bonus?.ativo === true;
-  const aba: AbaDoCartao = temBonus && parametros.get('aba') === 'bonus' ? 'bonus' : 'cartao';
+  const temConvites = temBonus && bonus?.convites?.ativo === true;
+  const pedida = parametros.get('aba');
+  let aba: AbaDoCartao = 'cartao';
+  if (temBonus && pedida === 'bonus') aba = 'bonus';
+  else if (temConvites && pedida === 'convidar') aba = 'convidar';
 
   const escolherAba = (nova: AbaDoCartao) => {
     setParametros(anteriores => {
       const proximos = new URLSearchParams(anteriores);
-      if (nova === 'bonus') proximos.set('aba', 'bonus');
-      else proximos.delete('aba');
+      if (nova === 'cartao') proximos.delete('aba');
+      else proximos.set('aba', nova);
       return proximos;
     }, { replace: true });
   };
@@ -294,7 +300,7 @@ export default function PacienteCartao() {
           <p className={cn('m-0 text-sm', TEXTO_SUAVE)}>{nomeDoMes(cartao.mes)}</p>
         </header>
 
-        {temBonus && <AbasDoCartao aba={aba} aoEscolher={escolherAba} />}
+        {temBonus && <AbasDoCartao aba={aba} comConvidar={temConvites} aoEscolher={escolherAba} />}
 
         <div
           role={temBonus ? 'tabpanel' : undefined}
@@ -302,8 +308,10 @@ export default function PacienteCartao() {
           aria-labelledby={temBonus ? `aba-${aba}` : undefined}
           className="flex flex-col gap-7"
         >
-        {aba === 'bonus' && bonus ? (
-          <BonusDoCliente pacienteId={paciente.id} bonus={bonus} />
+        {aba === 'convidar' ? (
+          <ConvidarAmigos pacienteId={paciente.id} />
+        ) : aba === 'bonus' && bonus ? (
+          <BonusDoCliente pacienteId={paciente.id} bonus={bonus} aoConvidar={temConvites ? () => escolherAba('convidar') : undefined} />
         ) : (
         <>
         <CartaoDoMes cartao={cartao} />

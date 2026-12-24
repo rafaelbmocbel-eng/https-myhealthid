@@ -22,6 +22,7 @@ const FunilPublico = lazyWithRetry(() => import("./pages/FunilPublico"));
 const EventoPublico = lazyWithRetry(() => import("./pages/EventoPublico"));
 const TreinoPublico = lazyWithRetry(() => import("./pages/TreinoPublico"));
 const CadastroCliente = lazyWithRetry(() => import("./pages/CadastroCliente"));
+const ConvitePublico = lazyWithRetry(() => import("./pages/ConvitePublico"));
 const CompletarCadastro = lazyWithRetry(() => import("./pages/CompletarCadastro"));
 const RecuperarSenha = lazyWithRetry(() => import("./pages/RecuperarSenha"));
 const NovaSenha = lazyWithRetry(() => import("./pages/NovaSenha"));
@@ -126,6 +127,7 @@ const AppPaciente = () => (
                 <Route path="/evento/:eventoId" element={<EventoPublico />} />
                 <Route path="/treino/:token" element={<TreinoPublico />} />
                 <Route path="/cadastro/:slug" element={<CadastroCliente />} />
+                <Route path="/convite/:codigo" element={<ConvitePublico />} />
                 <Route path="/portaldocliente/completar/:token" element={<CompletarCadastro />} />
                 <Route path="/wellness/cadastro" element={<WellnessCadastro />} />
 

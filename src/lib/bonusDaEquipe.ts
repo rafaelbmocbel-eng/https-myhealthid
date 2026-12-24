@@ -79,7 +79,29 @@ export interface ProgramaDeBonus {
   v_nivel_platina: number;
   v_nivel_diamante: number;
   meta: number;
+  // Os campos de convite vieram depois: um servidor mais antigo não os devolve, e valem os padrões de PADRAO_DOS_CONVITES.
+  convites_ativo?: boolean;
+  v_convite_amigo?: number;
+  v_convite_familiar?: number;
+  v_convite_convidado?: number;
+  convite_quando?: QuandoOConviteConta;
+  convites_por_mes?: number;
+  convite_validade_dias?: number;
+  convite_exige_sessao?: boolean;
 }
+
+export type QuandoOConviteConta = 'atendida' | 'atendida_paga';
+
+export const PADRAO_DOS_CONVITES = {
+  convites_ativo: false,
+  v_convite_amigo: 100,
+  v_convite_familiar: 100,
+  v_convite_convidado: 50,
+  convite_quando: 'atendida' as QuandoOConviteConta,
+  convites_por_mes: 5,
+  convite_validade_dias: 60,
+  convite_exige_sessao: true,
+};
 
 export interface ItemDoCatalogo {
   id: string;
@@ -197,6 +219,17 @@ const ERROS_DA_EQUIPE: Record<string, string> = {
   item_inexistente: 'Este item não existe mais. Atualize a tela.',
   programa_inexistente: 'O programa de bônus ainda não foi criado.',
   dados_invalidos: 'Os dados enviados não são válidos. Confira os campos.',
+  mesma_pessoa: 'Quem foi indicado e quem indicou precisam ser pessoas diferentes.',
+  convidador_inexistente: 'Não encontrei o cliente que indicou. Atualize a tela e escolha de novo.',
+  convite_indisponivel: 'Este cliente não pode convidar agora: confira se ele já fez uma sessão e tem vínculo ativo.',
+  outra_equipe: 'Os dois clientes precisam ser da mesma clínica ou do mesmo profissional.',
+  ja_convidado: 'Este cliente já entrou por um convite. Não dá para registrar outro.',
+  ja_fez_sessao: 'Este cliente já fez uma sessão. A indicação só pode ser registrada antes da primeira.',
+  ja_convidou_de_volta: 'Esta pessoa já convidou quem você escolheu. Não vale convite de volta.',
+  convite_inexistente: 'Este convite não existe mais. Atualize a tela.',
+  convite_ja_resolvido: 'Este convite já foi resolvido e não pode mais ser cancelado.',
+  sem_acesso: 'Você não tem acesso a este cliente para fazer isso.',
+  tipo_invalido: 'Escolha se foi um amigo ou um familiar.',
 };
 
 export function textoDoErroDaEquipe(mensagem: string | undefined): string {
@@ -218,6 +251,9 @@ export function textoDoLimiteDoItem(item: Pick<ItemDoCatalogo, 'limite_qtd' | 'l
 /** Valores digitados: ficam como texto até o servidor receber. */
 export interface RascunhoDoPrograma {
   ativo: boolean;
+  convites_ativo: boolean;
+  convite_quando: QuandoOConviteConta;
+  convite_exige_sessao: boolean;
   validade_meses: string;
   teto_mensal: string;
   desconto_maximo_pct: string;
@@ -233,9 +269,14 @@ export interface RascunhoDoPrograma {
   v_nivel_ouro: string;
   v_nivel_platina: string;
   v_nivel_diamante: string;
+  v_convite_amigo: string;
+  v_convite_familiar: string;
+  v_convite_convidado: string;
+  convites_por_mes: string;
+  convite_validade_dias: string;
 }
 
-type CampoDoPrograma = Exclude<keyof RascunhoDoPrograma, 'ativo'>;
+export type CampoDoPrograma = Exclude<keyof RascunhoDoPrograma, 'ativo' | 'convites_ativo' | 'convite_quando' | 'convite_exige_sessao'>;
 
 /** Faixa que o servidor aceita em cada campo (a mesma das restrições da tabela). */
 export const LIMITES_DO_PROGRAMA: Record<CampoDoPrograma, { min: number; max: number; rotulo: string; decimal?: boolean }> = {
@@ -254,6 +295,11 @@ export const LIMITES_DO_PROGRAMA: Record<CampoDoPrograma, { min: number; max: nu
   v_nivel_ouro: { min: 0, max: 5000, rotulo: 'Nível Ouro' },
   v_nivel_platina: { min: 0, max: 5000, rotulo: 'Nível Platina' },
   v_nivel_diamante: { min: 0, max: 5000, rotulo: 'Nível Diamante' },
+  v_convite_amigo: { min: 0, max: 1000, rotulo: 'Bônus de quem convida um amigo' },
+  v_convite_familiar: { min: 0, max: 1000, rotulo: 'Bônus de quem convida um familiar' },
+  v_convite_convidado: { min: 0, max: 1000, rotulo: 'Bônus de boas-vindas do convidado' },
+  convites_por_mes: { min: 1, max: 50, rotulo: 'Convites premiados por mês' },
+  convite_validade_dias: { min: 7, max: 365, rotulo: 'Validade do convite' },
 };
 
 const CAMPOS_DO_PROGRAMA = Object.keys(LIMITES_DO_PROGRAMA) as CampoDoPrograma[];
@@ -263,8 +309,16 @@ function comoTexto(n: number): string {
 }
 
 export function rascunhoDoPrograma(p: ProgramaDeBonus): RascunhoDoPrograma {
-  const r = { ativo: p.ativo } as RascunhoDoPrograma;
-  for (const campo of CAMPOS_DO_PROGRAMA) r[campo] = comoTexto(p[campo]);
+  const r = {
+    ativo: p.ativo,
+    convites_ativo: p.convites_ativo ?? PADRAO_DOS_CONVITES.convites_ativo,
+    convite_quando: p.convite_quando ?? PADRAO_DOS_CONVITES.convite_quando,
+    convite_exige_sessao: p.convite_exige_sessao ?? PADRAO_DOS_CONVITES.convite_exige_sessao,
+  } as RascunhoDoPrograma;
+  for (const campo of CAMPOS_DO_PROGRAMA) {
+    const valor = p[campo] ?? (PADRAO_DOS_CONVITES as Record<string, unknown>)[campo];
+    r[campo] = comoTexto(Number(valor));
+  }
   return r;
 }
 
@@ -292,8 +346,10 @@ export function validarPrograma(r: RascunhoDoPrograma): ErrosDoFormulario {
   return erros;
 }
 
-export function programaParaEnvio(r: RascunhoDoPrograma): Record<string, number | boolean> {
-  const dados: Record<string, number | boolean> = { ativo: r.ativo };
+export function programaParaEnvio(r: RascunhoDoPrograma): Record<string, number | boolean | string> {
+  const dados: Record<string, number | boolean | string> = {
+    ativo: r.ativo, convites_ativo: r.convites_ativo, convite_quando: r.convite_quando, convite_exige_sessao: r.convite_exige_sessao,
+  };
   for (const campo of CAMPOS_DO_PROGRAMA) dados[campo] = lerNumero(r[campo], LIMITES_DO_PROGRAMA[campo].decimal);
   return dados;
 }
@@ -306,6 +362,11 @@ export function programaMudou(original: ProgramaDeBonus, r: RascunhoDoPrograma):
 /** Ligar o programa de novo (estava desligado) grava hoje como o início: pede confirmação antes. */
 export function estaLigandoAgora(original: ProgramaDeBonus, r: RascunhoDoPrograma): boolean {
   return r.ativo && !original.ativo;
+}
+
+/** Ligar os convites (estavam desligados) abre o link público e a aba Convidar dos clientes: pede confirmação antes. */
+export function estaLigandoConvites(original: ProgramaDeBonus, r: RascunhoDoPrograma): boolean {
+  return r.convites_ativo && !(original.convites_ativo ?? false);
 }
 
 export interface RascunhoDoItem {
@@ -408,6 +469,49 @@ export function cenariosDeCusto(p: ProgramaDeBonus, itens: ItemDoCatalogo[]): Ce
     });
   }
   return cenarios;
+}
+
+export interface ContaDosConvites {
+  porConvite: number;
+  doConvidador: number;
+  doConvidado: number;
+  porMes: number;
+  doConviteMaisCaro: number;
+  piorCasoPorCliente: number;
+}
+
+/** Quanto custa, em bônus, um convite que deu certo. Amigo e familiar podem valer diferente: a conta usa o mais caro dos dois. */
+export function contaDosConvites(amigo: number, familiar: number, convidado: number, porMes: number): ContaDosConvites {
+  const doConvidador = Math.max(amigo, familiar);
+  const porConvite = doConvidador + convidado;
+  return { porConvite, doConvidador, doConvidado: convidado, porMes, doConviteMaisCaro: porConvite, piorCasoPorCliente: porConvite * porMes };
+}
+
+export const CLIENTES_NO_EXEMPLO_DE_CONVITES = 10;
+
+export function cenariosDeConvites(conta: ContaDosConvites, valorDoBonus: number): CenarioDeCusto[] {
+  const reais = (bonus: number) => `≈ ${formatarReaisCurto(bonus * valorDoBonus)}`;
+  const mil = (n: number) => n.toLocaleString('pt-BR');
+  return [
+    {
+      titulo: 'Um convite que deu certo',
+      detalhe: `${mil(conta.doConvidador)} para quem convidou + ${mil(conta.doConvidado)} para o convidado = ${mil(conta.porConvite)} bônus`,
+      principal: reais(conta.porConvite),
+      secundario: '',
+    },
+    {
+      titulo: `${CLIENTES_NO_EXEMPLO_DE_CONVITES} clientes trazem 1 pessoa cada, no mês`,
+      detalhe: `${mil(conta.porConvite * CLIENTES_NO_EXEMPLO_DE_CONVITES)} bônus`,
+      principal: reais(conta.porConvite * CLIENTES_NO_EXEMPLO_DE_CONVITES),
+      secundario: '',
+    },
+    {
+      titulo: 'Pior caso por cliente, por mês',
+      detalhe: `${conta.porMes} ${conta.porMes === 1 ? 'convite premiado' : 'convites premiados'} × ${mil(conta.porConvite)} bônus`,
+      principal: reais(conta.piorCasoPorCliente),
+      secundario: '',
+    },
+  ];
 }
 
 // ── Ajuste manual na gaveta do cartão ──

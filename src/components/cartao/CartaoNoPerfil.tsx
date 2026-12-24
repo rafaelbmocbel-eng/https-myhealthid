@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import BonusNaGaveta from '@/components/cartao/BonusNaGaveta';
+import ConviteNaGaveta from '@/components/cartao/ConviteNaGaveta';
 import { Selo, SeloDoNivel, TEXTO_SUAVE } from '@/components/cartao/Selos';
 import { SemAcessoAoCartao, useCartaoDaEquipe, useEntregaDeBeneficio } from '@/hooks/useCartaoDaEquipe';
 import {
@@ -15,6 +16,7 @@ import {
   barraDosMeses, descricaoDoCarimbo, textoDoBeneficio, textoDoPacoteNoPerfil, textoDoProximoNivel,
   textoDoResumoDoMes, tituloDoBeneficio, tituloDoCarimbo, type CartaoDaEquipe, type MesNaBarra,
 } from '@/lib/cartaoDaEquipe';
+import { nomeCompleto } from '@/lib/clientesSumidos';
 import { cn } from '@/lib/utils';
 
 const ICONE_DO_CARIMBO: Record<TipoDeCarimbo, LucideIcon> = {
@@ -329,6 +331,7 @@ export default function CartaoNoPerfil({ pacienteId }: { pacienteId: string }) {
         <>
           <NivelDoCliente cartao={data} />
           <BonusNaGaveta pacienteId={pacienteId} />
+          <ConviteNaGaveta pacienteId={pacienteId} nome={nomeCompleto(data.paciente)} />
           <MesDoCliente cartao={data} />
           <Beneficios cartao={data} />
           <UltimosMeses cartao={data} />

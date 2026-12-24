@@ -10,10 +10,17 @@ import { useToast } from '@/hooks/use-toast';
 import LogoIcon from '@/components/LogoIcon';
 import logoFull from '@/assets/logo-myhealthid-horizontal.png';
 import { useUtmCapture, getCapturedUtm } from '@/hooks/useUtmCapture';
+import { corpoDoConvite, textoDoNomeVisivel, textoDoBonus, type ConviteRecebido } from '@/lib/convitePublico';
 
-export default function CadastroCliente() {
+interface CadastroClienteProps {
+  slug?: string;
+  convite?: ConviteRecebido;
+}
+
+export default function CadastroCliente({ slug: slugDoConvite, convite }: CadastroClienteProps = {}) {
   useUtmCapture();
-  const { slug } = useParams<{ slug: string }>();
+  const params = useParams<{ slug: string }>();
+  const slug = slugDoConvite ?? params.slug;
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -21,6 +28,7 @@ export default function CadastroCliente() {
   const [success, setSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [aceitouTermos, setAceitouTermos] = useState(false);
+  const [nomeVisivel, setNomeVisivel] = useState(false);
   const [form, setForm] = useState({ nome: '', email: '', telefone: '', password: '' });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -48,6 +56,7 @@ export default function CadastroCliente() {
           password: form.password,
           lgpd_aceite: true,
           origem_utm: utm || null,
+          ...(convite ? { convite: corpoDoConvite(convite, nomeVisivel) } : {}),
         },
       });
 
@@ -116,10 +125,17 @@ export default function CadastroCliente() {
           </div>
         </div>
         <div>
-          <h2 className="text-3xl lg:text-4xl font-black text-white leading-tight mb-4">
-            Comece sua jornada de<br />
-            <span style={{ color: 'hsl(190 85% 50%)' }}>saúde integrada</span>
-          </h2>
+          {convite ? (
+            <h2 className="text-3xl lg:text-4xl font-black text-white leading-tight mb-4">
+              {convite.primeiroNome} convidou você para<br />
+              <span style={{ color: 'hsl(190 85% 50%)' }}>cuidar da saúde junto</span>
+            </h2>
+          ) : (
+            <h2 className="text-3xl lg:text-4xl font-black text-white leading-tight mb-4">
+              Comece sua jornada de<br />
+              <span style={{ color: 'hsl(190 85% 50%)' }}>saúde integrada</span>
+            </h2>
+          )}
           <p className="text-white/60 text-sm leading-relaxed max-w-md">
             Cadastre-se para acessar seu portal personalizado com evolução, exercícios guiados, agenda interativa e muito mais.
           </p>
@@ -152,9 +168,11 @@ export default function CadastroCliente() {
             <div className="inline-flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-primary/10 mb-3">
               <UserPlus className="h-6 w-6 sm:h-7 sm:w-7 text-primary" />
             </div>
-            <h1 className="text-lg sm:text-xl font-black text-foreground">Criar sua conta</h1>
+            <h1 className="text-lg sm:text-xl font-black text-foreground">
+              {convite ? `${convite.primeiroNome} convidou você` : 'Criar sua conta'}
+            </h1>
             <p className="text-muted-foreground text-xs mt-1">
-              Preencha seus dados para acessar o portal do paciente
+              {convite ? textoDoBonus(convite.bonus) : 'Preencha seus dados para acessar o portal do paciente'}
             </p>
           </div>
 
@@ -229,9 +247,28 @@ export default function CadastroCliente() {
               </span>
             </label>
 
+            {convite && (
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={nomeVisivel}
+                  onChange={(e) => setNomeVisivel(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-border accent-primary"
+                />
+                <span className="text-[11px] text-muted-foreground leading-snug">
+                  {textoDoNomeVisivel(convite.primeiroNome)}
+                </span>
+              </label>
+            )}
+
             <Button type="submit" className="w-full h-11 rounded-xl font-bold text-sm" disabled={submitting || !aceitouTermos}>
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Cadastrar e acessar portal'}
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : convite ? 'Criar minha conta' : 'Cadastrar e acessar portal'}
             </Button>
+            {convite && convite.bonus > 0 && (
+              <p className="text-center text-[11px] text-muted-foreground">
+                Os bônus entram depois da sua primeira sessão feita.
+              </p>
+            )}
           </form>
 
           <p className="text-center text-[11px] text-muted-foreground mt-4">

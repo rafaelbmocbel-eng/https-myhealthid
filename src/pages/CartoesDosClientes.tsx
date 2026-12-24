@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import AppLayout from '@/components/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import ConvitesDosClientes from '@/components/cartao/ConvitesDosClientes';
 import GavetaDoCartao from '@/components/cartao/GavetaDoCartao';
 import RankingDePontos from '@/components/cartao/RankingDePontos';
 import TrocasDeBonus from '@/components/cartao/TrocasDeBonus';
@@ -120,18 +121,21 @@ const TITULOS_DAS_VISOES: Record<VisaoDosCartoes, string> = {
   lista: 'Cartões dos clientes',
   ranking: 'Ranking de pontos',
   trocas: 'Trocas e bônus',
+  convites: 'Convites dos clientes',
 };
 
 const TEXTOS_DAS_VISOES: Record<VisaoDosCartoes, string> = {
   lista: 'Quem está em cada nível, quem pode perder a sequência, quantos pontos cada cliente tem e quais benefícios estão para entregar. Os números vêm dos registros do app, não de anotação manual.',
   ranking: 'Quem mais vem ao cuidado. Cada carimbo do cartão vale 1 ponto (até 6 por mês). Só a equipe vê esta tela: o cliente não vê a posição de ninguém.',
   trocas: 'O que os clientes pediram com os bônus e ainda não foi entregue. Quem atende e a recepção entregam; o saldo de cada cliente só aparece para o administrador e o profissional responsável.',
+  convites: 'Quem convidou quem, como o convite entrou e em que ponto está. A equipe não precisa fazer nada para o bônus sair: o servidor paga quando a 1ª sessão é marcada como atendida.',
 };
 
 export default function CartoesDosClientes() {
   const [parametros, setParametros] = useSearchParams();
   const visaoPedida = parametros.get('visao');
-  const visao: VisaoDosCartoes = visaoPedida === 'ranking' || visaoPedida === 'trocas' ? visaoPedida : 'lista';
+  const visao: VisaoDosCartoes = visaoPedida === 'ranking' || visaoPedida === 'trocas' || visaoPedida === 'convites' ? visaoPedida : 'lista';
+  const dosCartoes = visao === 'lista' || visao === 'ranking';
   const trocasPendentes = useTrocasPendentes();
   const [escopo, setEscopo] = useState<EscopoDosCartoes>('meus');
   const meus = useCartoesDosClientes('meus');
@@ -216,7 +220,7 @@ export default function CartoesDosClientes() {
             <p className={cn('m-0 max-w-[62ch] text-[15px] leading-normal', TEXTO_SUAVE)}>{TEXTOS_DAS_VISOES[visao]}</p>
           </div>
           <div className="flex flex-col items-start gap-2 sm:items-end">
-            {podeVerAClinica && visao !== 'trocas' && (
+            {podeVerAClinica && dosCartoes && (
               <Alternador<EscopoDosCartoes>
                 rotulo="Quais clientes mostrar"
                 opcoes={[['meus', 'Meus clientes'], ['clinica', 'Clínica toda']]}
@@ -242,6 +246,7 @@ export default function CartoesDosClientes() {
                     )}
                   </span>
                 )],
+                ['convites', 'Convites'],
               ]}
               valor={visao}
               aoEscolher={trocarVisao}
@@ -249,14 +254,14 @@ export default function CartoesDosClientes() {
           </div>
         </header>
 
-        {visao !== 'trocas' && isError && (
+        {dosCartoes && isError && (
           <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
             <span>Não consegui carregar os cartões agora. Confira a conexão e tente de novo.</span>
             <Button type="button" variant="outline" size="sm" className="min-h-10" onClick={() => void refetch()}>Tentar de novo</Button>
           </div>
         )}
 
-        {visao !== 'trocas' && isPending && !isError && (
+        {dosCartoes && isPending && !isError && (
           <div className="flex flex-col gap-4" aria-busy="true" aria-label="Carregando">
             <Skeleton className="h-28 w-full rounded-2xl" />
             <Skeleton className="h-64 w-full rounded-2xl" />
@@ -264,6 +269,8 @@ export default function CartoesDosClientes() {
         )}
 
         {visao === 'trocas' && <TrocasDeBonus />}
+
+        {visao === 'convites' && <ConvitesDosClientes />}
 
         {data && visao === 'ranking' && (
           <>

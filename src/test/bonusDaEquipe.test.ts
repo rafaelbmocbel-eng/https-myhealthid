@@ -134,7 +134,8 @@ describe('formulário das regras', () => {
     expect(envio.v_carimbo).toBe(7);
     expect(envio.valor_do_bonus).toBeCloseTo(0.35);
     expect(envio.ativo).toBe(true);
-    expect(Object.values(envio).every(v => typeof v === 'number' || typeof v === 'boolean')).toBe(true);
+    expect(envio.convite_quando).toBe('atendida');
+    expect(Object.entries(envio).every(([campo, v]) => typeof v === 'number' || typeof v === 'boolean' || campo === 'convite_quando')).toBe(true);
   });
 
   it('ligar o programa que estava desligado pede confirmação; salvar com ele já ligado, não', () => {

@@ -103,7 +103,7 @@ select t, false from unnest(array[
   'pagamentos_paciente_auditoria', 'vendas', 'controle_sessoes', 'wellness_assinaturas', 'recompensas_resgates',
   'agendamentos', 'atencao_dispensadas', 'cartao_pausas', 'cartao_beneficios_entregues', 'clientes_alta', 'agenda_lista_espera', 'links_agenda_paciente', 'links_avaliacao', 'evento_inscricoes',
   'paciente_servicos', 'checkin_pedidos', 'checkin_preferencias', 'clinica_pacientes_lixeira',
-  'bonus_lancamentos', 'bonus_trocas', 'agente_disparos', 'mensagens_whatsapp', 'whatsapp_conversas', 'notificacao_envios', 'chat_mensagens',
+  'bonus_lancamentos', 'bonus_trocas', 'bonus_convite_codigos', 'agente_disparos', 'mensagens_whatsapp', 'whatsapp_conversas', 'notificacao_envios', 'chat_mensagens',
   'nps_respostas', 'pesquisas_nps', 'xp_eventos', 'paciente_dicas', 'voice_assessment_jobs', 'wearable_sync_log']) t;
 
 select is(

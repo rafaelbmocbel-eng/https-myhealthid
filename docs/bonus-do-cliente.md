@@ -77,4 +77,95 @@ Nenhuma tabela é aberta ao app. Tudo passa por funções (RPC) que conferem que
 2. **Aspecto fiscal e dos conselhos**: bônus que vira desconto ou sessão grátis pode ter regra própria. Confirmar com contador e advogado.
 3. **Free x premium**: nesta etapa todo cliente do programa ganha. Falta decidir se o bônus é só do premium.
 4. **Ligar o programa**: só o administrador liga. Antes, revisar os valores de exemplo e o custo estimado (1 bônus ≈ R$ 0,20).
-5. **Etapa 2**: convidar amigos e familiares (indicação). Fora desta entrega.
+5. **Etapa 2** (convites): construída, veja a seção abaixo. Nasce desligada.
+
+---
+
+# Etapa 2: convidar amigos e familiares
+
+O cliente que já faz o cuidado convida pessoas do círculo dele por um **link pessoal**. Quando a pessoa convidada se cadastra e faz a
+**primeira sessão**, quem convidou ganha bônus e a pessoa convidada também (boas-vindas). Pedido do Rafael: "gostei dele dar o bônus
+como sessão para amigo" (presentear sessão é a **etapa 3**, ainda só em desenho).
+
+Desenho aprovado: 4 telas (Convite do cliente 1 e 2, Convite da equipe, Convite regras). Migração: `20261225100000_bonus_convites.sql`.
+Teste de banco: `supabase/tests/database/45_bonus_convites.test.sql`. Teste estático: `src/test/migracaoBonusConvites.test.ts`.
+
+## Regras (valores de exemplo; quem define é o administrador)
+
+| Regra | Exemplo | Observação |
+|---|---|---|
+| Quem convida um amigo / um familiar | +100 / +100 | valores separados; zero desliga |
+| Quem é convidado (boas-vindas) | +50 | paga no dia da 1ª sessão e **não espera a fila do mês** |
+| O bônus entra quando | sessão atendida | ou "atendida e paga" (cobrança registrada como paga) |
+| Convites premiados por mês | 5 por cliente | o que passar fica **em fila** e é pago no mês seguinte, sem perder |
+| O convite vale por | 60 dias | contados do cadastro; sem 1ª sessão nesse prazo, **vence** |
+| Só convida quem já fez uma sessão | ligado | evita conta criada só para convidar |
+
+- **Nasce desligado**: `bonus_programas.convites_ativo` é separado do liga/desliga do programa. Desligado, o link não vale, nada é
+  gravado e a aba **Convidar** não aparece. O administrador liga em Configurações › Bônus do cliente (a tela pede confirmação).
+- Convite e boas-vindas **não contam no teto mensal** dos ganhos recorrentes (como o nível). O valor é gravado no lançamento na hora.
+- Cada pagamento é gravado **uma vez só** (chave `convite|<id>` e `boas_vindas|<id>` no livro-razão). Nada é apagado.
+- Só paga se o **programa e os convites** estiverem ligados no momento do pagamento.
+
+## O que o servidor confere (o cliente não consegue "marcar" nada)
+
+O cadastro público passa pela Edge Function `register-patient`, que chama `bonus_convite_registrar_cadastro` (só a chave de serviço).
+Ela **recusa em silêncio**: o cadastro acontece normalmente e quem convidou nunca fica sabendo. Não vale se for: a mesma pessoa
+(e-mail ou conta iguais); telefone de quem convidou num convite de **amigo** (família divide telefone, então "familiar" pode); quem já
+era cliente da mesma equipe (e-mail igual, ou telefone igual com nome parecido); quem já usou outro convite; equipe diferente; quem
+convidou sem direito (programa ou convites desligados, vínculo encerrado, sem sessão feita quando o administrador exige).
+
+O link público `/convite/:codigo` chama a Edge Function `convite-publico`. Devolve só: primeiro nome de quem convidou, o `slug` do
+profissional e o bônus de boas-vindas. Código de 6 caracteres (alfabeto sem 0, 1, O, I, L). Código inválido ou sem direito devolve
+`{valido:false}` com HTTP 200, sem dizer o motivo. **Ainda não há limite de tentativas** (só o tamanho do código protege).
+
+O tipo (amigo ou familiar) vem do link (`?t=familiar`), escolhido por quem convida na folha **Enviar convite**.
+
+## Quando o bônus sai
+
+Não é instantâneo: o servidor apura quando **quem convidou abre o app**, quando **o convidado abre o app**, quando **a equipe abre
+a aba Convites** e na **rotina diária** (`bonus_rotina_diaria`, 06:41 UTC; agora devolve também `convites`). Quem convidou trava a fila
+inteira dele (lock 44, o mesmo do bônus); convidado, equipe e rotina só **tentam** a trava, sem esperar.
+
+## Privacidade
+
+- **Quem convidou vê**: o primeiro nome do convidado, **só se ele deixou** (caixa opcional no cadastro), o tipo, a situação, as datas
+  e o próprio bônus. **Nunca** sobrenome, telefone, e-mail, respostas de saúde ou tratamento.
+- **Profissionais que cuidam do cliente e administrador veem** o convite completo (nome, origem, situação, valores).
+- **Recepção** vê quem convidou quem (para registrar indicação), mas **sem valores e sem custo**, e não abre a gaveta do cartão.
+- Colega de outro profissional não acha quem indicou clientes de outro profissional.
+
+## A equipe registra quem indicou
+
+Para o cliente novo que veio por alguém e não usou o link: **Registrar quem indicou** (aba Convites, página da recepção e gaveta do
+cartão). Só antes da 1ª sessão, com **motivo obrigatório**; fica guardado com o nome de quem registrou e conta no limite mensal de
+quem indicou. **Cancelar convite** (aba Convites, só quem vê valores): só convite que ainda espera (aguardando ou em fila), com
+motivo.
+
+## Funções
+
+- Cadastro público (só `service_role`): `bonus_convite_resolver`, `bonus_convite_registrar_cadastro`
+- Cliente: `bonus_convites_do_cliente`
+- Equipe: `bonus_convites_da_equipe`, `bonus_convite_da_equipe`, `bonus_convite_buscar`, `bonus_convite_registrar_indicacao`, `bonus_convite_cancelar`
+- Administrador: `bonus_programa_salvar` (aceita os campos novos; `bonus_programa_obter` os devolve)
+
+## Telas
+
+- Cliente: aba **Convidar** do cartão (`?aba=convidar`, `ConvidarAmigos.tsx`), cartão "Convide quem você gosta" na aba Bônus e linha em
+  "Como ganhar". Só aparece com convites ligados.
+- Convidado: `/convite/:codigo` (`ConvitePublico.tsx`) reaproveita `CadastroCliente`, com o título "{Nome} convidou você".
+- Equipe: quarta visão **Convites** em Cartões dos clientes (`ConvitesDosClientes.tsx`, `?visao=convites`), seção na página da
+  recepção (`/trocas-de-bonus`), bloco na gaveta (`ConviteNaGaveta.tsx`) e `RegistrarIndicacao.tsx`.
+- Administrador: seção **Convidar amigos e familiares** em `ConfiguracoesBonus.tsx`, com a conta de custo (convite que deu certo,
+  10 clientes trazendo 1 pessoa, pior caso por cliente).
+
+## Pontos para decidir (Rafael) antes de ligar
+
+1. **Texto jurídico / LGPD**: a caixa opcional do cadastro ("Quero que {Nome} veja o meu primeiro nome na lista de convidados.
+   (opcional)") e uma linha sobre convites na Política de Privacidade ainda **não têm OK**. O texto da caixa é provisório. Nenhuma
+   política ou termo foi alterado.
+2. **Aviso por WhatsApp** a quem convidou ("você ganhou 100 bônus pelo seu convite") **não foi construído**: hoje só extrato e lista.
+   Depende de decidir o motor de mensagens e o aceite.
+3. **Limite de tentativas** no link público.
+4. **Aspecto fiscal e dos conselhos** (mesmo ponto da etapa 1), agora também para o bônus de indicação.
+5. **Presentear sessão a um amigo** (etapa 3): a ser desenhada antes de qualquer construção.

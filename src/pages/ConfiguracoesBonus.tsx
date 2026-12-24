@@ -14,10 +14,11 @@ import { Switch } from '@/components/ui/switch';
 import { TEXTO_SUAVE } from '@/components/cartao/Selos';
 import { RecusaDoBonus, useProgramaDeBonus, useSalvarItem, useSalvarPrograma } from '@/hooks/useBonusDaEquipe';
 import {
-  LIMITES_DO_PROGRAMA, PERIODOS_DO_LIMITE, TIPOS_DE_ITEM, cenariosDeCusto, estaLigandoAgora, itemEmBranco, itemParaEnvio,
-  lerNumero, programaMudou, programaParaEnvio, rascunhoDoItem, rascunhoDoPrograma, textoDoErroDaEquipe, textoDoLimiteDoItem,
-  validarItem, validarPrograma,
-  type ErrosDoFormulario, type ItemDoCatalogo, type ProgramaComCatalogo, type ProgramaDeBonus, type RascunhoDoItem, type RascunhoDoPrograma,
+  LIMITES_DO_PROGRAMA, PERIODOS_DO_LIMITE, TIPOS_DE_ITEM, cenariosDeConvites, cenariosDeCusto, contaDosConvites, estaLigandoAgora,
+  estaLigandoConvites, itemEmBranco, itemParaEnvio, lerNumero, programaMudou, programaParaEnvio, rascunhoDoItem, rascunhoDoPrograma,
+  textoDoErroDaEquipe, textoDoLimiteDoItem, validarItem, validarPrograma,
+  type CampoDoPrograma, type CenarioDeCusto, type ErrosDoFormulario, type ItemDoCatalogo, type ProgramaComCatalogo, type ProgramaDeBonus, type QuandoOConviteConta,
+  type RascunhoDoItem, type RascunhoDoPrograma,
 } from '@/lib/bonusDaEquipe';
 import { dataComAno, type PeriodoDoLimite, type TipoDeItem } from '@/lib/bonusDoCliente';
 import { cn } from '@/lib/utils';
@@ -250,20 +251,7 @@ function Catalogo({ programa, itens }: { programa: ProgramaDeBonus; itens: ItemD
   );
 }
 
-function CustoEstimado({ programa, itens, rascunho }: { programa: ProgramaDeBonus; itens: ItemDoCatalogo[]; rascunho: RascunhoDoPrograma }) {
-  const cenarios = useMemo(() => {
-    const lido = (campo: keyof typeof LIMITES_DO_PROGRAMA): number => {
-      const n = lerNumero(rascunho[campo], LIMITES_DO_PROGRAMA[campo].decimal);
-      return Number.isNaN(n) ? programa[campo] : n;
-    };
-    const aoVivo: ProgramaDeBonus = {
-      ...programa,
-      valor_do_bonus: lido('valor_do_bonus'), v_carimbo: lido('v_carimbo'), v_mes_completo: lido('v_mes_completo'),
-      v_mes_sem_faltar: lido('v_mes_sem_faltar'), v_pagamento: lido('v_pagamento'), max_pagamentos_mes: lido('max_pagamentos_mes'),
-      teto_mensal: lido('teto_mensal'),
-    };
-    return cenariosDeCusto(aoVivo, itens);
-  }, [programa, itens, rascunho]);
+function ListaDeCenarios({ cenarios }: { cenarios: CenarioDeCusto[] }) {
   return (
     <ul className="m-0 flex list-none flex-col gap-2.5 p-5 pt-3">
       {cenarios.map(c => (
@@ -274,7 +262,7 @@ function CustoEstimado({ programa, itens, rascunho }: { programa: ProgramaDeBonu
           </span>
           <span className="flex flex-none flex-col items-end">
             <span className="text-sm font-bold tabular-nums text-[#7A5600] dark:text-[#F2C45A]">{c.principal}</span>
-            <span className={cn('text-xs tabular-nums', TEXTO_SUAVE)}>{c.secundario}</span>
+            {c.secundario && <span className={cn('text-xs tabular-nums', TEXTO_SUAVE)}>{c.secundario}</span>}
           </span>
         </li>
       ))}
@@ -282,17 +270,125 @@ function CustoEstimado({ programa, itens, rascunho }: { programa: ProgramaDeBonu
   );
 }
 
+function LinhaComChave({ rotulo, dica, ligado, aoMudar }: { rotulo: string; dica: string; ligado: boolean; aoMudar: (v: boolean) => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5 last:border-b-0">
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-sm font-bold">{rotulo}</span>
+        <span className={cn('text-[13px] leading-snug', TEXTO_SUAVE)}>{dica}</span>
+      </span>
+      <Switch checked={ligado} onCheckedChange={aoMudar} aria-label={rotulo} />
+    </div>
+  );
+}
+
+const QUANDO_O_CONVITE_CONTA: [QuandoOConviteConta, string][] = [['atendida', 'Sessão atendida'], ['atendida_paga', 'Atendida e paga']];
+
+function QuandoOBonusEntra({ valor, aoMudar }: { valor: QuandoOConviteConta; aoMudar: (v: QuandoOConviteConta) => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-sm font-bold">O bônus entra quando</span>
+        <span className={cn('text-[13px] leading-snug', TEXTO_SUAVE)}>
+          {valor === 'atendida'
+            ? 'o profissional marca a 1ª sessão do convidado como atendida'
+            : 'a 1ª sessão do convidado é atendida e a cobrança está registrada como paga'}
+        </span>
+      </span>
+      <div role="group" aria-label="O bônus do convite entra quando" className="flex rounded-2xl bg-[#EEF1F6] p-1 dark:bg-white/10">
+        {QUANDO_O_CONVITE_CONTA.map(([chave, nome]) => (
+          <button
+            key={chave}
+            type="button"
+            aria-pressed={valor === chave}
+            onClick={() => aoMudar(chave)}
+            className={cn(
+              'min-h-10 rounded-xl px-3.5 text-sm font-semibold',
+              valor === chave ? 'bg-card text-foreground shadow-sm' : 'text-[#566074] dark:text-muted-foreground',
+            )}
+          >
+            {nome}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PassosDoConvite({ rascunho }: { rascunho: RascunhoDoPrograma }) {
+  const lido = (campo: keyof typeof LIMITES_DO_PROGRAMA) => {
+    const n = lerNumero(rascunho[campo], LIMITES_DO_PROGRAMA[campo].decimal);
+    return Number.isNaN(n) ? null : n.toLocaleString('pt-BR');
+  };
+  const passos: [string, string][] = [
+    ['O cliente convida', `${rascunho.convite_exige_sessao ? 'Só quem já fez uma sessão e tem vínculo ativo.' : 'Quem tem vínculo ativo.'} Um link por cliente, até ${lido('convites_por_mes') ?? '?'} convites premiados por mês.`],
+    ['O convidado abre o link', 'Vê só o primeiro nome de quem convidou. Cria a própria conta, com o e-mail dele, e aceita o termo dele.'],
+    ['O servidor confere o cadastro', 'Não vale se for a mesma pessoa, se já era cliente (mesmo e-mail, ou mesmo telefone com nome parecido) ou se já usou outro convite. Telefone igual ao de quem convidou só vale para familiar. Se não valer, a pessoa se cadastra normalmente e ninguém é avisado.'],
+    ['Chega a 1ª sessão', rascunho.convite_quando === 'atendida'
+      ? `O profissional marca como atendida. Passou o prazo (${lido('convite_validade_dias') ?? '?'} dias) sem sessão, o convite vence.`
+      : `O profissional marca como atendida e a cobrança é registrada como paga. Passou o prazo (${lido('convite_validade_dias') ?? '?'} dias) sem isso, o convite vence.`],
+    ['Os dois ganham', `Quem convidou ganha ${lido('v_convite_amigo') ?? '?'} (amigo) ou ${lido('v_convite_familiar') ?? '?'} (familiar); o convidado ganha ${lido('v_convite_convidado') ?? '?'}. Tudo fica no extrato dos dois e na aba Convites.`],
+  ];
+  return (
+    <section aria-label="O caminho do convite" className={cn(CARTAO, 'p-5')}>
+      <h2 className="text-[17px] font-bold tracking-tight">O caminho do convite e o que o servidor confere</h2>
+      <p className={cn('m-0 mt-1 text-[13.5px]', TEXTO_SUAVE)}>Nada disso depende de alguém apertar um botão.</p>
+      <ol className="m-0 mt-3 flex list-none flex-col p-0">
+        {passos.map(([titulo, texto], i) => (
+          <li key={titulo} className="flex items-start gap-3 border-t border-border py-3 first:border-t-0">
+            <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-[#E6EEF8] text-xs font-bold text-[#203760] dark:bg-white/10 dark:text-white" aria-hidden>{i + 1}</span>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-sm font-bold">{titulo}</span>
+              <span className={cn('text-[13px] leading-normal', TEXTO_SUAVE)}>{texto}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function QuemVeOQue() {
+  return (
+    <section aria-label="Quem vê o quê nos convites" className="rounded-2xl border border-[#E0B13C] bg-[#FFF8E1] p-5 text-[#5C4300] dark:bg-yellow-900/20 dark:text-yellow-100">
+      <h2 className="text-[17px] font-bold tracking-tight">Quem vê o quê</h2>
+      <ul className="mb-0 mt-2 flex list-none flex-col gap-2 p-0 text-[13.5px] leading-normal">
+        <li><strong>Quem convidou vê:</strong> o primeiro nome do convidado, só se ele deixar, e se já fez a 1ª sessão.</li>
+        <li><strong>Quem convidou nunca vê:</strong> sobrenome, telefone, e-mail, o que a pessoa respondeu ou o que está tratando.</li>
+        <li><strong>A equipe do cliente e você veem:</strong> o convite completo, com nome, origem e situação.</li>
+      </ul>
+    </section>
+  );
+}
+
+function CustoEstimado({ programa, itens, rascunho }: { programa: ProgramaDeBonus; itens: ItemDoCatalogo[]; rascunho: RascunhoDoPrograma }) {
+  const cenarios = useMemo(() => {
+    const lido = (campo: keyof typeof LIMITES_DO_PROGRAMA): number => {
+      const n = lerNumero(rascunho[campo], LIMITES_DO_PROGRAMA[campo].decimal);
+      return Number.isNaN(n) ? Number(programa[campo] ?? 0) : n;
+    };
+    const aoVivo: ProgramaDeBonus = {
+      ...programa,
+      valor_do_bonus: lido('valor_do_bonus'), v_carimbo: lido('v_carimbo'), v_mes_completo: lido('v_mes_completo'),
+      v_mes_sem_faltar: lido('v_mes_sem_faltar'), v_pagamento: lido('v_pagamento'), max_pagamentos_mes: lido('max_pagamentos_mes'),
+      teto_mensal: lido('teto_mensal'),
+    };
+    return cenariosDeCusto(aoVivo, itens);
+  }, [programa, itens, rascunho]);
+  return <ListaDeCenarios cenarios={cenarios} />;
+}
+
 function Formulario({ dados }: { dados: ProgramaComCatalogo }) {
   const { programa, itens } = dados;
   const salvar = useSalvarPrograma();
   const [r, setR] = useState<RascunhoDoPrograma>(() => rascunhoDoPrograma(programa));
   const [tentou, setTentou] = useState(false);
-  const [confirmando, setConfirmando] = useState(false);
+  const [confirmando, setConfirmando] = useState<{ programa: boolean; convites: boolean } | null>(null);
   const erros = validarPrograma(r);
   const mudou = programaMudou(programa, r);
-  const mudar = (campo: keyof RascunhoDoPrograma) => (valor: string) => setR(atual => ({ ...atual, [campo]: valor }));
+  const mudar = (campo: CampoDoPrograma) => (valor: string) => setR(atual => ({ ...atual, [campo]: valor }));
   const erroDe = (campo: string) => (tentou ? erros[campo] : undefined);
-  const numero = (campo: Exclude<keyof RascunhoDoPrograma, 'ativo'>, rotulo: string, dica?: string, sufixo?: string, largura?: string) => (
+  const numero = (campo: CampoDoPrograma, rotulo: string, dica?: string, sufixo?: string, largura?: string) => (
     <Numero
       rotulo={rotulo}
       dica={dica}
@@ -304,6 +400,17 @@ function Formulario({ dados }: { dados: ProgramaComCatalogo }) {
       largura={largura}
     />
   );
+
+  const cenariosDosConvites = useMemo(() => {
+    const lido = (campo: keyof typeof LIMITES_DO_PROGRAMA, padrao: number): number => {
+      const n = lerNumero(r[campo], LIMITES_DO_PROGRAMA[campo].decimal);
+      return Number.isNaN(n) ? padrao : n;
+    };
+    const conta = contaDosConvites(
+      lido('v_convite_amigo', 0), lido('v_convite_familiar', 0), lido('v_convite_convidado', 0), lido('convites_por_mes', programa.convites_por_mes ?? 5),
+    );
+    return cenariosDeConvites(conta, lido('valor_do_bonus', programa.valor_do_bonus));
+  }, [r, programa]);
 
   const gravar = async () => {
     try {
@@ -322,8 +429,10 @@ function Formulario({ dados }: { dados: ProgramaComCatalogo }) {
       toast.error('Confira os campos marcados em vermelho.');
       return;
     }
-    if (estaLigandoAgora(programa, r)) {
-      setConfirmando(true);
+    const ligandoPrograma = estaLigandoAgora(programa, r);
+    const ligandoConvites = estaLigandoConvites(programa, r);
+    if (ligandoPrograma || ligandoConvites) {
+      setConfirmando({ programa: ligandoPrograma, convites: ligandoConvites });
       return;
     }
     void gravar();
@@ -385,6 +494,34 @@ function Formulario({ dados }: { dados: ProgramaComCatalogo }) {
               {numero('v_nivel_diamante', 'Diamante', undefined, 'bônus')}
             </Quadro>
 
+            <Quadro
+              titulo="Convidar amigos e familiares"
+              descricao="O cliente indica; os dois ganham quando o convidado faz a 1ª sessão. Nasce desligado e é separado do resto do programa."
+            >
+              <LinhaComChave
+                rotulo="Convites ligados"
+                dica={r.ativo ? 'Liga o link do convite e a aba Convidar do cliente.' : 'O programa de bônus está desligado: os convites só valem com ele ligado.'}
+                ligado={r.convites_ativo}
+                aoMudar={v => setR(atual => ({ ...atual, convites_ativo: v }))}
+              />
+              {numero('v_convite_amigo', 'Quem convida um amigo ganha', 'zero desliga o bônus de quem convida', 'bônus')}
+              {numero('v_convite_familiar', 'Quem convida um familiar ganha', 'pode ser diferente do amigo', 'bônus')}
+              {numero('v_convite_convidado', 'Quem é convidado ganha', 'boas-vindas, na 1ª sessão', 'bônus')}
+              <QuandoOBonusEntra valor={r.convite_quando} aoMudar={v => setR(atual => ({ ...atual, convite_quando: v }))} />
+              {numero('convites_por_mes', 'Convites premiados por mês', 'por cliente; o que passar conta no mês seguinte, sem perder', 'convites')}
+              {numero('convite_validade_dias', 'O convite vale por', 'depois que o convidado se cadastra; sem a 1ª sessão nesse prazo, vence', 'dias')}
+              <LinhaComChave
+                rotulo="Só convida quem já fez uma sessão"
+                dica="cliente com vínculo ativo; evita conta criada só para convidar"
+                ligado={r.convite_exige_sessao}
+                aoMudar={v => setR(atual => ({ ...atual, convite_exige_sessao: v }))}
+              />
+            </Quadro>
+
+            <Quadro titulo="Quanto os convites custam" descricao="Usa o valor de 1 bônus definido logo abaixo. É só uma estimativa para você ajustar os valores com segurança.">
+              <ListaDeCenarios cenarios={cenariosDosConvites} />
+            </Quadro>
+
             <Quadro titulo="Quanto isso custa" descricao="Uma conta simples do que o programa custa, para você ajustar os valores com segurança. É só uma estimativa.">
               <Numero
                 rotulo="Quanto custa 1 bônus para você, em média"
@@ -419,21 +556,30 @@ function Formulario({ dados }: { dados: ProgramaComCatalogo }) {
               {numero('desconto_maximo_pct', 'Desconto máximo por sessão', 'nenhum item de desconto pode passar disso', '%')}
               {numero('pedido_validade_dias', 'Pedido de troca vale por', 'depois disso os bônus voltam para o saldo do cliente', 'dias')}
             </Quadro>
+
+            <PassosDoConvite rascunho={r} />
+            <QuemVeOQue />
           </div>
         </div>
       </div>
 
-      <AlertDialog open={confirmando} onOpenChange={setConfirmando}>
+      <AlertDialog open={confirmando !== null} onOpenChange={aberto => { if (!aberto) setConfirmando(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Ligar o programa de bônus?</AlertDialogTitle>
+            <AlertDialogTitle>{confirmando?.programa ? 'Ligar o programa de bônus?' : 'Ligar os convites?'}</AlertDialogTitle>
             <AlertDialogDescription>
-              O programa começa a valer hoje. O que os clientes fizeram antes de hoje não gera bônus. A aba Bônus passa a aparecer no app dos clientes.
+              {confirmando?.programa
+                ? 'O programa começa a valer hoje. O que os clientes fizeram antes de hoje não gera bônus. A aba Bônus passa a aparecer no app dos clientes.'
+                : ''}
+              {confirmando?.programa && confirmando.convites ? ' ' : ''}
+              {confirmando?.convites
+                ? 'Os convites também ficam ligados: o link de convite passa a valer, quem já fez uma sessão vê a aba Convidar e o cadastro por convite mostra uma caixa opcional sobre o primeiro nome.'
+                : ''}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="min-h-11">Voltar</AlertDialogCancel>
-            <AlertDialogAction className="min-h-11" onClick={() => void gravar()}>Ligar e salvar</AlertDialogAction>
+            <AlertDialogAction className="min-h-11" onClick={() => { setConfirmando(null); void gravar(); }}>Ligar e salvar</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

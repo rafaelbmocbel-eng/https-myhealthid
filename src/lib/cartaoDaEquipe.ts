@@ -218,7 +218,7 @@ export function filtrarCartoes(
 }
 
 export type OrdemDosCartoes = 'pontos' | 'meses' | 'carimbos' | 'nome';
-export type VisaoDosCartoes = 'lista' | 'ranking' | 'trocas';
+export type VisaoDosCartoes = 'lista' | 'ranking' | 'trocas' | 'convites';
 
 export const ORDENS_DOS_CARTOES: [OrdemDosCartoes, string][] = [
   ['pontos', 'Pontos'],

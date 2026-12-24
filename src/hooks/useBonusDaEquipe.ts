@@ -34,7 +34,7 @@ export class RecusaDoBonus extends Error {
   }
 }
 
-function erroDoServidor(erro: { message: string; code?: string }): Error {
+export function erroDoServidor(erro: { message: string; code?: string }): Error {
   if (erro.code === '42501' && !/so_|dono/.test(erro.message)) return new SemAcessoAoCartao();
   return new RecusaDoBonus(erro.message, erro.code);
 }

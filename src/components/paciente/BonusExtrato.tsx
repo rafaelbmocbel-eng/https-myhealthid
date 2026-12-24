@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  ArrowLeft, Award, Check, CircleDollarSign, Gift, Heart, Hourglass, Settings2, Star, type LucideIcon,
+  ArrowLeft, Award, Check, CircleDollarSign, Gift, Heart, Hourglass, Settings2, Smile, Star, UserPlus, type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -28,6 +28,8 @@ function iconeDaLinha(l: LinhaDoExtrato): { Icone: LucideIcon; cor: string } {
   if (l.regra === 'mes_completo') return { Icone: Check, cor: 'bg-[#E4F4EC] text-[#1B7F4E] dark:bg-emerald-900/30 dark:text-emerald-300' };
   if (l.regra === 'pagamento') return { Icone: CircleDollarSign, cor: 'bg-[#E6EEF8] text-[#1D4F91] dark:bg-blue-900/30 dark:text-blue-200' };
   if (l.regra === 'mes_sem_faltar') return { Icone: Heart, cor: 'bg-[#FBE4E4] text-[#A32626] dark:bg-red-900/30 dark:text-red-300' };
+  if (l.regra === 'convite') return { Icone: UserPlus, cor: 'bg-[#E4F4EC] text-[#1B7F4E] dark:bg-emerald-900/30 dark:text-emerald-300' };
+  if (l.regra === 'boas_vindas') return { Icone: Smile, cor: 'bg-[#E8DDF5] text-[#5B2E91] dark:bg-purple-900/30 dark:text-purple-200' };
   if (l.regra === 'nivel') return { Icone: Award, cor: 'bg-[#E8DDF5] text-[#5B2E91] dark:bg-purple-900/30 dark:text-purple-200' };
   return { Icone: Star, cor: 'bg-[#FFF1C9] text-[#7A5600] dark:bg-yellow-900/30 dark:text-yellow-200' };
 }

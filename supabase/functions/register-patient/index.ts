@@ -12,7 +12,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { slug, nome, email, password, telefone, lgpd_aceite, origem_utm } = await req.json();
+    const { slug, nome, email, password, telefone, lgpd_aceite, origem_utm, convite } = await req.json();
 
     if (!slug || !nome || !email || !password) {
       return new Response(
@@ -190,6 +190,21 @@ Deno.serve(async (req) => {
         data_aceite: nowIso,
       });
     } catch { /* não bloqueia cadastro */ }
+
+    // Convite de cliente: só vale para cadastro NOVO (nunca nos retornos "already_existed" acima).
+    // O banco decide e recusa em silêncio; a resposta não conta o motivo para não revelar nada de quem convidou.
+    if (convite && typeof convite.codigo === "string") {
+      try {
+        const { data: resultado, error: conviteErr } = await supabaseAdmin.rpc("bonus_convite_registrar_cadastro", {
+          p_codigo: convite.codigo.slice(0, 12),
+          p_paciente: newPaciente.id,
+          p_tipo: convite.tipo === "familiar" ? "familiar" : "amigo",
+          p_avisar: convite.avisar === true,
+        });
+        if (conviteErr) console.error("convite: erro ao registrar", conviteErr.code);
+        else if (resultado && resultado.registrado === false) console.log("convite: não registrado", resultado.motivo);
+      } catch { /* o convite nunca bloqueia o cadastro */ }
+    }
 
     return new Response(
       JSON.stringify({ success: true, paciente_id: newPaciente.id }),

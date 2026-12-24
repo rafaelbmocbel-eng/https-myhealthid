@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Award, Check, CircleDollarSign, Heart, Star, Ticket, type LucideIcon } from 'lucide-react';
+import { Award, Check, CircleDollarSign, Heart, Star, Ticket, UserPlus, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import BonusExtrato from '@/components/paciente/BonusExtrato';
@@ -11,6 +11,7 @@ import {
   textoDoRodapeDosBonus, textoDoVencimento,
   type BonusDoCliente as Bonus, type FormaDeGanharBonus, type ItemDeTroca, type PedidoDeTroca,
 } from '@/lib/bonusDoCliente';
+import { textoDoConvidar } from '@/lib/convitesDoCliente';
 import { cn } from '@/lib/utils';
 
 const TEXTO_SUAVE = 'text-[#566074] dark:text-muted-foreground';
@@ -22,6 +23,7 @@ const ICONE_DA_FORMA: Record<FormaDeGanharBonus['chave'], { Icone: LucideIcon; c
   pagamento: { Icone: CircleDollarSign, cor: 'bg-[#E6EEF8] text-[#1D4F91] dark:bg-blue-900/30 dark:text-blue-200' },
   mes_sem_faltar: { Icone: Heart, cor: 'bg-[#FBE4E4] text-[#A32626] dark:bg-red-900/30 dark:text-red-300' },
   nivel: { Icone: Award, cor: 'bg-[#E8DDF5] text-[#5B2E91] dark:bg-purple-900/30 dark:text-purple-200' },
+  convite: { Icone: UserPlus, cor: 'bg-[#E4F4EC] text-[#1B7F4E] dark:bg-emerald-900/30 dark:text-emerald-300' },
 };
 
 type Vista = 'inicio' | 'trocar' | 'extrato';
@@ -133,8 +135,25 @@ function ComoGanharBonus({ bonus }: { bonus: Bonus }) {
   );
 }
 
+function ConvidarAgora({ bonus, aoConvidar }: { bonus: Bonus; aoConvidar: () => void }) {
+  return (
+    <section className="flex flex-col gap-2.5 rounded-2xl border border-[#E0B13C] bg-[#FFF8E1] p-[18px] dark:bg-yellow-900/20" aria-label="Convidar alguém">
+      <h2 className="text-[17px] font-bold tracking-tight">Convide quem você gosta</h2>
+      <p className={cn('m-0 text-[13.5px] leading-normal', TEXTO_SUAVE)}>{textoDoConvidar(bonus.convites)}</p>
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-[44px] self-start rounded-xl border-[1.5px] border-[#203760] bg-white px-[18px] text-sm font-semibold text-[#203760] hover:bg-white/90 dark:border-white/40 dark:bg-transparent dark:text-white"
+        onClick={aoConvidar}
+      >
+        Convidar
+      </Button>
+    </section>
+  );
+}
+
 /** A aba "Bônus" do cartão: saldo, como ganhar, trocar por itens da clínica, o código do pedido e o extrato. */
-export default function BonusDoCliente({ pacienteId, bonus }: { pacienteId: string; bonus: Bonus }) {
+export default function BonusDoCliente({ pacienteId, bonus, aoConvidar }: { pacienteId: string; bonus: Bonus; aoConvidar?: () => void }) {
   const [vista, setVista] = useState<Vista>('inicio');
   const [aberto, setAberto] = useState<{ pedido: PedidoDeTroca; saldo: number | null } | null>(null);
   const { pedir, cancelar } = useTrocasDoBonus(pacienteId);
@@ -183,6 +202,7 @@ export default function BonusDoCliente({ pacienteId, bonus }: { pacienteId: stri
         <Saldo bonus={bonus} aoTrocar={() => setVista('trocar')} aoExtrato={() => setVista('extrato')} />
         <PedidosAbertos pedidos={bonus.pedidos ?? []} aoAbrir={pedido => setAberto({ pedido, saldo: null })} />
         <ComoGanharBonus bonus={bonus} />
+        {aoConvidar && bonus.convites?.ativo && <ConvidarAgora bonus={bonus} aoConvidar={aoConvidar} />}
         <p className={cn('m-0 text-center text-[13px] leading-normal', TEXTO_SUAVE)}>{textoDoRodapeDosBonus(bonus)}</p>
       </div>
     );
