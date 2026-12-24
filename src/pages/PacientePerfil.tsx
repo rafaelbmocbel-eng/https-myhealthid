@@ -49,6 +49,7 @@ import { PacienteSchema } from '@/lib/validations';
 import { useEquipe } from '@/hooks/useEquipe';
 import { useConvenios } from '@/hooks/useConvenios';
 import PacienteAvatarUpload from '@/components/paciente/PacienteAvatarUpload';
+import CartaoNoPerfil from '@/components/cartao/CartaoNoPerfil';
 
 // Conteúdo de abas/sheets/modais — só carrega quando o usuário abre.
 // Mantém o chunk inicial do perfil pequeno (DocumentosModal sozinho puxa jspdf+html2canvas).
@@ -147,6 +148,11 @@ export default function PacientePerfil() {
   const tabsSectionRef = useRef<HTMLDivElement | null>(null);
   // Pedido da linha do tempo clínica ("Abrir o Avatar"): a Visão Geral abre na sub-aba do Avatar, onde fica a fila de revisão.
   const [abrirNoAvatar, setAbrirNoAvatar] = useState(false);
+  // "Vender o pacote agora" (aviso de renovação) chega com ?abrir=financeiro e já abre a folha do financeiro.
+  const [financeiroAberto, setFinanceiroAberto] = useState(() => new URLSearchParams(location.search).get('abrir') === 'financeiro');
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('abrir') === 'financeiro') setFinanceiroAberto(true);
+  }, [location.search]);
   // Saiu da Visão Geral: esquece o pedido, para voltar a ela depois não abrir o Corpo sem ninguém ter pedido.
   useEffect(() => {
     if (activeTab) setAbrirNoAvatar(false);
@@ -1021,7 +1027,7 @@ export default function PacientePerfil() {
                 </Sheet>
 
                 {/* Financeiro — abre Sheet */}
-                <Sheet>
+                <Sheet open={financeiroAberto} onOpenChange={setFinanceiroAberto}>
                   <SheetTrigger asChild>
                     <button
                       type="button"
@@ -1171,6 +1177,7 @@ export default function PacientePerfil() {
                   abrirNoAvatar={abrirNoAvatar}
                 />
               </Suspense>
+              <CartaoNoPerfil pacienteId={paciente.id} />
             </div>
           )}
 

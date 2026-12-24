@@ -12,6 +12,7 @@ import { useChancelaPendentes } from '@/hooks/useChancelaPendentes';
 import AppLayout from '@/components/AppLayout';
 import OnboardingGuide from '@/components/onboarding/OnboardingGuide';
 import PainelAtencaoHoje from '@/components/hoje/PainelAtencaoHoje';
+import PacotesECobrancas from '@/components/hoje/PacotesECobrancas';
 import { StatChip } from '@/components/hoje/StatChip';
 import { PuxarParaAtualizar } from '@/components/PuxarParaAtualizar';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -172,6 +173,8 @@ export default function Hoje() {
           </div>
 
           <PainelAtencaoHoje />
+
+          <PacotesECobrancas />
 
           {/* Desktop/Tablet: 2-column main area | Mobile: stacked */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-3 shrink-0">

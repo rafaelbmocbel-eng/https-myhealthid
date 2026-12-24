@@ -26,6 +26,7 @@ import EvolucaoAoVivoResultado from '@/components/paciente/EvolucaoAoVivoResulta
 import MyIDPDFButton from '@/components/paciente/MyIDPDFButton';
 import BloqueioPortalCard from '@/components/paciente/BloqueioPortalCard';
 import CartaoDeCuidadoAtalho from '@/components/paciente/CartaoDeCuidadoAtalho';
+import MeuPacoteCard from '@/components/paciente/MeuPacoteCard';
 import { usePacienteNotifications } from '@/hooks/usePacienteNotifications';
 import ReacaoPosSessaoCard from '@/components/paciente/ReacaoPosSessaoCard';
 import { useWellnessAccess } from '@/hooks/useWellnessAccess';
@@ -752,6 +753,13 @@ export default function PacienteDashboard() {
           {aba === 'jornada' && paciente && (
           <V i={11}>
             <CartaoDeCuidadoAtalho pacienteId={paciente.id} />
+          </V>
+          )}
+
+          {/* Meu pacote — saldo de sessões, só aparece com pacote ativo */}
+          {aba === 'jornada' && paciente && (
+          <V i={11}>
+            <MeuPacoteCard pacienteId={paciente.id} />
           </V>
           )}
 

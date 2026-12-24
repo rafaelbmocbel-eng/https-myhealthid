@@ -76,6 +76,7 @@ const CatalogoEvidencia = lazyWithRetry(() => import("./pages/CatalogoEvidencia"
 const ChancelaEquipe = lazyWithRetry(() => import("./pages/ChancelaEquipe"));
 const Hoje = lazyWithRetry(() => import("./pages/Hoje"));
 const ClientesSumidos = lazyWithRetry(() => import("./pages/ClientesSumidos"));
+const CartoesDosClientes = lazyWithRetry(() => import("./pages/CartoesDosClientes"));
 const ExportarDados = lazyWithRetry(() => import("./pages/ExportarDados"));
 const Vitrine = lazyWithRetry(() => import("./pages/Vitrine"));
 const AuthConfirm = lazyWithRetry(() => import("./pages/AuthConfirm"));
@@ -196,6 +197,7 @@ const App = () => (
                 <Route path="/agenda" element={<ProfessionalGuard><Agenda /></ProfessionalGuard>} />
                 <Route path="/hoje" element={<ProfessionalGuard><Hoje /></ProfessionalGuard>} />
                 <Route path="/clientes-que-sumiram" element={<ProfessionalGuard><ClientesSumidos /></ProfessionalGuard>} />
+                <Route path="/cartoes-dos-clientes" element={<ProfessionalGuard><CartoesDosClientes /></ProfessionalGuard>} />
                 <Route path="/pacientes" element={<ProfessionalGuard><Pacientes /></ProfessionalGuard>} />
                 <Route path="/controle-cassi" element={<ProfessionalGuard><ControleCassi /></ProfessionalGuard>} />
                 <Route path="/pendencias" element={<Navigate to="/inicio-app" replace />} />

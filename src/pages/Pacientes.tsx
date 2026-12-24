@@ -25,7 +25,7 @@ import {
   Users, Plus, Search, Phone, Mail, Calendar, Edit, Trash2,
   Loader2, User, Activity, AlignCenter, CalendarDays, CalendarPlus, Link2, Copy, RefreshCw,
   ArrowUpDown, MessageCircle, ClipboardList, Clock, FileText, Zap, Send, UserPlus, Download, BarChart3,
-  DollarSign, MessageSquare, MoreHorizontal, Bell, Store, ShieldCheck, UserCheck,
+  DollarSign, MessageSquare, MoreHorizontal, Bell, Store, ShieldCheck, UserCheck, Award,
 } from 'lucide-react';
 import { format, parseISO, differenceInDays, formatDistanceToNow } from '@/lib/dateSafe';
 import { ptBR } from 'date-fns/locale';
@@ -922,6 +922,9 @@ export default function Pacientes() {
                   </DropdownMenuItem>
                   <DropdownMenuItem disabled={pacientes.length === 0} onClick={() => setPortalOpen(true)}>
                     <MessageCircle className="icon-sm mr-2" /> Enviar portal (WhatsApp)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate('/cartoes-dos-clientes')}>
+                    <Award className="icon-sm mr-2" /> Cartões dos clientes
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     disabled={filtered.length === 0}

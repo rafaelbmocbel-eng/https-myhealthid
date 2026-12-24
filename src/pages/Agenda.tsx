@@ -61,6 +61,7 @@ import { FolhaAtalhosAgenda, type AtalhoDaFolha } from '@/components/agenda/Folh
 import { AvisoToqueLongo, type AvisoToqueLongoHandle } from '@/components/agenda/AvisoToqueLongo';
 import { useDeslizarDias } from '@/hooks/useDeslizarDias';
 import { TOQUE_LONGO_MS } from '@/lib/gestosAgenda';
+import CobrancaAoConcluir from '@/components/cobranca/CobrancaAoConcluir';
 import { campoLocal, localInicial, precisaEscolherLocal } from '@/lib/clinica/locais';
 
 // Painéis auxiliares — lazy para manter o chunk principal da Agenda menor
@@ -242,6 +243,7 @@ export default function Agenda() {
     open: false, patientId: '', valor: '0', data: format(new Date(), 'yyyy-MM-dd')
   });
   const [savingPayment, setSavingPayment] = useState(false);
+  const [cobranca, setCobranca] = useState<{ agendamentoId: string; pacienteId: string; telefone: string | null } | null>(null);
   // Trava de duplo-clique nos botões dos agendamentos pendentes (recusar/confirmar).
   const [pendenteBusy, setPendenteBusy] = useState<string | null>(null);
   const { vibrate } = useHaptics();
@@ -1291,7 +1293,10 @@ export default function Agenda() {
     if (valid.length === 0) return;
     setBatchStatusRunning(true);
     try {
-      await Promise.all(valid.map(ag => handleSessaoStatus(ag, status)));
+      await Promise.all(valid.map(ag => handleSessaoStatus(ag, status, { semCobranca: true })));
+      if (status === 'atendido') {
+        toast({ title: 'Sessões concluídas', description: 'A cobrança de cada uma aparece em "Pacotes e cobranças", na tela Hoje.' });
+      }
     } finally {
       setBatchStatusRunning(false);
     }
@@ -1351,7 +1356,7 @@ export default function Agenda() {
     }
   };
 
-  const handleSessaoStatus = async (ag: Agendamento, status: 'atendido' | 'faltou' | 'pendente') => {
+  const handleSessaoStatus = async (ag: Agendamento, status: 'atendido' | 'faltou' | 'pendente', opcoes?: { semCobranca?: boolean }) => {
     if (!user) return;
     vibrate('tick');
     try {
@@ -1429,6 +1434,10 @@ export default function Agenda() {
         }
       }
       toast({ title: `Status atualizado: ${status === 'atendido' ? 'Atendido ✅' : status === 'faltou' ? 'Faltou ❌' : 'Pendente ⏳'}` });
+      if (status === 'atendido' && ag.paciente_id && !opcoes?.semCobranca) {
+        const telefone = pacientes.find(p => p.id === ag.paciente_id)?.telefone ?? null;
+        setCobranca({ agendamentoId: ag.id, pacienteId: ag.paciente_id, telefone });
+      }
     } catch (error: any) {
       toast({ title: 'Erro ao atualizar status', description: error.message, variant: 'destructive' });
     }
@@ -2918,6 +2927,12 @@ export default function Agenda() {
           </div>
         </DialogContent>
       </Dialog >
+      <CobrancaAoConcluir
+        agendamentoId={cobranca?.agendamentoId ?? null}
+        pacienteId={cobranca?.pacienteId ?? null}
+        telefone={cobranca?.telefone ?? null}
+        onFechar={() => setCobranca(null)}
+      />
       {/* Modal de Pagamento Direto na Agenda */}
       <Dialog open={paymentModal.open} onOpenChange={(o) => setPaymentModal(prev => ({ ...prev, open: o }))}>
         <DialogContent className="max-w-sm">

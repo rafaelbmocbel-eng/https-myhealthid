@@ -198,6 +198,21 @@ export default function MinhaClinica() {
                 </Card>
               )}
 
+              {/* ── Cartões dos clientes (só o administrador vê a clínica toda) ── */}
+              {equipe.clinica.sou_dono && (
+                <Card className="p-4 flex flex-wrap items-center justify-between gap-3" data-testid="atalho-cartoes-dos-clientes">
+                  <div className="min-w-0">
+                    <div className="font-semibold">Cartões dos clientes</div>
+                    <div className="text-xs text-muted-foreground">
+                      Veja quem está em cada nível, quem pode perder a sequência e quais benefícios entregar, na clínica toda.
+                    </div>
+                  </div>
+                  <Button asChild variant="outline" className="min-h-10 rounded-xl">
+                    <Link to="/cartoes-dos-clientes">Abrir os cartões</Link>
+                  </Button>
+                </Card>
+              )}
+
               {/* ── Equipe ── */}
               <Card className="p-4 space-y-2">
                 <h2 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">Equipe</h2>

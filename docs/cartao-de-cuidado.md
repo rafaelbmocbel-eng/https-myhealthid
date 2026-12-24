@@ -91,11 +91,58 @@ O texto padrão é editável na tela (só vale a variável `{nome}`, de 1 a 1000
 - Os textos seguem a regra de `docs/lgpd-cuidado-interdisciplinar.md`: o serviço é interdisciplinar, então falam em "cliente" e "equipe".
   Usar a frequência de sessões para o cartão e para a lista pode pedir uma linha no termo de privacidade: **decisão do Rafael, texto jurídico não publicado**.
 
+## O cartão visto pela equipe (app do profissional)
+
+Rafael pediu para a **equipe ver como estão os cartões** dos clientes (clínica e profissionais precisam saber quem vem todo mês e
+como está o crédito). O cartão em si **não dá crédito nem desconto**: o crédito é o pacote de sessões (ver `docs/cobranca-e-pacotes.md`).
+Desenho aprovado: Artifact "Cartão da equipe e cobrança" (privado do Rafael). Migração: `20261224130000_cartao_para_a_equipe.sql`.
+
+### Onde aparece
+
+- **Perfil do cliente, aba Visão geral**: bloco "Cartão de cuidado" (nível e caminho, carimbos do mês com a data de cada um,
+  benefícios com "Marcar como entregue", últimos 12 meses e o pacote). Componente `src/components/cartao/CartaoNoPerfil.tsx`.
+- **Página "Cartões dos clientes"** (`/cartoes-dos-clientes`): quadros por nível, filtros, tabela com pacote e situação, e
+  "Benefícios para entregar". Entradas: menu "Mais ações" de Pacientes e cartão em Minha Clínica (administrador).
+
+### Quem vê (regra do servidor, `_cartao_acesso_equipe`)
+
+- O **profissional responsável** pelo cliente (`terapeuta_id`), com vínculo ativo.
+- O **administrador da clínica**, para os clientes de outro profissional, **só depois que o cliente aceitou o termo atual**
+  (`termo_lgpd_atual_aceito`). Para os próprios clientes dele vale a primeira regra.
+- **Colegas e recepção não veem** o cartão. A tela mostra uma nota curta (código 42501 do servidor).
+- A lista "Clínica toda" (`cartoes_dos_clientes('clinica')`) é só do administrador. Exclui inativos, vínculo encerrado e clientes de alta,
+  e corta em **500 clientes** (por nome), avisando na tela (`truncado`).
+
+> **Texto jurídico:** ampliar a visão do cartão para a equipe pode pedir uma linha na Política de Privacidade. **Não foi publicada**;
+> depende do OK do Rafael (regra do `CLAUDE.md`).
+
+### Regras novas
+
+- **Pode perder a sequência**: a sequência está viva (pelo menos 1 mês seguido), o mês não está completo nem em pausa e **faltam
+  mais carimbos do que metade dos dias que restam** no mês (`_cartao_situacao`). Quem ainda não tem sequência fica "Começando".
+- **Benefício entregue vale por mês**: um registro por cliente, benefício e mês (`cartao_beneficios_entregues`). Só o mês atual pode
+  ser marcado ou desfeito, e só se o nível libera o benefício. Quem entregou e quando fica registrado.
+- **Pacote**: em dia, acabando (1 ou 2 restantes), vencido, convênio (`convenio_id` ou sessões recentes de convênio) ou sem pacote.
+  O filtro "Pacote acabando" da página inclui também o vencido.
+- Os números (níveis e benefícios) moram nas funções `_cartao_niveis()` e `_cartao_beneficios()` **e** em `src/lib/cartaoCuidado.ts`;
+  o teste `src/test/migracaoCartaoDaEquipe.test.ts` falha se os dois lados ficarem diferentes.
+- O que o **cliente** vê não mudou (`cartao_cuidado` devolve o mesmo conteúdo de antes).
+
+### Testes
+
+- Banco: `42_cartao_para_a_equipe.test.sql`. O teste `13_clinica_prontuario_compartilhado.test.sql` confere que a tabela de entregas é fechada.
+- Front: `src/test/cartaoDaEquipeLib.test.ts`, `cartaoDaEquipeTelas.test.tsx` e `migracaoCartaoDaEquipe.test.ts`.
+
+### Como desfazer
+
+O cabeçalho da migração traz os `drop`s (e manda voltar `cartao_cuidado` para a versão de `20261223170000`). No front, tirar a rota,
+o bloco do perfil e as duas entradas.
+
 ## Testes
 
 - Banco: `supabase/tests/database/39_cartao_de_cuidado.test.sql` e `40_clientes_que_sumiram.test.sql` (rodam com `supabase/ensaios/rls/rodar.sh`).
   O teste do cartão fixa o "hoje" trocando a função `_cartao_hoje()` dentro da transação.
-- Front: `src/test/cartaoCuidado.test.ts`, `pacienteCartao.test.tsx`, `clientesSumidos.test.ts`, `clientesSumidosPagina.test.tsx`.
+- Front: `src/test/cartaoCuidado.test.ts`, `pacienteCartao.test.tsx`, `clientesSumidos.test.ts`, `clientesSumidosPagina.test.tsx` (e os do cartão da equipe, acima).
 
 ## Como desfazer
 
