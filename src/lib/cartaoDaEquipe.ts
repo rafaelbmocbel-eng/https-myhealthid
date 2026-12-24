@@ -28,6 +28,7 @@ export interface ItemDoCartao {
   profissional_id: string | null;
   profissional_nome: string | null;
   sequencia: number;
+  pontos: number;
   nivel: ChaveDoNivel | null;
   total: number;
   meta: number;
@@ -85,6 +86,7 @@ export interface CartaoDaEquipe extends CartaoDeCuidado {
   pausado_desde: string | null;
   situacao: SituacaoDoMes;
   faltam: number;
+  pontos: number;
   paciente: {
     id: string;
     nome: string;
@@ -215,6 +217,159 @@ export function filtrarCartoes(
   });
 }
 
+export type OrdemDosCartoes = 'pontos' | 'meses' | 'carimbos' | 'nome';
+export type VisaoDosCartoes = 'lista' | 'ranking';
+
+export const ORDENS_DOS_CARTOES: [OrdemDosCartoes, string][] = [
+  ['pontos', 'Pontos'],
+  ['meses', 'Meses seguidos'],
+  ['carimbos', 'Carimbos do mês'],
+  ['nome', 'Nome'],
+];
+
+/** O ranking só ordena por números: ordem alfabética não é ranking. */
+export const ORDENS_DO_RANKING: OrdemDosCartoes[] = ['pontos', 'meses', 'carimbos'];
+
+function porNome(a: ItemDoCartao, b: ItemDoCartao): number {
+  return nomeDoItem(a).localeCompare(nomeDoItem(b), 'pt-BR') || a.paciente_id.localeCompare(b.paciente_id);
+}
+
+/** Quem tem o maior número vem primeiro; no empate vale o desempate natural de cada ordem e, por fim, o nome. */
+export function ordenarCartoes(itens: ItemDoCartao[], ordem: OrdemDosCartoes): ItemDoCartao[] {
+  const comparar: Record<OrdemDosCartoes, (a: ItemDoCartao, b: ItemDoCartao) => number> = {
+    pontos: (a, b) => b.pontos - a.pontos || b.sequencia - a.sequencia || porNome(a, b),
+    meses: (a, b) => b.sequencia - a.sequencia || b.pontos - a.pontos || porNome(a, b),
+    carimbos: (a, b) => b.total - a.total || b.pontos - a.pontos || porNome(a, b),
+    nome: porNome,
+  };
+  return [...itens].sort(comparar[ordem]);
+}
+
+export interface ResumoDosCartoes {
+  clientes: number;
+  carimbos: number;
+  mediaDeCarimbos: string;
+  completos: number;
+  porcentagemDosCompletos: number;
+  emRisco: number;
+  pontos: number;
+}
+
+export function resumoDosCartoes(itens: ItemDoCartao[]): ResumoDosCartoes {
+  const clientes = itens.length;
+  const carimbos = itens.reduce((soma, i) => soma + i.total, 0);
+  const completos = itens.filter(i => i.mes_completo).length;
+  return {
+    clientes,
+    carimbos,
+    mediaDeCarimbos: (clientes > 0 ? carimbos / clientes : 0).toFixed(1).replace('.', ','),
+    completos,
+    porcentagemDosCompletos: clientes > 0 ? Math.round((completos / clientes) * 100) : 0,
+    emRisco: itens.filter(i => i.situacao === 'risco').length,
+    pontos: itens.reduce((soma, i) => soma + i.pontos, 0),
+  };
+}
+
+export function textoDosPontos(pontos: number): string {
+  return `${pontos.toLocaleString('pt-BR')} ${pontos === 1 ? 'ponto' : 'pontos'}`;
+}
+
+/** O número que o ranking mostra para cada cliente, conforme a ordem escolhida. */
+export function valorDoRanking(item: ItemDoCartao, ordem: OrdemDosCartoes): number {
+  if (ordem === 'meses') return item.sequencia;
+  if (ordem === 'carimbos') return item.total;
+  return item.pontos;
+}
+
+export function textoDoValorDoRanking(item: ItemDoCartao, ordem: OrdemDosCartoes): string {
+  if (ordem === 'meses') return mais(item.sequencia, 'mês', 'meses');
+  if (ordem === 'carimbos') return `${item.total} de ${item.meta}`;
+  return `${item.pontos.toLocaleString('pt-BR')} pts`;
+}
+
+export function textoSecundarioDoRanking(item: ItemDoCartao, ordem: OrdemDosCartoes): string {
+  if (ordem === 'pontos') return textoDaSequenciaDoItem(item);
+  return `${item.pontos.toLocaleString('pt-BR')} pts`;
+}
+
+/** Largura (0 a 100) da barra: pontos e meses se medem contra o maior da lista, carimbos contra a meta do mês. */
+export function larguraDaBarraDoRanking(item: ItemDoCartao, ordem: OrdemDosCartoes, maior: number): number {
+  const teto = ordem === 'carimbos' ? item.meta : maior;
+  if (teto <= 0) return 0;
+  return Math.max(0, Math.min(100, (valorDoRanking(item, ordem) / teto) * 100));
+}
+
+export function maiorDoRanking(itens: ItemDoCartao[], ordem: OrdemDosCartoes): number {
+  return itens.reduce((maior, i) => Math.max(maior, valorDoRanking(i, ordem)), 0);
+}
+
+export function proximoNivelDoItem(
+  item: Pick<ItemDoCartao, 'sequencia'>,
+  niveis: ListaDeCartoes['niveis'],
+): { chave: ChaveDoNivel; faltam: number } | null {
+  const proximo = [...niveis].sort((a, b) => a.meses - b.meses).find(n => n.meses > item.sequencia);
+  return proximo ? { chave: proximo.chave, faltam: proximo.meses - item.sequencia } : null;
+}
+
+export interface DestaqueDoRanking {
+  paciente_id: string;
+  texto: string;
+}
+
+/** Quem tem a sequência mais longa (cartão em pausa não entra: a pausa guarda a sequência, não a mantém). */
+export function maisConstantes(itens: ItemDoCartao[], niveis: ListaDeCartoes['niveis'], limite = 3): DestaqueDoRanking[] {
+  return itens
+    .filter(i => i.sequencia >= 1 && !i.pausado)
+    .sort((a, b) => b.sequencia - a.sequencia || b.pontos - a.pontos || porNome(a, b))
+    .slice(0, limite)
+    .map(item => {
+      const proximo = proximoNivelDoItem(item, niveis);
+      const desde = `${nomeDoItem(item)} está há ${mais(item.sequencia, 'mês seguido', 'meses seguidos')}`;
+      if (proximo) {
+        const quanto = proximo.faltam === 1 ? 'falta 1 mês' : `faltam ${proximo.faltam} meses`;
+        return { paciente_id: item.paciente_id, texto: `${desde} e ${quanto} para o ${NOME_DO_NIVEL[proximo.chave]}.` };
+      }
+      return { paciente_id: item.paciente_id, texto: `${desde} e já chegou ao ${item.nivel ? NOME_DO_NIVEL[item.nivel] : 'nível mais alto'}.` };
+    });
+}
+
+/** Quem está mais perto do próximo nível (menos meses completos faltando). */
+export function quaseLa(itens: ItemDoCartao[], niveis: ListaDeCartoes['niveis'], limite = 3): DestaqueDoRanking[] {
+  return itens
+    .flatMap(item => {
+      const proximo = item.sequencia >= 1 && !item.pausado ? proximoNivelDoItem(item, niveis) : null;
+      return proximo ? [{ item, proximo }] : [];
+    })
+    .sort((a, b) =>
+      a.proximo.faltam - b.proximo.faltam || b.item.total - a.item.total || b.item.pontos - a.item.pontos || porNome(a.item, b.item))
+    .slice(0, limite)
+    .map(({ item, proximo }) => ({
+      paciente_id: item.paciente_id,
+      texto: `${nomeDoItem(item)} chega ao ${NOME_DO_NIVEL[proximo.chave]} com mais ${mais(proximo.faltam, 'mês completo', 'meses completos')}.`,
+    }));
+}
+
+/** O que o botão do perfil mostra: "Prata · 4 de 6" e quanto falta no mês. */
+export function textoDoBotaoDoCartao(
+  cartao: Pick<CartaoDaEquipe, 'nivel' | 'total' | 'meta' | 'pausado' | 'mes_completo' | 'faltam'>,
+): { valor: string; sub: string } {
+  const nivel = cartao.nivel ? NOME_DO_NIVEL[cartao.nivel] : 'Sem nível';
+  if (cartao.pausado) return { valor: `${nivel} · em pausa`, sub: 'cartão em pausa' };
+  if (cartao.mes_completo) return { valor: `${nivel} · ${cartao.total} de ${cartao.meta}`, sub: 'mês completo' };
+  return {
+    valor: `${nivel} · ${cartao.total} de ${cartao.meta}`,
+    sub: cartao.faltam === 1 ? 'falta 1 neste mês' : `faltam ${cartao.faltam} neste mês`,
+  };
+}
+
+/** "atualizado às 14:32" ou, enquanto busca de novo, "atualizando…". */
+export function textoDaAtualizacao(atualizadoEm: number | undefined, atualizando: boolean): string {
+  if (atualizando) return 'atualizando…';
+  if (!atualizadoEm) return '';
+  const hora = new Date(atualizadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return `atualizado às ${hora}`;
+}
+
 export function situacaoDoMes(item: ItemDoCartao): { texto: string; tom: TomDoTexto; detalhe: string | null } {
   const faltam = item.faltam === 1 ? 'falta 1' : `faltam ${item.faltam}`;
   switch (item.situacao) {
@@ -276,8 +431,15 @@ export function textoDoPacoteNaLinha(pacote: PacoteDoItem): TextoDoPacoteNaLinha
   }
 }
 
-export function textoDoRodapeDosCartoes(mostrando: number, total: number): string {
-  return `Mostrando ${mostrando} de ${total} ${total === 1 ? 'cliente' : 'clientes'}, dos que têm mais meses seguidos para os que têm menos`;
+const COMPLEMENTO_DA_ORDEM: Record<OrdemDosCartoes, string> = {
+  pontos: ', dos que têm mais pontos para os que têm menos',
+  meses: ', dos que têm mais meses seguidos para os que têm menos',
+  carimbos: ', dos que têm mais carimbos neste mês para os que têm menos',
+  nome: ', em ordem alfabética',
+};
+
+export function textoDoRodapeDosCartoes(mostrando: number, total: number, ordem: OrdemDosCartoes = 'pontos'): string {
+  return `Mostrando ${mostrando} de ${total} ${total === 1 ? 'cliente' : 'clientes'}${COMPLEMENTO_DA_ORDEM[ordem]}`;
 }
 
 export function tituloDoBeneficio(chave: string, mesIso: string): string {

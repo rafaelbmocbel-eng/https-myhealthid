@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Activity, CalendarCheck, Check, ClipboardCheck, Dumbbell, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -46,6 +45,20 @@ function NivelDoCliente({ cartao }: { cartao: CartaoDaEquipe }) {
           {cartao.pausado ? 'Cartão pausado' : textoDaSequencia(cartao.sequencia)}
         </span>
       </div>
+      <dl className="m-0 grid grid-cols-2 gap-2.5">
+        <div className="flex flex-col gap-0.5 rounded-[14px] bg-white/10 px-3 py-2.5">
+          <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/80">Pontos</dt>
+          <dd className="m-0 text-[26px] font-extrabold leading-tight tabular-nums text-[#F2C45A]">{cartao.pontos.toLocaleString('pt-BR')}</dd>
+          <dd className="m-0 text-[11px] text-white/75">carimbos somados</dd>
+        </div>
+        <div className="flex flex-col gap-0.5 rounded-[14px] bg-white/10 px-3 py-2.5">
+          <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/80">Este mês</dt>
+          <dd className="m-0 text-[26px] font-extrabold leading-tight tabular-nums">
+            {cartao.total}<span className="text-sm font-semibold text-white/80"> de {cartao.meta}</span>
+          </dd>
+          <dd className="m-0 text-[11px] text-white/75">{cartao.pausado ? 'cartão em pausa' : cartao.mes_completo ? 'mês completo' : cartao.faltam === 1 ? 'falta 1' : `faltam ${cartao.faltam}`}</dd>
+        </div>
+      </dl>
       <ol className="relative m-0 flex list-none items-start p-0" aria-label="Caminho dos níveis">
         <div className="absolute left-[10%] right-[10%] top-[7px] h-[3px] rounded-full bg-white/25" aria-hidden />
         <div
@@ -225,11 +238,11 @@ function UltimosMeses({ cartao }: { cartao: CartaoDaEquipe }) {
   const meses = barraDosMeses(cartao.meses, cartao.meta);
   return (
     <section aria-label="Os últimos 12 meses" className={cn(CARTAO, 'flex flex-col gap-3.5')}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-col gap-1">
         <h3 className="text-[17px] font-bold tracking-tight">Os últimos 12 meses</h3>
         <p className={cn('m-0 text-[13px]', TEXTO_SUAVE)}>Mês incompleto quebra a sequência. Mês em pausa não conta nem quebra.</p>
       </div>
-      <ol className="m-0 grid list-none grid-cols-6 gap-x-2 gap-y-3 p-0 sm:grid-cols-12">
+      <ol className="m-0 grid list-none grid-cols-6 gap-x-2 gap-y-3 p-0">
         {meses.map(m => <CaixaDoMes key={m.mes} mes={m} />)}
       </ol>
       <ul className={cn('m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-[13px]', TEXTO_SUAVE)}>
@@ -283,31 +296,18 @@ function CreditoDeSessoes({ cartao }: { cartao: CartaoDaEquipe }) {
   );
 }
 
+/** O corpo do cartão do cliente para a equipe, em uma coluna só (vive dentro da gaveta aberta pelo botão do perfil). */
 export default function CartaoNoPerfil({ pacienteId }: { pacienteId: string }) {
-  const navigate = useNavigate();
-  const { data, isPending, isError, error, refetch } = useCartaoDaEquipe(pacienteId);
+  const { data, isPending, isError, error, refetch } = useCartaoDaEquipe(pacienteId, { sempreAtual: true });
   const semAcesso = error instanceof SemAcessoAoCartao;
-  const verTodos = () => navigate('/cartoes-dos-clientes');
 
   return (
-    <section aria-label="Cartão de cuidado" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-xl font-extrabold tracking-tight">Cartão de cuidado</h2>
-          <p className={cn('m-0 max-w-[58ch] text-sm leading-normal', TEXTO_SUAVE)}>
-            Mostra se o cliente está vindo todo mês. Você e o administrador da clínica veem este cartão. O cliente vê o dele no app.
-          </p>
-        </div>
-        <Button type="button" variant="outline" className="hidden min-h-11 rounded-xl border-[1.5px] border-[#203760] px-4 text-sm font-semibold text-[#203760] sm:inline-flex dark:border-white/40 dark:text-white" onClick={verTodos}>
-          Ver todos os cartões
-        </Button>
-      </div>
-
+    <div className="flex flex-col gap-4">
       {isPending && !isError && (
-        <div className="grid gap-4 lg:grid-cols-3" aria-busy="true" aria-label="Carregando o cartão">
+        <div className="flex flex-col gap-4" aria-busy="true" aria-label="Carregando o cartão">
           <Skeleton className="h-56 rounded-[22px]" />
           <Skeleton className="h-56 rounded-2xl" />
-          <Skeleton className="h-56 rounded-2xl" />
+          <Skeleton className="h-40 rounded-2xl" />
         </div>
       )}
 
@@ -326,19 +326,16 @@ export default function CartaoNoPerfil({ pacienteId }: { pacienteId: string }) {
 
       {data && (
         <>
-          <div className="grid items-start gap-4 lg:grid-cols-[1fr_1.1fr_1fr]">
-            <NivelDoCliente cartao={data} />
-            <MesDoCliente cartao={data} />
-            <Beneficios cartao={data} />
-          </div>
+          <NivelDoCliente cartao={data} />
+          <MesDoCliente cartao={data} />
+          <Beneficios cartao={data} />
           <UltimosMeses cartao={data} />
           <CreditoDeSessoes cartao={data} />
-          <Button type="button" variant="outline" className="min-h-11 w-full rounded-xl border-[1.5px] border-[#203760] text-sm font-semibold text-[#203760] sm:hidden dark:border-white/40 dark:text-white" onClick={verTodos}>
-            Ver todos os cartões
-          </Button>
+          <p className={cn('m-0 text-xs leading-normal', TEXTO_SUAVE)}>
+            Quem vê: o profissional que atende este cliente e o administrador da clínica. O cliente vê o dele no app.
+          </p>
         </>
       )}
-    </section>
+    </div>
   );
 }
-

@@ -99,10 +99,29 @@ Desenho aprovado: Artifact "Cartão da equipe e cobrança" (privado do Rafael). 
 
 ### Onde aparece
 
-- **Perfil do cliente, aba Visão geral**: bloco "Cartão de cuidado" (nível e caminho, carimbos do mês com a data de cada um,
-  benefícios com "Marcar como entregue", últimos 12 meses e o pacote). Componente `src/components/cartao/CartaoNoPerfil.tsx`.
-- **Página "Cartões dos clientes"** (`/cartoes-dos-clientes`): quadros por nível, filtros, tabela com pacote e situação, e
-  "Benefícios para entregar". Entradas: menu "Mais ações" de Pacientes e cartão em Minha Clínica (administrador).
+- **Perfil do cliente**: botão **"Cartão de cuidado"** (`BotaoDoCartao`), um ao lado da barra de resumo (sempre visível) e outro na
+  grade de caixinhas. Ao clicar abre a **gaveta** (`GavetaDoCartao`): ao lado no computador, de baixo para cima no celular. A gaveta
+  **busca o cartão de novo a cada abertura** e mostra "atualizado às HH:mm". Dentro: nível e caminho, **pontos**, carimbos do mês com
+  a data de cada um, benefícios com "Marcar como entregue", últimos 12 meses e o pacote (`CartaoNoPerfil.tsx`, uma coluna só). Rodapé:
+  "Ver todos os cartões" e "Fechar". O bloco que ficava no meio da Visão Geral saiu.
+- **Página "Cartões dos clientes"** (`/cartoes-dos-clientes`): quadros por nível ("a partir de N meses"), resumo do mês, filtros,
+  "Ordenar por", tabela com **Pontos**, pacote e situação, e "Benefícios para entregar". "Ver cartão" abre a mesma gaveta, sem sair
+  da página. A chave **Lista / Ranking de pontos** (`?visao=ranking`) troca a tabela pelo ranking.
+- Entradas da página: item **"Cartões"** no menu (some para a recepção), busca global, menu "Mais ações" de Pacientes e cartão em
+  Minha Clínica (administrador).
+
+### Pontos e ranking (só a equipe vê)
+
+- **1 carimbo do cartão = 1 ponto**, no máximo **6 por mês**, somados desde o primeiro mês do cliente (conta o histórico todo).
+  Calculado no servidor por `_cartao_pontos(paciente)` (migração `20261224140000_pontos_do_cartao.sql`), sempre a partir dos mesmos
+  carimbos do cartão: ninguém marca à mão. **Não é o XP do app** (`ganhar_xp`) e não tem relação com ele.
+- **O cliente não vê pontos nem posição de ninguém.** `cartao_cuidado` (a função do cliente) não mudou e não devolve `pontos`.
+  Quem vê os pontos é quem já vê o cartão pela equipe (regra de "Quem vê", abaixo).
+- Ordens da lista: pontos (padrão), meses seguidos, carimbos do mês e nome; o rodapé diz qual está valendo. O ranking mostra
+  pontos no total, meses seguidos ou carimbos do mês, com filtro por profissional e "Mostrar mais 20".
+- "Mais constantes" (maiores sequências) e "Quase lá" (menos meses para o próximo nível) listam até 3 nomes cada e deixam de fora
+  cartões em pausa e quem ainda não tem sequência. Textos e contas em `src/lib/cartaoDaEquipe.ts` (`maisConstantes`, `quaseLa`).
+- O resumo "Pontos dos meus clientes" / "Pontos da clínica" soma os pontos da lista que está na tela (até 500 clientes).
 
 ### Quem vê (regra do servidor, `_cartao_acesso_equipe`)
 
@@ -130,13 +149,16 @@ Desenho aprovado: Artifact "Cartão da equipe e cobrança" (privado do Rafael). 
 
 ### Testes
 
-- Banco: `42_cartao_para_a_equipe.test.sql`. O teste `13_clinica_prontuario_compartilhado.test.sql` confere que a tabela de entregas é fechada.
-- Front: `src/test/cartaoDaEquipeLib.test.ts`, `cartaoDaEquipeTelas.test.tsx` e `migracaoCartaoDaEquipe.test.ts`.
+- Banco: `42_cartao_para_a_equipe.test.sql` e `43_pontos_do_cartao.test.sql` (pontos: teto de 6 por mês, soma do histórico, quem vê,
+  cliente sem `pontos`). O teste `13_clinica_prontuario_compartilhado.test.sql` confere que a tabela de entregas é fechada.
+- Front: `src/test/cartaoDaEquipeLib.test.ts`, `cartaoDaEquipeTelas.test.tsx`, `cartaoPontosEntradas.test.tsx` (menu e perfil),
+  `migracaoCartaoDaEquipe.test.ts` e `migracaoPontosDoCartao.test.ts`.
 
 ### Como desfazer
 
 O cabeçalho da migração traz os `drop`s (e manda voltar `cartao_cuidado` para a versão de `20261223170000`). No front, tirar a rota,
-o bloco do perfil e as duas entradas.
+o botão do perfil e as entradas. Para tirar só os pontos: a migração `20261224140000` traz como voltar as duas funções da equipe e
+apagar `_cartao_pontos`; no front, sai a coluna, o resumo e a chave Lista / Ranking.
 
 ## Testes
 

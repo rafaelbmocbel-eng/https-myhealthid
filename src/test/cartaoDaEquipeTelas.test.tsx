@@ -25,18 +25,20 @@ vi.mock('react-router-dom', async (original) => ({
   useNavigate: () => h.navegar,
 }));
 
+import BotaoDoCartao from '@/components/cartao/BotaoDoCartao';
 import CartaoNoPerfil from '@/components/cartao/CartaoNoPerfil';
+import GavetaDoCartao from '@/components/cartao/GavetaDoCartao';
 import CartoesDosClientes from '@/pages/CartoesDosClientes';
 import type { CartaoDaEquipe, ItemDoCartao, ListaDeCartoes, PacoteDoItem } from '@/lib/cartaoDaEquipe';
 
 const PACIENTE = '30000000-0000-4000-8000-000000000001';
 const SEM_PACOTE: PacoteDoItem = { situacao: 'sem_pacote', restantes: null, total: null, valido_ate: null, sem_cobranca: 0 };
 
-function noQuery(filhos: ReactNode) {
+function noQuery(filhos: ReactNode, rota = '/') {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return (
     <QueryClientProvider client={cliente}>
-      <MemoryRouter>{filhos}</MemoryRouter>
+      <MemoryRouter initialEntries={[rota]}>{filhos}</MemoryRouter>
     </QueryClientProvider>
   );
 }
@@ -58,7 +60,7 @@ const erroDoServidor = (mensagem: string, code?: string) => Object.assign(new Er
 
 function cartao(parte: Partial<CartaoDaEquipe> = {}): CartaoDaEquipe {
   return {
-    mes: '2026-12-01', meta: 6, dias_de_pausa: 10, total: 4,
+    mes: '2026-12-01', meta: 6, dias_de_pausa: 10, total: 4, pontos: 22,
     carimbos: [
       { tipo: 'sessao', data: '2026-12-03' }, { tipo: 'checkin', data: '2026-12-07' },
       { tipo: 'treino', data: '2026-12-10' }, { tipo: 'myid', data: '2026-12-12' },
@@ -97,6 +99,9 @@ describe('Cartão no perfil do cliente', () => {
     expect(screen.getByText('Chega ao Ouro com mais 2 meses completos: dezembro e janeiro.')).toBeInTheDocument();
     expect(screen.getByText('Dezembro de 2026')).toBeInTheDocument();
     expect(screen.getByText('Faltam 2 · restam 8 dias')).toBeInTheDocument();
+    const nivel = within(screen.getByRole('region', { name: 'Nível do cliente' }));
+    expect(nivel.getByText('Pontos')).toBeInTheDocument();
+    expect(nivel.getByText('22')).toBeInTheDocument();
     expect(screen.getAllByText('Carimbo livre')).toHaveLength(2);
     expect(screen.getByText('03/12')).toBeInTheDocument();
     expect(screen.getByText('Cada carimbo vem de um registro do app. Ninguém marca à mão, nem o cliente nem a equipe.')).toBeInTheDocument();
@@ -112,12 +117,11 @@ describe('Cartão no perfil do cliente', () => {
     expect(h.rpc).toHaveBeenCalledWith('cartao_cuidado_da_equipe', { p_paciente_id: PACIENTE });
   });
 
-  it('"Ver todos os cartões" leva à página dos cartões', async () => {
+  it('o corpo do cartão não tem botão de navegação: "Ver todos" vive na gaveta', async () => {
     banco({ cartao_cuidado_da_equipe: cartao() });
     render(noQuery(<CartaoNoPerfil pacienteId={PACIENTE} />));
     await screen.findByText('4 meses seguidos');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Ver todos os cartões' })[0]);
-    expect(h.navegar).toHaveBeenCalledWith('/cartoes-dos-clientes');
+    expect(screen.queryByRole('button', { name: 'Ver todos os cartões' })).not.toBeInTheDocument();
   });
 
   it('marcar o benefício chama o servidor com o cliente e o benefício, e avisa que foi entregue', async () => {
@@ -230,7 +234,7 @@ describe('Cartão no perfil do cliente', () => {
 function item(id: string, nome: string, parte: Partial<ItemDoCartao> = {}): ItemDoCartao {
   return {
     paciente_id: id, nome, sobrenome: 'Teste', profissional_id: 'u1', profissional_nome: 'Rodrigo Alves',
-    sequencia: 4, nivel: 'prata', total: 4, meta: 6, faltam: 2, mes_completo: false, pausado: false, pausado_desde: null,
+    sequencia: 4, pontos: 10, nivel: 'prata', total: 4, meta: 6, faltam: 2, mes_completo: false, pausado: false, pausado_desde: null,
     situacao: 'andamento', ultimo_carimbo: { data: '2026-12-12', tipo: 'myid' }, pacote: SEM_PACOTE, beneficios_pendentes: [],
     ...parte,
   };
@@ -245,18 +249,18 @@ function lista(itens: ItemDoCartao[], parte: Partial<ListaDeCartoes> = {}): List
 }
 
 const BASE: ItemDoCartao[] = [
-  item('a', 'Helena', { sobrenome: 'Prado', beneficios_pendentes: ['relatorio'],
+  item('a', 'Helena', { sobrenome: 'Prado', pontos: 30, beneficios_pendentes: ['relatorio'],
     pacote: { situacao: 'em_dia', restantes: 4, total: 10, valido_ate: '2027-03-30', sem_cobranca: 0 } }),
-  item('b', 'Marcos', { sobrenome: 'Teixeira', profissional_id: 'u2', profissional_nome: 'Beatriz Lima', nivel: 'ouro', sequencia: 7, situacao: 'completo', mes_completo: true, total: 6, faltam: 0,
+  item('b', 'Marcos', { sobrenome: 'Teixeira', profissional_id: 'u2', profissional_nome: 'Beatriz Lima', nivel: 'ouro', sequencia: 7, pontos: 55, situacao: 'completo', mes_completo: true, total: 6, faltam: 0,
     pacote: { situacao: 'acabando', restantes: 1, total: 10, valido_ate: '2027-03-30', sem_cobranca: 0 } }),
-  item('c', 'Paula', { sobrenome: 'Nunes', nivel: 'bronze', sequencia: 1, situacao: 'risco', total: 1, faltam: 5, pacote: { ...SEM_PACOTE, sem_cobranca: 1 } }),
-  item('d', 'Lúcia', { sobrenome: 'Fontes', profissional_id: 'u2', profissional_nome: 'Beatriz Lima', situacao: 'pausa', pausado: true, pausado_desde: '2026-12-01',
+  item('c', 'Paula', { sobrenome: 'Nunes', nivel: 'bronze', sequencia: 1, pontos: 5, situacao: 'risco', total: 1, faltam: 5, pacote: { ...SEM_PACOTE, sem_cobranca: 1 } }),
+  item('d', 'Lúcia', { sobrenome: 'Fontes', profissional_id: 'u2', profissional_nome: 'Beatriz Lima', pontos: 80, situacao: 'pausa', pausado: true, pausado_desde: '2026-12-01',
     pacote: { situacao: 'convenio', restantes: null, total: null, valido_ate: null, sem_cobranca: 0 } }),
-  item('e', 'Davi', { sobrenome: 'Moreira', nivel: null, sequencia: 0, situacao: 'comecando', total: 2, faltam: 4 }),
+  item('e', 'Davi', { sobrenome: 'Moreira', nivel: null, sequencia: 0, pontos: 12, situacao: 'comecando', total: 2, faltam: 4 }),
 ];
 
-function pagina() {
-  return render(noQuery(<CartoesDosClientes />));
+function pagina(rota = '/') {
+  return render(noQuery(<CartoesDosClientes />, rota));
 }
 
 describe('Página Cartões dos clientes', () => {
@@ -267,16 +271,16 @@ describe('Página Cartões dos clientes', () => {
     pagina();
     expect(await screen.findByRole('table')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Cartões dos clientes' })).toBeInTheDocument();
-    expect(screen.getByText('Ainda sem mês completo')).toBeInTheDocument();
+    expect(screen.getByText('sem mês completo')).toBeInTheDocument();
     const quadro = (chave: string) => within(screen.getByRole('group', { name: chave }));
     expect(quadro('Sem nível').getByText('1')).toBeInTheDocument();
-    expect(quadro('Bronze').getByText('1 mês seguido')).toBeInTheDocument();
+    expect(quadro('Bronze').getByText('a partir de 1 mês')).toBeInTheDocument();
     expect(quadro('Prata').getByText('2')).toBeInTheDocument();
-    expect(quadro('Prata').getByText('3 meses seguidos')).toBeInTheDocument();
+    expect(quadro('Prata').getByText('a partir de 3 meses')).toBeInTheDocument();
     expect(quadro('Ouro').getByText('1')).toBeInTheDocument();
     expect(quadro('Platina').getByText('0')).toBeInTheDocument();
-    expect(quadro('Platina').getByText('9 meses seguidos')).toBeInTheDocument();
-    expect(quadro('Diamante').getByText('12 meses seguidos')).toBeInTheDocument();
+    expect(quadro('Platina').getByText('a partir de 9 meses')).toBeInTheDocument();
+    expect(quadro('Diamante').getByText('a partir de 12 meses')).toBeInTheDocument();
     const tabela = screen.getByRole('table');
     expect(within(tabela).getAllByRole('row')).toHaveLength(1 + BASE.length);
     expect(within(tabela).getByText('Helena Prado')).toBeInTheDocument();
@@ -288,7 +292,7 @@ describe('Página Cartões dos clientes', () => {
     expect(within(tabela).getByText('desde 01/12')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Todos\s*5$/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Podem perder a sequência\s*1/ })).toBeInTheDocument();
-    expect(screen.getByText('Mostrando 5 de 5 clientes, dos que têm mais meses seguidos para os que têm menos')).toBeInTheDocument();
+    expect(screen.getByText('Mostrando 5 de 5 clientes, dos que têm mais pontos para os que têm menos')).toBeInTheDocument();
     expect(h.rpc).toHaveBeenCalledWith('cartoes_dos_clientes', { p_escopo: 'meus' });
     expect(h.rpc).not.toHaveBeenCalledWith('cartoes_dos_clientes', { p_escopo: 'clinica' });
   });
@@ -326,12 +330,19 @@ describe('Página Cartões dos clientes', () => {
     expect(screen.queryByRole('button', { name: 'Mostrar mais 20' })).not.toBeInTheDocument();
   });
 
-  it('"Ver cartão" abre o perfil do cliente', async () => {
-    banco({ cartoes_dos_clientes: lista(BASE) });
+  it('"Ver cartão" abre o cartão atualizado do cliente ao lado, sem sair da página', async () => {
+    banco({ cartoes_dos_clientes: lista(BASE), cartao_cuidado_da_equipe: cartao({ paciente: { ...cartao().paciente, id: 'b', nome: 'Marcos', sobrenome: 'Teixeira' } }) });
     pagina();
     await screen.findByRole('table');
     fireEvent.click(screen.getByRole('button', { name: 'Ver o cartão de Marcos Teixeira' }));
-    expect(h.navegar).toHaveBeenCalledWith('/pacientes/b');
+    const gaveta = await screen.findByRole('dialog');
+    expect(within(gaveta).getByText('Cartão de cuidado')).toBeInTheDocument();
+    expect(await within(gaveta).findByText('4 meses seguidos')).toBeInTheDocument();
+    expect(h.rpc).toHaveBeenCalledWith('cartao_cuidado_da_equipe', { p_paciente_id: 'b' });
+    expect(h.navegar).not.toHaveBeenCalled();
+    expect(within(gaveta).queryByRole('button', { name: 'Ver todos os cartões' })).not.toBeInTheDocument();
+    fireEvent.click(within(gaveta).getAllByRole('button', { name: 'Fechar' })[0]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('"Clínica toda" só aparece para o administrador e busca a lista da clínica', async () => {
@@ -457,5 +468,289 @@ describe('Página Cartões dos clientes', () => {
     banco({ cartoes_dos_clientes: lista(BASE) });
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
     expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+});
+
+const NOMES = ['Lúcia Fontes', 'Marcos Teixeira', 'Helena Prado', 'Davi Moreira', 'Paula Nunes'];
+const nomesDasLinhas = (tabela: HTMLElement) => within(tabela).getAllByRole('row').slice(1)
+  .map(linha => NOMES.find(nome => linha.textContent?.includes(nome)));
+const nomesDoRanking = () => within(screen.getByRole('region', { name: 'Ranking dos clientes' })).getAllByRole('listitem')
+  .map(linha => NOMES.find(nome => linha.textContent?.includes(nome)));
+
+describe('Página Cartões dos clientes: pontos, ordem e resumo', () => {
+  beforeEach(() => { h.rpc.mockReset(); h.navegar.mockReset(); h.sucesso.mockReset(); h.erro.mockReset(); });
+
+  it('tem a coluna Pontos e começa por quem tem mais pontos', async () => {
+    banco({ cartoes_dos_clientes: lista(BASE) });
+    pagina();
+    const tabela = await screen.findByRole('table');
+    expect(within(tabela).getByRole('columnheader', { name: 'Pontos' })).toBeInTheDocument();
+    expect(nomesDasLinhas(tabela)).toEqual(['Lúcia Fontes', 'Marcos Teixeira', 'Helena Prado', 'Davi Moreira', 'Paula Nunes']);
+    const linhaDaLucia = within(tabela).getAllByRole('row')[1];
+    expect(within(linhaDaLucia).getByText('80')).toBeInTheDocument();
+  });
+
+  it('"Ordenar por" muda a ordem das linhas e a frase do rodapé', async () => {
+    banco({ cartoes_dos_clientes: lista(BASE) });
+    pagina();
+    const tabela = await screen.findByRole('table');
+    const ordenar = screen.getByLabelText('Ordenar por');
+
+    fireEvent.change(ordenar, { target: { value: 'meses' } });
+    expect(nomesDasLinhas(tabela)).toEqual(['Marcos Teixeira', 'Lúcia Fontes', 'Helena Prado', 'Paula Nunes', 'Davi Moreira']);
+    expect(screen.getByText(/dos que têm mais meses seguidos para os que têm menos/)).toBeInTheDocument();
+
+    fireEvent.change(ordenar, { target: { value: 'carimbos' } });
+    expect(nomesDasLinhas(tabela)).toEqual(['Marcos Teixeira', 'Lúcia Fontes', 'Helena Prado', 'Davi Moreira', 'Paula Nunes']);
+    expect(screen.getByText(/dos que têm mais carimbos neste mês para os que têm menos/)).toBeInTheDocument();
+
+    fireEvent.change(ordenar, { target: { value: 'nome' } });
+    expect(nomesDasLinhas(tabela)).toEqual(['Davi Moreira', 'Helena Prado', 'Lúcia Fontes', 'Marcos Teixeira', 'Paula Nunes']);
+    expect(screen.getByText('Mostrando 5 de 5 clientes, em ordem alfabética')).toBeInTheDocument();
+  });
+
+  it('a ordem escolhida vale também para o "Mostrar mais 20": primeiro os 20 de maior pontuação', async () => {
+    const muitos = Array.from({ length: 30 }, (_, i) => item(`x${i}`, `Cliente${String(i).padStart(2, '0')}`, { pontos: i }));
+    banco({ cartoes_dos_clientes: lista(muitos) });
+    pagina();
+    const tabela = await screen.findByRole('table');
+    const linhas = within(tabela).getAllByRole('row').slice(1);
+    expect(linhas[0].textContent).toContain('Cliente29');
+    expect(linhas[19].textContent).toContain('Cliente10');
+    expect(within(tabela).queryByText('Cliente09 Teste')).not.toBeInTheDocument();
+  });
+
+  it('o resumo do mês soma carimbos, mês completo, risco e pontos', async () => {
+    banco({ cartoes_dos_clientes: lista(BASE) });
+    pagina();
+    await screen.findByRole('table');
+    const resumo = within(screen.getByRole('group', { name: 'Resumo do mês' }));
+    expect(resumo.getByText('Carimbos em dezembro')).toBeInTheDocument();
+    expect(resumo.getByText('17')).toBeInTheDocument();
+    expect(resumo.getByText('de 5 clientes · média 3,4')).toBeInTheDocument();
+    expect(resumo.getByText('20% dos clientes')).toBeInTheDocument();
+    expect(resumo.getByText('Podem perder a sequência')).toBeInTheDocument();
+    expect(resumo.getByText('Pontos dos meus clientes')).toBeInTheDocument();
+    expect(resumo.getByText('182')).toBeInTheDocument();
+  });
+
+  it('na clínica toda o rótulo vira "Pontos da clínica" e a soma acompanha a lista', async () => {
+    banco({ cartoes_dos_clientes: (args) => (args?.p_escopo === 'clinica'
+      ? lista(BASE, { escopo: 'clinica', clinica_toda: true }) : lista(BASE.slice(0, 2), { clinica_toda: true })) });
+    pagina();
+    await screen.findByRole('table');
+    expect(within(screen.getByRole('group', { name: 'Resumo do mês' })).getByText('85')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clínica toda' }));
+    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Resumo do mês' })).getByText('Pontos da clínica')).toBeInTheDocument());
+    expect(within(screen.getByRole('group', { name: 'Resumo do mês' })).getByText('182')).toBeInTheDocument();
+  });
+});
+
+describe('Página Cartões dos clientes: ranking de pontos', () => {
+  beforeEach(() => { h.rpc.mockReset(); h.navegar.mockReset(); h.sucesso.mockReset(); h.erro.mockReset(); });
+
+  it('o botão "Ranking de pontos" troca a lista pelo ranking sem buscar de novo, e "Lista" volta', async () => {
+    banco({ cartoes_dos_clientes: lista(BASE) });
+    pagina();
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: 'Ranking de pontos' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ranking de pontos' })).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByText(/Só a equipe vê esta tela: o cliente não vê a posição de ninguém\./)).toBeInTheDocument();
+    expect(h.rpc.mock.calls.filter(([nome]) => nome === 'cartoes_dos_clientes')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lista' }));
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Cartões dos clientes' })).toBeInTheDocument();
+  });
+
+  it('abre direto no ranking quando o endereço pede ?visao=ranking', async () => {
+    banco({ cartoes_dos_clientes: lista(BASE) });
+    pagina('/cartoes-dos-clientes?visao=ranking');
+    expect(await screen.findByRole('region', { name: 'Ranking dos clientes' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ranking de pontos', pressed: true })).toBeInTheDocument();
+  });
+
+  it('mostra posição, nível, pontos e a sequência de cada cliente, do maior para o menor', async () => {
+    banco({ cartoes_dos_clientes: lista(BASE) });
+    pagina('/?visao=ranking');
+    const ranking = await screen.findByRole('region', { name: 'Ranking dos clientes' });
+    expect(nomesDoRanking()).toEqual(['Lúcia Fontes', 'Marcos Teixeira', 'Helena Prado', 'Davi Moreira', 'Paula Nunes']);
+    const primeiro = within(within(ranking).getAllByRole('listitem')[0]);
+    expect(primeiro.getByLabelText('1º lugar')).toBeInTheDocument();
+    expect(primeiro.getByText('80 pts')).toBeInTheDocument();
+    expect(primeiro.getByText('Prata')).toBeInTheDocument();
+    expect(primeiro.getByText('Beatriz Lima')).toBeInTheDocument();
+    expect(within(ranking).getByText('Mostrando 5 de 5 clientes')).toBeInTheDocument();
+  });
+
+  it('as abas do ranking trocam a métrica: meses seguidos e carimbos do mês', async () => {
+    banco({ cartoes_dos_clientes: lista(BASE) });
+    pagina('/?visao=ranking');
+    await screen.findByRole('region', { name: 'Ranking dos clientes' });
+    expect(screen.getByRole('button', { name: 'Pontos no total', pressed: true })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Meses seguidos' }));
+    expect(nomesDoRanking()[0]).toBe('Marcos Teixeira');
+    expect(within(screen.getByRole('region', { name: 'Ranking dos clientes' })).getAllByRole('listitem')[0]).toHaveTextContent('7 meses');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Carimbos em dezembro' }));
+    expect(nomesDoRanking()[0]).toBe('Marcos Teixeira');
+    expect(within(screen.getByRole('region', { name: 'Ranking dos clientes' })).getAllByRole('listitem')[0]).toHaveTextContent('6 de 6');
+  });
+
+  it('o ranking pode ser filtrado por profissional', async () => {
+    banco({ cartoes_dos_clientes: lista(BASE) });
+    pagina('/?visao=ranking');
+    await screen.findByRole('region', { name: 'Ranking dos clientes' });
+    fireEvent.change(screen.getByLabelText('Filtrar por profissional'), { target: { value: 'u2' } });
+    expect(nomesDoRanking()).toEqual(['Lúcia Fontes', 'Marcos Teixeira']);
+    expect(screen.getByText('Mostrando 2 de 2 clientes')).toBeInTheDocument();
+  });
+
+  it('"Mais constantes" e "Quase lá" falam de pessoas, sem quem está em pausa ou sem sequência', async () => {
+    banco({ cartoes_dos_clientes: lista(BASE) });
+    pagina('/?visao=ranking');
+    const constantes = within(await screen.findByRole('region', { name: 'Mais constantes' }));
+    expect(constantes.getByText('Marcos Teixeira está há 7 meses seguidos e faltam 2 meses para o Platina.')).toBeInTheDocument();
+    expect(constantes.getByText('Helena Prado está há 4 meses seguidos e faltam 2 meses para o Ouro.')).toBeInTheDocument();
+    expect(constantes.queryByText(/Lúcia/)).not.toBeInTheDocument();
+    expect(constantes.queryByText(/Davi/)).not.toBeInTheDocument();
+
+    const quase = within(screen.getByRole('region', { name: 'Quase lá' }));
+    expect(quase.getByText('Marcos Teixeira chega ao Platina com mais 2 meses completos.')).toBeInTheDocument();
+    expect(quase.getByText('Helena Prado chega ao Ouro com mais 2 meses completos.')).toBeInTheDocument();
+    expect(quase.queryByText(/Lúcia/)).not.toBeInTheDocument();
+  });
+
+  it('"Mostrar mais 20" também vale para o ranking', async () => {
+    const muitos = Array.from({ length: 45 }, (_, i) => item(`x${i}`, `Cliente${String(i).padStart(2, '0')}`, { pontos: i }));
+    banco({ cartoes_dos_clientes: lista(muitos) });
+    pagina('/?visao=ranking');
+    const ranking = await screen.findByRole('region', { name: 'Ranking dos clientes' });
+    expect(within(ranking).getAllByRole('listitem')).toHaveLength(20);
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar mais 20' }));
+    expect(within(ranking).getAllByRole('listitem')).toHaveLength(40);
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar mais 20' }));
+    expect(within(ranking).getAllByRole('listitem')).toHaveLength(45);
+    expect(screen.queryByRole('button', { name: 'Mostrar mais 20' })).not.toBeInTheDocument();
+  });
+
+  it('clicar no nome abre o cartão do cliente ao lado', async () => {
+    banco({ cartoes_dos_clientes: lista(BASE), cartao_cuidado_da_equipe: cartao() });
+    pagina('/?visao=ranking');
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver o cartão de Marcos Teixeira' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('cartao_cuidado_da_equipe', { p_paciente_id: 'b' }));
+  });
+
+  it('sem clientes, o ranking diz que ainda não há ninguém', async () => {
+    banco({ cartoes_dos_clientes: lista([]) });
+    pagina('/?visao=ranking');
+    expect(await screen.findByText('Ainda não há clientes para o ranking.')).toBeInTheDocument();
+  });
+});
+
+describe('Botão do cartão no perfil do cliente', () => {
+  beforeEach(() => { h.rpc.mockReset(); h.navegar.mockReset(); });
+
+  it('na grade: mostra nível, carimbos e quanto falta, e abre ao clicar', async () => {
+    banco({ cartao_cuidado_da_equipe: cartao() });
+    const aoAbrir = vi.fn();
+    render(noQuery(<BotaoDoCartao pacienteId={PACIENTE} aoAbrir={aoAbrir} variante="caixinha" />));
+    const botao = await screen.findByRole('button', { name: 'Abrir o cartão de cuidado: Prata · 4 de 6, faltam 2 neste mês' });
+    expect(within(botao).getByText('Cartão de cuidado')).toBeInTheDocument();
+    fireEvent.click(botao);
+    expect(aoAbrir).toHaveBeenCalledTimes(1);
+  });
+
+  it('na barra: um botão curto com o nível, sempre visível', async () => {
+    banco({ cartao_cuidado_da_equipe: cartao() });
+    const aoAbrir = vi.fn();
+    render(noQuery(<BotaoDoCartao pacienteId={PACIENTE} aoAbrir={aoAbrir} variante="barra" />));
+    const botao = await screen.findByRole('button', { name: 'Abrir o cartão de cuidado: Prata · 4 de 6' });
+    expect(botao).toHaveTextContent('Cartão · Prata');
+    fireEvent.click(botao);
+    expect(aoAbrir).toHaveBeenCalledTimes(1);
+  });
+
+  it('colega ou recepção: a caixinha vira só uma nota e a barra some, sem botão para clicar', async () => {
+    banco({ cartao_cuidado_da_equipe: erroDoServidor('sem acesso', '42501') });
+    const { unmount } = render(noQuery(<BotaoDoCartao pacienteId={PACIENTE} aoAbrir={() => undefined} variante="caixinha" />));
+    expect(await screen.findByText('Só quem atende vê')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    unmount();
+    const barra = render(noQuery(<BotaoDoCartao pacienteId={PACIENTE} aoAbrir={() => undefined} variante="barra" />));
+    await waitFor(() => expect(h.rpc).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(barra.container).toBeEmptyDOMElement());
+  });
+
+  it('outro erro: o botão continua, para a pessoa abrir e tentar de novo', async () => {
+    banco({ cartao_cuidado_da_equipe: erroDoServidor('falhou') });
+    render(noQuery(<BotaoDoCartao pacienteId={PACIENTE} aoAbrir={() => undefined} variante="caixinha" />));
+    expect(await screen.findByRole('button', { name: /Abrir o cartão de cuidado: Não carregou/ }, { timeout: 6000 })).toBeInTheDocument();
+  }, 15000);
+});
+
+describe('Gaveta do cartão', () => {
+  beforeEach(() => { h.rpc.mockReset(); h.navegar.mockReset(); });
+
+  it('fechada, não busca nada nem mostra nada', () => {
+    banco({ cartao_cuidado_da_equipe: cartao() });
+    render(noQuery(<GavetaDoCartao pacienteId={null} aoFechar={() => undefined} />));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
+  it('aberta, mostra o cartão atualizado com o nome e a hora da atualização', async () => {
+    banco({ cartao_cuidado_da_equipe: cartao() });
+    render(noQuery(<GavetaDoCartao pacienteId={PACIENTE} nomeDoCliente="Helena Prado" aoFechar={() => undefined} />));
+    const gaveta = await screen.findByRole('dialog');
+    expect(await within(gaveta).findByText('4 meses seguidos')).toBeInTheDocument();
+    expect(within(gaveta).getByText('Cartão de cuidado')).toBeInTheDocument();
+    expect(await within(gaveta).findByText(/^Helena Prado · atualizado às \d{2}:\d{2}$/)).toBeInTheDocument();
+    expect(h.rpc).toHaveBeenCalledWith('cartao_cuidado_da_equipe', { p_paciente_id: PACIENTE });
+  });
+
+  it('busca de novo ao abrir, mesmo com uma resposta recente guardada', async () => {
+    banco({ cartao_cuidado_da_equipe: cartao({ total: 5, faltam: 1 }) });
+    const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    cliente.setQueryData(['cartao-da-equipe', PACIENTE], cartao({ total: 2, faltam: 4 }));
+    render(
+      <QueryClientProvider client={cliente}>
+        <MemoryRouter><GavetaDoCartao pacienteId={PACIENTE} aoFechar={() => undefined} /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('cartao_cuidado_da_equipe', { p_paciente_id: PACIENTE }));
+    expect(await screen.findByText('Falta 1 · restam 8 dias')).toBeInTheDocument();
+  });
+
+  it('"Ver todos os cartões" fecha a gaveta e leva à página; "Fechar" só fecha', async () => {
+    banco({ cartao_cuidado_da_equipe: cartao() });
+    const aoFechar = vi.fn();
+    render(noQuery(<GavetaDoCartao pacienteId={PACIENTE} aoFechar={aoFechar} />));
+    const gaveta = await screen.findByRole('dialog');
+    fireEvent.click(within(gaveta).getByRole('button', { name: 'Ver todos os cartões' }));
+    expect(aoFechar).toHaveBeenCalledTimes(1);
+    expect(h.navegar).toHaveBeenCalledWith('/cartoes-dos-clientes');
+
+    h.navegar.mockReset();
+    fireEvent.click(within(gaveta).getAllByRole('button', { name: 'Fechar' })[0]);
+    expect(aoFechar).toHaveBeenCalledTimes(2);
+    expect(h.navegar).not.toHaveBeenCalled();
+  });
+
+  it('sem "Ver todos" na própria página dos cartões', async () => {
+    banco({ cartao_cuidado_da_equipe: cartao() });
+    render(noQuery(<GavetaDoCartao pacienteId={PACIENTE} aoFechar={() => undefined} comVerTodos={false} />));
+    const gaveta = await screen.findByRole('dialog');
+    expect(within(gaveta).queryByRole('button', { name: 'Ver todos os cartões' })).not.toBeInTheDocument();
+  });
+
+  it('colega ou recepção: só a nota curta, sem números', async () => {
+    banco({ cartao_cuidado_da_equipe: erroDoServidor('sem acesso', '42501') });
+    render(noQuery(<GavetaDoCartao pacienteId={PACIENTE} aoFechar={() => undefined} />));
+    expect(await screen.findByText(/visto só pelo profissional que atende e pelo administrador/)).toBeInTheDocument();
+    expect(screen.queryByText('Crédito de sessões: pacote')).not.toBeInTheDocument();
   });
 });

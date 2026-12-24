@@ -49,7 +49,8 @@ import { PacienteSchema } from '@/lib/validations';
 import { useEquipe } from '@/hooks/useEquipe';
 import { useConvenios } from '@/hooks/useConvenios';
 import PacienteAvatarUpload from '@/components/paciente/PacienteAvatarUpload';
-import CartaoNoPerfil from '@/components/cartao/CartaoNoPerfil';
+import BotaoDoCartao from '@/components/cartao/BotaoDoCartao';
+import GavetaDoCartao from '@/components/cartao/GavetaDoCartao';
 
 // Conteúdo de abas/sheets/modais — só carrega quando o usuário abre.
 // Mantém o chunk inicial do perfil pequeno (DocumentosModal sozinho puxa jspdf+html2canvas).
@@ -221,6 +222,7 @@ export default function PacientePerfil() {
   });
   const [submittingEdit, setSubmittingEdit] = useState(false);
   const [statsExpanded, setStatsExpanded] = useState(false);
+  const [cartaoAberto, setCartaoAberto] = useState(false);
   const [novaAvaliacaoPedida, setNovaAvaliacaoPedida] = useState(0);
   const { membros: membrosEquipe } = useEquipe();
   const { convenios } = useConvenios();
@@ -797,11 +799,12 @@ export default function PacientePerfil() {
         {/* ============ KPI STRIP — painel colapsável ============ */}
         {layoutCfg.mostrar_stats && (
           <div className="mb-3">
-            {/* Barra compacta — sempre visível */}
+            {/* Barra compacta — sempre visível, com o botão do cartão ao lado */}
+            <div className="flex items-stretch gap-2">
             <button
               type="button"
               onClick={() => setStatsExpanded(e => !e)}
-              className="w-full flex items-center gap-2 rounded-xl border bg-card px-3 py-2.5 text-left hover:bg-accent/30 transition-colors"
+              className="min-w-0 flex-1 flex items-center gap-2 rounded-xl border bg-card px-3 py-2.5 text-left hover:bg-accent/30 transition-colors"
             >
               {/* Ponto de alerta se sem agenda */}
               {!agendamentosFuturos[0] && scoreCritico && (
@@ -868,6 +871,8 @@ export default function PacientePerfil() {
                 statsExpanded && "rotate-180"
               )} />
             </button>
+            <BotaoDoCartao variante="barra" pacienteId={paciente.id} aoAbrir={() => setCartaoAberto(true)} />
+            </div>
 
             {/* Painel expandido — grid de cards */}
             {statsExpanded && (
@@ -1066,10 +1071,19 @@ export default function PacientePerfil() {
                     </div>
                   </SheetContent>
                 </Sheet>
+
+                {/* Cartão de cuidado — abre a gaveta com o cartão atualizado */}
+                <BotaoDoCartao variante="caixinha" pacienteId={paciente.id} aoAbrir={() => setCartaoAberto(true)} />
               </div>
             )}
           </div>
         )}
+
+        <GavetaDoCartao
+          pacienteId={cartaoAberto ? paciente.id : null}
+          nomeDoCliente={`${paciente.nome} ${paciente.sobrenome ?? ''}`.trim()}
+          aoFechar={() => setCartaoAberto(false)}
+        />
 
         {/* Observações inline (se houver) */}
         {paciente.observacoes && (
@@ -1177,7 +1191,6 @@ export default function PacientePerfil() {
                   abrirNoAvatar={abrirNoAvatar}
                 />
               </Suspense>
-              <CartaoNoPerfil pacienteId={paciente.id} />
             </div>
           )}
 

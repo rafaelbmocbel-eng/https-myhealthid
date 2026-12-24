@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   barraDosMeses, batePeloFiltro, beneficiosParaEntregar, contarFiltros, contarPorNivel, filtrarCartoes,
+  larguraDaBarraDoRanking, maiorDoRanking, maisConstantes, ordenarCartoes, proximoNivelDoItem, quaseLa, resumoDosCartoes,
+  textoDaAtualizacao, textoDoBotaoDoCartao, textoDoValorDoRanking, textoDosPontos, valorDoRanking,
   profissionaisDaLista, situacaoDoMes, textoDasSessoesSemCobranca, textoDoBeneficio, textoDoPacoteNaLinha,
   textoDoPacoteNoPerfil, textoDoProximoNivel, textoDoResumoDoMes, textoDoRodapeDosCartoes, textoDoUltimoCarimbo, textoDosDiasQueRestam,
   tituloDoBeneficio,
@@ -12,7 +14,7 @@ const SEM_PACOTE: PacoteDoItem = { situacao: 'sem_pacote', restantes: null, tota
 function item(parte: Partial<ItemDoCartao> = {}): ItemDoCartao {
   return {
     paciente_id: 'p1', nome: 'Helena', sobrenome: 'Prado', profissional_id: 'u1', profissional_nome: 'Rodrigo Alves',
-    sequencia: 4, nivel: 'prata', total: 4, meta: 6, faltam: 2, mes_completo: false, pausado: false, pausado_desde: null,
+    sequencia: 4, pontos: 10, nivel: 'prata', total: 4, meta: 6, faltam: 2, mes_completo: false, pausado: false, pausado_desde: null,
     situacao: 'andamento', ultimo_carimbo: { data: '2026-12-12', tipo: 'myid' }, pacote: SEM_PACOTE, beneficios_pendentes: [],
     ...parte,
   };
@@ -108,7 +110,10 @@ describe('textos da linha', () => {
   });
 
   it('o rodapé da lista', () => {
-    expect(textoDoRodapeDosCartoes(7, 72)).toBe('Mostrando 7 de 72 clientes, dos que têm mais meses seguidos para os que têm menos');
+    expect(textoDoRodapeDosCartoes(7, 72)).toBe('Mostrando 7 de 72 clientes, dos que têm mais pontos para os que têm menos');
+    expect(textoDoRodapeDosCartoes(7, 72, 'meses')).toBe('Mostrando 7 de 72 clientes, dos que têm mais meses seguidos para os que têm menos');
+    expect(textoDoRodapeDosCartoes(7, 72, 'carimbos')).toBe('Mostrando 7 de 72 clientes, dos que têm mais carimbos neste mês para os que têm menos');
+    expect(textoDoRodapeDosCartoes(7, 72, 'nome')).toBe('Mostrando 7 de 72 clientes, em ordem alfabética');
     expect(textoDoRodapeDosCartoes(1, 1)).toContain('1 de 1 cliente,');
   });
 });
@@ -248,5 +253,151 @@ describe('perfil: meses, próximo nível e pacote', () => {
   it('sessão sem cobrança aparece com o caminho para registrar', () => {
     expect(textoDoPacoteNoPerfil(pacote({ situacao: 'sem_pacote', restantes: null, total: null, sem_cobranca: 2 })).semCobranca)
       .toBe('2 sessões sem cobrança. Registre a cobrança em "Pacotes e cobranças", na tela Hoje.');
+  });
+});
+
+const NIVEIS = [
+  { chave: 'bronze', meses: 1 }, { chave: 'prata', meses: 3 }, { chave: 'ouro', meses: 6 }, { chave: 'platina', meses: 9 }, { chave: 'diamante', meses: 12 },
+] as const;
+const NIVEIS_DA_LISTA = [...NIVEIS];
+
+// Pontos distintos por cliente: a 30, b 55, c 5, d 80, e 12, f 30 (a e f empatam).
+const PONTOS: Record<string, number> = { a: 30, b: 55, c: 5, d: 80, e: 12, f: 30 };
+const COM_PONTOS: ItemDoCartao[] = LISTA.map(i => ({ ...i, pontos: PONTOS[i.paciente_id] }));
+const ids = (itens: ItemDoCartao[]) => itens.map(i => i.paciente_id);
+
+describe('ordem da lista e do ranking', () => {
+  it('por pontos: quem tem mais vem primeiro; no empate, mais meses seguidos', () => {
+    expect(ids(ordenarCartoes(COM_PONTOS, 'pontos'))).toEqual(['d', 'b', 'a', 'f', 'e', 'c']);
+  });
+
+  it('por meses seguidos: no empate, mais pontos', () => {
+    expect(ids(ordenarCartoes(COM_PONTOS, 'meses'))).toEqual(['d', 'b', 'a', 'f', 'c', 'e']);
+  });
+
+  it('por carimbos do mês: no empate, mais pontos e depois o nome', () => {
+    expect(ids(ordenarCartoes(COM_PONTOS, 'carimbos'))).toEqual(['b', 'a', 'f', 'e', 'c', 'd']);
+  });
+
+  it('por nome: ordem alfabética em português, sem olhar acento', () => {
+    expect(ids(ordenarCartoes(COM_PONTOS, 'nome'))).toEqual(['d', 'e', 'a', 'f', 'b', 'c']);
+  });
+
+  it('não muda a lista que recebeu', () => {
+    const antes = ids(COM_PONTOS);
+    ordenarCartoes(COM_PONTOS, 'pontos');
+    expect(ids(COM_PONTOS)).toEqual(antes);
+  });
+
+  it('empate total desempata pelo nome e depois pelo id, sempre na mesma ordem', () => {
+    const a = item({ paciente_id: 'x2', nome: 'Ana', sobrenome: 'Moura' });
+    const b = item({ paciente_id: 'x1', nome: 'Ana', sobrenome: 'Moura' });
+    expect(ids(ordenarCartoes([a, b], 'pontos'))).toEqual(['x1', 'x2']);
+    expect(ids(ordenarCartoes([b, a], 'pontos'))).toEqual(['x1', 'x2']);
+  });
+});
+
+describe('resumo e números do ranking', () => {
+  it('soma carimbos e pontos, conta mês completo e quem pode perder a sequência', () => {
+    expect(resumoDosCartoes(COM_PONTOS)).toEqual({
+      clientes: 6, carimbos: 17, mediaDeCarimbos: '2,8', completos: 1, porcentagemDosCompletos: 17, emRisco: 2, pontos: 212,
+    });
+  });
+
+  it('lista vazia não divide por zero', () => {
+    expect(resumoDosCartoes([])).toEqual({
+      clientes: 0, carimbos: 0, mediaDeCarimbos: '0,0', completos: 0, porcentagemDosCompletos: 0, emRisco: 0, pontos: 0,
+    });
+  });
+
+  it('pontos no singular, no plural e com separador de milhar', () => {
+    expect(textoDosPontos(1)).toBe('1 ponto');
+    expect(textoDosPontos(0)).toBe('0 pontos');
+    expect(textoDosPontos(1234)).toBe('1.234 pontos');
+  });
+
+  it('o número de cada linha segue a ordem escolhida', () => {
+    const d = COM_PONTOS.find(i => i.paciente_id === 'd')!;
+    expect(valorDoRanking(d, 'pontos')).toBe(80);
+    expect(valorDoRanking(d, 'meses')).toBe(10);
+    expect(valorDoRanking(d, 'carimbos')).toBe(0);
+    expect(textoDoValorDoRanking(d, 'pontos')).toBe('80 pts');
+    expect(textoDoValorDoRanking(d, 'meses')).toBe('10 meses');
+    expect(textoDoValorDoRanking({ ...d, sequencia: 1 }, 'meses')).toBe('1 mês');
+    expect(textoDoValorDoRanking(COM_PONTOS[0], 'carimbos')).toBe('4 de 6');
+  });
+
+  it('a barra: pontos e meses contra o maior da lista, carimbos contra a meta do mês', () => {
+    const b = COM_PONTOS.find(i => i.paciente_id === 'b')!;
+    expect(maiorDoRanking(COM_PONTOS, 'pontos')).toBe(80);
+    expect(larguraDaBarraDoRanking(b, 'pontos', 80)).toBeCloseTo(68.75, 2);
+    expect(larguraDaBarraDoRanking(b, 'meses', 10)).toBe(70);
+    expect(larguraDaBarraDoRanking({ ...b, total: 3 }, 'carimbos', 999)).toBe(50);
+    expect(larguraDaBarraDoRanking(b, 'pontos', 0)).toBe(0);
+    expect(larguraDaBarraDoRanking({ ...b, pontos: 500 }, 'pontos', 80)).toBe(100);
+  });
+});
+
+describe('próximo nível, "Mais constantes" e "Quase lá"', () => {
+  it('quanto falta para o próximo nível, e nada no último', () => {
+    expect(proximoNivelDoItem({ sequencia: 4 }, NIVEIS_DA_LISTA)).toEqual({ chave: 'ouro', faltam: 2 });
+    expect(proximoNivelDoItem({ sequencia: 0 }, NIVEIS_DA_LISTA)).toEqual({ chave: 'bronze', faltam: 1 });
+    expect(proximoNivelDoItem({ sequencia: 3 }, NIVEIS_DA_LISTA)).toEqual({ chave: 'ouro', faltam: 3 });
+    expect(proximoNivelDoItem({ sequencia: 12 }, NIVEIS_DA_LISTA)).toBeNull();
+  });
+
+  it('"Mais constantes": maior sequência primeiro, sem quem está em pausa ou sem sequência', () => {
+    const lista = maisConstantes(COM_PONTOS, NIVEIS_DA_LISTA);
+    expect(lista.map(d => d.paciente_id)).toEqual(['d', 'b', 'a']);
+    expect(lista[0].texto).toBe('Clara Rocha está há 10 meses seguidos e faltam 2 meses para o Diamante.');
+    const todos = maisConstantes(COM_PONTOS, NIVEIS_DA_LISTA, 10);
+    expect(todos.map(d => d.paciente_id)).toEqual(['d', 'b', 'a', 'c']);
+    expect(todos[3].texto).toBe('Paula Nunes está há 1 mês seguido e faltam 2 meses para o Prata.');
+    expect(maisConstantes(COM_PONTOS, NIVEIS_DA_LISTA, 2).map(d => d.paciente_id)).toEqual(['d', 'b']);
+  });
+
+  it('"Mais constantes": "falta 1 mês" e quem já está no nível mais alto', () => {
+    const quase = item({ paciente_id: 'q', nome: 'Rodrigo', sobrenome: 'Alves', sequencia: 5, nivel: 'prata' });
+    const topo = item({ paciente_id: 't', nome: 'Beatriz', sobrenome: 'Lima', sequencia: 14, nivel: 'diamante' });
+    const [primeiro, segundo] = maisConstantes([quase, topo], NIVEIS_DA_LISTA);
+    expect(primeiro.texto).toBe('Beatriz Lima está há 14 meses seguidos e já chegou ao Diamante.');
+    expect(segundo.texto).toBe('Rodrigo Alves está há 5 meses seguidos e falta 1 mês para o Ouro.');
+  });
+
+  it('"Quase lá": menos meses faltando primeiro; no empate, mais carimbos no mês', () => {
+    const perto = item({ paciente_id: 'p', nome: 'Tiago', sobrenome: 'Pires', sequencia: 5, nivel: 'prata', total: 1, pontos: 3 });
+    const lista = quaseLa([...COM_PONTOS, perto], NIVEIS_DA_LISTA);
+    expect(lista.map(d => d.paciente_id)).toEqual(['p', 'b', 'a']);
+    expect(lista[0].texto).toBe('Tiago Pires chega ao Ouro com mais 1 mês completo.');
+    expect(lista[1].texto).toBe('Marcos Teixeira chega ao Platina com mais 2 meses completos.');
+  });
+
+  it('"Quase lá" deixa de fora quem está em pausa, sem sequência ou no nível mais alto', () => {
+    const lista = quaseLa(COM_PONTOS, NIVEIS_DA_LISTA, 10).map(d => d.paciente_id);
+    expect(lista).not.toContain('f');
+    expect(lista).not.toContain('e');
+    expect(quaseLa([item({ sequencia: 12, nivel: 'diamante' })], NIVEIS_DA_LISTA)).toEqual([]);
+    expect(maisConstantes([], NIVEIS_DA_LISTA)).toEqual([]);
+  });
+});
+
+describe('botão do cartão no perfil e hora da atualização', () => {
+  const base = { nivel: 'prata' as const, total: 4, meta: 6, pausado: false, mes_completo: false, faltam: 2 };
+
+  it('mostra nível, carimbos e quanto falta', () => {
+    expect(textoDoBotaoDoCartao(base)).toEqual({ valor: 'Prata · 4 de 6', sub: 'faltam 2 neste mês' });
+    expect(textoDoBotaoDoCartao({ ...base, total: 5, faltam: 1 }).sub).toBe('falta 1 neste mês');
+    expect(textoDoBotaoDoCartao({ ...base, total: 6, faltam: 0, mes_completo: true }).sub).toBe('mês completo');
+  });
+
+  it('cartão em pausa e cliente sem nível', () => {
+    expect(textoDoBotaoDoCartao({ ...base, pausado: true })).toEqual({ valor: 'Prata · em pausa', sub: 'cartão em pausa' });
+    expect(textoDoBotaoDoCartao({ ...base, nivel: null, total: 0, faltam: 6 }).valor).toBe('Sem nível · 0 de 6');
+  });
+
+  it('"atualizando…" enquanto busca, a hora quando terminou e nada se ainda não houve resposta', () => {
+    expect(textoDaAtualizacao(Date.now(), true)).toBe('atualizando…');
+    expect(textoDaAtualizacao(undefined, false)).toBe('');
+    expect(textoDaAtualizacao(new Date(2026, 11, 24, 14, 32).getTime(), false)).toBe('atualizado às 14:32');
   });
 });

@@ -129,9 +129,10 @@ describe('Menu completo (logo no topo)', () => {
     abrirMenu();
     const menu = screen.getByRole('navigation', { name: 'Menu completo' });
     expect(within(menu).getAllByRole('link').map(a => a.textContent)).toEqual([
-      'Hoje', 'Agenda', 'Pacientes', 'Aplicações', 'Zap', 'Financeiro',
+      'Hoje', 'Agenda', 'Pacientes', 'Cartões', 'Aplicações', 'Zap', 'Financeiro',
       'Minhas vendas', 'Minha clínica', 'Controle CASSI', 'Vitrine', 'Configurações',
     ]);
+    expect(within(menu).getByRole('link', { name: 'Cartões' })).toHaveAttribute('href', '/cartoes-dos-clientes');
     expect(within(menu).getByRole('link', { name: 'Zap' })).toHaveAttribute('href', '/crm/inbox');
     expect(within(menu).getByRole('link', { name: 'Financeiro' })).toHaveAttribute('href', '/pacientes?tab=financeiro');
   });
@@ -157,6 +158,6 @@ describe('Menu completo (logo no topo)', () => {
   it('o que o plano não libera não aparece', () => {
     h.modulos = false;
     abrirMenu();
-    expect(within(screen.getByRole('navigation', { name: 'Menu completo' })).getAllByRole('link').map(a => a.textContent)).toEqual(['Hoje', 'Minhas vendas', 'Controle CASSI', 'Configurações']);
+    expect(within(screen.getByRole('navigation', { name: 'Menu completo' })).getAllByRole('link').map(a => a.textContent)).toEqual(['Hoje', 'Cartões', 'Minhas vendas', 'Controle CASSI', 'Configurações']);
   });
 });

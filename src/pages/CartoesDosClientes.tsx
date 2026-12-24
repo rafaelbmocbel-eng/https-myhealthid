@@ -1,23 +1,25 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import AppLayout from '@/components/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import GavetaDoCartao from '@/components/cartao/GavetaDoCartao';
+import RankingDePontos from '@/components/cartao/RankingDePontos';
 import { Selo, SeloDoNivel, TEXTO_SUAVE } from '@/components/cartao/Selos';
 import { useCartoesDosClientes, useEntregaDeBeneficio } from '@/hooks/useCartaoDaEquipe';
 import { NOME_DO_NIVEL, soOMes } from '@/lib/cartaoCuidado';
 import {
-  BENEFICIOS_VISIVEIS, FILTROS_DOS_CARTOES, ORDEM_DOS_NIVEIS, POR_PAGINA_DOS_CARTOES, beneficiosParaEntregar,
-  contarFiltros, contarPorNivel, filtrarCartoes, nomeDoItem, profissionaisDaLista, situacaoDoMes, textoDaSequenciaDoItem,
-  textoDoPacoteNaLinha, textoDoRodapeDosCartoes, textoDoUltimoCarimbo, type EscopoDosCartoes, type FiltroDosCartoes,
-  type ItemDoCartao,
+  BENEFICIOS_VISIVEIS, FILTROS_DOS_CARTOES, ORDEM_DOS_NIVEIS, ORDENS_DO_RANKING, ORDENS_DOS_CARTOES, POR_PAGINA_DOS_CARTOES,
+  beneficiosParaEntregar, contarFiltros, contarPorNivel, filtrarCartoes, nomeDoItem, ordenarCartoes, profissionaisDaLista,
+  resumoDosCartoes, situacaoDoMes, textoDaSequenciaDoItem, textoDoPacoteNaLinha, textoDoRodapeDosCartoes, textoDoUltimoCarimbo,
+  type EscopoDosCartoes, type FiltroDosCartoes, type ItemDoCartao, type OrdemDosCartoes, type VisaoDosCartoes,
 } from '@/lib/cartaoDaEquipe';
 import { iniciais } from '@/lib/clientesSumidos';
 import { cn } from '@/lib/utils';
 
 function Quadro({ chave, quantidade, meses }: { chave: (typeof ORDEM_DOS_NIVEIS)[number]; quantidade: number; meses: number | null }) {
-  const legenda = meses === null ? 'Ainda sem mês completo' : `${meses} ${meses === 1 ? 'mês seguido' : 'meses seguidos'}`;
+  const legenda = meses === null ? 'sem mês completo' : `a partir de ${meses} ${meses === 1 ? 'mês' : 'meses'}`;
   return (
     <div role="group" aria-label={chave === 'sem_nivel' ? 'Sem nível' : NOME_DO_NIVEL[chave]} className="flex flex-col gap-1.5 rounded-2xl border border-border bg-card px-5 py-[18px]">
       <SeloDoNivel nivel={chave === 'sem_nivel' ? null : chave} className="self-start" />
@@ -76,8 +78,45 @@ function PacoteNaLinha({ item }: { item: ItemDoCartao }) {
   );
 }
 
+function CartaoDoResumo({ rotulo, valor, legenda }: { rotulo: string; valor: string; legenda: string }) {
+  return (
+    <div className="flex flex-col gap-0.5 rounded-2xl border border-border bg-card px-5 py-4">
+      <span className={cn('text-[11px] font-semibold uppercase tracking-[0.06em]', TEXTO_SUAVE)}>{rotulo}</span>
+      <span className="text-[28px] font-extrabold leading-tight tracking-tight tabular-nums">{valor}</span>
+      <span className={cn('text-xs', TEXTO_SUAVE)}>{legenda}</span>
+    </div>
+  );
+}
+
+function Alternador<T extends string>({ rotulo, opcoes, valor, aoEscolher }: {
+  rotulo: string;
+  opcoes: [T, string][];
+  valor: T;
+  aoEscolher: (v: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={rotulo} className="flex rounded-2xl bg-[#EEF1F6] p-1 dark:bg-white/10">
+      {opcoes.map(([chave, nome]) => (
+        <button
+          key={chave}
+          type="button"
+          aria-pressed={valor === chave}
+          onClick={() => aoEscolher(chave)}
+          className={cn(
+            'min-h-10 rounded-xl px-4 text-sm font-semibold',
+            valor === chave ? 'bg-card text-foreground shadow-sm' : 'text-[#566074] dark:text-muted-foreground',
+          )}
+        >
+          {nome}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function CartoesDosClientes() {
-  const navigate = useNavigate();
+  const [parametros, setParametros] = useSearchParams();
+  const visao: VisaoDosCartoes = parametros.get('visao') === 'ranking' ? 'ranking' : 'lista';
   const [escopo, setEscopo] = useState<EscopoDosCartoes>('meus');
   const meus = useCartoesDosClientes('meus');
   const clinica = useCartoesDosClientes('clinica', escopo === 'clinica');
@@ -90,6 +129,9 @@ export default function CartoesDosClientes() {
   const [profissionalId, setProfissionalId] = useState('');
   const [busca, setBusca] = useState('');
   const [visiveis, setVisiveis] = useState(POR_PAGINA_DOS_CARTOES);
+  const [ordem, setOrdem] = useState<OrdemDosCartoes>('pontos');
+  const [metricaDoRanking, setMetricaDoRanking] = useState<OrdemDosCartoes>('pontos');
+  const [cartaoDoCliente, setCartaoDoCliente] = useState<{ id: string; nome: string } | null>(null);
   const [todosOsBeneficios, setTodosOsBeneficios] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
 
@@ -101,7 +143,13 @@ export default function CartoesDosClientes() {
     () => filtrarCartoes(itens, { filtro, profissionalId, busca }),
     [itens, filtro, profissionalId, busca],
   );
-  const pagina = filtrados.slice(0, visiveis);
+  const ordenados = useMemo(() => ordenarCartoes(filtrados, ordem), [filtrados, ordem]);
+  const pagina = ordenados.slice(0, visiveis);
+  const resumo = useMemo(() => resumoDosCartoes(itens), [itens]);
+  const doRanking = useMemo(
+    () => ordenarCartoes(filtrarCartoes(itens, { filtro: 'todos', profissionalId, busca: '' }), metricaDoRanking),
+    [itens, profissionalId, metricaDoRanking],
+  );
   const paraEntregar = useMemo(
     () => (data ? beneficiosParaEntregar(filtrarCartoes(itens, { filtro: 'todos', profissionalId, busca: '' }), data.mes) : []),
     [data, itens, profissionalId],
@@ -118,6 +166,16 @@ export default function CartoesDosClientes() {
     setVisiveis(POR_PAGINA_DOS_CARTOES);
   };
   const escolherFiltro = (novo: FiltroDosCartoes) => { setFiltro(novo); setVisiveis(POR_PAGINA_DOS_CARTOES); };
+  const trocarVisao = (nova: VisaoDosCartoes) => {
+    setVisiveis(POR_PAGINA_DOS_CARTOES);
+    setParametros(anteriores => {
+      const proximos = new URLSearchParams(anteriores);
+      if (nova === 'ranking') proximos.set('visao', 'ranking');
+      else proximos.delete('visao');
+      return proximos;
+    }, { replace: true });
+  };
+  const abrirCartao = (item: ItemDoCartao) => setCartaoDoCliente({ id: item.paciente_id, nome: nomeDoItem(item) });
 
   const entregar = async (b: ReturnType<typeof beneficiosParaEntregar>[number]) => {
     const chaveDaLinha = `${b.paciente_id}:${b.chave}`;
@@ -138,29 +196,29 @@ export default function CartoesDosClientes() {
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1.5">
-            <h1 className="h-page">Cartões dos clientes</h1>
+            <h1 className="h-page">{visao === 'ranking' ? 'Ranking de pontos' : 'Cartões dos clientes'}</h1>
             <p className={cn('m-0 max-w-[62ch] text-[15px] leading-normal', TEXTO_SUAVE)}>
-              Quem está em cada nível, quem pode perder a sequência e quais benefícios estão para entregar. Os números vêm dos registros do app, não de anotação manual.
+              {visao === 'ranking'
+                ? 'Quem mais vem ao cuidado. Cada carimbo do cartão vale 1 ponto (até 6 por mês). Só a equipe vê esta tela: o cliente não vê a posição de ninguém.'
+                : 'Quem está em cada nível, quem pode perder a sequência, quantos pontos cada cliente tem e quais benefícios estão para entregar. Os números vêm dos registros do app, não de anotação manual.'}
             </p>
           </div>
-          {podeVerAClinica && (
-            <div role="group" aria-label="Quais clientes mostrar" className="flex rounded-2xl bg-[#EEF1F6] p-1 dark:bg-white/10">
-              {([['meus', 'Meus clientes'], ['clinica', 'Clínica toda']] as [EscopoDosCartoes, string][]).map(([chave, rotulo]) => (
-                <button
-                  key={chave}
-                  type="button"
-                  aria-pressed={escopo === chave}
-                  onClick={() => trocarEscopo(chave)}
-                  className={cn(
-                    'min-h-10 rounded-xl px-4 text-sm font-semibold',
-                    escopo === chave ? 'bg-card text-foreground shadow-sm' : 'text-[#566074] dark:text-muted-foreground',
-                  )}
-                >
-                  {rotulo}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="flex flex-col items-start gap-2 sm:items-end">
+            {podeVerAClinica && (
+              <Alternador<EscopoDosCartoes>
+                rotulo="Quais clientes mostrar"
+                opcoes={[['meus', 'Meus clientes'], ['clinica', 'Clínica toda']]}
+                valor={escopo}
+                aoEscolher={trocarEscopo}
+              />
+            )}
+            <Alternador<VisaoDosCartoes>
+              rotulo="Como mostrar"
+              opcoes={[['lista', 'Lista'], ['ranking', 'Ranking de pontos']]}
+              valor={visao}
+              aoEscolher={trocarVisao}
+            />
+          </div>
         </header>
 
         {isError && (
@@ -177,12 +235,72 @@ export default function CartoesDosClientes() {
           </div>
         )}
 
-        {data && (
+        {data && visao === 'ranking' && (
+          <>
+            <div className="flex flex-wrap items-center gap-3">
+              <Alternador<OrdemDosCartoes>
+                rotulo="Ordenar o ranking por"
+                opcoes={ORDENS_DOS_CARTOES.filter(([chave]) => ORDENS_DO_RANKING.includes(chave)).map(([chave, nome]) => [
+                  chave,
+                  chave === 'pontos' ? 'Pontos no total' : chave === 'carimbos' ? `Carimbos em ${soOMes(data.mes).toLowerCase()}` : nome,
+                ] as [OrdemDosCartoes, string])}
+                valor={metricaDoRanking}
+                aoEscolher={m => { setMetricaDoRanking(m); setVisiveis(POR_PAGINA_DOS_CARTOES); }}
+              />
+              {profissionais.length > 1 && (
+                <select
+                  aria-label="Filtrar por profissional"
+                  value={profissionalId}
+                  onChange={e => { setProfissionalId(e.target.value); setVisiveis(POR_PAGINA_DOS_CARTOES); }}
+                  className="min-h-10 rounded-xl border border-[#C9CFDA] bg-card px-3 text-sm sm:ml-auto"
+                >
+                  <option value="">Todos os profissionais</option>
+                  {profissionais.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                </select>
+              )}
+            </div>
+            {data.truncado && (
+              <p role="status" className="m-0 rounded-xl bg-[#FDF1D6] px-4 py-3 text-sm text-[#8A5A00] dark:bg-amber-900/30 dark:text-amber-200">
+                A clínica tem {data.total_clientes} clientes e o ranking mostra os 500 primeiros, por ordem alfabética.
+              </p>
+            )}
+            <RankingDePontos
+              itens={doRanking}
+              ordem={metricaDoRanking}
+              niveis={data.niveis}
+              visiveis={visiveis}
+              porPagina={POR_PAGINA_DOS_CARTOES}
+              aoMostrarMais={() => setVisiveis(v => v + POR_PAGINA_DOS_CARTOES)}
+              aoVer={abrirCartao}
+            />
+          </>
+        )}
+
+        {data && visao === 'lista' && (
           <>
             <div role="group" aria-label="Clientes em cada nível" className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))]">
               {ORDEM_DOS_NIVEIS.map(chave => (
                 <Quadro key={chave} chave={chave} quantidade={niveis[chave]} meses={mesesDoNivel(chave)} />
               ))}
+            </div>
+
+            <div role="group" aria-label="Resumo do mês" className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))]">
+              <CartaoDoResumo
+                rotulo={`Carimbos em ${soOMes(data.mes).toLowerCase()}`}
+                valor={resumo.carimbos.toLocaleString('pt-BR')}
+                legenda={`de ${resumo.clientes} ${resumo.clientes === 1 ? 'cliente' : 'clientes'} · média ${resumo.mediaDeCarimbos}`}
+              />
+              <CartaoDoResumo
+                rotulo="Com mês completo"
+                valor={String(resumo.completos)}
+                legenda={`${resumo.porcentagemDosCompletos}% dos clientes`}
+              />
+              <CartaoDoResumo rotulo="Podem perder a sequência" valor={String(resumo.emRisco)} legenda="faltam carimbos e o mês acaba" />
+              <CartaoDoResumo
+                rotulo={escopo === 'clinica' ? 'Pontos da clínica' : 'Pontos dos meus clientes'}
+                valor={resumo.pontos.toLocaleString('pt-BR')}
+                legenda="carimbos somados no total"
+              />
             </div>
 
             <div className="flex flex-col gap-3">
@@ -216,6 +334,17 @@ export default function CartoesDosClientes() {
                     {profissionais.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
                   </select>
                 )}
+                <label className="flex items-center gap-2 text-sm sm:ml-auto">
+                  <span className={TEXTO_SUAVE}>Ordenar por</span>
+                  <select
+                    aria-label="Ordenar por"
+                    value={ordem}
+                    onChange={e => { setOrdem(e.target.value as OrdemDosCartoes); setVisiveis(POR_PAGINA_DOS_CARTOES); }}
+                    className="min-h-10 rounded-xl border-2 border-[#B7860B] bg-card px-3 text-sm font-semibold"
+                  >
+                    {ORDENS_DOS_CARTOES.map(([chave, nome]) => <option key={chave} value={chave}>{nome}</option>)}
+                  </select>
+                </label>
                 <input
                   type="search"
                   aria-label="Buscar cliente"
@@ -245,15 +374,16 @@ export default function CartoesDosClientes() {
               ) : (
                 <>
                   <div className="relative overflow-x-auto">
-                    <table className="table w-full min-w-[760px] border-collapse text-left">
+                    <table className="table w-full min-w-[840px] border-collapse text-left">
                       <caption className="sr-only">Cartão de cuidado de cada cliente</caption>
                       <thead>
                         <tr className="bg-[#F3F5F8] text-xs font-semibold uppercase tracking-[0.06em] text-[#566074] dark:bg-white/5 dark:text-muted-foreground">
-                          <th scope="col" className="w-[22%] px-3.5 py-3">Cliente</th>
-                          <th scope="col" className="w-[14%] px-3.5 py-3">Nível</th>
-                          <th scope="col" className="w-[17%] px-3.5 py-3">{soOMes(data.mes)}</th>
-                          <th scope="col" className="w-[19%] px-3.5 py-3">Pacote</th>
-                          <th scope="col" className="w-[16%] px-3.5 py-3">Situação</th>
+                          <th scope="col" className="w-[20%] px-3.5 py-3">Cliente</th>
+                          <th scope="col" className="w-[13%] px-3.5 py-3">Nível</th>
+                          <th scope="col" className="w-[9%] bg-[#FFF3CC] px-3.5 py-3 text-[#7A5600] dark:bg-yellow-900/20 dark:text-yellow-200">Pontos</th>
+                          <th scope="col" className="w-[15%] px-3.5 py-3">{soOMes(data.mes)}</th>
+                          <th scope="col" className="w-[17%] px-3.5 py-3">Pacote</th>
+                          <th scope="col" className="w-[14%] px-3.5 py-3">Situação</th>
                           <th scope="col" className="w-[12%] px-3.5 py-3"><span className="sr-only">Ações</span></th>
                         </tr>
                       </thead>
@@ -279,6 +409,7 @@ export default function CartoesDosClientes() {
                                   <span className={cn('text-xs', TEXTO_SUAVE)}>{textoDaSequenciaDoItem(item)}</span>
                                 </div>
                               </td>
+                              <td className="px-3.5 py-3 text-[17px] font-extrabold tabular-nums">{item.pontos.toLocaleString('pt-BR')}</td>
                               <td className="px-3.5 py-3"><Carimbos item={item} /></td>
                               <td className="px-3.5 py-3"><PacoteNaLinha item={item} /></td>
                               <td className="px-3.5 py-3">
@@ -294,7 +425,7 @@ export default function CartoesDosClientes() {
                                   size="sm"
                                   className="min-h-10 rounded-[10px] border-[1.5px] border-[#203760] px-3 text-[13px] font-semibold text-[#203760] dark:border-white/40 dark:text-white"
                                   aria-label={`Ver o cartão de ${nomeDoItem(item)}`}
-                                  onClick={() => navigate(`/pacientes/${item.paciente_id}`)}
+                                  onClick={() => abrirCartao(item)}
                                 >
                                   Ver cartão
                                 </Button>
@@ -306,8 +437,8 @@ export default function CartoesDosClientes() {
                     </table>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E7EAF0] px-3.5 py-3 dark:border-border">
-                    <span className={cn('text-[13px]', TEXTO_SUAVE)}>{textoDoRodapeDosCartoes(pagina.length, filtrados.length)}</span>
-                    {filtrados.length > pagina.length && (
+                    <span className={cn('text-[13px]', TEXTO_SUAVE)}>{textoDoRodapeDosCartoes(pagina.length, ordenados.length, ordem)}</span>
+                    {ordenados.length > pagina.length && (
                       <Button type="button" variant="outline" className="min-h-10 rounded-[10px] border-[#C9CFDA] px-4 text-[13px] font-semibold" onClick={() => setVisiveis(v => v + POR_PAGINA_DOS_CARTOES)}>
                         Mostrar mais {POR_PAGINA_DOS_CARTOES}
                       </Button>
@@ -365,6 +496,12 @@ export default function CartoesDosClientes() {
           </>
         )}
       </div>
+      <GavetaDoCartao
+        pacienteId={cartaoDoCliente?.id ?? null}
+        nomeDoCliente={cartaoDoCliente?.nome}
+        aoFechar={() => setCartaoDoCliente(null)}
+        comVerTodos={false}
+      />
     </AppLayout>
   );
 }

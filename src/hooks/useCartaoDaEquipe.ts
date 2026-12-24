@@ -31,11 +31,13 @@ function erroDoServidor(erro: { message: string; code?: string }): Error {
   return new Error(erro.message);
 }
 
-export function useCartaoDaEquipe(pacienteId: string | undefined) {
+/** sempreAtual: ao abrir o cartão, busca de novo mesmo que a última resposta seja de menos de um minuto. */
+export function useCartaoDaEquipe(pacienteId: string | undefined, opcoes: { sempreAtual?: boolean } = {}) {
   return useQuery({
     queryKey: [CHAVE_DO_CARTAO_DA_EQUIPE, pacienteId],
     enabled: !!pacienteId,
     staleTime: 60_000,
+    refetchOnMount: opcoes.sempreAtual ? 'always' : true,
     retry: (tentativas, erro) => !(erro instanceof SemAcessoAoCartao) && tentativas < 2,
     queryFn: async (): Promise<CartaoDaEquipe> => {
       const { data, error } = await banco.rpc('cartao_cuidado_da_equipe', { p_paciente_id: pacienteId as string });
