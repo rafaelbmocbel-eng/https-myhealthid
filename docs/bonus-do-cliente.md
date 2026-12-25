@@ -168,4 +168,4 @@ motivo.
    Depende de decidir o motor de mensagens e o aceite.
 3. **Limite de tentativas** no link público.
 4. **Aspecto fiscal e dos conselhos** (mesmo ponto da etapa 1), agora também para o bônus de indicação.
-5. **Presentear sessão a um amigo** (etapa 3): a ser desenhada antes de qualquer construção.
+5. **Presentear sessão a um amigo** (etapa 3): já desenhada (4 telas mostradas ao Rafael), **não construída**. Fica para depois do teste do bônus e só começa com o OK dele.

@@ -24,10 +24,10 @@ import { cn } from '@/lib/utils';
 function Quadro({ chave, quantidade, pontos }: { chave: ChaveDaClassificacao; quantidade: number; pontos: number }) {
   const legenda = pontos <= 0 ? 'ainda sem ponto' : `a partir de ${pontos} ${pontos === 1 ? 'ponto' : 'pontos'}`;
   return (
-    <div role="group" aria-label={NOME_DA_CLASSIFICACAO[chave]} className="flex flex-col gap-1.5 rounded-2xl border border-border bg-card px-5 py-[18px]">
+    <div role="group" aria-label={NOME_DA_CLASSIFICACAO[chave]} className="flex min-w-0 flex-col gap-1.5 rounded-2xl border border-border bg-card px-3 py-3.5 sm:px-5 sm:py-[18px]">
       <SeloDaClassificacao classificacao={chave} className="self-start" />
-      <span className="text-[38px] font-extrabold leading-[1.1] tracking-tight tabular-nums">{quantidade}</span>
-      <span className={cn('text-[13px]', TEXTO_SUAVE)}>{legenda}</span>
+      <span className="text-[30px] font-extrabold leading-[1.1] tracking-tight tabular-nums sm:text-[38px]">{quantidade}</span>
+      <span className={cn('text-xs leading-snug sm:text-[13px]', TEXTO_SUAVE)}>{legenda}</span>
     </div>
   );
 }
@@ -317,7 +317,7 @@ export default function CartoesDosClientes() {
           <>
             <section aria-labelledby="titulo-das-classificacoes" className="flex flex-col gap-3">
               <h2 id="titulo-das-classificacoes" className="text-[15px] font-bold tracking-tight">Clientes em cada classificação</h2>
-              <div role="group" aria-label="Clientes em cada classificação" className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))]">
+              <div role="group" aria-label="Clientes em cada classificação" className="grid grid-cols-3 gap-2 sm:gap-4 sm:[grid-template-columns:repeat(auto-fit,minmax(170px,1fr))]">
                 {ORDEM_DAS_CLASSIFICACOES.map(chave => (
                   <Quadro key={chave} chave={chave} quantidade={porClassificacao[chave]} pontos={pontosDaClassificacao(chave)} />
                 ))}
@@ -434,7 +434,7 @@ export default function CartoesDosClientes() {
                             <tr key={item.paciente_id} className="border-b border-[#E7EAF0] align-middle last:border-b-0 dark:border-border">
                               <th scope="row" className="px-3.5 py-3 font-normal">
                                 <div className="flex items-center gap-2.5">
-                                  <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-[#E6EEF8] text-[13px] font-bold text-[#203760] dark:bg-white/10 dark:text-white" aria-hidden>
+                                  <span className="hidden h-9 w-9 flex-none items-center justify-center rounded-full bg-[#E6EEF8] text-[13px] font-bold text-[#203760] sm:flex dark:bg-white/10 dark:text-white" aria-hidden>
                                     {iniciais(item)}
                                   </span>
                                   <span className="flex min-w-0 flex-col">

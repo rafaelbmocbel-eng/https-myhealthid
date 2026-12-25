@@ -25,7 +25,7 @@ afterEach(() => cleanup());
 describe('Cartão "Cartões de cuidado" na tela Hoje', () => {
   it('mostra o título e abre a página dos cartões dos clientes', () => {
     montar();
-    expect(screen.getByText('Classificação, pontos e trocas de bônus')).toBeInTheDocument();
+    expect(screen.getByText('Classificação, pontos e trocas')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cartões de cuidado' }));
     expect(h.navegar).toHaveBeenCalledWith('/cartoes-dos-clientes');
   });

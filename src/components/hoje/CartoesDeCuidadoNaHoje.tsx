@@ -11,7 +11,7 @@ export default function CartoesDeCuidadoNaHoje() {
   const recepcao = contexto?.papel === 'recepcao';
 
   const titulo = recepcao ? 'Trocas de bônus' : 'Cartões de cuidado';
-  const subtitulo = recepcao ? 'Pedidos dos clientes para entregar' : 'Classificação, pontos e trocas de bônus';
+  const subtitulo = recepcao ? 'Pedidos dos clientes para entregar' : 'Classificação, pontos e trocas';
   const Icone = recepcao ? Gift : Award;
   const aviso = trocas > 0
     ? `${trocas === 1 ? '1 troca de bônus' : `${trocas} trocas de bônus`} para entregar`
@@ -30,7 +30,7 @@ export default function CartoesDeCuidadoNaHoje() {
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#C9D4E8]">{recepcao ? 'Bônus' : 'Cartões'}</span>
         <span className="text-[17px] font-bold leading-tight">{titulo}</span>
-        <span className="truncate text-xs text-[#C9D4E8]">{subtitulo}</span>
+        <span className="text-xs leading-snug text-[#C9D4E8]">{subtitulo}</span>
       </span>
       {trocas > 0 && (
         <span

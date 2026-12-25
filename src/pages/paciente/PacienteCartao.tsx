@@ -185,10 +185,13 @@ function Caminho({ cartao }: { cartao: CartaoDeCuidado }) {
                 />
               </div>
             )}
-            <span className={cn('text-[13px]', etapa.estado === 'a-conquistar' ? cn('font-semibold', TEXTO_SUAVE) : 'font-bold')}>
+            <span className={cn('text-[11px] tracking-tight sm:text-[13px] sm:tracking-normal', etapa.estado === 'a-conquistar' ? cn('font-semibold', TEXTO_SUAVE) : 'font-bold')}>
               {etapa.nome}
             </span>
-            <span className={cn('text-xs', TEXTO_SUAVE)}>{etapa.pontos} {etapa.pontos === 1 ? 'ponto' : 'pontos'}</span>
+            <span className={cn('text-[11px] sm:text-xs', TEXTO_SUAVE)}>
+              <span className="sm:hidden">{etapa.pontos} {etapa.pontos === 1 ? 'pt' : 'pts'}</span>
+              <span className="hidden sm:inline">{etapa.pontos} {etapa.pontos === 1 ? 'ponto' : 'pontos'}</span>
+            </span>
           </li>
         ))}
       </ol>
