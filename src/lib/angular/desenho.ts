@@ -282,9 +282,10 @@ function retasComAngulo(m: Medida, p: Ponto[], c: ContextoDesenho, texto: string
   const margem = 0.15;
   const dentro = !!x && x.ponto.x > -margem * c.w && x.ponto.x < (1 + margem) * c.w && x.ponto.y > -margem * c.h && x.ponto.y < (1 + margem) * c.h;
   if (x && dentro && dist(x.ponto, m1) < maior * 4 && dist(x.ponto, m2) < maior * 4) {
-    const s1 = dot(sub(m1, x.ponto), d1) >= 0 ? 1 : -1;
-    let s2 = dot(sub(m2, x.ponto), d2) >= 0 ? 1 : -1;
-    if (dot(mult(d1, s1), mult(d2, s2)) < 0) s2 = -s2;
+    // Retas com sentido (tornozelo): o arco é o ângulo do número, que passa de 90° na flexão plantar, e não o agudo entre as retas.
+    const s1 = m.retasOrientadas ? -1 : dot(sub(m1, x.ponto), d1) >= 0 ? 1 : -1;
+    let s2 = m.retasOrientadas ? 1 : dot(sub(m2, x.ponto), d2) >= 0 ? 1 : -1;
+    if (!m.retasOrientadas && dot(mult(d1, s1), mult(d2, s2)) < 0) s2 = -s2;
     const arm1 = Math.max(dist(x.ponto, m1), 1), arm2 = Math.max(dist(x.ponto, m2), 1);
     const ra = soma(x.ponto, mult(d1, s1 * arm1)), rb = soma(x.ponto, mult(d2, s2 * arm2));
     // Prolongamentos tracejados até o cruzamento, quando ele cai fora do segmento.

@@ -5,7 +5,7 @@ import { MEDIDAS } from '@/lib/angular/medidas';
 export const ICONE_MEDIDA: Record<string, LucideIcon> = {
   ombros: MoveHorizontal, pelve: GitCommitHorizontal, cabeca: Scan, 'cabeca-ombros': ArrowDownToLine, tronco: PersonStanding, cva: Compass, 'tronco-perfil': Slash,
   'joelho-d': Bone, 'joelho-e': Bone, joelho: Bone, 'quadril-d': GitCommitHorizontal, 'quadril-e': GitCommitHorizontal,
-  'tornozelo-d': Triangle, 'tornozelo-e': Triangle,
+  'tornozelo-d': Triangle, 'tornozelo-e': Triangle, 'quadril-perfil': GitCommitHorizontal, 'tornozelo-perfil': Footprints,
   livre: Triangle, reta: MoveDiagonal, cobb: Spline, regua: Ruler, nivel: Gauge, escala: Scaling,
   compasso: DraftingCompass, 'compasso-ref': TriangleRight, 'prumo-perfil': Anchor, 'prumo-frente': Anchor, altura: MoveVertical,
   'angulo-q-d': Bone, 'angulo-q-e': Bone, 'retrope-d': Footprints, 'retrope-e': Footprints, 'pelve-perfil': GitCommitHorizontal, 'protracao-ombro': MoveDiagonal,

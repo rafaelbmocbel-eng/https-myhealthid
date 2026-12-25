@@ -130,7 +130,8 @@ export function ladoDoDesvio(u: Ponto, w: Ponto): OlharPara | null {
  */
 export const SENTIDO = {
   valgo: 'valgo', varo: 'varo',
-  flexao: 'flexão', hiperextensao: 'hiperextensão',
+  flexao: 'flexão', extensao: 'extensão', hiperextensao: 'hiperextensão',
+  dorsiflexao: 'dorsiflexão', flexaoPlantar: 'flexão plantar',
   afastadoDoTronco: 'afastado do tronco', juntoDoTronco: 'junto do tronco',
   cotoveloAFrente: 'cotovelo à frente', cotoveloAtras: 'cotovelo atrás',
   joelhoAFrente: 'joelho à frente', joelhoAtras: 'joelho atrás',
@@ -237,6 +238,13 @@ export interface Medida {
   provisoria?: boolean;
   /** Resultados a mais, calculados dos mesmos pontos (ex.: o desnível dos ombros também em cm, quando há escala). */
   extras?: ExtraDaMedida[];
+  /** A palavra do sentido (flexão, extensão, dorsiflexão...) vai escrita na foto ao lado do número, e não só no texto do resultado. */
+  sentidoNoRotulo?: boolean;
+  /**
+   * Desenho "retas": as duas retas têm sentido (a primeira aponta do 2º para o 1º ponto, a segunda do 3º para o 4º) e o arco mostra o ângulo entre
+   * esses sentidos, que pode passar de 90°. Sem isso, o arco é o ângulo agudo entre as retas.
+   */
+  retasOrientadas?: boolean;
 }
 
 /** Resultado a mais de uma medida; o id final é `${medida.id}-${id}` e a unidade já vai no sufixo (ex.: "ombros-cm"). */
@@ -266,11 +274,12 @@ export type ResultadoSugestao = { pontos: Ponto[]; origem?: string; pelaSilhueta
 
 // --- pontos do modelo de pose (33 pontos do MediaPipe; "esquerdo" e "direito" são os do paciente) ---------------------------
 
-export type ParteDoCorpo = 'olho' | 'orelha' | 'ombro' | 'cotovelo' | 'punho' | 'quadril' | 'joelho' | 'tornozelo';
+export type ParteDoCorpo = 'olho' | 'orelha' | 'ombro' | 'cotovelo' | 'punho' | 'quadril' | 'joelho' | 'tornozelo' | 'calcanhar' | 'pe';
 
 export const INDICE_DA_PARTE: Record<ParteDoCorpo, Record<LadoPerfil, number>> = {
   olho: { D: 5, E: 2 }, orelha: { D: 8, E: 7 }, ombro: { D: 12, E: 11 }, cotovelo: { D: 14, E: 13 }, punho: { D: 16, E: 15 },
   quadril: { D: 24, E: 23 }, joelho: { D: 26, E: 25 }, tornozelo: { D: 28, E: 27 },
+  calcanhar: { D: 30, E: 29 }, pe: { D: 32, E: 31 },
 };
 
 export const INDICE_DO_NARIZ = 0;
@@ -282,6 +291,7 @@ const FRASE_DA_PARTE: Record<ParteDoCorpo, { artigo: 'o' | 'a'; nome: string }> 
   olho: { artigo: 'o', nome: 'olho' }, orelha: { artigo: 'a', nome: 'orelha' }, ombro: { artigo: 'o', nome: 'ombro' },
   cotovelo: { artigo: 'o', nome: 'cotovelo' }, punho: { artigo: 'o', nome: 'punho' }, quadril: { artigo: 'o', nome: 'quadril' },
   joelho: { artigo: 'o', nome: 'joelho' }, tornozelo: { artigo: 'o', nome: 'tornozelo' },
+  calcanhar: { artigo: 'o', nome: 'calcanhar' }, pe: { artigo: 'o', nome: 'pé' },
 };
 
 /** "o cotovelo direito", "a orelha esquerda". */
@@ -425,6 +435,32 @@ function sugerirColuna(lm: Landmark[], c: ContextoSugestao): ResultadoSugestao {
   if (!s) return { motivo: 'sem o contorno do corpo na foto; marque os 5 pontos à mão' };
   const coluna = colunaPeloContorno({ silhueta: s, w: c.w, h: c.h, ombro: r.pontos[0], quadril: r.pontos[1], olhaPara: olharDoPerfil(lm, lado) });
   return 'motivo' in coluna ? coluna : { pontos: coluna.pontos, pelaSilhueta: true, origem: COLUNA_PELO_CONTORNO };
+}
+
+/** Calcanhar e ponta do pé mais perto que esta fração do comprimento da perna (joelho–tornozelo) estão colados: o ângulo do pé sairia ao acaso. Um pé de verdade mede perto de 0,6. */
+const PE_CURTO_DEMAIS = 0.25;
+/** Com o pé tão em pé que a ponta quase não sai da vertical do calcanhar (fração do comprimento do pé), o lado da ponta não é conferido. */
+const PE_QUASE_NA_VERTICAL = 0.1;
+
+/** A ponta do pé aponta para o lado contrário ao que o paciente olha: pontos do pé trocados, ou marcados na ordem errada. */
+function peAoContrario(calcanhar: Ponto, ponta: Ponto, olha: OlharPara): boolean {
+  const comprimento = distancia(calcanhar, ponta);
+  const dx = ponta.x - calcanhar.x;
+  return comprimento > 0 && Math.abs(dx) >= PE_QUASE_NA_VERTICAL * comprimento && (dx > 0) !== (olha === 'direita');
+}
+
+/**
+ * Joelho, tornozelo, calcanhar e ponta do pé do modelo, para o ângulo da perna com o pé. O pé é a parte mais incerta do modelo: com o calcanhar
+ * e a ponta colados, ou a ponta atrás do calcanhar, não sugere e diz o motivo (o profissional marca o pé à mão).
+ */
+function sugerirTornozelo(lm: Landmark[], c: ContextoSugestao): ResultadoSugestao {
+  const lado = ladoDaSugestao(lm, c);
+  const r = lerPontos(lm, c, [['joelho', lado], ['tornozelo', lado], ['calcanhar', lado], ['pe', lado]]);
+  if ('motivo' in r) return r;
+  const [joelho, tornozelo, calcanhar, ponta] = r.pontos;
+  if (distancia(calcanhar, ponta) < PE_CURTO_DEMAIS * distancia(joelho, tornozelo)) return { motivo: 'o calcanhar e a ponta do pé do modelo ficaram colados; marque o pé à mão' };
+  if (peAoContrario(calcanhar, ponta, olharDoPerfil(lm, lado))) return { motivo: 'a ponta do pé do modelo ficou atrás do calcanhar; marque o pé à mão' };
+  return { pontos: r.pontos };
 }
 
 const f1 = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -979,7 +1015,23 @@ export const MEDIDAS: Medida[] = [
     },
   })),
   {
-    id: 'joelho', nome: 'Ângulo do joelho', vistas: ['perfil'], grupo: 'postura', desenho: 'angulo3',
+    id: 'quadril-perfil', nome: 'Ângulo do quadril (tronco × coxa)', vistas: ['perfil'], grupo: 'postura', desenho: 'angulo3', sentidoNoRotulo: true,
+    pontos: ['Ombro (acrômio)', 'Quadril (trocânter maior)', 'Joelho (interlinha articular)'],
+    definicao: 'Ângulo ombro–quadril–joelho em foto de perfil, entre o tronco e a coxa (180° é a linha reta). O app diz se a coxa está à frente (flexão) ou atrás (extensão) do prolongamento do tronco, a partir de para onde o paciente olha. O modelo marca centros articulares, não o acrômio, o trocânter nem a interlinha, e erra alguns graus em perfil: arraste os pontos e confira. Sem classificação.',
+    origemSugestao: 'centro do ombro, do quadril e do joelho (modelo)', sugerir: sugerirDoLado(['ombro', 'quadril', 'joelho']),
+    calcular: ([o, q, j], ctx) => {
+      const ang = anguloEm(o, q, j);
+      if (ang === null) return null;
+      const base = `Ângulo do quadril (ombro–quadril–joelho): ${f1(ang)}° (${f1(Math.abs(180 - ang))}° de afastamento da linha reta)`;
+      const olha = olhaParaDoContexto(ctx);
+      const desvio = anguloOrientado({ x: q.x - o.x, y: q.y - o.y }, { x: j.x - q.x, y: j.y - q.y });
+      if (!olha || desvio === null || 180 - ang < LIMITE_SENTIDO) return { valor: ang, texto: `${base}.` };
+      const flexao = olha === 'direita' ? desvio < 0 : desvio > 0;
+      return { valor: ang, sentido: flexao ? SENTIDO.flexao : SENTIDO.extensao, texto: `${base}, em ${flexao ? 'flexão (coxa à frente do prolongamento do tronco)' : 'extensão (coxa atrás do prolongamento do tronco)'}.` };
+    },
+  },
+  {
+    id: 'joelho', nome: 'Ângulo do joelho', vistas: ['perfil'], grupo: 'postura', desenho: 'angulo3', sentidoNoRotulo: true,
     pontos: ['Quadril (trocânter maior)', 'Joelho (interlinha articular)', 'Tornozelo (maléolo lateral)'],
     definicao: 'Ângulo quadril–joelho–tornozelo em foto de perfil (180° é a linha reta). O app diz se o joelho está à frente (flexão) ou atrás (hiperextensão) da linha quadril–tornozelo, a partir de para onde o paciente olha. O modelo marca centros articulares, não a interlinha nem o maléolo. Sem classificação.',
     origemSugestao: 'centro do quadril, do joelho e do tornozelo (modelo)', sugerir: sugerirDoLado(['quadril', 'joelho', 'tornozelo']),
@@ -1008,6 +1060,23 @@ export const MEDIDAS: Medida[] = [
       if (!olha || ang < LIMITE_SENTIDO || ang > 180 - LIMITE_SENTIDO) return { valor: ang, texto: `${base}.` };
       const joelhoAFrente = (u.x > 0) === (olha === 'esquerda');
       return { valor: ang, sentido: joelhoAFrente ? SENTIDO.joelhoAFrente : SENTIDO.joelhoAtras, texto: `${base}, joelho ${joelhoAFrente ? 'à frente' : 'atrás'} do tornozelo.` };
+    },
+  },
+  {
+    id: 'tornozelo-perfil', nome: 'Ângulo do tornozelo (perna × pé)', vistas: ['perfil'], grupo: 'postura', desenho: 'retas', sentidoNoRotulo: true, retasOrientadas: true,
+    pontos: ['Perna: joelho (interlinha articular)', 'Perna: tornozelo (maléolo lateral)', 'Pé: calcanhar', 'Pé: ponta do pé'],
+    segmentos: [[0, 1], [2, 3]],
+    definicao: 'Ângulo entre a perna (reta do joelho ao tornozelo) e o pé (reta do calcanhar à ponta do pé) em foto de perfil: 90° é a posição neutra, menos que isso é dorsiflexão e mais é flexão plantar. Marque o calcanhar primeiro e a ponta do pé depois. O modelo erra vários graus no tornozelo e no pé: arraste o calcanhar e a ponta do pé até o lugar certo e confira com a lupa. Sem classificação.',
+    origemSugestao: 'centro do joelho e do tornozelo, calcanhar e ponta do pé (modelo)', sugerir: sugerirTornozelo,
+    calcular: ([j, t, c, ponta], ctx) => {
+      const ang = anguloEntreVetores({ x: j.x - t.x, y: j.y - t.y }, { x: ponta.x - c.x, y: ponta.y - c.y });
+      if (ang === null) return null;
+      const base = `Ângulo do tornozelo (perna × pé): ${f1(ang)}° (${f1(Math.abs(90 - ang))}° de afastamento da posição neutra, que é 90°)`;
+      const olha = olhaParaDoContexto(ctx);
+      if (olha && peAoContrario(c, ponta, olha)) return { valor: ang, texto: `${base}. A ponta do pé ficou do lado contrário ao que o paciente olha: confira a ordem dos pontos do pé (calcanhar primeiro).` };
+      if (Math.abs(90 - ang) < LIMITE_SENTIDO) return { valor: ang, texto: `${base}.` };
+      const dorsiflexao = ang < 90;
+      return { valor: ang, sentido: dorsiflexao ? SENTIDO.dorsiflexao : SENTIDO.flexaoPlantar, texto: `${base}, em ${dorsiflexao ? 'dorsiflexão (o peito do pé se aproxima da perna)' : 'flexão plantar (a ponta do pé se afasta da perna)'}.` };
     },
   },
   {

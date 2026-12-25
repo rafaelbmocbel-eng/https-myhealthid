@@ -259,8 +259,10 @@ export function tituloDaAnaliseLivre(nomeLivre?: string | null): string {
 // nesses pontos não foi medido. Pelve e quadris (frente e costas) têm confiabilidade ruim ou heterogênea em pose e o joelho de perfil teve erro
 // grande em foto parada (docs/analise-angular-medidas.md); a linha dos joelhos usa os mesmos centros articulares do modelo, sem validação em foto.
 // A anteriorização da cabeça usa o centro da orelha e do ombro no lugar do tragus e do acrômio, sem validação em foto.
+// O quadril e o tornozelo de perfil (tronco × coxa e perna × pé) usam os mesmos centros articulares do modelo e, no tornozelo, o calcanhar e a ponta do pé:
+// os estudos acham o maior erro nas articulações de baixo e nenhum mediu o modelo em foto parada de perfil.
 // O joelho de frente e de costas (`joelho-d`, `joelho-e`) e a pelve de perfil ficam de fora.
-const PARA_CONFIRMAR = /^((cotovelos?|braco|carregamento|punho|escapulas?)(-|$)|(quadris|pelve|pelve-cm|linha-joelhos|joelho|cabeca-anterior|cabeca-anterior-cm)$)/;
+const PARA_CONFIRMAR = /^((cotovelos?|braco|carregamento|punho|escapulas?)(-|$)|(quadris|pelve|pelve-cm|linha-joelhos|joelho|quadril-perfil|tornozelo-perfil|cabeca-anterior|cabeca-anterior-cm)$)/;
 
 export const ROTULO_CONFIRMAR = 'estimativa: confirme';
 

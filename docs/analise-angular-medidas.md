@@ -13,11 +13,17 @@ devolve, a cautela de uso e o que a evidência sustenta. Código: `src/lib/angul
 ## 1. Princípios que valem para todas as medidas
 
 - **Estimativa.** A pose por foto de celular erra alguns graus (RMSE de 4,95 a 7,81° no plano sagital da corrida
-  com OpenPose, PMID 36680411; 15,49° no joelho parado com BlazePose Heavy, PMID 42976294). O texto de tela diz
-  "estimativa" e "confirmar". Não prometer precisão clínica nem substituir goniômetro.
+  com OpenPose, PMID 36680411; 15,49° no joelho parado com BlazePose Heavy, PMID 42976294). No andar, também com
+  OpenPose, o erro médio absoluto no plano sagital foi de 4,0° no quadril, 5,6° no joelho e 7,4° no tornozelo
+  (PMID 33891585, DOI 10.1371/journal.pcbi.1008935), e um modelo de pose 3D comparado ao THEIA3D teve RMSE de 2,10 a 10,98°
+  nos ângulos das articulações, com o maior erro nas de baixo, como o tornozelo (PMID 42238785, DOI 10.1109/access.2026.3687207).
+  Nenhum dos estudos mediu o modelo *lite* em pessoa parada de perfil. Os PMIDs deste documento são artigos do PubMed.
+  O texto de tela diz "estimativa" e "confirmar". Não prometer precisão clínica nem substituir goniômetro.
 - **Quais medidas levam "estimativa: confirme" (tela e PDF).** Cotovelo, braço, carregamento, punho e escápula (o erro do
   modelo nesses pontos não foi medido); pelve e quadris de frente e de costas (PMID 33636458 e PMID 30005426); joelho de
-  perfil (PMID 42976294); e a linha dos joelhos, que usa os mesmos centros articulares do modelo, sem validação em foto.
+  perfil (PMID 42976294); quadril e tornozelo de perfil (tronco × coxa e perna × pé), que usam os mesmos centros articulares
+  do modelo e, no tornozelo, o calcanhar e a ponta do pé, sem validação em foto; e a linha dos joelhos, que usa os mesmos
+  centros articulares do modelo, sem validação em foto.
   O joelho de frente e de costas (`joelho-d`, `joelho-e`) e a pelve de perfil ficam sem a marca. A lista é
   `ehMedidaParaConfirmar`, em `src/lib/angular/sessao.ts`.
 - **Como os pontos foram marcados (nota do prontuário e PDF).** O texto conta, por posição, em quantas medidas o modelo
@@ -81,16 +87,18 @@ pontosDoPrumo(lm, vista, w, h, lado?)      // { medidaId, pontos, olhaPara?, avi
 | Nariz | 0 | só para saber para onde o paciente olha (aviso do perfil e fio de prumo) |
 | Olhos | 5 / 2 | cabeça, quando a orelha não aparece |
 | Orelhas | 8 / 7 | cabeça, ângulo craniovertebral (no lugar do tragus), fio de prumo |
-| Ombros | 12 / 11 | ombros, braço, cotovelo, tronco |
+| Ombros | 12 / 11 | ombros, braço, cotovelo, tronco, quadril de perfil |
 | Cotovelos | 14 / 13 | cotovelos, braço, cotovelo de perfil |
 | Punhos | 16 / 15 | cotovelo de perfil |
-| Quadris | 24 / 23 | quadris, tronco, joelho |
-| Joelhos | 26 / 25 | joelho, linha dos joelhos, perna |
-| Tornozelos | 28 / 27 | joelho, linha dos tornozelos, perna, apoio do fio de prumo |
+| Quadris | 24 / 23 | quadris, tronco, joelho, quadril de perfil |
+| Joelhos | 26 / 25 | joelho, quadril de perfil, linha dos joelhos, perna, tornozelo de perfil |
+| Tornozelos | 28 / 27 | joelho, linha dos tornozelos, perna, tornozelo de perfil, apoio do fio de prumo |
+| Calcanhares | 30 / 29 | tornozelo de perfil |
+| Pontas dos pés | 32 / 31 | tornozelo de perfil |
 
-**Não usados:** mãos (17 a 22), calcanhares (29/30), pés (31/32), boca. As mãos não dão o eixo da mão (só mínimo,
-indicador e polegar), por isso `punho-d/e` é à mão. Calcanhar e pé não entram em nenhuma medida automática: o
-retropé tem 4 pontos e o calcanhar seria só o de baixo do calcâneo, o que não vale mudar a ordem dos pontos.
+**Não usados:** mãos (17 a 22) e boca. As mãos não dão o eixo da mão (só mínimo, indicador e polegar), por isso
+`punho-d/e` é à mão. O calcanhar e a ponta do pé entram só no `tornozelo-perfil`; o retropé (de costas) continua à mão: tem
+4 pontos e o calcanhar do modelo seria só o de baixo do calcâneo, o que não vale mudar a ordem dos pontos.
 
 ### Contorno do corpo (silhueta): margem superior do ombro e curvas das costas
 
@@ -242,6 +250,8 @@ Estão em `SENTIDO` (`medidas.ts`) e há teste que trava a lista.
 |---|---|---|
 | `valgo` / `varo` | retropé, joelho de frente e de costas, ângulo de carregamento do cotovelo | Joelho: valgo = joelho para dentro da linha quadril–tornozelo (a perna desvia para fora do prolongamento da coxa). Cotovelo: valgo = antebraço desviado para fora do prolongamento do braço. Retropé: valgo = parte de baixo do calcanhar para fora da reta da perna. Varo é o oposto. |
 | `flexão` / `hiperextensão` | joelho de perfil, cotovelo de perfil | Joelho: à frente da linha quadril–tornozelo (olhando para a direita, à direita da linha) = flexão. Cotovelo: o antebraço desvia para a frente do prolongamento do braço = flexão. |
+| `flexão` / `extensão` | quadril de perfil (`quadril-perfil`) | Coxa à frente do prolongamento do tronco (olhando para a direita, à direita) = flexão; atrás = extensão. O tronco inclinado sobre a coxa na vertical também é flexão: o ângulo é medido no quadril. |
+| `dorsiflexão` / `flexão plantar` | tornozelo de perfil (`tornozelo-perfil`) | Ângulo entre a perna (tornozelo→joelho) e o pé (calcanhar→ponta) menor que 90° = dorsiflexão; maior = flexão plantar. Não depende de para onde o paciente olha. Com a ponta do pé do lado contrário ao do olhar, não diz a palavra. |
 | `afastado do tronco` / `junto do tronco` | alinhamento do braço (frente e costas) | cotovelo para fora ou para dentro do ombro na imagem, pelo lado do paciente. |
 | `cotovelo à frente` / `cotovelo atrás` | alinhamento do braço (perfil) | cotovelo à frente ou atrás do ombro, conforme para onde o paciente olha. |
 | `joelho à frente` / `joelho atrás` | perna contra a vertical (perfil) | joelho à frente ou atrás do tornozelo. |
@@ -256,7 +266,8 @@ app mede sem dizer o lado.
 
 Os **desníveis** (ombros, cotovelos, quadris, joelhos, tornozelos, escápulas, cabeça) não usam `sentido`: o lado vem
 no texto ("lado direito mais alto"), que o comparador lê. O **valor gravado** de `joelho-d/e` continua sendo o ângulo
-interno (180° = reta), para as notas antigas continuarem comparáveis.
+interno (180° = reta), para as notas antigas continuarem comparáveis. O mesmo vale para o `joelho` de perfil, que agora também
+escreve a palavra na foto (ver "Quadril, joelho e tornozelo de perfil").
 
 ## 5. Catálogo
 
@@ -358,13 +369,41 @@ quadril tem confiabilidade ruim ou heterogênea em pose (ICC ruim com vieses em 
 | `angulo-q-d`, `angulo-q-e` | Ângulo Q | frente | EIAS, centro da patela, tuberosidade da tíbia | À mão | — | ângulo entre as retas EIAS–patela (prolongada) e patela–tuberosidade |
 | `linha-tornozelos` | Linha dos tornozelos (desnível) | frente, costas | tornozelo D, E | Auto (27/28) | centro do tornozelo, não o maléolo | ângulo com a horizontal e lado mais alto |
 | `retrope-d`, `retrope-e` | Retropé | costas | 2 pontos da perna, 2 do calcâneo | À mão | — | ângulo + `valgo`/`varo` |
-| `joelho` | Ângulo do joelho | perfil | quadril, joelho, tornozelo | Auto (lado do perfil) | centros articulares | ângulo interno + `flexão`/`hiperextensão` |
+| `quadril-perfil` | Ângulo do quadril (tronco × coxa) | perfil | ombro, quadril, joelho | Auto (lado do perfil) | centros articulares, não o acrômio, o trocânter nem a interlinha | ângulo interno (180° = reta) + `flexão`/`extensão`; a palavra vai na foto |
+| `joelho` | Ângulo do joelho | perfil | quadril, joelho, tornozelo | Auto (lado do perfil) | centros articulares | ângulo interno (180° = reta) + `flexão`/`hiperextensão`; a palavra vai na foto |
 | `perna-vertical` | Perna contra a vertical (joelho–tornozelo) | perfil | joelho, tornozelo | Auto (lado do perfil) | centro do joelho e do tornozelo | ângulo da reta joelho→tornozelo com a vertical para baixo + `joelho à frente/atrás` |
+| `tornozelo-perfil` | Ângulo do tornozelo (perna × pé) | perfil | joelho, tornozelo, calcanhar, ponta do pé | Auto (lado do perfil), com dois portões para o pé | centros do joelho e do tornozelo; calcanhar e ponta do pé do modelo | ângulo entre a perna (tornozelo→joelho) e o pé (calcanhar→ponta), 90° = neutro + `dorsiflexão`/`flexão plantar`; a palavra vai na foto |
 
 Valgo e varo do joelho saem do produto vetorial entre a coxa e a perna, com o cuidado do lado e da vista (o teste
 cobre os quatro casos: direito e esquerdo, de frente e de costas). No perfil, o joelho parado com BlazePose Heavy teve
 RMSE de 15,49° em câmera lateral de celular (PMID 42976294) e o modelo *lite* do produto não foi avaliado: confirmar
 sempre.
+
+#### Quadril, joelho e tornozelo de perfil (o que a tela mostra)
+
+Os três saem na foto com o **número e a palavra ao lado** ("174,3° flexão", "168,6° hiperextensão", "87,7° dorsiflexão"):
+`Medida.sentidoNoRotulo`, lido em `itensDaAnalise` (`analise.ts`); só estas três medidas levam a palavra no rótulo (há teste
+que trava a lista). O número é o **ângulo da articulação**: 180° é a linha reta no quadril (ombro–quadril–joelho) e no joelho
+(quadril–joelho–tornozelo), e 90° é a posição neutra no tornozelo; a palavra diz para que lado. O quanto saiu da reta ou da
+posição neutra vem no texto do resultado ("5,7° de afastamento da linha reta"). O número do joelho continua o ângulo interno
+de antes, para as notas antigas seguirem comparáveis; por isso "179,3° flexão" quer dizer 0,7° de flexão, e não 179°.
+
+- **Quadril:** a coxa à frente do prolongamento do tronco é `flexão`, atrás é `extensão` ("à frente" vem de para onde o paciente
+  olha). O vértice é o quadril, então o tronco inclinado sobre a coxa na vertical também sai como flexão.
+- **Tornozelo:** o pé é a reta do calcanhar à ponta (e não o chão), então um pé inclinado, com o calcanhar levantado, também é
+  medido. A palavra vem só do ângulo, sem depender do lado do olhar. Se a ponta do pé estiver do lado contrário ao que o paciente
+  olha (pé trocado ou pontos fora de ordem), o app mede, não escreve a palavra e pede para conferir a ordem dos pontos do pé
+  (calcanhar primeiro). O arco desenhado é o ângulo do número, também acima de 90° (`Medida.retasOrientadas`, em `desenho.ts`);
+  nas outras medidas de duas retas o arco continua sendo o ângulo agudo entre elas.
+- **Pé do modelo:** sem o calcanhar ou a ponta do pé à vista, o tornozelo não é sugerido e o motivo aparece em "Não marquei".
+  Com o calcanhar e a ponta colados (menos de 1/4 do comprimento da perna, joelho–tornozelo) ou com a ponta atrás do calcanhar
+  (contra o lado do olhar, a partir de 10% do comprimento do pé para o lado), também não, e o motivo manda marcar o pé à mão.
+  Os dois limites (0,25 e 0,1) são palpites razoáveis, não medidos: precisam de foto real.
+- **Comparar avaliações:** como nas outras medidas com palavra, o comparador só subtrai se a palavra for a mesma nas duas. No
+  quadril e no joelho isso evita subtrair flexão de extensão. No tornozelo, se o ângulo cruzar os 90° entre as fotos (de
+  dorsiflexão para flexão plantar), a variação fica em branco mesmo o número sendo de um eixo só: compare os dois números à vista.
+- **"Estimativa: confirme"** nos três (ver seção 1) e **nenhum texto de laudo** (hipóteses, músculos, alongamentos): não há
+  fonte para ligar esses ângulos a achados, então ficam de fora do laudo por região.
 
 ### Ferramentas e referências (não são medidas de postura)
 
@@ -420,7 +459,8 @@ nenhum estudo de ângulo de carregamento por foto de celular contra goniômetro;
 
 ## 7. O que foi cortado ou não foi feito, e por quê
 
-- **Retropé automático:** o calcanhar (29/30) é só 1 dos 4 pontos; fica à mão.
+- **Retropé automático:** o calcanhar (29/30) é só 1 dos 4 pontos; fica à mão. O calcanhar e a ponta do pé do modelo só entram
+  no tornozelo de perfil.
 - **Ângulo de carregamento automático:** desligado de propósito (`semAuto`): o desvio é pequeno e o erro do modelo no
   cotovelo e no punho não foi medido. Só à mão, com "confirmar com goniômetro".
 - **Punho e escápula automáticos:** o modelo não tem o eixo da mão nem a escápula.
@@ -478,6 +518,12 @@ nenhum estudo de ângulo de carregamento por foto de celular contra goniômetro;
    (cifose e lordose de 23 a 26° e 30 a 35°, conforme o modelo), sem comparação com radiografia e sem adulto, roupa folgada, cabelo
    comprido ou braço atrás das costas. As frações das janelas, o degrau de 0,06 e a leitura do sentido do olhar pelo nariz precisam de
    mais casos. Antes de usar os números sem conferir os pontos, comparar com a coluna marcada à mão por um profissional.
+9. O quadril, o joelho e o tornozelo de perfil (`quadril-perfil`, `joelho`, `tornozelo-perfil`) **nunca foram testados em foto real
+   com as pernas e os pés à vista**: as capturas de tela de fotos de perfil que deram origem a esta melhoria cortavam as pernas.
+   Conferir em foto de corpo inteiro, de cada lado: se o calcanhar e a ponta do pé do modelo caem no lugar, se a palavra bate com o
+   que se vê (flexão ou extensão do quadril, dorsiflexão ou flexão plantar), se o arco do tornozelo fica legível e se os limites do
+   pé (1/4 da perna e 10% do pé) cortam só o que está errado. Descalço, de meia, de tênis e de calça comprida mudam o calcanhar e a
+   ponta do pé.
 
 ## 10. Como acrescentar uma medida nova
 

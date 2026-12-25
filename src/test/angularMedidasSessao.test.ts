@@ -24,7 +24,7 @@ const base = (o: Partial<AnaliseFoto> = {}): AnaliseFoto => ({ vista: 'frente', 
 // Índices do modelo de 33 pontos do MediaPipe, escritos à mão aqui (não vêm do código): "esquerdo" e "direito" são os do paciente.
 const I = {
   nariz: 0, olhoE: 2, olhoD: 5, orelhaE: 7, orelhaD: 8, ombroE: 11, ombroD: 12, cotoveloE: 13, cotoveloD: 14, punhoE: 15, punhoD: 16,
-  quadrilE: 23, quadrilD: 24, joelhoE: 25, joelhoD: 26, tornozeloE: 27, tornozeloD: 28,
+  quadrilE: 23, quadrilD: 24, joelhoE: 25, joelhoD: 26, tornozeloE: 27, tornozeloD: 28, calcanharE: 29, calcanharD: 30, peE: 31, peD: 32,
 } as const;
 
 /** 33 pontos invisíveis; `sobre` põe pontos (x, y e visibilidade, padrão 0,9). */
@@ -40,6 +40,7 @@ const CORPO: Record<keyof typeof I, [number, number]> = {
   nariz: [0.5, 0.0625], olhoE: [0.53125, 0.0625], olhoD: [0.46875, 0.0625], orelhaE: [0.5625, 0.0625], orelhaD: [0.4375, 0.0625],
   ombroE: [0.625, 0.25], ombroD: [0.375, 0.25], cotoveloE: [0.6875, 0.375], cotoveloD: [0.3125, 0.375], punhoE: [0.6875, 0.5], punhoD: [0.3125, 0.5],
   quadrilE: [0.5625, 0.5], quadrilD: [0.4375, 0.5], joelhoE: [0.5625, 0.75], joelhoD: [0.4375, 0.75], tornozeloE: [0.5625, 0.875], tornozeloD: [0.4375, 0.875],
+  calcanharE: [0.5625, 0.9375], calcanharD: [0.4375, 0.9375], peE: [0.625, 0.9375], peD: [0.375, 0.9375],
 };
 
 /** Corpo inteiro de frente (direito do paciente à esquerda da imagem) ou de costas (à direita). */
@@ -149,7 +150,7 @@ describe('o lado de fora do membro na imagem e o desvio de um segmento', () => {
 
   it('o vocabulário de sentido é fixo (o comparador pareia as avaliações por essas palavras)', () => {
     expect(Object.values(SENTIDO)).toEqual([
-      'valgo', 'varo', 'flexão', 'hiperextensão', 'afastado do tronco', 'junto do tronco',
+      'valgo', 'varo', 'flexão', 'extensão', 'hiperextensão', 'dorsiflexão', 'flexão plantar', 'afastado do tronco', 'junto do tronco',
       'cotovelo à frente', 'cotovelo atrás', 'joelho à frente', 'joelho atrás', 'mão para fora', 'mão para dentro',
       'cabeça para o lado direito', 'cabeça para o lado esquerdo', 'cabeça à frente do ombro', 'cabeça atrás do ombro',
     ]);
@@ -241,6 +242,177 @@ describe('joelho de perfil: flexão e hiperextensão', () => {
     expect(r.sentido).toBeUndefined();
     expect(r.texto).toBe('Ângulo quadril–joelho–tornozelo: 168,6° (11,4° de afastamento da linha reta).');
     expect(joelhoEm(100, { olhaPara: 'direita' }).sentido).toBeUndefined();
+  });
+});
+
+describe('quadril de perfil: flexão e extensão (ombro–quadril–joelho)', () => {
+  // Ombro (100,0), quadril (100,100) e joelho (xJoelho,200): a coxa 10 px à frente ou atrás do prolongamento do tronco é atan(0,1) = 5,7106° de afastamento.
+  const quadrilEm = (xJoelho: number, c: Partial<ContextoMedida>, xOmbro = 100) =>
+    med('quadril-perfil').calcular([P(xOmbro, 0), P(100, 100), P(xJoelho, 200)], ctx(c))!;
+
+  it('olhando para a direita da imagem, a coxa à direita do prolongamento do tronco é flexão e à esquerda é extensão', () => {
+    const f = quadrilEm(110, { olhaPara: 'direita' });
+    expect(f.sentido).toBe('flexão');
+    expect(f.valor).toBeCloseTo(174.2894, 3);
+    expect(f.texto).toBe('Ângulo do quadril (ombro–quadril–joelho): 174,3° (5,7° de afastamento da linha reta), em flexão (coxa à frente do prolongamento do tronco).');
+    const e = quadrilEm(90, { olhaPara: 'direita' });
+    expect(e.sentido).toBe('extensão');
+    expect(e.valor).toBeCloseTo(174.2894, 3);
+    expect(e.texto).toBe('Ângulo do quadril (ombro–quadril–joelho): 174,3° (5,7° de afastamento da linha reta), em extensão (coxa atrás do prolongamento do tronco).');
+  });
+
+  it('olhando para a esquerda da imagem os lados se invertem', () => {
+    expect(quadrilEm(90, { olhaPara: 'esquerda' }).sentido).toBe('flexão');
+    expect(quadrilEm(110, { olhaPara: 'esquerda' }).sentido).toBe('extensão');
+  });
+
+  it('pelo lado do perfil, quando o "olha para" não vem (D olha para a direita, E para a esquerda), e o "olha para" manda sobre o lado', () => {
+    expect(quadrilEm(110, { lado: 'D' }).sentido).toBe('flexão');
+    expect(quadrilEm(110, { lado: 'E' }).sentido).toBe('extensão');
+    expect(quadrilEm(110, { lado: 'D', olhaPara: 'esquerda' }).sentido).toBe('extensão');
+  });
+
+  it('o vértice é o quadril: o tronco inclinado para a frente sobre a coxa na vertical é flexão, e para trás é extensão', () => {
+    // Ombro 30 px à frente (ou atrás) do quadril, joelho na vertical do quadril: atan(0,3) = 16,6992° de afastamento.
+    const frente = quadrilEm(100, { olhaPara: 'direita' }, 130);
+    expect(frente.valor).toBeCloseTo(163.3008, 3);
+    expect(frente.sentido).toBe('flexão');
+    expect(frente.texto).toBe('Ângulo do quadril (ombro–quadril–joelho): 163,3° (16,7° de afastamento da linha reta), em flexão (coxa à frente do prolongamento do tronco).');
+    const tras = quadrilEm(100, { olhaPara: 'direita' }, 70);
+    expect(tras.valor).toBeCloseTo(163.3008, 3);
+    expect(tras.sentido).toBe('extensão');
+  });
+
+  it('o número é o ângulo do quadril e vai a 180° na linha reta, igual ao joelho', () => {
+    expect(quadrilEm(100, { olhaPara: 'direita' }).valor).toBeCloseTo(180, 6);
+  });
+
+  it('sem lado nem "olha para", ou com o tronco e a coxa alinhados, mede e não diz o sentido', () => {
+    const r = quadrilEm(110, {});
+    expect(r.sentido).toBeUndefined();
+    expect(r.texto).toBe('Ângulo do quadril (ombro–quadril–joelho): 174,3° (5,7° de afastamento da linha reta).');
+    const reta = quadrilEm(100, { olhaPara: 'direita' });
+    expect(reta.sentido).toBeUndefined();
+    expect(reta.texto).toBe('Ângulo do quadril (ombro–quadril–joelho): 180,0° (0,0° de afastamento da linha reta).');
+  });
+
+  it('um desvio menor que o limite (0,05°) não ganha palavra, e um pouco maior ganha', () => {
+    expect(quadrilEm(100.05, { olhaPara: 'direita' }).sentido).toBeUndefined();
+    expect(quadrilEm(100.2, { olhaPara: 'direita' }).sentido).toBe('flexão');
+  });
+
+  it('pontos iguais (ombro, quadril ou joelho no mesmo lugar) não dão resultado, em vez de NaN', () => {
+    const c = ctx({ olhaPara: 'direita' });
+    expect(med('quadril-perfil').calcular([P(100, 100), P(100, 100), P(100, 200)], c)).toBeNull();
+    expect(med('quadril-perfil').calcular([P(100, 0), P(100, 100), P(100, 100)], c)).toBeNull();
+  });
+
+  it('existe só no perfil, é sugerida pelo modelo (ombro, quadril e joelho do lado da foto) e diz que o modelo marca centros articulares', () => {
+    const m = med('quadril-perfil');
+    expect(m.vistas).toEqual(['perfil']);
+    expect(m.pontos).toEqual(['Ombro (acrômio)', 'Quadril (trocânter maior)', 'Joelho (interlinha articular)']);
+    expect(m.desenho).toBe('angulo3');
+    expect(m.sugerir).toBeDefined();
+    expect(m.semAuto).toBeUndefined();
+    expect(m.origemSugestao).toBe('centro do ombro, do quadril e do joelho (modelo)');
+    expect(m.definicao).toMatch(/centros articulares, não o acrômio, o trocânter nem a interlinha/);
+    expect(m.definicao).toMatch(/arraste os pontos e confira/);
+  });
+});
+
+describe('tornozelo de perfil: dorsiflexão e flexão plantar (perna × pé)', () => {
+  // Joelho (xJoelho,0) sobre o tornozelo (100,100); pé de (80,120) a (160,120), horizontal. O joelho 20 px à frente do tornozelo: atan(0,2) = 11,3099° de afastamento de 90°.
+  const tornozeloEm = (xJoelho: number, c: Partial<ContextoMedida>, calcanhar = P(80, 120), ponta = P(160, 120)) =>
+    med('tornozelo-perfil').calcular([P(xJoelho, 0), P(100, 100), calcanhar, ponta], ctx(c))!;
+
+  it('perna na vertical e pé no chão: 90°, a posição neutra, sem palavra', () => {
+    const r = tornozeloEm(100, { olhaPara: 'direita' });
+    expect(r.valor).toBeCloseTo(90, 6);
+    expect(r.sentido).toBeUndefined();
+    expect(r.texto).toBe('Ângulo do tornozelo (perna × pé): 90,0° (0,0° de afastamento da posição neutra, que é 90°).');
+  });
+
+  it('o joelho à frente do tornozelo fecha o ângulo: dorsiflexão; atrás, abre: flexão plantar', () => {
+    const d = tornozeloEm(120, { olhaPara: 'direita' });
+    expect(d.valor).toBeCloseTo(78.6901, 3);
+    expect(d.sentido).toBe('dorsiflexão');
+    expect(d.texto).toBe('Ângulo do tornozelo (perna × pé): 78,7° (11,3° de afastamento da posição neutra, que é 90°), em dorsiflexão (o peito do pé se aproxima da perna).');
+    const p = tornozeloEm(80, { olhaPara: 'direita' });
+    expect(p.valor).toBeCloseTo(101.3099, 3);
+    expect(p.sentido).toBe('flexão plantar');
+    expect(p.texto).toBe('Ângulo do tornozelo (perna × pé): 101,3° (11,3° de afastamento da posição neutra, que é 90°), em flexão plantar (a ponta do pé se afasta da perna).');
+  });
+
+  it('olhando para a esquerda da imagem o pé aponta para a esquerda e o resultado é o mesmo', () => {
+    const calcanhar = P(160, 120), ponta = P(80, 120);
+    const d = tornozeloEm(80, { olhaPara: 'esquerda' }, calcanhar, ponta);
+    expect(d.valor).toBeCloseTo(78.6901, 3);
+    expect(d.sentido).toBe('dorsiflexão');
+    const p = tornozeloEm(120, { olhaPara: 'esquerda' }, calcanhar, ponta);
+    expect(p.valor).toBeCloseTo(101.3099, 3);
+    expect(p.sentido).toBe('flexão plantar');
+  });
+
+  it('a palavra vem do ângulo entre a perna e o pé, não de para onde o paciente olha: sem lado nem "olha para" ela aparece igual', () => {
+    expect(tornozeloEm(120, {}).sentido).toBe('dorsiflexão');
+    expect(tornozeloEm(80, {}).sentido).toBe('flexão plantar');
+    // Perfil esquerdo: o paciente olha para a esquerda, o pé aponta para a esquerda e o joelho à frente do tornozelo fica à esquerda.
+    expect(tornozeloEm(80, { lado: 'E' }, P(160, 120), P(80, 120)).sentido).toBe('dorsiflexão');
+  });
+
+  it('o pé inclinado conta a partir da reta do pé, e não do chão: a ponta para baixo (calcanhar levantado) abre o ângulo, e a ponta para cima fecha', () => {
+    const baixo = tornozeloEm(100, { olhaPara: 'direita' }, P(80, 120), P(120, 160));
+    expect(baixo.valor).toBeCloseTo(135, 6);
+    expect(baixo.sentido).toBe('flexão plantar');
+    expect(baixo.texto).toContain('135,0° (45,0° de afastamento da posição neutra, que é 90°)');
+    const cima = tornozeloEm(100, { olhaPara: 'direita' }, P(80, 160), P(120, 120));
+    expect(cima.valor).toBeCloseTo(45, 6);
+    expect(cima.sentido).toBe('dorsiflexão');
+  });
+
+  it('a ponta do pé do lado contrário ao que o paciente olha não ganha palavra e pede para conferir a ordem dos pontos do pé', () => {
+    const r = tornozeloEm(120, { olhaPara: 'direita' }, P(160, 120), P(80, 120));
+    expect(r.valor).toBeCloseTo(101.3099, 3);
+    expect(r.sentido).toBeUndefined();
+    expect(r.texto).toBe('Ângulo do tornozelo (perna × pé): 101,3° (11,3° de afastamento da posição neutra, que é 90°). A ponta do pé ficou do lado contrário ao que o paciente olha: confira a ordem dos pontos do pé (calcanhar primeiro).');
+    const esquerda = tornozeloEm(80, { olhaPara: 'esquerda' }, P(80, 120), P(160, 120));
+    expect(esquerda.sentido).toBeUndefined();
+    expect(esquerda.texto).toContain('confira a ordem dos pontos do pé');
+    expect(tornozeloEm(120, { lado: 'D' }, P(160, 120), P(80, 120)).texto).toContain('confira a ordem dos pontos do pé');
+  });
+
+  it('sem saber para onde o paciente olha, a ordem do pé não é conferida; com o pé quase na vertical, também não', () => {
+    expect(tornozeloEm(120, {}, P(160, 120), P(80, 120)).texto).not.toContain('confira a ordem');
+    // Calcanhar (100,120) e ponta 3 px para o lado e 40 px para baixo: 3/40,1 = 7,5% do comprimento do pé, menos que 10%.
+    expect(tornozeloEm(100, { olhaPara: 'esquerda' }, P(100, 120), P(103, 160)).texto).not.toContain('confira a ordem');
+    // Com 5 px (12,4%), já conta.
+    expect(tornozeloEm(100, { olhaPara: 'esquerda' }, P(100, 120), P(105, 160)).texto).toContain('confira a ordem');
+  });
+
+  it('um desvio menor que o limite (0,05°) da posição neutra não ganha palavra, e um pouco maior ganha', () => {
+    expect(tornozeloEm(100.05, { olhaPara: 'direita' }).sentido).toBeUndefined();
+    expect(tornozeloEm(100.2, { olhaPara: 'direita' }).sentido).toBe('dorsiflexão');
+    expect(tornozeloEm(99.8, { olhaPara: 'direita' }).sentido).toBe('flexão plantar');
+  });
+
+  it('perna ou pé com os pontos iguais não dão resultado, em vez de NaN', () => {
+    const c = ctx({ olhaPara: 'direita' });
+    expect(med('tornozelo-perfil').calcular([P(100, 100), P(100, 100), P(80, 120), P(160, 120)], c)).toBeNull();
+    expect(med('tornozelo-perfil').calcular([P(100, 0), P(100, 100), P(80, 120), P(80, 120)], c)).toBeNull();
+  });
+
+  it('existe só no perfil, com perna e pé como as duas retas, e diz que o modelo erra no pé', () => {
+    const m = med('tornozelo-perfil');
+    expect(m.vistas).toEqual(['perfil']);
+    expect(m.pontos).toEqual(['Perna: joelho (interlinha articular)', 'Perna: tornozelo (maléolo lateral)', 'Pé: calcanhar', 'Pé: ponta do pé']);
+    expect(m.segmentos).toEqual([[0, 1], [2, 3]]);
+    expect(m.desenho).toBe('retas');
+    expect(m.sugerir).toBeDefined();
+    expect(m.semAuto).toBeUndefined();
+    expect(m.origemSugestao).toBe('centro do joelho e do tornozelo, calcanhar e ponta do pé (modelo)');
+    expect(m.definicao).toMatch(/90° é a posição neutra, menos que isso é dorsiflexão e mais é flexão plantar/);
+    expect(m.definicao).toMatch(/Marque o calcanhar primeiro e a ponta do pé depois/);
+    expect(m.definicao).toMatch(/O modelo erra vários graus no tornozelo e no pé/);
   });
 });
 
@@ -848,20 +1020,22 @@ describe('sugerirPontos: perfil com o lado informado', () => {
   // Perfil esquerdo: o lado esquerdo do paciente aparece (visibilidade alta) e ele olha para a esquerda da imagem (nariz à esquerda da orelha).
   const perfilE = (sobre: Record<number, [number, number, number?]> = {}) => pontosDoModelo({
     [I.nariz]: [0.40625, 0.0625], [I.orelhaE]: [0.5, 0.0625], [I.ombroE]: [0.5, 0.25], [I.cotoveloE]: [0.5625, 0.375], [I.punhoE]: [0.5, 0.5],
-    [I.quadrilE]: [0.5, 0.5], [I.joelhoE]: [0.4375, 0.75], [I.tornozeloE]: [0.5, 0.875],
+    [I.quadrilE]: [0.5, 0.5], [I.joelhoE]: [0.4375, 0.75], [I.tornozeloE]: [0.5, 0.875], [I.calcanharE]: [0.53125, 0.9375], [I.peE]: [0.375, 0.9375],
     [I.ombroD]: [0.5, 0.25, 0.1], [I.cotoveloD]: [0.5, 0.375, 0.1], [I.quadrilD]: [0.5, 0.5, 0.1], [I.joelhoD]: [0.5, 0.75, 0.1], [I.tornozeloD]: [0.5, 0.875, 0.1], [I.orelhaD]: [0.5, 0.0625, 0.1],
     ...sobre,
   });
 
   it('usa o lado informado: o braço, o cotovelo, o tronco, o joelho e a perna do lado da foto', () => {
     const s = sugerirPontos(perfilE(), 'perfil', W, H, 'E');
-    expect(Object.keys(s.sugeridos)).toEqual(['braco-e', 'cotovelo-perfil', 'cabeca-anterior', 'cva', 'tronco-perfil', 'joelho', 'perna-vertical']);
+    expect(Object.keys(s.sugeridos)).toEqual(['braco-e', 'cotovelo-perfil', 'cabeca-anterior', 'cva', 'tronco-perfil', 'quadril-perfil', 'joelho', 'perna-vertical', 'tornozelo-perfil']);
     expect(s.sugeridos['cabeca-anterior']).toEqual([P(512, 128), P(512, 512)]);
     expect(s.sugeridos['braco-e']).toEqual([P(512, 512), P(576, 768)]);
     expect(s.sugeridos['cotovelo-perfil']).toEqual([P(512, 512), P(576, 768), P(512, 1024)]);
     expect(s.sugeridos['tronco-perfil']).toEqual([P(512, 512), P(512, 1024)]);
+    expect(s.sugeridos['quadril-perfil']).toEqual([P(512, 512), P(512, 1024), P(448, 1536)]);
     expect(s.sugeridos.joelho).toEqual([P(512, 1024), P(448, 1536), P(512, 1792)]);
     expect(s.sugeridos['perna-vertical']).toEqual([P(448, 1536), P(512, 1792)]);
+    expect(s.sugeridos['tornozelo-perfil']).toEqual([P(448, 1536), P(512, 1792), P(544, 1920), P(384, 1920)]);
     expect(s.sugeridos.cva).toEqual([P(512, 128)]);
     expect(s.ladoUsado).toBe('E');
     expect(s.avisos).toEqual([]);
@@ -874,6 +1048,48 @@ describe('sugerirPontos: perfil com o lado informado', () => {
     expect(s.sugeridos.cva).toBeUndefined();
     expect(s.sugeridos['cabeca-anterior']).toBeUndefined();
     expect(s.descartados).toEqual([{ medidaId: 'cabeca-anterior', motivo: 'não achei a orelha esquerda' }, SEM_CONTORNO, { medidaId: 'cva', motivo: 'não achei a orelha esquerda' }]);
+  });
+
+  it('o quadril de perfil lê o ombro, o quadril e o joelho do lado da foto; sem o ombro, ou sem o joelho, vira motivo de descarte', () => {
+    const contexto = { w: W, h: H, vista: 'perfil' as const, lado: 'E' as const };
+    expect(med('quadril-perfil').sugerir!(perfilE(), contexto)).toEqual({ pontos: [P(512, 512), P(512, 1024), P(448, 1536)] });
+    expect(med('quadril-perfil').sugerir!(perfilE({ [I.ombroE]: [0.5, 0.25, 0.2] }), contexto)).toEqual({ motivo: 'não achei o ombro esquerdo' });
+    expect(med('quadril-perfil').sugerir!(perfilE({ [I.joelhoE]: [0.4375, 0.75, 0.2] }), contexto)).toEqual({ motivo: 'não achei o joelho esquerdo' });
+    const s = sugerirPontos(perfilE({ [I.joelhoE]: [0.4375, 0.75, 0.2] }), 'perfil', W, H, 'E');
+    expect(s.sugeridos['quadril-perfil']).toBeUndefined();
+    expect(s.descartados).toContainEqual({ medidaId: 'quadril-perfil', motivo: 'não achei o joelho esquerdo' });
+  });
+
+  it('o tornozelo lê o joelho, o tornozelo, o calcanhar e a ponta do pé; sem o calcanhar ou sem o pé, vira motivo de descarte e o resto segue', () => {
+    const contexto = { w: W, h: H, vista: 'perfil' as const, lado: 'E' as const };
+    expect(med('tornozelo-perfil').sugerir!(perfilE(), contexto)).toEqual({ pontos: [P(448, 1536), P(512, 1792), P(544, 1920), P(384, 1920)] });
+    expect(med('tornozelo-perfil').sugerir!(perfilE({ [I.calcanharE]: [0.53125, 0.9375, 0.2] }), contexto)).toEqual({ motivo: 'não achei o calcanhar esquerdo' });
+    expect(med('tornozelo-perfil').sugerir!(perfilE({ [I.peE]: [0.375, 0.9375, 0.2] }), contexto)).toEqual({ motivo: 'não achei o pé esquerdo' });
+    const semOsDois = sugerirPontos(perfilE({ [I.calcanharE]: [0.53125, 0.9375, 0.2], [I.peE]: [0.375, 0.9375, 0.2] }), 'perfil', W, H, 'E');
+    expect(semOsDois.sugeridos['tornozelo-perfil']).toBeUndefined();
+    expect(semOsDois.descartados).toContainEqual({ medidaId: 'tornozelo-perfil', motivo: 'não achei o calcanhar esquerdo e o pé esquerdo' });
+    expect(Object.keys(semOsDois.sugeridos)).toEqual(expect.arrayContaining(['quadril-perfil', 'joelho', 'perna-vertical']));
+  });
+
+  it('o pé do modelo colado (menos de 1/4 do comprimento da perna) ou com a ponta atrás do calcanhar não vira sugestão: o motivo manda marcar o pé à mão', () => {
+    const contexto = { w: W, h: H, vista: 'perfil' as const, lado: 'E' as const };
+    const colados = { motivo: 'o calcanhar e a ponta do pé do modelo ficaram colados; marque o pé à mão' };
+    // A perna mede 263,9 px (do joelho ao tornozelo): 1/4 são 66 px. Calcanhar em x = 544; a ponta 60 px à frente fica colada, 72 px à frente passa.
+    expect(med('tornozelo-perfil').sugerir!(perfilE({ [I.peE]: [0.47265625, 0.9375] }), contexto)).toEqual(colados);
+    expect(med('tornozelo-perfil').sugerir!(perfilE({ [I.peE]: [0.4609375, 0.9375] }), contexto)).toEqual({ pontos: [P(448, 1536), P(512, 1792), P(544, 1920), P(472, 1920)] });
+    // O paciente olha para a esquerda e a ponta do pé está 120 px à direita do calcanhar.
+    expect(med('tornozelo-perfil').sugerir!(perfilE({ [I.peE]: [0.65625, 0.9375] }), contexto)).toEqual({ motivo: 'a ponta do pé do modelo ficou atrás do calcanhar; marque o pé à mão' });
+    const s = sugerirPontos(perfilE({ [I.peE]: [0.65625, 0.9375] }), 'perfil', W, H, 'E');
+    expect(s.sugeridos['tornozelo-perfil']).toBeUndefined();
+    expect(s.descartados).toContainEqual({ medidaId: 'tornozelo-perfil', motivo: 'a ponta do pé do modelo ficou atrás do calcanhar; marque o pé à mão' });
+  });
+
+  it('"inverter D/E" no perfil troca também o calcanhar e a ponta do pé: o quadril e o tornozelo saem iguais aos da foto sem a troca', () => {
+    const normal = sugerirPontos(perfilE(), 'perfil', W, H, 'E');
+    const trocado = sugerirPontos(trocarDireitaEsquerda(perfilE()), 'perfil', W, H, 'E', { inverterDE: true });
+    expect(trocado.sugeridos['tornozelo-perfil']).toEqual([P(448, 1536), P(512, 1792), P(544, 1920), P(384, 1920)]);
+    expect(trocado.sugeridos['tornozelo-perfil']).toEqual(normal.sugeridos['tornozelo-perfil']);
+    expect(trocado.sugeridos['quadril-perfil']).toEqual(normal.sugeridos['quadril-perfil']);
   });
 
   it('cada medida chama sua própria sugestão com o contexto da foto: a do braço do outro lado no perfil devolve null, a que falta devolve o motivo', () => {
@@ -956,21 +1172,56 @@ describe('sugerirPontos: perfil com o lado informado', () => {
   it('perfil direito com o lado direito visível e o paciente olhando para a direita: sem avisos', () => {
     const lm = pontosDoModelo({
       [I.nariz]: [0.59375, 0.0625], [I.orelhaD]: [0.5, 0.0625], [I.ombroD]: [0.5, 0.25], [I.cotoveloD]: [0.4375, 0.375], [I.punhoD]: [0.4375, 0.5],
-      [I.quadrilD]: [0.5, 0.5], [I.joelhoD]: [0.5625, 0.75], [I.tornozeloD]: [0.5, 0.875],
+      [I.quadrilD]: [0.5, 0.5], [I.joelhoD]: [0.5625, 0.75], [I.tornozeloD]: [0.5, 0.875], [I.calcanharD]: [0.46875, 0.9375], [I.peD]: [0.625, 0.9375],
     }, 0.1);
     const s = sugerirPontos(lm, 'perfil', W, H, 'D');
     expect(s.avisos).toEqual([]);
-    expect(Object.keys(s.sugeridos)).toEqual(['braco-d', 'cotovelo-perfil', 'cabeca-anterior', 'cva', 'tronco-perfil', 'joelho', 'perna-vertical']);
+    expect(Object.keys(s.sugeridos)).toEqual(['braco-d', 'cotovelo-perfil', 'cabeca-anterior', 'cva', 'tronco-perfil', 'quadril-perfil', 'joelho', 'perna-vertical', 'tornozelo-perfil']);
     expect(s.sugeridos['cabeca-anterior']).toEqual([P(512, 128), P(512, 512)]);
     expect(s.sugeridos['braco-d']).toEqual([P(512, 512), P(448, 768)]);
     expect(s.sugeridos['cotovelo-perfil']).toEqual([P(512, 512), P(448, 768), P(448, 1024)]);
     expect(s.sugeridos['tronco-perfil']).toEqual([P(512, 512), P(512, 1024)]);
+    expect(s.sugeridos['quadril-perfil']).toEqual([P(512, 512), P(512, 1024), P(576, 1536)]);
     expect(s.sugeridos.joelho).toEqual([P(512, 1024), P(576, 1536), P(512, 1792)]);
     expect(s.sugeridos['perna-vertical']).toEqual([P(576, 1536), P(512, 1792)]);
+    expect(s.sugeridos['tornozelo-perfil']).toEqual([P(576, 1536), P(512, 1792), P(480, 1920), P(640, 1920)]);
     expect(s.sugeridos.cva).toEqual([P(512, 128)]);
     const r = calcularResultados(base({ vista: 'perfil', lado: 'D', largura: W, altura: H, pontos: s.sugeridos, opcoes: opcoesPadraoDoLado('D') }));
     expect(r.find((x) => x.id === 'braco-d')!.sentido).toBe('cotovelo atrás');
     expect(r.find((x) => x.id === 'joelho')!.sentido).toBe('flexão');
+    expect(r.find((x) => x.id === 'quadril-perfil')!.sentido).toBe('flexão');
+    expect(r.find((x) => x.id === 'tornozelo-perfil')!.sentido).toBe('dorsiflexão');
+  });
+});
+
+describe('tornozelo de perfil direito: o pé do modelo', () => {
+  const perfilD = (sobre: Record<number, [number, number, number?]> = {}) => pontosDoModelo({
+    [I.nariz]: [0.59375, 0.0625], [I.orelhaD]: [0.5, 0.0625], [I.ombroD]: [0.5, 0.25], [I.quadrilD]: [0.5, 0.5], [I.joelhoD]: [0.5625, 0.75], [I.tornozeloD]: [0.5, 0.875],
+    [I.calcanharD]: [0.46875, 0.9375], [I.peD]: [0.625, 0.9375],
+    ...sobre,
+  }, 0.1);
+  const contexto = { w: W, h: H, vista: 'perfil' as const, lado: 'D' as const };
+
+  it('lê o calcanhar e a ponta do pé direitos, com o calcanhar atrás e a ponta à frente', () => {
+    expect(med('tornozelo-perfil').sugerir!(perfilD(), contexto)).toEqual({ pontos: [P(576, 1536), P(512, 1792), P(480, 1920), P(640, 1920)] });
+  });
+
+  it('a ponta atrás do calcanhar (o paciente olha para a direita) ou colada nele vira motivo', () => {
+    expect(med('tornozelo-perfil').sugerir!(perfilD({ [I.peD]: [0.375, 0.9375] }), contexto)).toEqual({ motivo: 'a ponta do pé do modelo ficou atrás do calcanhar; marque o pé à mão' });
+    expect(med('tornozelo-perfil').sugerir!(perfilD({ [I.peD]: [0.484375, 0.9375] }), contexto)).toEqual({ motivo: 'o calcanhar e a ponta do pé do modelo ficaram colados; marque o pé à mão' });
+  });
+
+  it('com o nariz do outro lado da orelha, o paciente olha para a esquerda e o pé deve apontar para a esquerda, não para a direita', () => {
+    const olhandoParaEsquerda = perfilD({ [I.nariz]: [0.40625, 0.0625] });
+    expect(med('tornozelo-perfil').sugerir!(olhandoParaEsquerda, contexto)).toEqual({ motivo: 'a ponta do pé do modelo ficou atrás do calcanhar; marque o pé à mão' });
+  });
+
+  it('a ponta só é conferida contra o lado do olhar quando se afasta da vertical do calcanhar em 10% do comprimento do pé ou mais', () => {
+    // Calcanhar em (512,1792) e a ponta 256 px abaixo: 15 px para trás são 5,9% do comprimento do pé (passa); 26 px são 10,1% (vira motivo).
+    const quaseNaVertical = perfilD({ [I.calcanharD]: [0.5, 0.875], [I.peD]: [0.4853515625, 1.0] });
+    expect(med('tornozelo-perfil').sugerir!(quaseNaVertical, contexto)).toEqual({ pontos: [P(576, 1536), P(512, 1792), P(512, 1792), P(497, 2048)] });
+    const maisAtras = perfilD({ [I.calcanharD]: [0.5, 0.875], [I.peD]: [0.474609375, 1.0] });
+    expect(med('tornozelo-perfil').sugerir!(maisAtras, contexto)).toEqual({ motivo: 'a ponta do pé do modelo ficou atrás do calcanhar; marque o pé à mão' });
   });
 });
 
@@ -995,9 +1246,84 @@ describe('fio de prumo: o lado informado e os avisos', () => {
   });
 });
 
+describe('quadril, joelho e tornozelo de perfil: a palavra do sentido vai na foto, ao lado do número', () => {
+  // Fotos de 1000 x 1500, perfil com o lado informado (o direito olha para a direita da imagem, o esquerdo para a esquerda).
+  const perfil = (pontos: AnaliseFoto['pontos'], lado: 'D' | 'E' = 'D') => base({ vista: 'perfil', lado, pontos, opcoes: opcoesPadraoDoLado(lado) });
+  const itens = (a: AnaliseFoto) => itensDaAnalise(a, ESTILO_PADRAO);
+  const rotulos = (a: AnaliseFoto) => de(itens(a), 'rotulo').map((r) => r.texto);
+  const grausDoArco = (a: AnaliseFoto) => (Math.abs(de(itens(a), 'arco')[0].delta) * 180) / Math.PI;
+  // Ombro (500,100) e quadril (500,600); o joelho 50 px à frente ou atrás do prolongamento do tronco: atan(0,1) = 5,7106° de afastamento.
+  const TRONCO = [P(500, 100), P(500, 600)];
+
+  it('quadril: o número e a palavra, para quem olha para a direita (perfil direito) e para a esquerda (perfil esquerdo)', () => {
+    expect(rotulos(perfil({ 'quadril-perfil': [...TRONCO, P(550, 1100)] }, 'D'))).toEqual(['174,3° flexão']);
+    expect(rotulos(perfil({ 'quadril-perfil': [...TRONCO, P(450, 1100)] }, 'D'))).toEqual(['174,3° extensão']);
+    expect(rotulos(perfil({ 'quadril-perfil': [...TRONCO, P(450, 1100)] }, 'E'))).toEqual(['174,3° flexão']);
+    expect(rotulos(perfil({ 'quadril-perfil': [...TRONCO, P(550, 1100)] }, 'E'))).toEqual(['174,3° extensão']);
+  });
+
+  it('joelho: o número de antes ganha a palavra (flexão ou hiperextensão)', () => {
+    // Quadril (500,200), tornozelo (500,1200) e o joelho 50 px à frente ou atrás da linha: 168,6°.
+    expect(rotulos(perfil({ joelho: [P(500, 200), P(550, 700), P(500, 1200)] }, 'D'))).toEqual(['168,6° flexão']);
+    expect(rotulos(perfil({ joelho: [P(500, 200), P(450, 700), P(500, 1200)] }, 'D'))).toEqual(['168,6° hiperextensão']);
+    expect(rotulos(perfil({ joelho: [P(500, 200), P(450, 700), P(500, 1200)] }, 'E'))).toEqual(['168,6° flexão']);
+  });
+
+  it('tornozelo: o número e a palavra, e o arco tem o tamanho do número, também acima de 90°', () => {
+    // Perna de (520,700) a (500,1200) e pé de (450,1300) a (650,1300): o joelho 20 px à frente do tornozelo fecha o ângulo para 87,7°.
+    const dorsiflexao = perfil({ 'tornozelo-perfil': [P(520, 700), P(500, 1200), P(450, 1300), P(650, 1300)] });
+    expect(rotulos(dorsiflexao)).toEqual(['87,7° dorsiflexão']);
+    expect(de(itens(dorsiflexao), 'arco')).toHaveLength(1);
+    expect(grausDoArco(dorsiflexao)).toBeCloseTo(87.7094, 3);
+    // O joelho 20 px atrás do tornozelo abre o ângulo para 92,3°: o arco continua mostrando o ângulo entre a perna (para cima) e o pé (para a ponta).
+    const plantar = perfil({ 'tornozelo-perfil': [P(480, 700), P(500, 1200), P(450, 1300), P(650, 1300)] });
+    expect(rotulos(plantar)).toEqual(['92,3° flexão plantar']);
+    expect(de(itens(plantar), 'arco')).toHaveLength(1);
+    expect(grausDoArco(plantar)).toBeCloseTo(92.2906, 3);
+    expect(grausDoArco(plantar)).toBeCloseTo(calcularResultados(plantar)[0].valor, 4);
+  });
+
+  it('tornozelo: o arco no perfil esquerdo (pé para a esquerda) também tem o tamanho do número', () => {
+    const plantar = perfil({ 'tornozelo-perfil': [P(520, 700), P(500, 1200), P(550, 1300), P(350, 1300)] }, 'E');
+    expect(rotulos(plantar)).toEqual(['92,3° flexão plantar']);
+    expect(grausDoArco(plantar)).toBeCloseTo(92.2906, 3);
+  });
+
+  it('o ângulo reto (posição neutra) e as pernas e troncos alinhados ficam só com o número', () => {
+    expect(rotulos(perfil({ 'quadril-perfil': [...TRONCO, P(500, 1100)] }))).toEqual(['180,0°']);
+    expect(rotulos(perfil({ joelho: [P(500, 200), P(500, 700), P(500, 1200)] }))).toEqual(['180,0°']);
+    expect(rotulos(perfil({ 'tornozelo-perfil': [P(500, 700), P(500, 1200), P(450, 1300), P(650, 1300)] }))).toEqual(['90,0°']);
+  });
+
+  it('tornozelo com o pé ao contrário do olhar: só o número na foto, sem palavra', () => {
+    expect(rotulos(perfil({ 'tornozelo-perfil': [P(520, 700), P(500, 1200), P(650, 1300), P(450, 1300)] }, 'D'))).toEqual(['92,3°']);
+  });
+
+  it('as outras medidas de perfil que dizem um sentido continuam só com o número na foto', () => {
+    expect(rotulos(perfil({ 'perna-vertical': [P(500, 500), P(520, 900)] }))).toEqual(['2,9°']);
+    expect(rotulos(perfil({ 'braco-d': [P(500, 300), P(450, 700)] }))).toEqual(['7,1°']);
+    expect(calcularResultados(perfil({ 'perna-vertical': [P(500, 500), P(520, 900)] }))[0].sentido).toBe('joelho atrás');
+  });
+
+  it('só quadril, joelho e tornozelo de perfil levam a palavra na foto', () => {
+    expect(MEDIDAS.filter((m) => m.sentidoNoRotulo).map((m) => m.id)).toEqual(['quadril-perfil', 'joelho', 'tornozelo-perfil']);
+  });
+
+  it('a palavra também sai na lista de resultados da imagem, e o comparador não subtrai flexão de extensão', () => {
+    const r = calcularResultados(perfil({ 'quadril-perfil': [...TRONCO, P(550, 1100)] }));
+    expect(r[0].sentido).toBe('flexão');
+    const salvar = (graus: number, sentido: string) => ({ id: 'quadril-perfil', graus, sentido, texto: '' });
+    const mesmaPalavra = parearMedidas([salvar(174.3, 'flexão')], [salvar(170.1, 'flexão')])[0];
+    expect(mesmaPalavra.diferenca).toBeCloseTo(-4.2, 6);
+    const trocada = parearMedidas([salvar(174.3, 'flexão')], [salvar(177, 'extensão')])[0];
+    expect(trocada.diferenca).toBeNull();
+    expect(trocada.motivo).toBe('lado-trocado');
+  });
+});
+
 describe('medidas novas: catálogo, ordem, ícones e cautela', () => {
   const postura = MEDIDAS.filter((m) => m.grupo === 'postura');
-  const novas = ['cotovelos', 'braco-d', 'braco-e', 'cotovelo-perfil', 'carregamento-d', 'carregamento-e', 'punho-d', 'punho-e', 'escapulas', 'quadris', 'linha-joelhos', 'linha-tornozelos', 'perna-vertical', 'cifose', 'lordose'];
+  const novas = ['cotovelos', 'braco-d', 'braco-e', 'cotovelo-perfil', 'carregamento-d', 'carregamento-e', 'punho-d', 'punho-e', 'escapulas', 'quadris', 'linha-joelhos', 'linha-tornozelos', 'perna-vertical', 'cifose', 'lordose', 'quadril-perfil', 'tornozelo-perfil'];
 
   it('os ids são únicos e cada medida de postura tem sugestão automática ou diz por que é só à mão', () => {
     const ids = MEDIDAS.map((m) => m.id);
@@ -1112,13 +1438,14 @@ describe('medidas novas: catálogo, ordem, ícones e cautela', () => {
     }
   });
 
-  it('completas, todas desenham com rótulo e sem NaN, e o rótulo é o valor sem sinal', () => {
+  it('completas, todas desenham com rótulo e sem NaN, e o rótulo é o valor sem sinal (a palavra do quadril e do tornozelo só vem com desvio)', () => {
     const exemplos: Record<string, Ponto[]> = {
       cotovelos: [P(200, 500), P(800, 520)], 'braco-d': [P(300, 300), P(260, 700)], 'braco-e': [P(700, 300), P(740, 700)],
       'cotovelo-perfil': [P(500, 300), P(500, 700), P(620, 620)], 'carregamento-d': [P(300, 300), P(290, 700), P(270, 1100)], 'carregamento-e': [P(700, 300), P(710, 700), P(730, 1100)],
       'punho-d': [P(290, 700), P(270, 1100), P(262, 1200)], 'punho-e': [P(710, 700), P(730, 1100), P(738, 1200)], escapulas: [P(300, 600), P(700, 640)],
       quadris: [P(350, 1000), P(650, 1020)], 'linha-joelhos': [P(350, 1300), P(650, 1290)], 'linha-tornozelos': [P(350, 1450), P(650, 1450)],
       'perna-vertical': [P(500, 1300), P(520, 1450)], cifose: [P(500, 300), P(520, 420), P(560, 600), P(520, 700)], lordose: [P(500, 800), P(480, 900), P(470, 1000), P(500, 1100)],
+      'quadril-perfil': [P(500, 300), P(500, 800), P(500, 1300)], 'tornozelo-perfil': [P(500, 1100), P(500, 1300), P(450, 1400), P(550, 1400)],
     };
     for (const id of novas) {
       const vista = med(id).vistas[0];

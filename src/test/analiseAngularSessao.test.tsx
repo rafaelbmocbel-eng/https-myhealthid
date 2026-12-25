@@ -155,6 +155,15 @@ const corpoPerfil = (lado: 'D' | 'E'): Landmark[] => {
   return lm;
 };
 
+// O mesmo perfil, agora com o calcanhar atrás e a ponta do pé à frente de quem olha (30 e 32 no direito, 29 e 31 no esquerdo).
+const corpoPerfilComPes = (lado: 'D' | 'E'): Landmark[] => {
+  const lm = corpoPerfil(lado);
+  const olhaPara = lado === 'D' ? 1 : -1;
+  lm[lado === 'D' ? 30 : 29] = L(0.5 - 0.03 * olhaPara, 0.96);
+  lm[lado === 'D' ? 32 : 31] = L(0.5 + 0.12 * olhaPara, 0.96);
+  return lm;
+};
+
 // ---------------------------------------------------------------------------
 // Ajuda
 // ---------------------------------------------------------------------------
@@ -427,6 +436,26 @@ describe('marcação automática', () => {
     expect(painel).toHaveTextContent('Não marquei:');
     expect(painel).toHaveTextContent('Alinhamento do braço direito: não achei o cotovelo direito');
     expect(painel).toHaveTextContent('Desnível dos cotovelos: não achei o cotovelo direito');
+  });
+
+  it('no perfil o modelo marca o quadril e o joelho; sem os pés na foto, o tornozelo vai para o painel "Não marquei" com o motivo', async () => {
+    renderizar();
+    fireEvent.click(aba(/Perfil direito/));
+    await carregarFoto(corpoPerfil('D'));
+    const painel = screen.getByTestId('avisos-marcacao');
+    expect(painel).toHaveTextContent('Ângulo do tornozelo (perna × pé): não achei o calcanhar direito e o pé direito');
+    expect(painel).not.toHaveTextContent('Ângulo do quadril (tronco × coxa): não achei');
+    expect(painel).not.toHaveTextContent('Ângulo do joelho: não achei');
+  });
+
+  it('com os pés na foto, o tornozelo também vem marcado e sai do painel "Não marquei"', async () => {
+    renderizar();
+    fireEvent.click(aba(/Perfil esquerdo/));
+    await carregarFoto(corpoPerfilComPes('E'));
+    expect(screen.getByTestId('avisos-marcacao')).not.toHaveTextContent('Ângulo do tornozelo (perna × pé): não achei');
+    expect(screen.getByTestId('avisos-marcacao')).not.toHaveTextContent('Ângulo do tornozelo (perna × pé): o calcanhar');
+    expect(textoDaLista()).toContain('Ângulo do tornozelo (perna × pé)');
+    expect(textoDaLista()).toContain('Ângulo do quadril (ombro–quadril–joelho)');
   });
 
   it('sem corpo na foto, avisa na tela e não marca nada', async () => {
@@ -1253,7 +1282,7 @@ describe('resumo da sessão', () => {
     expect(resumo.textContent).not.toMatch(/normal|alterad|melhor|pior/i);
   });
 
-  it('na tela e no resumo, quadris, linha dos joelhos e joelho de perfil saem com "estimativa: confirme", e ombros, tornozelos e perna não', async () => {
+  it('na tela e no resumo, quadris, linha dos joelhos, e joelho, quadril e tornozelo de perfil saem com "estimativa: confirme", e ombros, tornozelos e perna não', async () => {
     renderizar();
     await carregarFoto(corpoFrente());
     const linhaDaMedida = (raiz: HTMLElement, nome: string) => within(raiz).getByText((_, el) => el?.tagName === 'LI' && (el.textContent ?? '').startsWith(nome));
@@ -1264,7 +1293,7 @@ describe('resumo da sessão', () => {
     expect(linhaDaMedida(naTela, 'Linha dos tornozelos')).not.toHaveTextContent('estimativa: confirme');
 
     fireEvent.click(aba(/Perfil direito/));
-    await carregarFoto(corpoPerfil('D'));
+    await carregarFoto(corpoPerfilComPes('D'));
     fireEvent.click(screen.getByRole('button', { name: /Resumo da sessão/ }));
     await screen.findByTestId('resumo-sessao');
     const frente = screen.getByTestId('resumo-frente');
@@ -1273,6 +1302,8 @@ describe('resumo da sessão', () => {
     expect(linhaDaMedida(frente, 'Linha dos ombros')).not.toHaveTextContent('estimativa: confirme');
     const perfil = screen.getByTestId('resumo-perfil_d');
     expect(linhaDaMedida(perfil, 'Ângulo quadril–joelho–tornozelo')).toHaveTextContent('(estimativa: confirme)');
+    expect(linhaDaMedida(perfil, 'Ângulo do quadril (ombro–quadril–joelho)')).toHaveTextContent('(estimativa: confirme)');
+    expect(linhaDaMedida(perfil, 'Ângulo do tornozelo (perna × pé)')).toHaveTextContent('(estimativa: confirme)');
     expect(linhaDaMedida(perfil, 'Perna:')).not.toHaveTextContent('estimativa: confirme');
     expect(linhaDaMedida(perfil, 'Tronco (ombro–quadril)')).not.toHaveTextContent('estimativa: confirme');
   });

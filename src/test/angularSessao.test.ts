@@ -397,6 +397,11 @@ describe('ehMedidaParaConfirmar: quais medidas saem com "estimativa: confirme"',
     for (const id of ['quadris', 'pelve', 'pelve-cm', 'linha-joelhos', 'joelho']) expect(ehMedidaParaConfirmar(id), id).toBe(true);
   });
 
+  it('e o quadril e o tornozelo de perfil (tronco × coxa e perna × pé), que usam os mesmos centros articulares do modelo', () => {
+    for (const id of ['quadril-perfil', 'tornozelo-perfil']) expect(ehMedidaParaConfirmar(id), id).toBe(true);
+    for (const id of ['quadril-perfil-d', 'tornozelo-perfil-e', 'quadril-perfil-cm']) expect(ehMedidaParaConfirmar(id), id).toBe(false);
+  });
+
   it('as demais não ganham a marca: o joelho de frente e de costas (valgo e varo), a pelve de perfil, ombros, cabeça, tronco, CVA e fio de prumo', () => {
     for (const id of ['joelho-d', 'joelho-e', 'pelve-perfil', 'ombros', 'ombros-cm', 'cabeca', 'tronco', 'tronco-perfil', 'cva', 'linha-tornozelos', 'perna-vertical', 'prumo-perfil-quadril-cm', 'prumo-frente-ombro-graus', 'livre', 'regua', '']) {
       expect(ehMedidaParaConfirmar(id), id).toBe(false);
