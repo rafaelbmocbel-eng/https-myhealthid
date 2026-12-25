@@ -443,6 +443,17 @@ export function itensDaMedida(m: Medida, p: Ponto[], rot: RotulosDaMedida, c: Co
   }
 }
 
+/**
+ * Medida que ainda é só uma estimativa a conferir (a pelve): a reta tracejada entre os dois pontos, sem número, e uma etiqueta pequena pedindo
+ * para arrastar os pontos. Os pontos não saem aqui: a tela mostra as alças ocas. A etiqueta encolhe para caber na foto, com a fonte que for.
+ */
+export function itensDeEstimativa(p: Ponto[], texto: string, c: ContextoDesenho, g: string): ItemDesenho[] {
+  if (p.length < 2) return [];
+  const fator = Math.min(0.5, (0.85 * c.w) / caixaDoRotulo(texto, c).w);
+  const menor: ContextoDesenho = { ...c, estilo: { ...c.estilo, tamanhoRotulo: c.estilo.tamanhoRotulo * fator } };
+  return [itemReta(p[0], p[1], c, { tracejada: true, grupo: g }), ...rotuloNoMeio(texto, p[0], p[1], menor, g)];
+}
+
 const CAMADA: Record<ItemDesenho['tipo'], number> = { reta: 0, arco: 1, ponto: 2, rotulo: 3 };
 
 /** Põe retas e arcos por baixo, depois os pontos e, por cima de tudo, os rótulos (ordem estável). */

@@ -298,7 +298,7 @@ export default function ComparadorFotos({ vista: vistaDaTela, lado: ladoDaTela, 
       const lm = await detectarPose(f.img);
       if (!lm) { if (!silencioso) toast.error('Não achei o corpo na foto. Marque os pontos à mão.'); return; }
       if (paineisRef.current[i].foto?.img === f.img) atualizar(i, { landmarks: lm });
-      const { sugeridos, avisos } = sugerirPontos(lm, vista, f.w, f.h, lado);
+      const { sugeridos, avisos } = sugerirPontos(lm, vista, f.w, f.h, lado, { semProvisorias: true });
       avisos.forEach((a) => toast.warning(a));
       const ids = Object.keys(sugeridos);
       if (!ids.length) { if (!silencioso) toast.warning('O corpo apareceu cortado ou pouco nítido. Marque os pontos à mão.'); return; }

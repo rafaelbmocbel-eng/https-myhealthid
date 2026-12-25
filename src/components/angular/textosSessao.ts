@@ -14,4 +14,10 @@ export const AVISO_FOTO_DA_GALERIA = 'Foto da galeria não traz a inclinação d
 
 export const DICA_COMPARAR = 'Estimativa por foto: para comparar entre avaliações, repita na mesma distância, altura da câmera e roupa.';
 
+/** Onde o profissional leva os pontos de uma medida provisória (só a pelve por enquanto), para a frase de orientação. */
+export const ONDE_ARRASTAR: Record<string, string> = { pelve: 'a crista ilíaca' };
+
+/** Resultado cujos pontos ainda são o que o contorno do corpo indicou, sem o profissional ter movido nenhum (margem superior do ombro). */
+export const ROTULO_PONTOS_ESTIMADOS = 'estimativa: confira os pontos';
+
 export { ehMedidaParaConfirmar, ROTULO_CONFIRMAR } from '@/lib/angular/sessao';

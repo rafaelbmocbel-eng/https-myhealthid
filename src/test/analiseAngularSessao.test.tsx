@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { criarBancoFalso, type BancoFalso } from './helpers/bancoFalso';
 import type { Landmark } from '@/lib/angular/pose';
+import { silhuetaDaMascara, type Silhueta } from '@/lib/angular/silhueta';
 
 const h = vi.hoisted(() => ({
   banco: null as unknown as BancoFalso,
@@ -17,6 +18,7 @@ const h = vi.hoisted(() => ({
   gerarPosicao: vi.fn(),
   entregar: vi.fn(),
   corpo: null as null | Landmark[],
+  silhueta: null as null | Silhueta,
   limites: [] as number[],
   perderRespostaDoInsert: false,
   rlsBloqueiaUpdate: false,
@@ -99,7 +101,10 @@ vi.mock('@/components/angular/CameraNivel', () => ({
     </div>
   ),
 }));
-vi.mock('@/lib/angular/detector', () => ({ detectarPose: (...a: unknown[]) => h.detectar(...a) }));
+vi.mock('@/lib/angular/detector', () => ({
+  detectarPose: (...a: unknown[]) => h.detectar(...a),
+  detectarPoseComSilhueta: async (...a: unknown[]) => ({ landmarks: await h.detectar(...a), silhueta: h.silhueta }),
+}));
 vi.mock('@/lib/angular/fotoSessao', async (original) => ({ ...(await original<typeof import('@/lib/angular/fotoSessao')>()), prepararFoto: (...a: unknown[]) => h.preparar(...a) }));
 vi.mock('sonner', () => ({ toast: { success: h.sucesso, error: h.erro, warning: h.aviso, info: h.info } }));
 vi.mock('@/lib/pdf/entrega', async (original) => ({ ...(await original<typeof import('@/lib/pdf/entrega')>()), entregarPdf: (...a: unknown[]) => h.entregar(...a) }));
@@ -250,6 +255,7 @@ async function comecarNovaSessao() {
 beforeEach(() => {
   h.sucesso.mockReset(); h.erro.mockReset(); h.aviso.mockReset(); h.info.mockReset(); h.entregar.mockReset(); h.limites = []; h.perderRespostaDoInsert = false; h.rlsBloqueiaUpdate = false;
   h.corpo = corpoFrente();
+  h.silhueta = null;
   h.upload.mockReset().mockResolvedValue({ error: null });
   let n = 0;
   h.preparar.mockReset().mockImplementation(async () => ({ url: `blob:foto-${++n}`, w: 1000, h: 1500, img: document.createElement('img') }));
@@ -1476,5 +1482,131 @@ describe('comparar com a avaliação anterior', () => {
     expect(h.limites.length).toBeGreaterThan(0);
     expect(Math.min(...h.limites)).toBeGreaterThanOrEqual(100);
     expect(LIMITE_DO_HISTORICO).toBeGreaterThan(20);
+  });
+});
+
+describe('pontos estimados: ombros pelo contorno do corpo e pelve por conferir', () => {
+  beforeEach(() => { prepararGestos(); });
+
+  // Máscara de 200 x 300 (a proporção da foto de 1000 x 1500): tronco entre 25% e 75% da largura, com a borda de cima 50 px (da foto) acima do
+  // centro de cada ombro do modelo (ombro D em y = 450 e E em y = 480, na foto).
+  const silhuetaDoTronco = (): Silhueta => {
+    const larg = 200, alt = 300;
+    const v = new Float32Array(larg * alt);
+    for (let j = 0; j < alt; j++) {
+      for (let i = 0; i < larg; i++) {
+        const topo = i < larg / 2 ? 80 : 86;
+        v[j * larg + i] = i >= 50 && i < 150 && j >= topo ? 1 : 0;
+      }
+    }
+    return silhuetaDaMascara(v, larg, alt)!;
+  };
+
+  const alca = (medida: string, i: number) => svgDaFoto().querySelector(`[data-ponto="${medida}:${i}"]`) as SVGGElement;
+  const estimada = (medida: string, i: number) => alca(medida, i).getAttribute('data-estimado') === 'sim';
+  const centro = (medida: string, i: number) => {
+    const c = alca(medida, i).querySelector('circle')!;
+    return { x: Number(c.getAttribute('cx')), y: Number(c.getAttribute('cy')) };
+  };
+  function arrastarAlca(medida: string, i: number, dx: number, dy: number) {
+    const { x, y } = centro(medida, i);
+    fireEvent.pointerDown(alca(medida, i), { clientX: x, clientY: y, pointerId: 1 });
+    fireEvent.pointerMove(svgDaFoto(), { clientX: x + dx / 2, clientY: y + dy / 2, pointerId: 1 });
+    fireEvent.pointerMove(svgDaFoto(), { clientX: x + dx, clientY: y + dy, pointerId: 1 });
+    fireEvent.pointerUp(svgDaFoto(), { clientX: x + dx, clientY: y + dy, pointerId: 1 });
+  }
+  const medidasGravadas = (nota: Record<string, any>) => (nota.dados_extras.medidas as { id: string }[]).map((m) => m.id); // eslint-disable-line @typescript-eslint/no-explicit-any
+
+  it('Automático na frente: a pelve chega como estimativa (alças ocas), sem número, e o Resultado diz o que falta', async () => {
+    renderizar('p1');
+    await carregarFoto();
+    expect(estimada('pelve', 0)).toBe(true);
+    expect(estimada('pelve', 1)).toBe(true);
+    expect(screen.getByTestId('pendente-pelve')).toHaveTextContent('Desnível da pelve: falta conferir os 2 pontos (arraste cada um até a crista ilíaca; o número aparece depois).');
+    expect(textoDaLista()).not.toMatch(/Desnível da pelve: \d/);
+    expect(textoDaLista()).toContain('Linha dos ombros: 8,5° com a horizontal, lado direito mais alto.');
+  });
+
+  it('salvar com a pelve por conferir não grava a pelve; levar os dois pontos à crista grava o número e diz que a posição final é a marcada à mão', async () => {
+    renderizar('p1');
+    await carregarFoto();
+    fireEvent.click(screen.getByTestId('salvar-posicao'));
+    await waitFor(() => expect(notasGravadas()).toHaveLength(1));
+    const primeira = notasGravadas()[0];
+    expect(medidasGravadas(primeira)).not.toContain('pelve');
+    expect(medidasGravadas(primeira)).toContain('ombros');
+    expect(primeira.descricao).not.toContain('Na pelve');
+
+    arrastarAlca('pelve', 0, 4, -10);
+    expect(estimada('pelve', 0)).toBe(false);
+    expect(screen.getByTestId('pendente-pelve')).toHaveTextContent('falta conferir 1 ponto (arraste o ponto até a crista ilíaca');
+    arrastarAlca('pelve', 1, -4, 10);
+    expect(screen.queryByTestId('pendente-pelve')).toBeNull();
+    expect(textoDaLista()).toMatch(/pelve/i);
+
+    fireEvent.click(screen.getByTestId('salvar-posicao'));
+    await waitFor(() => expect(operacoes('update')).toHaveLength(1));
+    const nota = (operacoes('update')[0].payload as { dados_extras: { medidas: { id: string }[] }; descricao: string });
+    expect(nota.dados_extras.medidas.map((m) => m.id)).toContain('pelve');
+    expect(nota.descricao).toContain('Na pelve, o modelo não marca a crista ilíaca: os pontos partiram de uma estimativa pelas proporções do corpo e a posição final é a marcada à mão pelo profissional.');
+  });
+
+  const linhasEstimadas = () => screen.queryAllByTestId('pontos-estimados').map((e) => e.closest('li')?.textContent ?? '');
+
+  it('com a silhueta do corpo, os ombros vão para a borda de cima e o Resultado avisa "estimativa: confira os pontos" até as medidas serem ajustadas', async () => {
+    h.silhueta = silhuetaDoTronco();
+    renderizar('p1');
+    await carregarFoto();
+    // O centro do ombro do modelo está em y = 450 (D) e 480 (E); a borda de cima, 50 px acima.
+    expect(Math.abs(centro('ombros', 0).y - 400)).toBeLessThanOrEqual(3);
+    expect(Math.abs(centro('ombros', 1).y - 430)).toBeLessThanOrEqual(3);
+    // As medidas da cabeça também usam a reta dos ombros pelo contorno: são a linha dos ombros e as 3 linhas de cabeça × ombros.
+    const antes = linhasEstimadas();
+    expect(antes).toHaveLength(4);
+    expect(antes.filter((t) => t.startsWith('Linha dos ombros: 8,5° com a horizontal, lado direito mais alto.'))).toHaveLength(1);
+    expect(antes.filter((t) => t.startsWith('Cabeça'))).toHaveLength(3);
+
+    fireEvent.click(screen.getByTestId('salvar-posicao'));
+    await waitFor(() => expect(notasGravadas()).toHaveLength(1));
+    expect(notasGravadas()[0].descricao).toContain('Os pontos dos ombros ficaram onde o contorno do corpo na foto indicou a margem superior (estimativa), sem ajuste à mão.');
+
+    // O ombro arrastado leva junto a cópia dele na medida da cabeça (é o mesmo ponto do corpo): o aviso sai das quatro linhas.
+    arrastarAlca('ombros', 0, 0, 6);
+    expect(linhasEstimadas()).toHaveLength(0);
+  });
+
+  it('ajustar um lóbulo da orelha tira o aviso só das linhas da cabeça; a linha dos ombros segue por conferir', async () => {
+    h.silhueta = silhuetaDoTronco();
+    renderizar('p1');
+    await carregarFoto();
+    arrastarAlca('cabeca-ombros', 0, 0, 6);
+    const depois = linhasEstimadas();
+    expect(depois).toHaveLength(1);
+    expect(depois[0]).toContain('Linha dos ombros');
+  });
+
+  it('sem a silhueta (o modelo não devolveu o contorno), os ombros ficam no centro da articulação e nada é marcado como estimativa de contorno', async () => {
+    renderizar('p1');
+    await carregarFoto();
+    expect(centro('ombros', 0).y).toBeCloseTo(450, 0);
+    expect(centro('ombros', 1).y).toBeCloseTo(480, 0);
+    expect(screen.queryByTestId('pontos-estimados')).toBeNull();
+    fireEvent.click(screen.getByTestId('salvar-posicao'));
+    await waitFor(() => expect(notasGravadas()).toHaveLength(1));
+    expect(notasGravadas()[0].descricao).not.toContain('contorno do corpo');
+  });
+
+  it('o Automático de novo, na mesma foto, não detecta o corpo outra vez e mantém o que já foi conferido', async () => {
+    h.silhueta = silhuetaDoTronco();
+    renderizar('p1');
+    await carregarFoto();
+    arrastarAlca('pelve', 0, 4, -10);
+    arrastarAlca('pelve', 1, -4, 10);
+    expect(h.detectar).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: /Automático/ }));
+    await waitFor(() => expect(h.sucesso.mock.calls.length + h.info.mock.calls.length).toBeGreaterThan(0));
+    expect(h.detectar).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('pendente-pelve')).toBeNull();
+    expect(estimada('pelve', 0)).toBe(false);
   });
 });

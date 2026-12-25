@@ -1,11 +1,12 @@
 import { useCallback, useState, type MutableRefObject } from 'react';
 import { toast } from 'sonner';
 import type { PedidoDeConfirmacao } from '@/components/angular/ConfirmarAcao';
-import { detectarPose } from '@/lib/angular/detector';
+import { detectarPoseComSilhueta } from '@/lib/angular/detector';
 import { mensagemDaFalhaDaPose } from '@/lib/angular/falhaDaPose';
 import { primeiraCompleta } from '@/lib/angular/edicaoDePontos';
 import { nomeDoResultado, type Ponto } from '@/lib/angular/medidas';
 import { pontosDoPrumo, sugerirPontos, trocarDireitaEsquerda } from '@/lib/angular/pose';
+import type { Silhueta } from '@/lib/angular/silhueta';
 import { vistaBaseDaSessao, type VistaSessao } from '@/lib/angular/tiposSessao';
 import {
   idsAplicaveis, temPontos, type AcoesDaSessao, type EstadoSessao, type FotoDaPosicao, type ModoDeAplicar, type SugestaoGuardada,
@@ -48,11 +49,17 @@ export function useMarcacaoAutomatica(
     const foto = o.foto ?? antes.foto;
     if (!foto) return;
     const silencioso = !!o.silencioso;
-    // O estado pode ainda ser o da foto anterior (a foto nova acabou de entrar): landmarks e inversão só valem para a mesma foto.
+    // O estado pode ainda ser o da foto anterior (a foto nova acabou de entrar): landmarks, silhueta e inversão só valem para a mesma foto.
     const mesmaFoto = antes.foto?.img === foto.img;
     setDetectando(posicao);
     try {
-      const lm = (mesmaFoto ? antes.landmarks : null) ?? await detectarPose(foto.img);
+      let lm = mesmaFoto ? antes.landmarks : null;
+      let silhueta = mesmaFoto ? antes.silhueta : null;
+      if (!lm) {
+        const detectado = await detectarPoseComSilhueta(foto.img);
+        lm = detectado.landmarks;
+        silhueta = detectado.silhueta;
+      }
       if (!lm) {
         semMarcacao(posicao, foto, MSG_SEM_CORPO);
         if (!silencioso) toast.error(MSG_SEM_CORPO);
@@ -60,11 +67,11 @@ export function useMarcacaoAutomatica(
       }
       const inverterDE = o.inverterDE ?? (mesmaFoto ? antes.inverterDE : false);
       const { vista, lado } = vistaBaseDaSessao(posicao);
-      const s = sugerirPontos(lm, vista, foto.w, foto.h, lado, { inverterDE });
+      const s = sugerirPontos(lm, vista, foto.w, foto.h, lado, { inverterDE, silhueta });
       const ids = Object.keys(s.sugeridos);
       const modo = o.modo ?? 'vazias';
       const sugestao: SugestaoGuardada = { avisos: s.avisos, descartados: s.descartados, origens: s.origens, marcadas: 0 };
-      acoes.aplicarSugestao({ posicao, img: foto.img, pontos: s.sugeridos, modo, landmarks: lm, sugestao, inverterDE, ativar: primeiraCompleta(s.sugeridos) });
+      acoes.aplicarSugestao({ posicao, img: foto.img, pontos: s.sugeridos, modo, landmarks: lm, silhueta, pelaSilhueta: s.pelaSilhueta, sugestao, inverterDE, ativar: primeiraCompleta(s.sugeridos) });
       if (silencioso) return;
 
       if (!ids.length) { toast.warning(MSG_CORTADO); return; }
@@ -85,7 +92,7 @@ export function useMarcacaoAutomatica(
           cancelar: 'Manter os meus pontos',
           aoConfirmar: () => {
             const trocados = so(s.sugeridos, comPontos);
-            acoes.aplicarSugestao({ posicao, img: foto.img, pontos: trocados, modo: 'todas', ativar: primeiraCompleta(trocados) });
+            acoes.aplicarSugestao({ posicao, img: foto.img, pontos: trocados, modo: 'todas', pelaSilhueta: s.pelaSilhueta, ativar: primeiraCompleta(trocados) });
           },
         });
       }
@@ -117,7 +124,14 @@ export function useMarcacaoAutomatica(
     if (!foto) return;
     setDetectando(posicao);
     try {
-      const lm = item.landmarks ?? await detectarPose(foto.img);
+      let lm = item.landmarks;
+      let silhueta: Silhueta | null | undefined;
+      if (!lm) {
+        // Guarda também o contorno do corpo: quem guarda os pontos sem ele não teria como medir os ombros pela margem depois.
+        const detectado = await detectarPoseComSilhueta(foto.img);
+        lm = detectado.landmarks;
+        silhueta = detectado.silhueta;
+      }
       if (!lm) { toast.error(MSG_SEM_CORPO); return; }
       const { vista, lado } = vistaBaseDaSessao(posicao);
       const s = pontosDoPrumo(item.inverterDE ? trocarDireitaEsquerda(lm) : lm, vista, foto.w, foto.h, lado);
@@ -125,7 +139,7 @@ export function useMarcacaoAutomatica(
       const anterior = item.sugestao;
       const avisos = [...new Set([...(anterior?.avisos ?? []), ...s.avisos])];
       acoes.aplicarSugestao({
-        posicao, img: foto.img, pontos: { [s.medidaId]: s.pontos }, modo: 'todas', landmarks: lm, olhaPara: s.olhaPara, ativar: s.medidaId,
+        posicao, img: foto.img, pontos: { [s.medidaId]: s.pontos }, modo: 'todas', landmarks: lm, silhueta, olhaPara: s.olhaPara, ativar: s.medidaId,
         sugestao: { avisos, descartados: anterior?.descartados ?? [], origens: anterior?.origens ?? {}, marcadas: 0 },
       });
       toast.success('Sugeri o apoio e os pontos do fio. Confira cada ponto e arraste o que estiver fora do lugar.');

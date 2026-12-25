@@ -1,7 +1,7 @@
 import { alturaEmPixels, girar, medidasDaVista, olhaParaDoLado, type ContextoMedida, type Medida, type OlharPara, type Ponto, type RefCompasso, type UnidadePrumo, type UnidadeResultado, type Vista } from './medidas';
 import type { MedidaSalva } from './comparar';
 import type { LadoPerfil } from './tiposSessao';
-import { contextoDesenho, itensDaMedida, ordenarCamadas, separarRotulos, type ItemDesenho } from './desenho';
+import { contextoDesenho, itensDaMedida, itensDeEstimativa, ordenarCamadas, separarRotulos, type ItemDesenho } from './desenho';
 import { pintarItens } from './desenharCanvas';
 import { escalaDoEstiloNaArte, rotuloValor, type EstiloMarcacao } from './estilo';
 
@@ -41,6 +41,11 @@ export interface AnaliseFotoJson {
   /** Centímetros por pixel já resolvidos a partir da escala marcada; null sem escala. */
   cmPorPx: number | null;
   opcoes: OpcoesAnalise;
+  /**
+   * Medidas provisórias (a pelve) cujos pontos ainda são só a estimativa do modelo, com os pontos que faltam conferir: sem resultado, e fora das
+   * imagens e dos PDFs. Só vale na tela da sessão; uma análise lida de JSON nunca as tem, e `analiseParaJson` não leva os pontos delas.
+   */
+  provisorias?: Record<string, number[]>;
 }
 
 /** Análise de uma foto. Tudo é JSON, exceto `imagem`, que fica fora de `analiseParaJson`. */
@@ -49,10 +54,14 @@ export interface AnaliseFoto extends AnaliseFotoJson {
   imagem?: CanvasImageSource | null;
 }
 
+const pendente = (a: AnaliseFotoJson, medida: string) => (a.provisorias?.[medida]?.length ?? 0) > 0;
+
 export function analiseParaJson(a: AnaliseFoto): AnaliseFotoJson {
-  const { imagem: _imagem, ...resto } = a;
+  const { imagem: _imagem, provisorias, ...resto } = a;
   void _imagem;
-  return JSON.parse(JSON.stringify(resto)) as AnaliseFotoJson;
+  // A estimativa que ninguém conferiu não é medida: os pontos dela não vão para o JSON.
+  const pontos = provisorias ? Object.fromEntries(Object.entries(a.pontos).filter(([id]) => !pendente(a, id))) : a.pontos;
+  return JSON.parse(JSON.stringify({ ...resto, pontos })) as AnaliseFotoJson;
 }
 
 const ehPonto = (p: unknown): p is Ponto => !!p && typeof p === 'object' && Number.isFinite((p as Ponto).x) && Number.isFinite((p as Ponto).y);
@@ -123,7 +132,7 @@ export interface ResultadoAnalise {
 export function calcularResultados(a: AnaliseFotoJson): ResultadoAnalise[] {
   const ctx = contextoDaAnalise(a);
   return medidasDaVista(a.vista).flatMap((m): ResultadoAnalise[] => {
-    if (m.auxiliar) return [];
+    if (m.auxiliar || pendente(a, m.id)) return [];
     const p = a.pontos[m.id];
     if (!completa(m, p)) return [];
     const pts = corrigir(p, a.giro);
@@ -198,7 +207,12 @@ export interface OpcoesItens {
   auxiliares?: boolean;
   /** Espessura mínima das retas em px da foto (só na tela). */
   espMinima?: number;
+  /** Mostra as estimativas ainda não conferidas (a pelve) como reta tracejada com etiqueta; sem isso (imagem, PDF, arte), elas não aparecem. */
+  estimativas?: boolean;
 }
+
+/** O que a etiqueta da estimativa diz, por medida provisória. */
+const ETIQUETA_DA_ESTIMATIVA: Record<string, string> = { pelve: 'Pelve: arraste até a crista' };
 
 /** Itens de desenho de todas as medidas marcadas, prontos para o SVG ou o canvas pintarem. */
 export function itensDaAnalise(a: AnaliseFotoJson, estilo: EstiloMarcacao, o: OpcoesItens = {}): ItemDesenho[] {
@@ -208,6 +222,7 @@ export function itensDaAnalise(a: AnaliseFotoJson, estilo: EstiloMarcacao, o: Op
   const itens = medidasDaVista(a.vista).flatMap((m) => {
     const p = a.pontos[m.id];
     if (!p?.length || (m.auxiliar && o.auxiliares === false)) return [];
+    if (pendente(a, m.id)) return o.estimativas ? itensDeEstimativa(p, ETIQUETA_DA_ESTIMATIVA[m.id] ?? 'Arraste até o ponto', c, m.id) : [];
     const meus = resultados.filter((r) => r.medidaId === m.id);
     const rot: { principal?: string; porPonto?: Record<number, string> } = {};
     if (m.calcularVarios) {

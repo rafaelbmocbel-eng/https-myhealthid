@@ -277,16 +277,22 @@ export interface PontosDaPosicao {
   sugeridas: readonly string[];
   ajustadas: readonly string[];
   soMao: readonly string[];
+  /** Das sugeridas, as que saíram do contorno do corpo na foto (margem superior do ombro); ausente quando nenhuma saiu. */
+  pelaSilhueta?: readonly string[];
 }
 
 /**
  * Separa as medidas com resultado na posição. Só entram medidas que aparecem no resultado (uma sugestão deixada incompleta fica de fora),
  * e "ajustada" só vale para medida que também foi sugerida.
  */
-export function classificarPontos(medidas: readonly string[], sugeridas: readonly string[], ajustadas: readonly string[]): PontosDaPosicao {
+export function classificarPontos(medidas: readonly string[], sugeridas: readonly string[], ajustadas: readonly string[], pelaSilhueta: readonly string[] = []): PontosDaPosicao {
   const ids = [...new Set(medidas)];
   const doModelo = ids.filter((id) => sugeridas.includes(id));
-  return { sugeridas: doModelo, ajustadas: doModelo.filter((id) => ajustadas.includes(id)), soMao: ids.filter((id) => !sugeridas.includes(id)) };
+  const doContorno = doModelo.filter((id) => pelaSilhueta.includes(id));
+  return {
+    sugeridas: doModelo, ajustadas: doModelo.filter((id) => ajustadas.includes(id)), soMao: ids.filter((id) => !sugeridas.includes(id)),
+    ...(doContorno.length ? { pelaSilhueta: doContorno } : {}),
+  };
 }
 
 export interface EntradaDescricao {
@@ -302,6 +308,8 @@ export interface EntradaDescricao {
 /** Medidas cujos pontos dos ombros (ou da cabeça) o modelo sugere num lugar diferente do ponto pedido (margem do ombro, lóbulo). */
 const MEDIDAS_COM_PONTO_DO_OMBRO = ['ombros', 'cabeca-ombros'];
 const MEDIDAS_COM_PONTO_DA_CABECA = ['cabeca', 'cabeca-ombros'];
+/** O modelo não marca a crista ilíaca: a pelve só entra na nota depois de o profissional levar os pontos até ela. */
+const MEDIDA_COM_PONTO_ESTIMADO = 'pelve';
 
 /**
  * Frase do método de uma posição: diz em quantas medidas o modelo sugeriu os pontos, quantas dessas o profissional ajustou à mão e quantas
@@ -314,10 +322,13 @@ export function fraseDosPontos(metodo: MetodoAnalise, pontos?: PontosDaPosicao |
   const n = pontos.sugeridas.length, a = pontos.ajustadas.length, mao = pontos.soMao.length;
   const ajuste = a === 0 ? 'nenhuma ajustada à mão' : `${a} ${a === 1 ? 'ajustada' : 'ajustadas'} à mão`;
   const soMao = mao > 0 ? `; ${mao} ${mao === 1 ? 'medida marcada' : 'medidas marcadas'} só à mão` : '';
-  const semAjuste = (ids: readonly string[]) => ids.some((id) => pontos.sugeridas.includes(id) && !pontos.ajustadas.includes(id));
-  const ombros = semAjuste(MEDIDAS_COM_PONTO_DO_OMBRO) ? ' Os pontos dos ombros ficaram onde o modelo os sugeriu, sem ajuste para a margem superior.' : '';
+  const semAjuste = (ids: readonly string[], doContorno?: boolean) =>
+    ids.some((id) => pontos.sugeridas.includes(id) && !pontos.ajustadas.includes(id) && (doContorno === undefined || !!pontos.pelaSilhueta?.includes(id) === doContorno));
+  const ombrosDoContorno = semAjuste(MEDIDAS_COM_PONTO_DO_OMBRO, true) ? ' Os pontos dos ombros ficaram onde o contorno do corpo na foto indicou a margem superior (estimativa), sem ajuste à mão.' : '';
+  const ombrosDoModelo = semAjuste(MEDIDAS_COM_PONTO_DO_OMBRO, false) ? ' Os pontos dos ombros ficaram onde o modelo os sugeriu, sem ajuste para a margem superior.' : '';
   const cabeca = semAjuste(MEDIDAS_COM_PONTO_DA_CABECA) ? ' Os pontos da cabeça ficaram onde o modelo os sugeriu, sem ajuste para o lóbulo da orelha.' : '';
-  return `${base} em ${n} ${n === 1 ? 'medida' : 'medidas'}, ${ajuste}${soMao}.${ombros}${cabeca}`;
+  const pelve = pontos.sugeridas.includes(MEDIDA_COM_PONTO_ESTIMADO) ? ' Na pelve, o modelo não marca a crista ilíaca: os pontos partiram de uma estimativa pelas proporções do corpo e a posição final é a marcada à mão pelo profissional.' : '';
+  return `${base} em ${n} ${n === 1 ? 'medida' : 'medidas'}, ${ajuste}${soMao}.${ombrosDoContorno}${ombrosDoModelo}${cabeca}${pelve}`;
 }
 
 /** Texto do prontuário. Não afirma que o profissional conferiu os pontos: isso o aplicativo não verifica. */

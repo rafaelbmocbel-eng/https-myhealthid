@@ -34,7 +34,7 @@ export interface NotaMontada {
  * resultado veio da sugestão do modelo: se a única sugestão ficou incompleta, o que está na nota foi feito à mão.
  */
 function pontosDoItem(item: ItemPosicao, r: ResumoDoItem): { metodo: MetodoAnalise; pontos: PontosDaPosicao } {
-  const pontos = classificarPontos(r.resultados.map((x) => x.medidaId), item.sugeridas, item.ajustadas);
+  const pontos = classificarPontos(r.resultados.map((x) => x.medidaId), item.sugeridas, item.ajustadas, item.pelaSilhueta);
   return { metodo: pontos.sugeridas.length > 0 ? 'automatica_conferida' : 'marcacao_manual', pontos };
 }
 

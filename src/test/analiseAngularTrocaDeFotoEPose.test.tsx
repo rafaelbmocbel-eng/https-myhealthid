@@ -41,7 +41,10 @@ vi.mock('@/components/angular/CameraNivel', () => ({
     </div>
   ),
 }));
-vi.mock('@/lib/angular/detector', () => ({ detectarPose: (...a: unknown[]) => h.detectar(...a) }));
+vi.mock('@/lib/angular/detector', () => ({
+  detectarPose: (...a: unknown[]) => h.detectar(...a),
+  detectarPoseComSilhueta: async (...a: unknown[]) => ({ landmarks: await h.detectar(...a), silhueta: null }),
+}));
 vi.mock('@/lib/angular/fotoSessao', async (original) => ({ ...(await original<typeof import('@/lib/angular/fotoSessao')>()), prepararFoto: (...a: unknown[]) => h.preparar(...a) }));
 vi.mock('sonner', () => ({ toast: { success: h.sucesso, error: h.erro, warning: h.aviso, info: h.info } }));
 

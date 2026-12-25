@@ -26,7 +26,10 @@ vi.mock('@/components/angular/PontoAPontoVideo', () => ({ default: () => null })
 vi.mock('@/components/angular/CorridaVideo', () => ({ default: () => null }));
 vi.mock('@/components/angular/ExportarSocialDialog', () => ({ default: () => null }));
 vi.mock('@/hooks/useInclinometro', () => ({ useInclinometro: () => ({ graus: 2, ativar: async () => {} }) }));
-vi.mock('@/lib/angular/detector', () => ({ detectarPose: (...a: unknown[]) => h.detectar(...a) }));
+vi.mock('@/lib/angular/detector', () => ({
+  detectarPose: (...a: unknown[]) => h.detectar(...a),
+  detectarPoseComSilhueta: async (...a: unknown[]) => ({ landmarks: await h.detectar(...a), silhueta: null }),
+}));
 vi.mock('@/lib/angular/fotoSessao', async (original) => ({ ...(await original<typeof import('@/lib/angular/fotoSessao')>()), prepararFoto: (...a: unknown[]) => h.preparar(...a) }));
 vi.mock('sonner', () => ({ toast: { success: h.sucesso, error: h.erro, warning: h.aviso, info: h.info } }));
 

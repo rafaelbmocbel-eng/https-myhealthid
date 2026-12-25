@@ -489,16 +489,22 @@ describe('desníveis novos (cotovelos, quadris, joelhos, tornozelos, escápulas)
   });
 });
 
-describe('quadris (automática) separados da pelve (cristas, à mão)', () => {
-  it('a pelve deixa de ser sugerida com o centro do quadril; a linha dos quadris é a sugerida', () => {
-    expect(med('pelve').sugerir).toBeUndefined();
-    expect(med('pelve').semAuto).toBe(true);
+describe('quadris (automática) separados da pelve (cristas, ponto de partida estimado)', () => {
+  it('a pelve não usa o centro do quadril: parte de uma estimativa provisória, e a linha dos quadris, do modelo, é outra medida', () => {
+    expect(med('pelve').sugerir).toBeDefined();
+    expect(med('pelve').provisoria).toBe(true);
+    expect(med('pelve').semAuto).toBeUndefined();
     expect(med('pelve').pontos[0]).toMatch(/Crista ilíaca/);
     expect(med('quadris').sugerir).toBeDefined();
+    expect(med('quadris').provisoria).toBeUndefined();
     expect(med('quadris').nome).toBe('Linha dos quadris (sugerida pelo modelo)');
     const r = pontosAutomaticos(corpo('frente'), 'frente', W, H);
     expect(r.quadris).toEqual([P(448, 1024), P(576, 1024)]);
-    expect(r.pelve).toBeUndefined();
+    expect(r.pelve).toHaveLength(2);
+    expect(r.pelve[0].x).toBeCloseTo(419.2, 6);
+    expect(r.pelve[0].y).toBeCloseTo(921.6, 6);
+    expect(r.pelve[1].x).toBeCloseTo(604.8, 6);
+    expect(r.pelve[1].y).toBeCloseTo(921.6, 6);
   });
 
   it('o nome dos resultados diz qual é qual', () => {
@@ -640,9 +646,9 @@ describe('ângulo craniovertebral com o tragus sugerido e o C7 à mão', () => {
 });
 
 describe('sugerirPontos: de frente e de costas', () => {
-  it('de frente, usa os 33 pontos: ombros, cotovelos, braços, quadris, cabeça, tronco, joelhos e linhas, na ordem do catálogo', () => {
+  it('de frente, usa os 33 pontos: ombros, cotovelos, braços, pelve (estimada), quadris, cabeça, tronco, joelhos e linhas, na ordem do catálogo', () => {
     const s = sugerirPontos(corpo('frente'), 'frente', W, H);
-    expect(Object.keys(s.sugeridos)).toEqual(['ombros', 'cotovelos', 'braco-d', 'braco-e', 'quadris', 'cabeca', 'cabeca-ombros', 'tronco', 'joelho-d', 'joelho-e', 'linha-joelhos', 'linha-tornozelos']);
+    expect(Object.keys(s.sugeridos)).toEqual(['ombros', 'cotovelos', 'braco-d', 'braco-e', 'pelve', 'quadris', 'cabeca', 'cabeca-ombros', 'tronco', 'joelho-d', 'joelho-e', 'linha-joelhos', 'linha-tornozelos']);
     expect(s.sugeridos.ombros).toEqual([P(384, 512), P(640, 512)]);
     expect(s.sugeridos.cotovelos).toEqual([P(320, 768), P(704, 768)]);
     expect(s.sugeridos['braco-d']).toEqual([P(384, 512), P(320, 768)]);
@@ -660,9 +666,9 @@ describe('sugerirPontos: de frente e de costas', () => {
     expect(s.ladoUsado).toBeUndefined();
   });
 
-  it('não sugere o que só se faz à mão: pelve, punho, carregamento, escápulas, ângulo Q, retropé, fio de prumo', () => {
+  it('não sugere o que só se faz à mão: punho, carregamento, escápulas, ângulo Q, retropé, fio de prumo', () => {
     const chaves = Object.keys(sugerirPontos(corpo('frente'), 'frente', W, H).sugeridos);
-    for (const id of ['pelve', 'punho-d', 'carregamento-d', 'carregamento-e', 'escapulas', 'angulo-q-d', 'retrope-d', 'prumo-frente']) expect(chaves).not.toContain(id);
+    for (const id of ['punho-d', 'carregamento-d', 'carregamento-e', 'escapulas', 'angulo-q-d', 'retrope-d', 'prumo-frente']) expect(chaves).not.toContain(id);
   });
 
   it('de costas, os pontos do lado direito do paciente ficam à direita da imagem e saem nas medidas do lado direito', () => {
@@ -773,10 +779,10 @@ describe('sugerirPontos: percorre as medidas da vista que sabem se sugerir', () 
     });
     comMedidas([espia('x-frente', ['frente']), espia('x-perfil', ['perfil'])], () => {
       sugerirPontos(corpo('frente'), 'frente', W, H, 'D');
-      expect(chamadas).toEqual([{ id: 'x-frente', c: { w: W, h: H, vista: 'frente', lado: undefined } }]);
+      expect(chamadas).toEqual([{ id: 'x-frente', c: { w: W, h: H, vista: 'frente', lado: undefined, silhueta: null } }]);
       chamadas.length = 0;
       sugerirPontos(corpo('frente'), 'perfil', W, H, 'D');
-      expect(chamadas).toEqual([{ id: 'x-perfil', c: { w: W, h: H, vista: 'perfil', lado: 'D' } }]);
+      expect(chamadas).toEqual([{ id: 'x-perfil', c: { w: W, h: H, vista: 'perfil', lado: 'D', silhueta: null } }]);
     });
   });
 
@@ -1086,7 +1092,7 @@ describe('medidas novas: catálogo, ordem, ícones e cautela', () => {
     expect(med('ombros').definicao).toMatch(/sugere o centro da articulação do ombro, que fica abaixo da margem superior/);
     expect(med('ombros').definicao).toMatch(/diferença de altura em cm/);
     expect(med('cabeca').definicao).toMatch(/sugere a orelha .*que fica acima do lóbulo: arraste cada ponto até o lóbulo/);
-    expect(med('cabeca-ombros').definicao).toMatch(/sugere a orelha .* e o centro do ombro, que ficam acima do lóbulo e abaixo da margem do ombro/);
+    expect(med('cabeca-ombros').definicao).toMatch(/sugere a orelha .*que fica acima do lóbulo, e os ombros pela borda de cima do corpo na foto .*ou, sem ela, pelo centro do ombro, que fica abaixo da margem do ombro/);
     expect(med('tronco').definicao).toMatch(/não marca o C7/);
     expect(med('tronco-perfil').definicao).toMatch(/não o acrômio nem o trocânter/);
     expect(med('braco-d').definicao).toMatch(/centro da articulação, não o acrômio nem o epicôndilo/);
@@ -1137,9 +1143,10 @@ describe('ombros e pelve pela margem superior: pontos, definição, desnível em
     expect(med('ombros').origemSugestao).toMatch(/arraste cada ponto até a margem superior do ombro/);
   });
 
-  it('a pelve pede o ponto mais alto da crista ilíaca de cada lado, só à mão, e não mistura crista com espinha', () => {
+  it('a pelve pede o ponto mais alto da crista ilíaca de cada lado, marcado pelo profissional, e não mistura crista com espinha', () => {
     expect(med('pelve').pontos).toEqual(['Crista ilíaca direita do paciente (ponto mais alto)', 'Crista ilíaca esquerda do paciente (ponto mais alto)']);
-    expect(med('pelve').semAuto).toBe(true);
+    expect(med('pelve').provisoria).toBe(true);
+    expect(med('pelve').semAuto).toBeUndefined();
     expect(med('pelve').definicao).toMatch(/ponto mais alto da crista ilíaca de cada lado/);
     expect(med('pelve').definicao).toMatch(/o mesmo ponto nos dois lados/);
     expect(med('pelve').pontos.join(' ')).not.toMatch(/espinha/i);

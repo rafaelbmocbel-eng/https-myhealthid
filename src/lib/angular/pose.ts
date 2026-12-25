@@ -3,6 +3,7 @@ import {
   type ContextoSugestao, type OlharPara, type Ponto, type Vista,
 } from './medidas';
 import type { LadoPerfil } from './tiposSessao';
+import type { Silhueta } from './silhueta';
 
 /** Ponto normalizado (0–1) devolvido pelo detector de pose. */
 export interface Landmark { x: number; y: number; visibility?: number }
@@ -86,6 +87,10 @@ export function escolherLadoDoPerfil(lm: Landmark[], lado?: LadoPerfil): { lado:
 export interface OpcoesSugestao {
   /** Troca direito e esquerdo antes de sugerir (o modelo rotulou os lados do paciente ao contrário). */
   inverterDE?: boolean;
+  /** Contorno do corpo na mesma foto (máscara do modelo): com ele, os ombros vão para a margem superior em vez do centro da articulação. */
+  silhueta?: Silhueta | null;
+  /** Não sugere medidas provisórias (a pelve, só uma estimativa): para telas que mostram o número na hora, sem a conferência dos pontos. */
+  semProvisorias?: boolean;
 }
 
 export interface SugestaoDePontos {
@@ -97,6 +102,8 @@ export interface SugestaoDePontos {
   avisos: string[];
   /** De onde veio cada sugestão ("centro do ombro (modelo)"), por id de medida. */
   origens: Record<string, string>;
+  /** Medidas cujos pontos vieram do contorno do corpo (margem superior do ombro), e não só dos pontos do modelo. */
+  pelaSilhueta: string[];
   /** Lado do perfil usado (o informado ou, sem ele, o mais visível); só no perfil. */
   ladoUsado?: LadoPerfil;
 }
@@ -112,6 +119,7 @@ export function sugerirPontos(lm: Landmark[], vista: Vista, w: number, h: number
   const sugeridos: Record<string, Ponto[]> = {};
   const descartados: SugestaoDePontos['descartados'] = [];
   const origens: Record<string, string> = {};
+  const pelaSilhueta: string[] = [];
   const avisos: string[] = [];
   let ladoUsado: LadoPerfil | undefined;
   if (vista === 'perfil') {
@@ -122,8 +130,9 @@ export function sugerirPontos(lm: Landmark[], vista: Vista, w: number, h: number
     const troca = conferirDireitaEsquerda(pontos, vista);
     if (troca) avisos.push(troca);
   }
-  const contexto: ContextoSugestao = { w, h, vista, lado: ladoUsado };
+  const contexto: ContextoSugestao = { w, h, vista, lado: ladoUsado, silhueta: opcoes.silhueta ?? null };
   for (const m of medidasDaVista(vista)) {
+    if (opcoes.semProvisorias && m.provisoria) continue;
     const r = m.sugerir?.(pontos, contexto);
     if (!r) continue;
     if ('motivo' in r) {
@@ -134,13 +143,14 @@ export function sugerirPontos(lm: Landmark[], vista: Vista, w: number, h: number
     sugeridos[m.id] = r.pontos;
     const origem = r.origem ?? m.origemSugestao;
     if (origem) origens[m.id] = origem;
+    if (r.pelaSilhueta) pelaSilhueta.push(m.id);
   }
-  return { sugeridos, descartados, avisos, origens, ...(ladoUsado ? { ladoUsado } : {}) };
+  return { sugeridos, descartados, avisos, origens, pelaSilhueta, ...(ladoUsado ? { ladoUsado } : {}) };
 }
 
 /**
  * Pontos sugeridos por medida (só o dicionário de `sugerirPontos`). Sem o lado, o perfil usa o lado mais visível.
- * A "pelve" (cristas ilíacas) não é sugerida: a sugestão com os quadris vem em "quadris".
+ * A "pelve" (cristas ilíacas) vem como estimativa pelas proporções do corpo, a partir do quadril; a sugestão com o centro do quadril vem em "quadris".
  */
 export function pontosAutomaticos(lm: Landmark[], vista: Vista, w: number, h: number, lado?: LadoPerfil): Record<string, Ponto[]> {
   return sugerirPontos(lm, vista, w, h, lado).sugeridos;

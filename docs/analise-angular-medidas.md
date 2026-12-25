@@ -49,19 +49,21 @@ Cada `Medida` pode ter:
 
 | Campo | Para que serve |
 |---|---|
-| `sugerir(lm, { w, h, vista, lado })` | Devolve `{ pontos, origem? }` (os primeiros pontos da medida; o resto é à mão), `{ motivo }` se faltou algum ponto confiável, ou `null` se a medida não se aplica (ex.: o braço do lado de trás da câmera num perfil). |
+| `sugerir(lm, { w, h, vista, lado, silhueta })` | Devolve `{ pontos, origem?, pelaSilhueta? }` (os primeiros pontos da medida; o resto é à mão), `{ motivo }` se faltou algum ponto confiável, ou `null` se a medida não se aplica (ex.: o braço do lado de trás da câmera num perfil). `silhueta` é o contorno do corpo na foto (ver "Contorno do corpo"), ou `null`. |
 | `origemSugestao` | Texto curto do que o modelo marca ("centro do ombro (modelo)"), mostrado junto da sugestão. |
 | `semAuto` + `motivoSemAuto` | A medida só se marca à mão, de propósito, e por quê. |
+| `provisoria` | A sugestão é só um ponto de partida estimado (hoje, a `pelve`): a medida não tem resultado até o profissional levar **cada** ponto ao lugar (ver "Medidas provisórias"). |
 
 Toda medida de postura tem `sugerir` **ou** `semAuto` (há teste que trava isso). O fio de prumo é a exceção: tem
 função própria (`pontosDoPrumo`).
 
 ```ts
-sugerirPontos(lm, vista, w, h, lado?, opcoes?: { inverterDE?: boolean }): {
+sugerirPontos(lm, vista, w, h, lado?, opcoes?: { inverterDE?: boolean; silhueta?: Silhueta | null; semProvisorias?: boolean }): {
   sugeridos: Record<string, Ponto[]>;                 // por id da medida, na ordem de marcação
   descartados: { medidaId: string; motivo: string }[]; // "não achei o cotovelo direito"
   avisos: string[];                                    // "confira o lado", "o modelo pode ter trocado direito e esquerdo"
   origens: Record<string, string>;                     // de onde veio cada sugestão
+  pelaSilhueta: string[];                              // medidas cujos pontos vieram do contorno do corpo (margem do ombro)
   ladoUsado?: 'D' | 'E';                               // só no perfil
 }
 pontosAutomaticos(lm, vista, w, h, lado?)  // só o dicionário `sugeridos` (compatível com o uso antigo)
@@ -89,6 +91,58 @@ pontosDoPrumo(lm, vista, w, h, lado?)      // { medidaId, pontos, olhaPara?, avi
 **Não usados:** mãos (17 a 22), calcanhares (29/30), pés (31/32), boca. As mãos não dão o eixo da mão (só mínimo,
 indicador e polegar), por isso `punho-d/e` é à mão. Calcanhar e pé não entram em nenhuma medida automática: o
 retropé tem 4 pontos e o calcanhar seria só o de baixo do calcâneo, o que não vale mudar a ordem dos pontos.
+
+### Contorno do corpo (silhueta): margem superior do ombro
+
+O modelo marca o **centro** da articulação do ombro, que fica abaixo da margem superior que a clínica mede. Para o ponto de
+partida ficar mais perto da margem, o Automático da Postura em foto também pede ao modelo a **máscara de segmentação** (o que é
+corpo e o que é fundo), em `detectarPoseComSilhueta` (`detector.ts`). Quem só quer os pontos (comparador, câmera) continua com
+`detectarPose`, sem a máscara, que custa tempo. As detecções de foto entram numa fila, porque ligar e desligar a máscara do mesmo
+modelo não pode cruzar com outra detecção.
+
+- **Fica só na memória da tela.** A máscara é reduzida para no máximo 640 px (`silhueta.ts`), guardada no item da posição
+  (`ItemPosicao.silhueta`) para "sugerir de novo" sem detectar outra vez, e some quando a foto é trocada. Nunca é gravada, enviada
+  nem entra no JSON da análise. Se a máscara não vier (navegador, falha ao ler), a marcação cai no que sempre fez: centro do ombro.
+- **Como o ponto é achado** (`ombrosPelaMargem`, em `medidas.ts`): na coluna do ponto do ombro do modelo (a mesma posição na
+  horizontal), sobe até a borda de cima do corpo (se o ponto do modelo caiu um pouco acima do corpo, desce até entrar nele). O
+  ponto vai para essa borda, com precisão menor que o ponto da máscara (a meio-tom da borda dá a fração).
+- **Quando o contorno não vale** (volta ao centro do ombro, **nos dois lados juntos**, nunca um de cada jeito): a borda fica mais de
+  0,40 da distância entre os ombros acima do ponto do modelo (cabeça, braço levantado) ou mais de 0,25 abaixo; o corpo vai até o topo da
+  foto na coluna; as bordas dos dois lados diferem em mais de 0,15 da distância entre os ombros; a silhueta tem outra proporção que a
+  foto. Os limites vieram de quatro fotos reais de uma criança (a borda ficou de 0,11 a 0,20 da distância entre os ombros acima do ponto
+  do modelo): são heurísticas, não valores clínicos.
+- **Onde vale:** `ombros` e os dois ombros de `cabeca-ombros`, de frente e de costas. A origem mostrada diz "margem superior do ombro pelo
+  contorno do corpo na foto (estimativa)". O resultado fica com "(estimativa: confira os pontos)" na tela até o profissional mover um
+  ponto; a nota do prontuário diz que os pontos dos ombros ficaram onde o contorno indicou, sem ajuste à mão.
+- **Ponto ligado a outra medida.** O ombro de `ombros` e a cópia dele em `cabeca-ombros` estão no mesmo lugar e andam juntos quando um
+  é arrastado (regra geral de pontos coincidentes, `edicaoDePontos.ts`). Por isso arrastar um ombro tira o aviso das quatro linhas
+  (a dos ombros e as três da cabeça × ombros), enquanto ajustar só um lóbulo da orelha tira o aviso só das linhas da cabeça. O aviso
+  vale pela medida inteira: mexer num dos dois ombros já o tira, mesmo que o outro não tenha sido conferido.
+- **Não é medida óssea.** A borda de cima do corpo na foto é a pele e a roupa sobre o ombro, não o acrômio. O profissional confere e
+  arrasta cada ponto com a lupa, como antes.
+
+### Medidas provisórias (a pelve)
+
+O modelo não marca a crista ilíaca. Para o profissional não partir do zero, a `pelve` recebe dois pontos de partida **estimados pelas
+proporções do corpo** (`cristasEstimadas`): a partir do centro de cada quadril do modelo, 1,45 vez mais para fora (a partir do centro
+da pelve) e 0,2 do comprimento do tronco (centro dos ombros ao centro dos quadris) acima. A reta das duas cristas fica paralela à dos
+quadris. As duas proporções são **palpites de partida, sem validação**: servem só para a alça cair perto da crista.
+
+Como a estimativa não é medida, a medida é `provisoria`, e valem estas regras:
+
+- **Sem número até conferir.** Cada ponto só conta como conferido quando o profissional o **arrasta** (ou marca à mão, depois de
+  limpar). Só tocar não conta. Enquanto algum ponto não foi conferido, a pelve não tem resultado: não aparece na lista, na nota, nos
+  PDFs, na imagem baixada, na arte, no JSON nem no comparador (`provisorias` em `AnaliseFoto`; `calcularResultados` pula a medida).
+- **Na tela**, a pelve provisória aparece como reta tracejada com a etiqueta "Pelve: arraste até a crista", alças ocas nos pontos
+  ainda não conferidos, bolinha âmbar na ferramenta e, no cartão de resultado, "falta conferir os 2 pontos". Imagens, PDFs e arte não
+  levam essa reta.
+- **Conferência por ponto** (`ItemPosicao.conferidos`, só para medida sugerida): arrastar ou marcar o ponto o registra; "desfazer"
+  tira o último ponto e a conferência dele; "limpar" apaga as conferências da medida; sugerir de novo volta à estimativa e zera a
+  conferência. Pelve marcada só à mão, sem sugestão, nunca é provisória.
+- **Nota do prontuário:** depois de conferida, a frase do método diz que o modelo não marca a crista ilíaca, que os pontos partiram de
+  uma estimativa pelas proporções do corpo e que a posição final é a marcada à mão pelo profissional.
+- **Comparador lado a lado** (`ComparadorFotos`) pede a sugestão com `semProvisorias`: ele mostra o número na hora, sem passo de
+  conferência, então não recebe a pelve estimada.
 
 ### Regras
 
@@ -181,7 +235,7 @@ Cada resultado tem nome reconhecido por `nomeDoResultado` e ícone em `ICONE_MED
 
 | id | Nome | Vistas | Pontos (ordem) | Sugestão | O que o modelo marca | Devolve |
 |---|---|---|---|---|---|---|
-| `ombros` | Desnível dos ombros | frente, costas | acrômio D, acrômio E | Auto (11/12) | centro do ombro, não o acrômio | ângulo com a horizontal e lado mais alto; **`ombros-cm`** (extra, em cm, só com escala) |
+| `ombros` | Desnível dos ombros | frente, costas | margem superior do ombro D, E | Auto (11/12 + contorno do corpo) | a borda de cima do corpo na foto, na vertical do ombro do modelo (estimativa); sem contorno, o centro do ombro | ângulo com a horizontal e lado mais alto; **`ombros-cm`** (extra, em cm, só com escala) |
 | `cotovelos` | Desnível dos cotovelos | frente, costas | cotovelo D, cotovelo E | Auto (13/14) | centro do cotovelo, não o epicôndilo | ângulo com a horizontal e lado mais alto |
 | `braco-d`, `braco-e` | Alinhamento do braço direito / esquerdo | frente, costas, perfil | ombro, cotovelo | Auto (11/13 ou 12/14). No perfil, só o braço do lado da câmera; o outro fica atrás do corpo e não é sugerido nem listado em `descartados` | centro do ombro e do cotovelo | ângulo ombro→cotovelo com a vertical para baixo (0° para baixo, 90° horizontal, 180° para cima) + `afastado/junto do tronco` (frente, costas) ou `cotovelo à frente/atrás` (perfil) |
 | `cotovelo-perfil` | Flexão/extensão do cotovelo | perfil | ombro, cotovelo, punho | Auto (11/13/15 ou 12/14/16, do lado do perfil) | centro do ombro, do cotovelo e do punho | desvio do antebraço em relação ao prolongamento do braço (0° = braço estendido) + `flexão` ou `hiperextensão` |
@@ -212,7 +266,7 @@ Cautelas desta região:
 | id | Nome | Vistas | Pontos (ordem) | Sugestão | O que o modelo marca | Devolve |
 |---|---|---|---|---|---|---|
 | `cabeca` | Inclinação da cabeça | frente, costas | orelha (ou olho) D, E | Auto (orelhas 7/8; olhos 2/5 se a orelha não aparecer) | orelha, não o tragus; olho como alternativa | ângulo com a horizontal e lado mais alto |
-| `cabeca-ombros` | Cabeça em relação aos ombros | frente, costas | lóbulo D, lóbulo E, margem superior do ombro D, do E | Auto (orelha e centro do ombro; o profissional arrasta até o lóbulo e a margem) | orelha e centro do ombro, não o lóbulo nem a margem | ângulo agudo entre a reta dos lóbulos e a dos ombros e o lado; mais os dois ângulos, para fora, entre a **linha da cabeça** e a reta dos ombros (`-angulo-dir` e `-angulo-esq`, somam 180°) |
+| `cabeca-ombros` | Cabeça em relação aos ombros | frente, costas | lóbulo D, lóbulo E, margem superior do ombro D, do E | Auto (orelha; ombros pelo contorno do corpo, ou o centro do ombro sem ele; o profissional arrasta até o lóbulo e a margem) | orelha, não o lóbulo; ombros como em `ombros` | ângulo agudo entre a reta dos lóbulos e a dos ombros e o lado; mais os dois ângulos, para fora, entre a **linha da cabeça** e a reta dos ombros (`-angulo-dir` e `-angulo-esq`, somam 180°) |
 | `tronco` | Alinhamento do tronco | frente, costas | C7, ponto médio entre os pés ou da pelve | Auto, com troca: ponto médio dos ombros no lugar do C7 e ponto médio dos quadris | não marca o C7 | desvio da vertical e lado do pescoço (esquerda ou direita da imagem) |
 | `prumo-frente` | Fio de prumo (frente e costas) | frente, costas | apoio, cabeça, C7, pelve | por `pontosDoPrumo` (tornozelos, orelhas, ombros, quadris) | centros articulares | desvio de cada ponto até o fio (graus, cm ou % da altura) |
 | `cva` | Ângulo craniovertebral | perfil | **tragus**, C7 (ordem trocada: o tragus vem primeiro) | Parcial: só o tragus, pela orelha (7/8) do lado do perfil; o C7 é à mão | orelha no lugar do tragus | ângulo da reta C7–tragus com a horizontal |
@@ -254,11 +308,12 @@ foto (PMID 22265387) e o ângulo do ombro no perfil teve ICC de 0,78 no mesmo av
 
 | id | Nome | Vistas | Pontos | Sugestão | O que o modelo marca | Devolve |
 |---|---|---|---|---|---|---|
-| `pelve` | Desnível da pelve | frente, costas | crista ilíaca (ou espinha) D, E | **À mão** | não marca a crista ilíaca | ângulo com a horizontal e lado mais alto |
+| `pelve` | Desnível da pelve | frente, costas | crista ilíaca D, E (ponto mais alto) | Auto **provisório**: dois pontos de partida estimados pelas proporções do corpo; sem número até o profissional arrastar cada um | não marca a crista ilíaca | ângulo com a horizontal e lado mais alto; **`pelve-cm`** (extra, em cm, só com escala) |
 | `quadris` | Linha dos quadris (sugerida pelo modelo) | frente, costas | quadril D, E (centro da articulação) | Auto (23/24) | centro do quadril, não a crista nem o trocânter | ângulo com a horizontal e lado mais alto |
 
 Antes, a sugestão automática preenchia `pelve` com os quadris, o que o nome não dizia. Agora são **duas medidas**:
-`quadris` (automática) e `pelve` (cristas, à mão). Não misturar as duas na comparação. Plano frontal de pelve e
+`quadris` (centro do quadril do modelo) e `pelve` (cristas ilíacas, com ponto de partida estimado e conferência do profissional).
+Não misturar as duas na comparação. Plano frontal de pelve e
 quadril tem confiabilidade ruim ou heterogênea em pose (ICC ruim com vieses em PMID 33636458; queda pélvica com ICC de
 0,59 a 0,77 em PMID 30005426): mostrar com "confirmar".
 
@@ -349,7 +404,11 @@ nenhum estudo de ângulo de carregamento por foto de celular contra goniômetro;
   `sentido`: o comparador só deixa de subtrair quando **os dois** têm sentido e ele mudou.
 - O título da nota é só "Análise angular — vista <posição>", sem "(n de total)": a ordem e as posições previstas ficam em
   `dados_extras.sessao`. Notas gravadas antes com "(n de total)" continuam válidas; nada lê o título.
-- `pelve` deixou de receber sugestão do modelo; o resultado sugerido agora é `quadris`.
+- `pelve` deixou de receber o centro do quadril do modelo; o resultado sugerido com ele é `quadris`. A `pelve` passou a receber um
+  ponto de partida **estimado** e provisório (sem número até conferir): o que vai para a nota, o PDF e o comparador é sempre posição
+  conferida pelo profissional, então nenhuma nota antiga muda e nada novo precisa de migração.
+- A silhueta e as marcas de conferência (`silhueta`, `pelaSilhueta`, `conferidos`, `provisorias`) ficam só na memória da sessão: não
+  entram no JSON da análise nem nas notas, e `VERSAO_DOS_PONTOS` não mudou (a definição dos pontos das medidas é a mesma).
 - `cva`: os pontos trocaram de ordem (tragus, depois C7). O valor só usa o ângulo com a horizontal e os pontos não são
   gravados, então as notas antigas não mudam.
 - `ombros-cm` é um **resultado a mais** (`ResultadoAnalise.medidaId === 'ombros'`, `unidade: 'cm'`), depois do
@@ -376,6 +435,13 @@ nenhum estudo de ângulo de carregamento por foto de celular contra goniômetro;
    com geometria conhecida).
 4. Os limiares: visibilidade 0,5, diferença clara entre os lados de 1,0 e folga de 2% da largura são heurísticas.
 5. O erro do modelo *lite* em cotovelo, punho e quadril na foto parada.
+6. A margem superior do ombro pelo contorno do corpo (`ombrosPelaMargem`) foi conferida em **quatro capturas de tela de uma criança**
+   (frente, costas e dois perfis), não em fotos originais: os pontos ficaram a 1 a 2% da altura do corpo dos que o profissional marcou
+   à mão (a inclinação pode diferir 2 a 3°, mais com a pessoa pequena na foto). Os limites de 0,40, 0,25 e 0,15 da distância entre os
+   ombros saíram dessas quatro fotos e precisam de mais casos (adulto, roupa larga, cabelo comprido, braço afastado).
+7. As proporções da estimativa da crista ilíaca (1,45 para fora e 0,2 do tronco para cima) **nunca foram comparadas com a crista
+   marcada por um profissional**: são um palpite para a alça cair perto. Antes de pensar em tirar a conferência, medir o erro em
+   fotos com a crista marcada à mão.
 
 ## 10. Como acrescentar uma medida nova
 

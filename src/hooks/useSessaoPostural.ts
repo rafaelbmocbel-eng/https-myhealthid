@@ -2,9 +2,10 @@ import { useEffect, useMemo, useReducer, useRef } from 'react';
 import { parseNum } from '@/components/dosagem/comuns';
 import { calcularResultados, medidasSalvas, opcoesPadraoDoLado, type AnaliseFoto, type ResultadoAnalise } from '@/lib/angular/analise';
 import type { MedidaSalva } from '@/lib/angular/comparar';
-import { cmPorPixel, rotacaoDoNivel, type OlharPara, type Ponto, type RefCompasso, type UnidadePrumo } from '@/lib/angular/medidas';
+import { cmPorPixel, medidasDaVista, rotacaoDoNivel, type OlharPara, type Ponto, type RefCompasso, type UnidadePrumo } from '@/lib/angular/medidas';
 import type { Landmark } from '@/lib/angular/pose';
 import { giroDaFoto } from '@/lib/angular/sensor';
+import type { Silhueta } from '@/lib/angular/silhueta';
 import { NOME_LIVRE_MAX, novaSessaoId, previstasPadrao } from '@/lib/angular/sessao';
 import { VISTAS_DA_SESSAO, vistaBaseDaSessao, type VistaSessao } from '@/lib/angular/tiposSessao';
 
@@ -51,12 +52,18 @@ export interface ItemPosicao {
   olhaPara: OlharPara;
   /** Pontos do modelo da foto atual; servem para sugerir de novo sem detectar outra vez. */
   landmarks: Landmark[] | null;
+  /** Contorno do corpo na foto atual (só na memória, nunca gravado); serve para sugerir de novo sem detectar outra vez. */
+  silhueta: Silhueta | null;
   /** O profissional mandou trocar direito e esquerdo do modelo nesta foto. */
   inverterDE: boolean;
   /** Medidas cujos pontos vieram da sugestão automática. */
   sugeridas: string[];
   /** Medidas sugeridas cujos pontos o profissional depois moveu, desfez ou refez à mão. */
   ajustadas: string[];
+  /** Medidas sugeridas cujos pontos vieram do contorno do corpo (margem superior do ombro), e não só dos pontos do modelo. */
+  pelaSilhueta: string[];
+  /** Por medida sugerida, os pontos (índice na medida) que o profissional já levou ao lugar, arrastando ou marcando à mão. */
+  conferidos: Record<string, number[]>;
   sugestao: SugestaoGuardada | null;
   /** Nota do prontuário desta posição; salvar de novo atualiza esta mesma nota. */
   notaId: string | null;
@@ -98,7 +105,9 @@ export type AcaoSessao =
   | { tipo: 'limpar'; posicao: VistaSessao; medida: string }
   | {
     tipo: 'sugestao'; posicao: VistaSessao; img: HTMLImageElement; pontos: Record<string, Ponto[]>; modo: ModoDeAplicar;
-    landmarks?: Landmark[] | null; sugestao?: SugestaoGuardada; inverterDE?: boolean; olhaPara?: OlharPara;
+    landmarks?: Landmark[] | null; silhueta?: Silhueta | null; sugestao?: SugestaoGuardada; inverterDE?: boolean; olhaPara?: OlharPara;
+    /** Das medidas sugeridas, as que saíram do contorno do corpo. */
+    pelaSilhueta?: string[];
     /** Medida a deixar ativa; `null` mantém a que já está (nenhuma das sugeridas está completa); sem o campo, a primeira aplicada. */
     ativar?: string | null;
   }
@@ -119,7 +128,7 @@ export function itemVazio(posicao: VistaSessao): ItemPosicao {
   return {
     foto: null, pontos: {}, ativa: '', nivelTipo: 'horizontal', escalaCm: '', inclinacaoCaptura: null, inverterSensor: false,
     olhaPara: opcoesPadraoDoLado(vistaBaseDaSessao(posicao).lado).olhaPara,
-    landmarks: null, inverterDE: false, sugeridas: [], ajustadas: [], sugestao: null,
+    landmarks: null, silhueta: null, inverterDE: false, sugeridas: [], ajustadas: [], pelaSilhueta: [], conferidos: {}, sugestao: null,
     notaId: null, notaPaciente: null, salva: false, pulada: false,
   };
 }
@@ -157,6 +166,22 @@ export const usouSugestao = (item: ItemPosicao) => item.sugeridas.some((id) => t
 
 /** Medidas sugeridas e depois ajustadas à mão que ainda têm pontos. */
 export const ajustadasDoItem = (item: ItemPosicao) => item.ajustadas.filter((id) => item.sugeridas.includes(id) && temPontos(item, id));
+
+/**
+ * Medidas provisórias (a pelve) cujos pontos ainda são só a estimativa do modelo: por medida, os pontos que o profissional não levou ao lugar.
+ * Enquanto houver algum, a medida não tem resultado: o número só aparece depois de conferir cada ponto.
+ */
+export function pendentesDeConferir(item: ItemPosicao, posicao: VistaSessao): Record<string, number[]> {
+  const pendentes: Record<string, number[]> = {};
+  for (const m of medidasDaVista(vistaBaseDaSessao(posicao).vista)) {
+    const pontos = item.pontos[m.id];
+    if (!m.provisoria || !item.sugeridas.includes(m.id) || !pontos?.length) continue;
+    const feitos = item.conferidos[m.id] ?? [];
+    const faltam = pontos.map((_, i) => i).filter((i) => !feitos.includes(i));
+    if (faltam.length) pendentes[m.id] = faltam;
+  }
+  return pendentes;
+}
 
 export type EstadoDaAba = 'sem_foto' | 'marcando' | 'salva' | 'pulada';
 
@@ -232,6 +257,16 @@ function ativaDepoisDaSugestao(item: ItemPosicao, aplicadas: string[], ativar: s
 const comAjustada = (item: ItemPosicao, medida: string) =>
   (item.sugeridas.includes(medida) && !item.ajustadas.includes(medida) ? [...item.ajustadas, medida] : item.ajustadas);
 
+/** O ponto `indice` de uma medida sugerida foi levado ao lugar pelo profissional. */
+function comConferido(item: ItemPosicao, medida: string, indice: number): Record<string, number[]> {
+  if (!item.sugeridas.includes(medida)) return item.conferidos;
+  const feitos = item.conferidos[medida] ?? [];
+  return feitos.includes(indice) ? item.conferidos : { ...item.conferidos, [medida]: [...feitos, indice] };
+}
+
+const semConferidos = (conferidos: Record<string, number[]>, ids: readonly string[]) =>
+  (ids.some((id) => id in conferidos) ? Object.fromEntries(Object.entries(conferidos).filter(([id]) => !ids.includes(id))) : conferidos);
+
 export function reducerSessao(e: EstadoSessao, a: AcaoSessao): EstadoSessao {
   switch (a.tipo) {
     case 'ir':
@@ -249,7 +284,8 @@ export function reducerSessao(e: EstadoSessao, a: AcaoSessao): EstadoSessao {
     }
     case 'marcar': {
       const item = e.itens[a.posicao];
-      return mudar(e, a.posicao, { pontos: { ...item.pontos, [a.medida]: [...(item.pontos[a.medida] ?? []), a.ponto] }, salva: false });
+      const indice = item.pontos[a.medida]?.length ?? 0;
+      return mudar(e, a.posicao, { pontos: { ...item.pontos, [a.medida]: [...(item.pontos[a.medida] ?? []), a.ponto] }, conferidos: comConferido(item, a.medida, indice), salva: false });
     }
     case 'arrastar': {
       const item = e.itens[a.posicao];
@@ -257,19 +293,23 @@ export function reducerSessao(e: EstadoSessao, a: AcaoSessao): EstadoSessao {
       if (!lista || !lista[a.indice]) return e;
       return mudar(e, a.posicao, {
         pontos: { ...item.pontos, [a.medida]: lista.map((q, i) => (i === a.indice ? a.ponto : q)) },
-        ajustadas: comAjustada(item, a.medida), salva: false,
+        ajustadas: comAjustada(item, a.medida), conferidos: comConferido(item, a.medida, a.indice), salva: false,
       });
     }
     case 'desfazer': {
       const item = e.itens[a.posicao];
       const lista = item.pontos[a.medida];
       if (!lista?.length) return e;
-      return mudar(e, a.posicao, { pontos: { ...item.pontos, [a.medida]: lista.slice(0, -1) }, ajustadas: comAjustada(item, a.medida), salva: false });
+      const feitos = (item.conferidos[a.medida] ?? []).filter((i) => i < lista.length - 1);
+      return mudar(e, a.posicao, {
+        pontos: { ...item.pontos, [a.medida]: lista.slice(0, -1) }, ajustadas: comAjustada(item, a.medida),
+        conferidos: a.medida in item.conferidos ? { ...item.conferidos, [a.medida]: feitos } : item.conferidos, salva: false,
+      });
     }
     case 'limpar': {
       const item = e.itens[a.posicao];
       if (!item.pontos[a.medida]?.length) return e;
-      return mudar(e, a.posicao, { pontos: { ...item.pontos, [a.medida]: [] }, ajustadas: comAjustada(item, a.medida), salva: false });
+      return mudar(e, a.posicao, { pontos: { ...item.pontos, [a.medida]: [] }, ajustadas: comAjustada(item, a.medida), conferidos: semConferidos(item.conferidos, [a.medida]), salva: false });
     }
     case 'sugestao': {
       const item = e.itens[a.posicao];
@@ -283,7 +323,10 @@ export function reducerSessao(e: EstadoSessao, a: AcaoSessao): EstadoSessao {
         pontos,
         sugeridas: [...new Set([...item.sugeridas, ...aplicar])],
         ajustadas: item.ajustadas.filter((id) => !aplicar.includes(id)),
+        pelaSilhueta: [...item.pelaSilhueta.filter((id) => !aplicar.includes(id)), ...(a.pelaSilhueta ?? []).filter((id) => aplicar.includes(id))],
+        conferidos: semConferidos(item.conferidos, aplicar),
         landmarks: a.landmarks === undefined ? item.landmarks : a.landmarks,
+        silhueta: a.silhueta === undefined ? item.silhueta : a.silhueta,
         inverterDE: a.inverterDE ?? item.inverterDE,
         olhaPara: a.olhaPara ?? item.olhaPara,
         sugestao,
@@ -351,6 +394,10 @@ export interface ResumoDoItem {
   usouIA: boolean;
   /** Medidas sugeridas e ajustadas à mão. */
   ajustadas: string[];
+  /** Medidas provisórias que ainda esperam o profissional levar os pontos ao lugar (sem resultado), com os pontos que faltam. */
+  pendentes: Record<string, number[]>;
+  /** Resultados que ainda são estimativa do contorno do corpo (pontos que o profissional não ajustou). */
+  aConfirmar: string[];
 }
 
 const cache = new WeakMap<ItemPosicao, { chave: string; resumo: ResumoDoItem }>();
@@ -369,10 +416,12 @@ export function resumoDoItem(item: ItemPosicao, posicao: VistaSessao, compassoRe
   const origemGiro = giroMarcado !== null ? 'por uma referência marcada na foto' : 'pelo sensor do celular ao fotografar';
   const escala = item.pontos.escala, cm = parseNum(item.escalaCm);
   const cmPorPx = escala && escala.length >= 2 && cm ? cmPorPixel(escala[0], escala[1], cm) : null;
+  const pendentes = pendentesDeConferir(item, posicao);
   const analise: AnaliseFoto = {
     vista, ...(vista === 'perfil' && lado ? { lado } : {}),
     largura: item.foto?.w ?? 0, altura: item.foto?.h ?? 0, imagem: item.foto?.img ?? null,
     pontos: item.pontos, giro, cmPorPx, opcoes: { compassoRef, unidadePrumo, olhaPara: item.olhaPara },
+    ...(Object.keys(pendentes).length ? { provisorias: pendentes } : {}),
   };
   const resultados = calcularResultados(analise);
   const medidas = medidasSalvas(resultados);
@@ -381,7 +430,8 @@ export function resumoDoItem(item: ItemPosicao, posicao: VistaSessao, compassoRe
     ...(giro !== null && Math.abs(giro) >= 0.05
       ? { notaNivel: `Foto nivelada ${origemGiro} (correção de ${nf(Math.abs(giro))}°); os ângulos valem para acompanhar a evolução entre fotos feitas do mesmo jeito.` }
       : {}),
-    temResultado: medidas.length > 0, temMarcacao: temMarcacao(item), usouIA: usouSugestao(item), ajustadas: ajustadasDoItem(item),
+    temResultado: medidas.length > 0, temMarcacao: temMarcacao(item), usouIA: usouSugestao(item), ajustadas: ajustadasDoItem(item), pendentes,
+    aConfirmar: resultados.filter((r) => item.pelaSilhueta.includes(r.medidaId) && !item.ajustadas.includes(r.medidaId)).map((r) => r.id),
   };
   cache.set(item, { chave, resumo });
   return resumo;

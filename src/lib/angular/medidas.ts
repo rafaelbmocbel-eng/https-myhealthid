@@ -1,5 +1,6 @@
 import type { LadoPerfil } from './tiposSessao';
 import type { Landmark } from './pose';
+import { topoDoCorpo, type Silhueta } from './silhueta';
 
 export interface Ponto { x: number; y: number }
 
@@ -228,6 +229,11 @@ export interface Medida {
   semAuto?: boolean;
   /** Por que não há sugestão automática, em poucas palavras. */
   motivoSemAuto?: string;
+  /**
+   * A sugestão é só um ponto de partida aproximado (a crista ilíaca não aparece na foto): enquanto o profissional não levar cada ponto ao lugar,
+   * o número não entra no resultado, na nota nem no PDF, e a tela pede para conferir os pontos.
+   */
+  provisoria?: boolean;
   /** Resultados a mais, calculados dos mesmos pontos (ex.: o desnível dos ombros também em cm, quando há escala). */
   extras?: ExtraDaMedida[];
 }
@@ -250,9 +256,12 @@ export interface ContextoSugestao {
   vista: Vista;
   /** Lado do perfil informado pelo profissional; sem ele, as medidas de perfil usam o lado mais visível. */
   lado?: LadoPerfil;
+  /** Contorno do corpo na foto (da máscara do modelo), para achar pontos da borda do corpo; sem ele, só valem os pontos do modelo. */
+  silhueta?: Silhueta | null;
 }
 
-export type ResultadoSugestao = { pontos: Ponto[]; origem?: string } | { motivo: string } | null;
+/** `pelaSilhueta`: os pontos vieram do contorno do corpo (margem do ombro), não só dos pontos do modelo. */
+export type ResultadoSugestao = { pontos: Ponto[]; origem?: string; pelaSilhueta?: boolean } | { motivo: string } | null;
 
 // --- pontos do modelo de pose (33 pontos do MediaPipe; "esquerdo" e "direito" são os do paciente) ---------------------------
 
@@ -319,6 +328,72 @@ const sugerirDoLadoNoPerfil = (partes: ParteDoCorpo[], lado: LadoPerfil) => (lm:
   if (c.vista === 'perfil' && ladoDaSugestao(lm, c) !== lado) return null;
   return lerPontos(lm, c, partes.map((p) => [p, lado] as [ParteDoCorpo, LadoPerfil]));
 };
+
+// --- margem superior do ombro e crista ilíaca: pontos que o modelo não marca ------------------------------------------------------
+
+/**
+ * Quanto o topo do ombro pode estar acima do ponto do modelo, e quanto abaixo (se o ponto caiu um pouco fora do corpo), em vezes a distância
+ * entre os dois ombros do modelo. Nas 4 fotos de teste o topo ficou de 0,11 a 0,20 acima; passar de 0,40 é outra parte do corpo (cabeça, braço levantado).
+ */
+const OMBRO_SOBE_ATE = 0.4;
+const OMBRO_DESCE_ATE = 0.25;
+/** A distância do ponto do modelo ao topo do ombro é parecida nos dois lados; diferença maior que isso (em vezes a largura dos ombros) é a silhueta errada. */
+const OMBRO_DIFERENCA_ATE = 0.15;
+
+/** A silhueta é desta foto? Uma máscara com outra proporção é de outra imagem e não serve. */
+const silhuetaDaFoto = (s: Silhueta | null | undefined, w: number, h: number): Silhueta | null =>
+  s && w > 0 && h > 0 && Math.abs(s.largura / s.altura - w / h) <= 0.02 * (w / h) ? s : null;
+
+/**
+ * Margem superior dos dois ombros. Com a silhueta, cada ponto sobe do centro do ombro (modelo) até a borda de cima do corpo, na mesma coluna.
+ * Os dois precisam achar a borda, e as duas distâncias precisam ser parecidas; senão (cabelo, roupa, braço levantado, corpo cortado) os dois ficam
+ * no centro do ombro, como antes: nunca um ponto de cada jeito, para a reta dos ombros não sair torta por causa do método.
+ */
+function ombrosPelaMargem(lm: Landmark[], c: ContextoSugestao): { pontos: Ponto[]; pelaSilhueta: boolean } | { motivo: string } {
+  const centros = lerPontos(lm, c, [['ombro', 'D'], ['ombro', 'E']]);
+  if ('motivo' in centros) return centros;
+  const s = silhuetaDaFoto(c.silhueta, c.w, c.h);
+  const [d, e] = centros.pontos;
+  const largura = distancia(d, e);
+  if (s && largura > 0) {
+    const topos = [d, e].map((q) => topoDoCorpo(s, q.x / c.w, q.y / c.h, (OMBRO_SOBE_ATE * largura) / c.h, (OMBRO_DESCE_ATE * largura) / c.h));
+    if (topos.every((t): t is number => t !== null)) {
+      const [yD, yE] = topos.map((t) => t * c.h);
+      if (Math.abs((d.y - yD) - (e.y - yE)) <= OMBRO_DIFERENCA_ATE * largura) return { pontos: [{ x: d.x, y: yD }, { x: e.x, y: yE }], pelaSilhueta: true };
+    }
+  }
+  return { pontos: centros.pontos, pelaSilhueta: false };
+}
+
+const ARRASTE_OMBROS = 'arraste cada ponto até a margem superior do ombro';
+const OMBRO_PELO_CONTORNO = 'margem superior do ombro pelo contorno do corpo na foto (estimativa)';
+
+/** Ombros no ponto de partida: a margem superior pelo contorno do corpo, ou o centro do ombro quando não há contorno. */
+const sugerirOmbros = (lm: Landmark[], c: ContextoSugestao): ResultadoSugestao => {
+  const r = ombrosPelaMargem(lm, c);
+  if ('motivo' in r) return r;
+  return r.pelaSilhueta ? { pontos: r.pontos, pelaSilhueta: true, origem: `${OMBRO_PELO_CONTORNO}; ${ARRASTE_OMBROS}` } : { pontos: r.pontos };
+};
+
+/** Onde a crista ilíaca fica em relação ao centro do quadril do modelo, por proporção do corpo: mais para fora e mais acima. É chute de partida, não medida. */
+const CRISTA_PARA_FORA = 1.45;
+const CRISTA_PARA_CIMA = 0.2;
+
+/**
+ * Ponto de partida das duas cristas ilíacas. O modelo não as marca (só o centro do quadril): a estimativa afasta cada quadril do centro da pelve
+ * e sobe, ao longo do tronco, uma fração do comprimento dele (centro dos ombros ao centro dos quadris). A reta das duas cristas fica paralela à dos quadris.
+ * O profissional arrasta cada ponto até a crista; até lá a medida não conta (`provisoria`).
+ */
+function cristasEstimadas(lm: Landmark[], c: ContextoSugestao): ResultadoSugestao {
+  const r = lerPontos(lm, c, [['ombro', 'D'], ['ombro', 'E'], ['quadril', 'D'], ['quadril', 'E']]);
+  if ('motivo' in r) return r;
+  const [oD, oE, qD, qE] = r.pontos;
+  const ombros = pontoMedio(oD, oE), quadris = pontoMedio(qD, qE);
+  if (distancia(ombros, quadris) === 0) return { motivo: 'os ombros e os quadris ficaram no mesmo ponto' };
+  const sobe = { x: CRISTA_PARA_CIMA * (ombros.x - quadris.x), y: CRISTA_PARA_CIMA * (ombros.y - quadris.y) };
+  const crista = (q: Ponto): Ponto => ({ x: quadris.x + CRISTA_PARA_FORA * (q.x - quadris.x) + sobe.x, y: quadris.y + CRISTA_PARA_FORA * (q.y - quadris.y) + sobe.y });
+  return { pontos: [crista(qD), crista(qE)], origem: 'estimativa pelas proporções do corpo, a partir do quadril (modelo); arraste cada ponto até a crista ilíaca' };
+}
 
 const f1 = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -517,8 +592,8 @@ export const MEDIDAS: Medida[] = [
   {
     id: 'ombros', nome: 'Desnível dos ombros', vistas: ['frente', 'costas'], grupo: 'postura', desenho: 'horizontal',
     pontos: ['Margem superior do ombro direito do paciente', 'Margem superior do ombro esquerdo do paciente'],
-    definicao: 'Reta entre a margem superior dos dois ombros (o ponto mais alto do ombro, sobre o acrômio, o mesmo ponto nos dois lados), com o ângulo dela com a horizontal e o lado mais alto. Com a escala marcada, mostra também a diferença de altura em cm, junto do ângulo na foto. O modelo sugere o centro da articulação do ombro, que fica abaixo da margem superior: arraste cada ponto até a margem do ombro e confira com a lupa. O app mostra só o valor medido, sem classificar.',
-    origemSugestao: 'centro do ombro (modelo); arraste cada ponto até a margem superior do ombro', sugerir: sugerirPar('ombro'),
+    definicao: 'Reta entre a margem superior dos dois ombros (o ponto mais alto do ombro, sobre o acrômio, o mesmo ponto nos dois lados), com o ângulo dela com a horizontal e o lado mais alto. Com a escala marcada, mostra também a diferença de altura em cm, junto do ângulo na foto. O Automático põe cada ponto na borda de cima do corpo na foto, na vertical do ombro do modelo (uma estimativa); quando não acha essa borda nos dois lados, o modelo sugere o centro da articulação do ombro, que fica abaixo da margem superior. Nos dois casos, arraste cada ponto até a margem do ombro e confira com a lupa. O app mostra só o valor medido, sem classificar.',
+    origemSugestao: 'centro do ombro (modelo); arraste cada ponto até a margem superior do ombro', sugerir: sugerirOmbros,
     calcular: ([d, e]) => desnivel('Linha dos ombros', d, e),
     extras: [{ id: 'cm', nome: 'Desnível dos ombros (cm)', unidade: 'cm', calcular: ([d, e], ctx) => desnivelEmCm('Linha dos ombros', d, e, ctx?.cmPorPx) }],
   },
@@ -619,8 +694,9 @@ export const MEDIDAS: Medida[] = [
   {
     id: 'pelve', nome: 'Desnível da pelve', vistas: ['frente', 'costas'], grupo: 'postura', desenho: 'horizontal',
     pontos: ['Crista ilíaca direita do paciente (ponto mais alto)', 'Crista ilíaca esquerda do paciente (ponto mais alto)'],
-    semAuto: true, motivoSemAuto: 'só à mão: o modelo marca o centro do quadril, não a crista ilíaca (veja "Linha dos quadris")',
-    definicao: 'Reta entre o ponto mais alto da crista ilíaca de cada lado, marcado à mão (por palpação ou marcador na pele; o mesmo ponto nos dois lados), com o ângulo dela com a horizontal e o lado mais alto. Com a escala marcada, mostra também a diferença de altura em cm, junto do ângulo na foto. A sugestão do modelo fica em "Linha dos quadris", que é outra medida: o centro da articulação do quadril não aparece na foto. O app mostra só o valor medido, sem classificar.',
+    provisoria: true, sugerir: cristasEstimadas,
+    origemSugestao: 'estimativa pelas proporções do corpo, a partir do quadril (modelo); arraste cada ponto até a crista ilíaca',
+    definicao: 'Reta entre o ponto mais alto da crista ilíaca de cada lado, marcado por você (por palpação ou marcador na pele; o mesmo ponto nos dois lados), com o ângulo dela com a horizontal e o lado mais alto. Com a escala marcada, mostra também a diferença de altura em cm, junto do ângulo na foto. O modelo não marca a crista ilíaca: o Automático só deixa dois pontos de partida, estimados pelas proporções do corpo a partir do quadril, e o número só aparece depois que você leva cada um dos dois pontos até a crista. A linha dos quadris sugerida pelo modelo é outra medida ("Linha dos quadris"): o centro da articulação do quadril não aparece na foto. O app mostra só o valor medido, sem classificar.',
     calcular: ([d, e]) => desnivel('Linha da pelve', d, e),
     extras: [{ id: 'cm', nome: 'Desnível da pelve (cm)', unidade: 'cm', calcular: ([d, e], ctx) => desnivelEmCm('Linha da pelve', d, e, ctx?.cmPorPx) }],
   },
@@ -643,14 +719,15 @@ export const MEDIDAS: Medida[] = [
     id: 'cabeca-ombros', nome: 'Cabeça em relação aos ombros', vistas: ['frente', 'costas'], grupo: 'postura', desenho: 'eixo-cabeca',
     pontos: ['Lóbulo da orelha direita do paciente', 'Lóbulo da orelha esquerda do paciente', 'Margem superior do ombro direito do paciente', 'Margem superior do ombro esquerdo do paciente'],
     segmentos: [[0, 1], [2, 3]],
-    definicao: 'A linha da cabeça é a vertical da cabeça: passa pelo centro entre os dois lóbulos das orelhas e é perpendicular à reta que une os lóbulos. Ela desce até encontrar a reta da margem superior dos ombros, e o app mostra os dois ângulos que ficam entre as duas linhas, para fora, no espaço entre a cabeça e cada ombro (um do lado direito e outro do lado esquerdo do paciente, que somam 180°). Cabeça paralela aos ombros e centrada: 90° e 90°; quando a cabeça fica inclinada, um ângulo passa de 90° e o outro fica abaixo dele. Na lista de resultados vem também o ângulo entre a reta dos lóbulos e a reta dos ombros: 0° é a cabeça paralela aos ombros, mesmo que os ombros estejam inclinados, com o lado para onde a cabeça está inclinada. O modelo sugere a orelha (ou o olho) e o centro do ombro, que ficam acima do lóbulo e abaixo da margem do ombro: arraste cada ponto até o lóbulo e até a margem do ombro e confira com a lupa. É uma estimativa no plano da foto, sem classificação.',
+    definicao: 'A linha da cabeça é a vertical da cabeça: passa pelo centro entre os dois lóbulos das orelhas e é perpendicular à reta que une os lóbulos. Ela desce até encontrar a reta da margem superior dos ombros, e o app mostra os dois ângulos que ficam entre as duas linhas, para fora, no espaço entre a cabeça e cada ombro (um do lado direito e outro do lado esquerdo do paciente, que somam 180°). Cabeça paralela aos ombros e centrada: 90° e 90°; quando a cabeça fica inclinada, um ângulo passa de 90° e o outro fica abaixo dele. Na lista de resultados vem também o ângulo entre a reta dos lóbulos e a reta dos ombros: 0° é a cabeça paralela aos ombros, mesmo que os ombros estejam inclinados, com o lado para onde a cabeça está inclinada. O modelo sugere a orelha (ou o olho), que fica acima do lóbulo, e os ombros pela borda de cima do corpo na foto (uma estimativa) ou, sem ela, pelo centro do ombro, que fica abaixo da margem do ombro: arraste cada ponto até o lóbulo e até a margem do ombro e confira com a lupa. É uma estimativa no plano da foto, sem classificação.',
     origemSugestao: 'orelha e centro do ombro (modelo); arraste cada ponto até o lóbulo e até a margem superior do ombro',
     sugerir: (lm, c) => {
       const cabeca = sugerirCabeca(lm, c);
       if (!cabeca || 'motivo' in cabeca) return cabeca;
-      const ombros = lerPontos(lm, c, [['ombro', 'D'], ['ombro', 'E']]);
+      const ombros = ombrosPelaMargem(lm, c);
       if ('motivo' in ombros) return ombros;
-      return { pontos: [...cabeca.pontos, ...ombros.pontos], origem: `${cabeca.origem ?? 'orelha (modelo)'} e centro do ombro (modelo); arraste cada ponto até o lóbulo e até a margem superior do ombro` };
+      const ombro = ombros.pelaSilhueta ? OMBRO_PELO_CONTORNO : 'centro do ombro (modelo)';
+      return { pontos: [...cabeca.pontos, ...ombros.pontos], pelaSilhueta: ombros.pelaSilhueta, origem: `${cabeca.origem ?? 'orelha (modelo)'} e ${ombro}; arraste cada ponto até o lóbulo e até a margem superior do ombro` };
     },
     calcular: ([lobuloD, lobuloE, ombroD, ombroE]) => {
       const cabeca = inclinacaoDoLado(lobuloD, lobuloE), ombros = inclinacaoDoLado(ombroD, ombroE);

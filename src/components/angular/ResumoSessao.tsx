@@ -8,13 +8,15 @@ import { NOTA_MEMBROS_SUPERIORES, type GrupoMembroSuperior } from '@/lib/angular
 import { dataDaSessao, rotuloDaSessao, type SessaoAgrupada } from '@/lib/angular/sessao';
 import { ROTULO_VISTA_SESSAO, type VistaSessao } from '@/lib/angular/tiposSessao';
 import type { EstadoDaAba } from '@/hooks/useSessaoPostural';
-import { DICA_COMPARAR, ROTULO_CONFIRMAR, ehMedidaParaConfirmar } from '@/components/angular/textosSessao';
+import { DICA_COMPARAR, ROTULO_CONFIRMAR, ROTULO_PONTOS_ESTIMADOS, ehMedidaParaConfirmar } from '@/components/angular/textosSessao';
 
-export function TextoDaMedida({ m }: { m: Pick<MedidaSalva, 'id' | 'texto' | 'graus' | 'unidade'> }) {
+/** `pontosEstimados`: os pontos ainda são o que o contorno do corpo indicou, sem ajuste do profissional (só na tela da sessão, nunca no que é gravado). */
+export function TextoDaMedida({ m, pontosEstimados = false }: { m: Pick<MedidaSalva, 'id' | 'texto' | 'graus' | 'unidade'>; pontosEstimados?: boolean }) {
   return (
     <>
       {m.texto ?? `${nomeDoResultado(m.id) ?? m.id}: ${grau(m.graus, m.unidade)}`}
       {ehMedidaParaConfirmar(m.id) && <span className="text-muted-foreground"> ({ROTULO_CONFIRMAR})</span>}
+      {pontosEstimados && <span className="text-muted-foreground" data-testid="pontos-estimados"> ({ROTULO_PONTOS_ESTIMADOS})</span>}
     </>
   );
 }

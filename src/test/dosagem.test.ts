@@ -459,7 +459,8 @@ describe('marcação automática', () => {
     const r = pontosAutomaticos(lm({ 12: [0.4, 0.3], 11: [0.6, 0.31], 24: [0.45, 0.6], 23: [0.55, 0.6], 8: [0.42, 0.1], 7: [0.58, 0.1], 26: [0.45, 0.75], 28: [0.45, 0.9] }), 'frente', 1000, 2000);
     expect(r.ombros).toEqual([{ x: 400, y: 600 }, { x: 600, y: 620 }]);
     expect(r.quadris).toHaveLength(2);
-    expect(r.pelve).toBeUndefined();
+    // A pelve vem como estimativa pelas proporções do corpo (1,45 vez a distância do centro dos quadris para fora e 0,2 vez a distância até os ombros para cima): o profissional ainda precisa levar cada ponto até a crista.
+    expect(r.pelve).toEqual([{ x: 427.5, y: 1082 }, { x: 572.5, y: 1082 }]);
     expect(r.cabeca).toHaveLength(2);
     expect(r.tronco).toHaveLength(2);
     expect(r['joelho-d']).toHaveLength(3);

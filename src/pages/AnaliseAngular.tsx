@@ -21,7 +21,7 @@ import LaudoPorRegiao, { type PosicaoDoLaudo } from '@/components/angular/LaudoP
 import ResumoSessao, { SeletorDeAnterior, TabelaComparacao, TextoDaMedida } from '@/components/angular/ResumoSessao';
 import { AvisosDaMarcacao, SentidoDoOlhar, SessaoVistas, type AbaDaSessao } from '@/components/angular/SessaoVistas';
 import { useConfirmacao } from '@/components/angular/ConfirmarAcao';
-import { AVISO_FOTO_DA_GALERIA, DICA_COMPARAR, INSTRUCAO_DA_POSICAO } from '@/components/angular/textosSessao';
+import { AVISO_FOTO_DA_GALERIA, DICA_COMPARAR, INSTRUCAO_DA_POSICAO, ONDE_ARRASTAR } from '@/components/angular/textosSessao';
 import {
   algoPreenchido, estadoDaAba, ordemNaSessao, pacienteDaSessao, previstasEfetivas, proximaPosicao, temMarcacao, useSessaoPostural, type FotoDaPosicao,
 } from '@/hooks/useSessaoPostural';
@@ -33,7 +33,7 @@ import { useGravarPosicao, useHistoricoDeSessoes, useRelatoriosDaSessao } from '
 import { useVisaoDaFoto } from '@/hooks/useVisaoDaFoto';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
-import { medidasDaVista, type Medida, type UnidadePrumo } from '@/lib/angular/medidas';
+import { medidasDaVista, nomeDoResultado, type Medida, type UnidadePrumo } from '@/lib/angular/medidas';
 import { paresMembrosSuperiores } from '@/lib/angular/relatorioSessao';
 import { compararSessoes, type SessaoParaComparar } from '@/lib/angular/comparar';
 import { sessoesComPosicao } from '@/lib/angular/sessao';
@@ -115,7 +115,8 @@ export default function AnaliseAngular() {
   const medidaAtiva: Medida = disponiveis.find((m) => m.id === item.ativa) ?? disponiveis[0];
 
   // Estado serializável da análise: o mesmo alimenta a tela, o PDF, a imagem baixada e a arte social.
-  const { analise, medidas: medidasAtuais, temResultado, temMarcacao: temPontosMarcados, giro, giroMarcado, giroSensor, cmPorPx, notaNivel } = resumo;
+  const { analise, medidas: medidasAtuais, temResultado, temMarcacao: temPontosMarcados, giro, giroMarcado, giroSensor, cmPorPx, notaNivel, aConfirmar } = resumo;
+  const pendentes = Object.entries(resumo.pendentes);
   const faltaPrumo = faltaReferenciaDoPrumo(analise);
 
   // ---- foto de cada posição ----
@@ -434,8 +435,15 @@ export default function AnaliseAngular() {
 
                     <div className="space-y-2 rounded-2xl border border-border/60 bg-card p-3">
                       <p className="text-sm font-semibold">Resultado <span className="text-xs font-normal text-muted-foreground">· {ROTULO_VISTA_SESSAO[posicao]}</span></p>
-                      {!temResultado ? <p className="text-xs text-muted-foreground">Complete uma medida para ver o resultado.</p> : (
-                        <ul className="space-y-1.5 text-sm tabular-nums">{medidasAtuais.map((m) => <li key={m.id}><TextoDaMedida m={m} /></li>)}</ul>
+                      {!temResultado && pendentes.length === 0 ? <p className="text-xs text-muted-foreground">Complete uma medida para ver o resultado.</p> : (
+                        <ul className="space-y-1.5 text-sm tabular-nums">
+                          {medidasAtuais.map((m) => <li key={m.id}><TextoDaMedida m={m} pontosEstimados={aConfirmar.includes(m.id)} /></li>)}
+                          {pendentes.map(([id, faltam]) => (
+                            <li key={`pendente-${id}`} className="text-muted-foreground" data-testid={`pendente-${id}`}>
+                              {nomeDoResultado(id) ?? id}: falta conferir {faltam.length === 1 ? '1 ponto' : `os ${faltam.length} pontos`} (arraste {faltam.length === 1 ? 'o ponto' : 'cada um'} até {ONDE_ARRASTAR[id] ?? 'o lugar certo'}; o número aparece depois).
+                            </li>
+                          ))}
+                        </ul>
                       )}
                       {notaNivel && <p className="text-[11px] text-muted-foreground">Correção de nível aplicada: {nf(Math.abs(giro ?? 0))}°.</p>}
                       <p className="text-[11px] text-muted-foreground">{DICA_COMPARAR}</p>
@@ -483,7 +491,7 @@ export default function AnaliseAngular() {
                     )}
 
                     <p className="px-1 text-[11px] leading-snug text-muted-foreground">
-                      A marcação automática acha centros de articulação, não os pontos ósseos da clínica (acrômio, crista ilíaca, C7, trocânter): use como ponto de partida, confira e ajuste. No ângulo craniovertebral o C7 sempre é marcado à mão. Sem a referência de nível, os ângulos usam a horizontal e a vertical da foto: com a câmera torta, os desníveis saem errados. Serve para acompanhar a evolução entre fotos feitas do mesmo jeito; não define diagnóstico.
+                      A marcação automática acha centros de articulação (nos ombros, a borda de cima do corpo na foto), não os pontos ósseos da clínica (acrômio, crista ilíaca, C7, trocânter): use como ponto de partida, confira e ajuste. Na pelve, os pontos são só uma estimativa pelas proporções do corpo: o número aparece depois que você leva cada um até a crista. No ângulo craniovertebral o C7 sempre é marcado à mão. Sem a referência de nível, os ângulos usam a horizontal e a vertical da foto: com a câmera torta, os desníveis saem errados. Serve para acompanhar a evolução entre fotos feitas do mesmo jeito; não define diagnóstico.
                     </p>
                   </aside>
                 )}

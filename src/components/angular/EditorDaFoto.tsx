@@ -7,6 +7,7 @@ import PainelEstilo from '@/components/angular/PainelEstilo';
 import { ItensSvg } from '@/components/angular/MarcacaoSvg';
 import { ColunaDeFerramentas } from '@/components/angular/ColunaDeFerramentas';
 import { AvisoDeMarcacao } from '@/components/angular/AvisoDeMarcacao';
+import { ONDE_ARRASTAR } from '@/components/angular/textosSessao';
 import { useGestosFoto } from '@/hooks/useGestosFoto';
 import type { VisaoDaFoto } from '@/hooks/useVisaoDaFoto';
 import type { AcoesDaSessao, FotoDaPosicao, ItemPosicao, ResumoDoItem } from '@/hooks/useSessaoPostural';
@@ -107,7 +108,7 @@ export function EditorDaFoto({
   const kEstilo = escalaDoEstilo(foto.w, foto.h, zoom);
   const pxPorUnidade = larguraTela > 0 ? larguraTela / foto.w : 0;
   const itensTela = useMemo(
-    () => itensDaAnalise(analise, estilo, { k: escalaNaTela(kEstilo, pxPorUnidade, estilo.tamanhoRotulo), espMinima: pxPorUnidade > 0 ? (estilo.espessura * ESP_MIN_TELA_PX) / pxPorUnidade : 0 }),
+    () => itensDaAnalise(analise, estilo, { k: escalaNaTela(kEstilo, pxPorUnidade, estilo.tamanhoRotulo), espMinima: pxPorUnidade > 0 ? (estilo.espessura * ESP_MIN_TELA_PX) / pxPorUnidade : 0, estimativas: true }),
     [analise, estilo, kEstilo, pxPorUnidade],
   );
   const opacidadePorGrupo = useMemo(
@@ -152,6 +153,7 @@ export function EditorDaFoto({
     },
   });
 
+  const faltamNaAtiva = resumo.pendentes[medidaAtiva.id]?.length ?? 0;
   const desfazer = () => acoes.desfazer(posicao, medidaAtiva.id);
   const limpar = () => acoes.limpar(posicao, medidaAtiva.id);
 
@@ -182,13 +184,16 @@ export function EditorDaFoto({
                 const alca = destaque && m.desenho === 'prumo' && p.length > 0 ? alcaDoPrumo(p[0], foto.h, giro) : null;
                 return (
                   <g key={m.id} opacity={destaque ? 1 : 0.6}>
-                    {p.map((q, i) => (
-                      <g key={i} data-ponto={`${m.id}:${i}`} onPointerDown={(e) => gestos.aoPressionarPonto(e, m.id, i)} style={{ cursor: mover ? 'grab' : 'move' }}>
+                    {p.map((q, i) => {
+                      const estimado = resumo.pendentes[m.id]?.includes(i) ?? false;
+                      return (
+                      <g key={i} data-ponto={`${m.id}:${i}`} data-estimado={estimado ? 'sim' : undefined} onPointerDown={(e) => gestos.aoPressionarPonto(e, m.id, i)} style={{ cursor: mover ? 'grab' : 'move' }}>
                         <circle cx={q.x} cy={q.y} r={Math.max(raio, toquePx(destaque ? TOQUE_ATIVA : TOQUE_OUTRAS))} fill="transparent" />
-                        <circle cx={q.x} cy={q.y} r={raio} fill={CORES[i % CORES.length]} stroke="#fff" strokeWidth={raio / 5} />
+                        <circle cx={q.x} cy={q.y} r={raio} fill={estimado ? 'rgba(0,0,0,0.4)' : CORES[i % CORES.length]} stroke="#fff" strokeWidth={raio / 5} strokeDasharray={estimado ? `${raio / 1.4} ${raio / 2}` : undefined} />
                         <text x={q.x} y={q.y} textAnchor="middle" dominantBaseline="central" fontSize={raio * 1.1} fill="#fff" fontWeight="700" pointerEvents="none">{i + 1}</text>
                       </g>
-                    ))}
+                      );
+                    })}
                     {alca && (
                       <g onPointerDown={(e) => gestos.aoPressionarPonto(e, `${m.id}${SUFIXO_ALCA}`, 0)} style={{ cursor: mover ? 'grab' : 'ew-resize' }} data-testid="alca-prumo">
                         <circle cx={alca.x} cy={alca.y} r={toquePx(TOQUE_ALCA)} fill="transparent" />
@@ -211,7 +216,7 @@ export function EditorDaFoto({
           )}
         </div>
 
-        <ColunaDeFerramentas disponiveis={disponiveis} pontos={pontos} ativaId={medidaAtiva.id} aoAtivar={(id) => acoes.ativar(posicao, id)} alturaMaxDvh={alturaMaxDvh} />
+        <ColunaDeFerramentas disponiveis={disponiveis} pontos={pontos} pendentes={resumo.pendentes} ativaId={medidaAtiva.id} aoAtivar={(id) => acoes.ativar(posicao, id)} alturaMaxDvh={alturaMaxDvh} />
       </div>
 
       <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-border/60 bg-card p-1" role="toolbar" aria-label="Ações da foto">
@@ -242,7 +247,8 @@ export function EditorDaFoto({
         <strong className="text-foreground">{medidaAtiva.nome}.</strong>{' '}
         {mover ? 'Modo mover: arraste a foto com um dedo.'
           : proximo ? <>Toque e segure para ver a lupa; solte para marcar <strong className="text-foreground">{ptsAtiva.length + 1}. {proximo}</strong>.</>
-            : 'Medida completa. Arraste um ponto para ajustar.'}
+            : faltamNaAtiva > 0 ? <>{faltamNaAtiva === 1 ? 'Falta conferir 1 ponto: ele ainda é só a estimativa do modelo.' : `Os ${faltamNaAtiva} pontos são só um ponto de partida, estimado pelo modelo.`} Arraste {faltamNaAtiva === 1 ? 'o ponto' : 'cada um'} até {ONDE_ARRASTAR[medidaAtiva.id] ?? 'o lugar certo'}; o número só aparece depois.</>
+              : 'Medida completa. Arraste um ponto para ajustar.'}
         {' '}Dois dedos: zoom e mover.
       </p>
     </div>
