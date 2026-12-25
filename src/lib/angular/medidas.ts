@@ -1,6 +1,7 @@
 import type { LadoPerfil } from './tiposSessao';
 import type { Landmark } from './pose';
 import { topoDoCorpo, type Silhueta } from './silhueta';
+import { colunaPeloContorno } from './colunaPeloContorno';
 
 export interface Ponto { x: number; y: number }
 
@@ -260,7 +261,7 @@ export interface ContextoSugestao {
   silhueta?: Silhueta | null;
 }
 
-/** `pelaSilhueta`: os pontos vieram do contorno do corpo (margem do ombro), não só dos pontos do modelo. */
+/** `pelaSilhueta`: os pontos vieram do contorno do corpo (margem do ombro, curvas das costas), não só dos pontos do modelo. */
 export type ResultadoSugestao = { pontos: Ponto[]; origem?: string; pelaSilhueta?: boolean } | { motivo: string } | null;
 
 // --- pontos do modelo de pose (33 pontos do MediaPipe; "esquerdo" e "direito" são os do paciente) ---------------------------
@@ -393,6 +394,37 @@ function cristasEstimadas(lm: Landmark[], c: ContextoSugestao): ResultadoSugesta
   const sobe = { x: CRISTA_PARA_CIMA * (ombros.x - quadris.x), y: CRISTA_PARA_CIMA * (ombros.y - quadris.y) };
   const crista = (q: Ponto): Ponto => ({ x: quadris.x + CRISTA_PARA_FORA * (q.x - quadris.x) + sobe.x, y: quadris.y + CRISTA_PARA_FORA * (q.y - quadris.y) + sobe.y });
   return { pontos: [crista(qD), crista(qE)], origem: 'estimativa pelas proporções do corpo, a partir do quadril (modelo); arraste cada ponto até a crista ilíaca' };
+}
+
+/** Diferença horizontal mínima (fração da largura) entre o nariz e a orelha para a posição deles dizer para onde o paciente olha. */
+const FOLGA_DO_NARIZ = 0.02;
+
+/**
+ * Para onde o paciente olha na foto de perfil: o nariz em relação à orelha do lado da foto (ou da outra, se essa não aparecer);
+ * sem os dois à vista e separados, o que decorre do lado do perfil.
+ */
+function olharDoPerfil(lm: Landmark[], lado: LadoPerfil): OlharPara {
+  const visivel = (l: Landmark | undefined): l is Landmark => !!l && (l.visibility ?? 1) >= VISIBILIDADE_MINIMA;
+  const nariz = lm[INDICE_DO_NARIZ];
+  const orelha = [lm[INDICE_DA_PARTE.orelha[lado]], lm[INDICE_DA_PARTE.orelha[lado === 'D' ? 'E' : 'D']]].find(visivel);
+  if (visivel(nariz) && orelha && Math.abs(nariz.x - orelha.x) >= FOLGA_DO_NARIZ) return nariz.x > orelha.x ? 'direita' : 'esquerda';
+  return olhaParaDoLado(lado);
+}
+
+const COLUNA_PELO_CONTORNO = 'contorno das costas na foto (estimativa de superfície); confira os 5 pontos e arraste o que estiver fora do lugar';
+
+/**
+ * Os cinco pontos das curvas da coluna pelo contorno das costas na foto (o modelo não marca a coluna). Sem o contorno, ou se ele não mostrar as
+ * curvas com clareza (corpo cortado, braço ou cabelo fora do corpo), a medida fica à mão e o motivo vai para o painel da marcação.
+ */
+function sugerirColuna(lm: Landmark[], c: ContextoSugestao): ResultadoSugestao {
+  const lado = ladoDaSugestao(lm, c);
+  const r = lerPontos(lm, c, [['ombro', lado], ['quadril', lado]]);
+  if ('motivo' in r) return r;
+  const s = silhuetaDaFoto(c.silhueta, c.w, c.h);
+  if (!s) return { motivo: 'sem o contorno do corpo na foto; marque os 5 pontos à mão' };
+  const coluna = colunaPeloContorno({ silhueta: s, w: c.w, h: c.h, ombro: r.pontos[0], quadril: r.pontos[1], olhaPara: olharDoPerfil(lm, lado) });
+  return 'motivo' in coluna ? coluna : { pontos: coluna.pontos, pelaSilhueta: true, origem: COLUNA_PELO_CONTORNO };
 }
 
 const f1 = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -799,8 +831,8 @@ export const MEDIDAS: Medida[] = [
     id: 'curvas-coluna', nome: 'Curvas da coluna: cifose e lordose (estimativa de superfície, não é Cobb)', vistas: ['perfil'], grupo: 'postura', desenho: 'curvas-coluna',
     pontos: ['C7 (base do pescoço)', 'Ápice da cifose (ponto mais para trás da curva do tórax)', 'Transição toracolombar (T12/L1)', 'Ápice da lordose (ponto mais para dentro da curva lombar)', 'S1 (início do sacro)'],
     segmentos: [[0, 1], [1, 2], [2, 3], [3, 4]],
-    semAuto: true, motivoSemAuto: 'só à mão: o modelo não marca a coluna',
-    definicao: 'Estimativa de superfície, não é Cobb: cinco pontos marcados sobre a pele, de preferência com marcadores (C7, ápice da cifose, T12/L1, ápice da lordose e S1). Em cada ápice o app mostra quanto a curva dobra: o ângulo entre a reta que chega ao ápice e a reta que sai dele (0° é a coluna reta). O resultado principal é a cifose torácica e o resultado a mais é a lordose lombar. O Cobb de referência vem da radiografia. O app mostra só o valor medido, sem classificar.',
+    origemSugestao: COLUNA_PELO_CONTORNO, sugerir: sugerirColuna,
+    definicao: 'Estimativa de superfície, não é Cobb: cinco pontos marcados sobre a pele, de preferência com marcadores (C7, ápice da cifose, T12/L1, ápice da lordose e S1). Em cada ápice o app mostra quanto a curva dobra: o ângulo entre a reta que chega ao ápice e a reta que sai dele (0° é a coluna reta). O resultado principal é a cifose torácica e o resultado a mais é a lordose lombar. No Automático, o app marca os cinco pontos pelo contorno das costas na foto (o modelo não marca a coluna e o contorno da pele não mostra as vértebras): é só um ponto de partida, arraste cada ponto até o lugar certo e confira com a lupa. O Cobb de referência vem da radiografia. O app mostra só o valor medido, sem classificar.',
     calcular: (p, ctx) => curvaDaColuna('Cifose torácica', p, 1, ctx, true),
     extras: [{ id: 'lordose', nome: 'Lordose lombar (estimativa de superfície, não é Cobb)', unidade: 'graus', ponto: 3, calcular: (p, ctx) => curvaDaColuna('Lordose lombar', p, 3, ctx, false) }],
   },

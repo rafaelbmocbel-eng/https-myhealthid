@@ -102,7 +102,7 @@ export interface SugestaoDePontos {
   avisos: string[];
   /** De onde veio cada sugestão ("centro do ombro (modelo)"), por id de medida. */
   origens: Record<string, string>;
-  /** Medidas cujos pontos vieram do contorno do corpo (margem superior do ombro), e não só dos pontos do modelo. */
+  /** Medidas cujos pontos vieram do contorno do corpo (margem superior do ombro, curvas das costas), e não só dos pontos do modelo. */
   pelaSilhueta: string[];
   /** Lado do perfil usado (o informado ou, sem ele, o mais visível); só no perfil. */
   ladoUsado?: LadoPerfil;

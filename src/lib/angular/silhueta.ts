@@ -61,6 +61,38 @@ function bordaEntreLinhas(s: Silhueta, coluna: number, fundo: number, corpo: num
   return (fundo + 0.5 + t * (corpo - fundo)) / s.altura;
 }
 
+/** Trecho mínimo de corpo (fração da largura da silhueta) que conta como borda: um respingo da máscara, mais fino que isso, não é o corpo. */
+const TRECHO_MINIMO_DE_CORPO = 0.012;
+
+/**
+ * Onde (fração da largura da foto) fica a borda do corpo em cada linha da silhueta, de `linhaInicial` a `linhaFinal` (índices de linha da silhueta,
+ * inclusive), lida do lado `lado` da imagem para dentro: a primeira coluna que é corpo e continua sendo por um trecho mínimo, com o meio-tom da
+ * máscara dando a fração do ponto. Linha sem corpo, ou em que o corpo já começa na borda da foto (o contorno de verdade está cortado), dá null,
+ * e o resultado tem sempre uma posição por linha pedida (linha fora da silhueta também dá null), para os índices continuarem batendo.
+ */
+export function bordaDoCorpoPorLinha(s: Silhueta, lado: 'esquerda' | 'direita', linhaInicial: number, linhaFinal: number): (number | null)[] {
+  const passo = lado === 'esquerda' ? 1 : -1;
+  const minimo = Math.max(2, Math.ceil(TRECHO_MINIMO_DE_CORPO * s.largura));
+  const saida: (number | null)[] = [];
+  for (let linha = linhaInicial; linha <= linhaFinal; linha++) {
+    let borda: number | null = null;
+    for (let coluna = passo === 1 ? 0 : s.largura - 1; linha >= 0 && linha < s.altura && coluna >= 0 && coluna < s.largura; coluna += passo) {
+      if (!noCorpo(s, coluna, linha)) continue;
+      let seguidas = 1;
+      while (seguidas < minimo && noCorpo(s, coluna + passo * seguidas, linha)) seguidas++;
+      if (seguidas < minimo) continue;
+      if (coluna === 0 || coluna === s.largura - 1) break;
+      const fundo = coluna - passo;
+      const vf = confiancaNoPonto(s, fundo, linha), vc = confiancaNoPonto(s, coluna, linha);
+      const t = vc === vf ? 0.5 : Math.min(1, Math.max(0, (LIMITE_CORPO - vf) / (vc - vf)));
+      borda = (fundo + 0.5 + t * (coluna - fundo)) / s.largura;
+      break;
+    }
+    saida.push(borda);
+  }
+  return saida;
+}
+
 /**
  * Altura (fração da foto) da borda de cima do corpo na coluna de `x`, partindo do ponto (x, y).
  * Dentro do corpo, sobe até sair dele; fora (o ponto do modelo caiu um pouco acima do corpo), desce até entrar.

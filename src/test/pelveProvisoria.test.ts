@@ -215,4 +215,13 @@ describe('a nota diz de onde vieram os pontos', () => {
     expect(frase).toMatch(/a posição final é a marcada à mão pelo profissional/);
     expect(fraseDosPontos('automatica_conferida', classificarPontos(['pelve'], [], []))).not.toMatch(/Na pelve/);
   });
+
+  it('a coluna que partiu do contorno das costas diz que veio do contorno (estimativa de superfície) e some da nota quando o ponto é ajustado', () => {
+    const frase = fraseDosPontos('automatica_conferida', classificarPontos(['curvas-coluna'], ['curvas-coluna'], [], ['curvas-coluna']));
+    expect(frase).toMatch(/Os pontos da coluna ficaram onde o contorno das costas na foto indicou as curvas \(estimativa de superfície\), sem ajuste à mão\./);
+    const ajustada = fraseDosPontos('automatica_conferida', classificarPontos(['curvas-coluna'], ['curvas-coluna'], ['curvas-coluna'], ['curvas-coluna']));
+    expect(ajustada).not.toMatch(/coluna/);
+    expect(fraseDosPontos('automatica_conferida', classificarPontos(['curvas-coluna'], [], []))).not.toMatch(/coluna/);
+    expect(fraseDosPontos('automatica_conferida', classificarPontos(['curvas-coluna'], ['curvas-coluna'], []))).not.toMatch(/coluna/);
+  });
 });

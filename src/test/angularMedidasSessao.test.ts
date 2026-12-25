@@ -844,6 +844,7 @@ describe('sugerirPontos: teste de sanidade de direito e esquerdo', () => {
 });
 
 describe('sugerirPontos: perfil com o lado informado', () => {
+  const SEM_CONTORNO = { medidaId: 'curvas-coluna', motivo: 'sem o contorno do corpo na foto; marque os 5 pontos à mão' };
   // Perfil esquerdo: o lado esquerdo do paciente aparece (visibilidade alta) e ele olha para a esquerda da imagem (nariz à esquerda da orelha).
   const perfilE = (sobre: Record<number, [number, number, number?]> = {}) => pontosDoModelo({
     [I.nariz]: [0.40625, 0.0625], [I.orelhaE]: [0.5, 0.0625], [I.ombroE]: [0.5, 0.25], [I.cotoveloE]: [0.5625, 0.375], [I.punhoE]: [0.5, 0.5],
@@ -864,14 +865,15 @@ describe('sugerirPontos: perfil com o lado informado', () => {
     expect(s.sugeridos.cva).toEqual([P(512, 128)]);
     expect(s.ladoUsado).toBe('E');
     expect(s.avisos).toEqual([]);
-    expect(s.descartados).toEqual([]);
+    // Sem a silhueta do corpo (esta foto não a trouxe), a única medida que fica sem ponto é a das curvas da coluna, que lê o contorno das costas.
+    expect(s.descartados).toEqual([SEM_CONTORNO]);
   });
 
   it('sem a orelha do lado da foto, o ângulo craniovertebral vira motivo de descarte (o olho não substitui o tragus)', () => {
     const s = sugerirPontos(perfilE({ [I.orelhaE]: [0.5, 0.0625, 0.2], [I.olhoE]: [0.46875, 0.0625, 0.9] }), 'perfil', W, H, 'E');
     expect(s.sugeridos.cva).toBeUndefined();
     expect(s.sugeridos['cabeca-anterior']).toBeUndefined();
-    expect(s.descartados).toEqual([{ medidaId: 'cabeca-anterior', motivo: 'não achei a orelha esquerda' }, { medidaId: 'cva', motivo: 'não achei a orelha esquerda' }]);
+    expect(s.descartados).toEqual([{ medidaId: 'cabeca-anterior', motivo: 'não achei a orelha esquerda' }, SEM_CONTORNO, { medidaId: 'cva', motivo: 'não achei a orelha esquerda' }]);
   });
 
   it('cada medida chama sua própria sugestão com o contexto da foto: a do braço do outro lado no perfil devolve null, a que falta devolve o motivo', () => {
@@ -1600,16 +1602,19 @@ describe('curvas da coluna (perfil): cifose e lordose em cinco pontos', () => {
   const analisar = (pontos: Ponto[], o: Partial<AnaliseFoto> = {}) => base({ vista: 'perfil', lado: 'D', pontos: { 'curvas-coluna': pontos }, ...o });
   const resultado = (a: AnaliseFoto, id: string) => calcularResultados(a).find((x) => x.id === id)!;
 
-  it('a medida pede cinco pontos, só à mão (o modelo não marca a coluna) e diz que é estimativa de superfície, não Cobb', () => {
+  it('a medida pede cinco pontos, o Automático os parte do contorno das costas (o modelo não marca a coluna) e diz que é estimativa de superfície, não Cobb', () => {
     expect(m().vistas).toEqual(['perfil']);
     expect(m().desenho).toBe('curvas-coluna');
     expect(m().pontos).toHaveLength(5);
     expect(m().segmentos).toEqual([[0, 1], [1, 2], [2, 3], [3, 4]]);
-    expect(m().semAuto).toBe(true);
-    expect(m().motivoSemAuto).toBe('só à mão: o modelo não marca a coluna');
+    expect(m().semAuto).toBeUndefined();
+    expect(m().sugerir).toBeTypeOf('function');
+    expect(m().origemSugestao).toMatch(/contorno das costas na foto \(estimativa de superfície\)/);
     expect(m().nome).toMatch(/estimativa de superfície, não é Cobb/);
     expect(m().definicao).toMatch(/Estimativa de superfície, não é Cobb/);
     expect(m().definicao).toMatch(/0° é a coluna reta/);
+    expect(m().definicao).toMatch(/No Automático, o app marca os cinco pontos pelo contorno das costas na foto/);
+    expect(m().definicao).toMatch(/é só um ponto de partida, arraste cada ponto até o lugar certo/);
   });
 
   it('cifose no primeiro ápice e lordose no segundo: quanto a curva dobra em cada um', () => {

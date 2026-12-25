@@ -277,7 +277,7 @@ export interface PontosDaPosicao {
   sugeridas: readonly string[];
   ajustadas: readonly string[];
   soMao: readonly string[];
-  /** Das sugeridas, as que saíram do contorno do corpo na foto (margem superior do ombro); ausente quando nenhuma saiu. */
+  /** Das sugeridas, as que saíram do contorno do corpo na foto (margem superior do ombro, curvas das costas); ausente quando nenhuma saiu. */
   pelaSilhueta?: readonly string[];
 }
 
@@ -310,6 +310,8 @@ const MEDIDAS_COM_PONTO_DO_OMBRO = ['ombros', 'cabeca-ombros'];
 const MEDIDAS_COM_PONTO_DA_CABECA = ['cabeca', 'cabeca-ombros'];
 /** O modelo não marca a crista ilíaca: a pelve só entra na nota depois de o profissional levar os pontos até ela. */
 const MEDIDA_COM_PONTO_ESTIMADO = 'pelve';
+/** O modelo não marca a coluna: os cinco pontos das curvas saem do contorno das costas na foto. */
+const MEDIDA_DA_COLUNA = 'curvas-coluna';
 
 /**
  * Frase do método de uma posição: diz em quantas medidas o modelo sugeriu os pontos, quantas dessas o profissional ajustou à mão e quantas
@@ -328,7 +330,8 @@ export function fraseDosPontos(metodo: MetodoAnalise, pontos?: PontosDaPosicao |
   const ombrosDoModelo = semAjuste(MEDIDAS_COM_PONTO_DO_OMBRO, false) ? ' Os pontos dos ombros ficaram onde o modelo os sugeriu, sem ajuste para a margem superior.' : '';
   const cabeca = semAjuste(MEDIDAS_COM_PONTO_DA_CABECA) ? ' Os pontos da cabeça ficaram onde o modelo os sugeriu, sem ajuste para o lóbulo da orelha.' : '';
   const pelve = pontos.sugeridas.includes(MEDIDA_COM_PONTO_ESTIMADO) ? ' Na pelve, o modelo não marca a crista ilíaca: os pontos partiram de uma estimativa pelas proporções do corpo e a posição final é a marcada à mão pelo profissional.' : '';
-  return `${base} em ${n} ${n === 1 ? 'medida' : 'medidas'}, ${ajuste}${soMao}.${ombrosDoContorno}${ombrosDoModelo}${cabeca}${pelve}`;
+  const coluna = semAjuste([MEDIDA_DA_COLUNA], true) ? ' Os pontos da coluna ficaram onde o contorno das costas na foto indicou as curvas (estimativa de superfície), sem ajuste à mão.' : '';
+  return `${base} em ${n} ${n === 1 ? 'medida' : 'medidas'}, ${ajuste}${soMao}.${ombrosDoContorno}${ombrosDoModelo}${cabeca}${pelve}${coluna}`;
 }
 
 /** Texto do prontuário. Não afirma que o profissional conferiu os pontos: isso o aplicativo não verifica. */

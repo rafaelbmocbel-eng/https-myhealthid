@@ -5,6 +5,7 @@ import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { criarBancoFalso, type BancoFalso } from './helpers/bancoFalso';
 import type { Landmark } from '@/lib/angular/pose';
 import { silhuetaDaMascara, type Silhueta } from '@/lib/angular/silhueta';
+import { espelhar, silhuetaDePerfil } from './helpers/corpoDePerfil';
 
 const h = vi.hoisted(() => ({
   banco: null as unknown as BancoFalso,
@@ -1608,5 +1609,76 @@ describe('pontos estimados: ombros pelo contorno do corpo e pelve por conferir',
     expect(h.detectar).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('pendente-pelve')).toBeNull();
     expect(estimada('pelve', 0)).toBe(false);
+  });
+
+  describe('curvas da coluna no perfil: cinco pontos pelo contorno das costas', () => {
+    // Máscara de 200 x 300 (a proporção da foto): o ombro do modelo (y = 450) cai na linha 90 e o quadril (y = 825), na 165. O paciente olha para a
+    // direita, então as costas ficam à esquerda do tronco do modelo (x = 500); o corpo desenhado é o de helpers/corpoDePerfil.
+    const costas = (): Silhueta => silhuetaDePerfil({ largura: 200, altura: 300, ombro: 90, quadril: 165, costasEm: 70, espessura: 40, cifose: 0.12, lordose: 0.09, gluteo: 0.11 });
+    const abrirPerfilDireito = async () => {
+      renderizar('p1');
+      fireEvent.click(aba(/Perfil direito/));
+      await carregarFoto(corpoPerfil('D'));
+    };
+    const alcasDaColuna = () => [0, 1, 2, 3, 4].map((i) => centro('curvas-coluna', i));
+    const FRASE = 'Os pontos da coluna ficaram onde o contorno das costas na foto indicou as curvas (estimativa de superfície), sem ajuste à mão.';
+
+    it('com a silhueta, o Automático marca os cinco pontos sobre o contorno das costas e as duas curvas saem como estimativa a conferir', async () => {
+      h.silhueta = costas();
+      await abrirPerfilDireito();
+      const pontos = alcasDaColuna();
+      for (let i = 1; i < 5; i++) expect(pontos[i].y).toBeGreaterThan(pontos[i - 1].y);
+      for (const p of pontos) expect(p.x).toBeLessThan(500);
+      const linhas = linhasEstimadas();
+      expect(linhas).toHaveLength(2);
+      expect(linhas.filter((t) => t.startsWith('Cifose torácica'))).toHaveLength(1);
+      expect(linhas.filter((t) => t.startsWith('Lordose lombar'))).toHaveLength(1);
+      for (const t of linhas) expect(t).toContain('(estimativa: confira os pontos)');
+      expect(textoDaLista()).toMatch(/Cifose torácica \(estimativa de superfície\): \d+,\d° de desvio/);
+    });
+
+    it('salvar com os pontos como vieram diz na nota que a coluna veio do contorno; ajustar um ponto tira o aviso e a frase', async () => {
+      h.silhueta = costas();
+      await abrirPerfilDireito();
+      fireEvent.click(screen.getByTestId('salvar-posicao'));
+      await waitFor(() => expect(notasGravadas()).toHaveLength(1));
+      expect(medidasGravadas(notasGravadas()[0])).toContain('curvas-coluna');
+      expect(notasGravadas()[0].descricao).toContain(FRASE);
+
+      arrastarAlca('curvas-coluna', 1, 8, 0);
+      expect(linhasEstimadas()).toHaveLength(0);
+      fireEvent.click(screen.getByTestId('salvar-posicao'));
+      await waitFor(() => expect(operacoes('update')).toHaveLength(1));
+      const nota = operacoes('update')[0].payload as { descricao: string };
+      expect(nota.descricao).not.toContain('Os pontos da coluna');
+    });
+
+    it('sem a silhueta, a coluna fica à mão e o painel "Não marquei" diz o motivo', async () => {
+      await abrirPerfilDireito();
+      expect(screen.getByTestId('avisos-marcacao')).toHaveTextContent('sem o contorno do corpo na foto; marque os 5 pontos à mão');
+      expect(alca('curvas-coluna', 0)).toBeNull();
+      expect(linhasEstimadas()).toHaveLength(0);
+    });
+
+    it('um braço atrás das costas deixa um degrau no contorno: o motivo aparece no painel e nenhum ponto da coluna é marcado', async () => {
+      const s = costas();
+      const dados = Uint8Array.from(s.dados);
+      for (let j = 110; j < 130; j++) for (let i = 20; i < 40; i++) dados[j * s.largura + i] = 255;
+      h.silhueta = { ...s, dados };
+      await abrirPerfilDireito();
+      expect(screen.getByTestId('avisos-marcacao')).toHaveTextContent('o contorno das costas tem um degrau (braço, mão ou cabelo fora do corpo): marque à mão');
+      expect(alca('curvas-coluna', 0)).toBeNull();
+    });
+
+    it('no perfil esquerdo (paciente olhando para a esquerda, foto no espelho) as costas são lidas na borda da direita', async () => {
+      h.silhueta = espelhar(costas());
+      renderizar('p1');
+      fireEvent.click(aba(/Perfil esquerdo/));
+      await carregarFoto(corpoPerfil('E'));
+      const pontos = alcasDaColuna();
+      for (let i = 1; i < 5; i++) expect(pontos[i].y).toBeGreaterThan(pontos[i - 1].y);
+      for (const p of pontos) expect(p.x).toBeGreaterThan(500);
+      expect(linhasEstimadas()).toHaveLength(2);
+    });
   });
 });

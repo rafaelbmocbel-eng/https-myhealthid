@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LADO_MAX_SILHUETA, confiancaNoPonto, silhuetaDaMascara, topoDoCorpo, type Silhueta } from '@/lib/angular/silhueta';
+import { LADO_MAX_SILHUETA, bordaDoCorpoPorLinha, confiancaNoPonto, silhuetaDaMascara, topoDoCorpo, type Silhueta } from '@/lib/angular/silhueta';
 
 /** Máscara de `largura` x `altura` com 1 onde `corpo(coluna, linha)` for verdadeiro e 0 no resto: valores escritos à mão, sem a fórmula do código. */
 function mascara(largura: number, altura: number, corpo: (coluna: number, linha: number) => number | boolean): Float32Array {
@@ -127,5 +127,67 @@ describe('topoDoCorpo', () => {
     expect(topoDoCorpo(s, -1, 0.5, 1, 1)).toBeNull();
     // y = 2 vira a última linha (dentro do corpo): sobe até a borda.
     expect(topoDoCorpo(s, 0.5, 2, 1, 1)).toBeCloseTo(0.25, 2);
+  });
+});
+
+describe('bordaDoCorpoPorLinha', () => {
+  /** Corpo nas colunas 20 a 79 (de 100) a partir da linha 40 (de 200); `parcial` é a fração coberta da coluna 19, ao lado da borda de fora. */
+  const corpo = (parcial = 0) => silhuetaDaMascara(mascara(100, 200, (i, j) => (j >= 40 && i >= 20 && i < 80 ? 1 : j >= 40 && i === 19 ? parcial : 0)), 100, 200)!;
+
+  it('lê a borda de cada lado, de fora para dentro, como fração da largura da foto', () => {
+    const s = corpo();
+    // A máscara é 0 ou 1: a borda cruza o limite (0,5) no meio do caminho entre o centro da coluna de fundo e o da coluna de corpo.
+    const esquerda = bordaDoCorpoPorLinha(s, 'esquerda', 100, 102);
+    const direita = bordaDoCorpoPorLinha(s, 'direita', 100, 102);
+    expect(esquerda).toHaveLength(3);
+    for (const b of esquerda) expect(b).toBeCloseTo(0.2, 3);
+    for (const b of direita) expect(b).toBeCloseTo(0.8, 3);
+    expect(esquerda[0]).toBeLessThan(0.2 + 0.001);
+    expect(esquerda[0]).toBeGreaterThan(0.19 + 0.001);
+  });
+
+  it('o meio-tom da borda dá a posição entre as colunas: coluna de fundo com 25% de corpo deixa a borda mais perto dela', () => {
+    const b = bordaDoCorpoPorLinha(corpo(0.25), 'esquerda', 100, 100)[0]!;
+    // Coluna 19 com 25% (64) fica fora do corpo e a 20 inteira dentro: a borda cruza 128 a (128 − 64) / (255 − 64) = 0,335 do caminho.
+    expect(b).toBeCloseTo((19 + 0.5 + 0.335) / 100, 3);
+    expect(b).toBeLessThan(bordaDoCorpoPorLinha(corpo(0), 'esquerda', 100, 100)[0]!);
+  });
+
+  it('linha sem corpo dá null, e linha fora da silhueta também: o resultado tem uma posição por linha pedida', () => {
+    const r = bordaDoCorpoPorLinha(corpo(), 'esquerda', 38, 41);
+    expect(r).toHaveLength(4);
+    expect(r[0]).toBeNull();
+    expect(r[1]).toBeNull();
+    expect(r[2]).toBeCloseTo(0.2, 3);
+    expect(r[3]).toBeCloseTo(0.2, 3);
+    const fora = bordaDoCorpoPorLinha(corpo(), 'esquerda', -2, 1);
+    expect(fora).toEqual([null, null, null, null]);
+    const abaixo = bordaDoCorpoPorLinha(corpo(), 'direita', 198, 201);
+    expect(abaixo.map((b) => b === null)).toEqual([false, false, true, true]);
+  });
+
+  it('corpo que já começa na borda da foto não dá borda (o contorno de verdade está cortado)', () => {
+    const colado = silhuetaDaMascara(mascara(100, 200, (i) => i < 60), 100, 200)!;
+    expect(bordaDoCorpoPorLinha(colado, 'esquerda', 10, 12)).toEqual([null, null, null]);
+    // Do outro lado a borda existe normalmente (coluna 60).
+    expect(bordaDoCorpoPorLinha(colado, 'direita', 10, 10)[0]).toBeCloseTo(0.6, 2);
+    const colado2 = silhuetaDaMascara(mascara(100, 200, (i) => i >= 40), 100, 200)!;
+    expect(bordaDoCorpoPorLinha(colado2, 'direita', 10, 12)).toEqual([null, null, null]);
+  });
+
+  it('um respingo da máscara, mais estreito que o trecho mínimo, não é a borda do corpo', () => {
+    // Largura 400: o trecho mínimo é de 5 colunas (1,2% da largura). O respingo de 3 colunas em 10 a 12 é ignorado; o corpo começa na coluna 100.
+    const comRespingo = (largura: number) => silhuetaDaMascara(mascara(400, 600, (i) => (i >= 10 && i < 10 + largura) || (i >= 100 && i < 300)), 400, 600)!;
+    expect(bordaDoCorpoPorLinha(comRespingo(3), 'esquerda', 50, 50)[0]).toBeCloseTo(0.25, 2);
+    // Com 5 colunas já conta como corpo.
+    expect(bordaDoCorpoPorLinha(comRespingo(5), 'esquerda', 50, 50)[0]).toBeCloseTo(10 / 400, 2);
+  });
+
+  it('o lado da leitura importa: o mesmo corpo dá bordas diferentes lido pela esquerda e pela direita', () => {
+    const s = silhuetaDaMascara(mascara(100, 200, (i, j) => i >= 20 + j / 10 && i < 80), 100, 200)!;
+    const e = bordaDoCorpoPorLinha(s, 'esquerda', 0, 199);
+    const d = bordaDoCorpoPorLinha(s, 'direita', 0, 199);
+    expect(e[150]!).toBeGreaterThan(e[10]!);
+    expect(d[150]!).toBeCloseTo(d[10]!, 2);
   });
 });

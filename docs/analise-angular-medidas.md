@@ -92,7 +92,7 @@ pontosDoPrumo(lm, vista, w, h, lado?)      // { medidaId, pontos, olhaPara?, avi
 indicador e polegar), por isso `punho-d/e` é à mão. Calcanhar e pé não entram em nenhuma medida automática: o
 retropé tem 4 pontos e o calcanhar seria só o de baixo do calcâneo, o que não vale mudar a ordem dos pontos.
 
-### Contorno do corpo (silhueta): margem superior do ombro
+### Contorno do corpo (silhueta): margem superior do ombro e curvas das costas
 
 O modelo marca o **centro** da articulação do ombro, que fica abaixo da margem superior que a clínica mede. Para o ponto de
 partida ficar mais perto da margem, o Automático da Postura em foto também pede ao modelo a **máscara de segmentação** (o que é
@@ -120,6 +120,38 @@ modelo não pode cruzar com outra detecção.
   vale pela medida inteira: mexer num dos dois ombros já o tira, mesmo que o outro não tenha sido conferido.
 - **Não é medida óssea.** A borda de cima do corpo na foto é a pele e a roupa sobre o ombro, não o acrômio. O profissional confere e
   arrasta cada ponto com a lupa, como antes.
+
+#### Curvas da coluna (perfil): cinco pontos pelo contorno das costas
+
+No perfil, o Automático também parte do contorno das costas para marcar os cinco pontos de `curvas-coluna` (C7, ápice da cifose,
+T12/L1, ápice da lordose e S1). O modelo não marca a coluna e o contorno da pele não mostra as vértebras: é uma **estimativa de
+superfície**, um ponto de partida para o profissional arrastar e conferir com a lupa (`colunaPeloContorno.ts`; a leitura da borda por
+linha é `bordaDoCorpoPorLinha`, em `silhueta.ts`). `cifose` e `lordose` de 4 pontos continuam só à mão.
+
+- **Que borda se lê.** A das costas: do lado da imagem oposto ao de onde o paciente olha. O sentido do olhar vem do nariz em relação
+  à orelha do lado da foto (ou da outra, se essa não aparecer), com folga de 2% da largura; sem isso, do lado do perfil (o direito
+  olha para a direita). A primeira coluna de corpo, lida de fora para dentro, só vale se o corpo continuar por um trecho mínimo
+  (1,2% da largura da máscara, no mínimo 2 pontos): um respingo da máscara não é a borda.
+- **Alturas** (frações do comprimento do tronco, do centro do ombro ao centro do quadril do modelo, para valerem em qualquer tamanho de
+  foto). O contorno é lido de 0,25 acima do ombro até 0,30 abaixo do quadril e suavizado (desvio de 0,6% da altura da foto, para
+  apagar os degraus da máscara). C7 fica 0,08 acima do ombro. O ápice da cifose é o ponto mais para trás entre 0,04 e 0,65 abaixo do
+  ombro. O ápice da lordose é o ponto mais para a frente depois dele (0,15 de folga no mínimo) até 0,10 abaixo do quadril. T12/L1 é
+  onde o contorno mais muda de rumo entre os dois ápices, e S1 onde mais muda de rumo entre o ápice da lordose e o ponto mais para
+  trás do bumbum (procurado até 0,30 abaixo do quadril). O ângulo de cada curva é o de sempre: quanto a linha dobra no ápice.
+- **Quando não marca** (a medida vai para "Não marquei:", com o motivo, e fica à mão): sem silhueta, ou com proporção diferente da
+  foto; tronco menor que 8% da altura da foto; ombro e quadril com mais de 0,5 do tronco de diferença na horizontal; faixa lida
+  fora da foto; contorno incompleto (buraco de mais de 2 linhas, ou corpo encostado na lateral da foto); degrau de mais de 0,06 do
+  tronco entre duas linhas seguidas (braço, mão ou cabelo fora do corpo); sem a curva do sacro depois da lombar; pontos que não
+  saem em ordem. Buracos de até 2 linhas são preenchidos.
+- **Aviso na tela e na nota.** Como nos ombros: o resultado leva "(estimativa: confira os pontos)" até o profissional mover um
+  ponto da medida (vale pela medida inteira), e a nota diz que os pontos da coluna ficaram onde o contorno das costas indicou as
+  curvas (estimativa de superfície), sem ajuste à mão. A origem mostrada diz "contorno das costas na foto (estimativa de
+  superfície); confira os 5 pontos e arraste o que estiver fora do lugar".
+- **Quanto confiar.** As frações vieram de **duas fotos de perfil de uma criança** (com as pernas cortadas) e não foram comparadas com
+  radiografia. Com o ombro e o quadril do modelo deslocados de propósito, o ápice, T12/L1, S1 e o ângulo da lordose não saíram do
+  lugar (seguem o contorno), mas o C7 anda com o ombro do modelo: um erro de 2% da altura da foto no ombro muda a cifose em cerca de
+  2° e um de 4%, em 3 a 5°. Costas retas dão um ápice impreciso (ou nenhum ponto); roupa folgada, cabelo comprido e braço atrás das
+  costas pioram ou bloqueiam o contorno. Não é o ângulo de Cobb.
 
 ### Medidas provisórias (a pelve)
 
@@ -273,7 +305,7 @@ Cautelas desta região:
 | `protracao-ombro` | Protração do ombro (C7–acrômio) | perfil | C7, acrômio | À mão (pontos ósseos) | — | ângulo da reta C7–acrômio com a horizontal |
 | `tronco-perfil` | Inclinação do tronco | perfil | ombro, quadril | Auto (lado do perfil) | centro do ombro e do quadril, não o acrômio nem o trocânter | desvio da vertical |
 | `cabeca-anterior` | Anteriorização da cabeça (orelha × ombro) | perfil | tragus (orelha), ombro (acrômio) | Auto (centro da orelha e do ombro do lado do perfil; o profissional arrasta até o tragus e o acrômio) | centro da orelha e do ombro, não o tragus nem o acrômio | ângulo da reta ombro–orelha com a vertical + `cabeça à frente/atrás do ombro` (só com o ângulo a partir do limite de sentido); mais `-cm`, a distância horizontal orelha–ombro, só com a escala marcada |
-| `curvas-coluna` | Curvas da coluna: cifose e lordose (estimativa de superfície, não é Cobb) | perfil | 5 pontos sobre a pele: C7, ápice da cifose, T12/L1, ápice da lordose, S1 | À mão (o modelo não marca a coluna) | — | cifose: ângulo de dobra no ápice marcado (entre a reta que chega e a que sai; 0° é reta); mais `-lordose`, o mesmo no ápice lombar |
+| `curvas-coluna` | Curvas da coluna: cifose e lordose (estimativa de superfície, não é Cobb) | perfil | 5 pontos sobre a pele: C7, ápice da cifose, T12/L1, ápice da lordose, S1 | Auto (pelo contorno das costas; o modelo não marca a coluna) | o contorno das costas na foto, não a coluna: estimativa de superfície, a conferir (ver a seção do contorno do corpo); sem silhueta ou sem curvas claras, à mão | cifose: ângulo de dobra no ápice marcado (entre a reta que chega e a que sai; 0° é reta); mais `-lordose`, o mesmo no ápice lombar |
 | `cifose` | Cifose torácica (estimativa de superfície, não é Cobb) | perfil | 4 pontos: 2 por reta, nas pontas da curva torácica | À mão (o modelo não marca a coluna) | — | ângulo agudo entre as duas retas (0 a 90°) |
 | `lordose` | Lordose lombar (estimativa de superfície, não é Cobb) | perfil | 4 pontos: 2 por reta, nas pontas da curva lombar | À mão | — | ângulo agudo entre as duas retas (0 a 90°) |
 | `pelve-perfil` | Inclinação pélvica (perfil) | perfil | EIPS, EIAS | À mão (o modelo não marca EIAS nem EIPS) | — | ângulo com a horizontal, `anterior` ou `posterior` |
@@ -291,9 +323,9 @@ pescoço (ângulos nos ombros e no topo), foi retirado em 16/12/2026 a pedido do
 **Anteriorização da cabeça e curvas da coluna (perfil).** A anteriorização usa só a orelha e o ombro, que o modelo marca; ela mede
 o quanto a reta ombro–orelha se afasta da vertical, com o lado dito pela palavra de `SENTIDO` e, com escala, a distância em cm
 (o rótulo na foto fica "10,3 cm · 19,8°"). Não entra no laudo postural: o laudo só tem texto para o que já tinha (CVA, cifose,
-lordose). As **curvas da coluna** não têm marcação automática: o MediaPipe não tem pontos da coluna, então o profissional marca cinco
-pontos na pele (de preferência com marcadores) e o app desenha a linha quebrada, prolonga a reta que chega a cada ápice
-(tracejada) e escreve o ângulo de dobra ali. Se o ápice marcado cair do lado contrário ao da curva esperada (cifose para trás,
+lordose). Nas **curvas da coluna** o MediaPipe não tem pontos da coluna: o Automático só parte do contorno das costas (seção do
+contorno do corpo) e, sem ele, o profissional marca cinco pontos na pele (de preferência com marcadores). Com os cinco pontos, o
+app desenha a linha quebrada, prolonga a reta que chega a cada ápice (tracejada) e escreve o ângulo de dobra ali. Se o ápice marcado cair do lado contrário ao da curva esperada (cifose para trás,
 lordose para a frente, conforme para onde o paciente olha), o texto avisa para conferir o ponto. Com a cifose e a lordose desta
 medida, o laudo reaproveita o texto de `cifose` e `lordose` (`chaveDoCatalogo`). Os dois valores continuam sendo estimativa de
 superfície, não o Cobb da radiografia.
@@ -442,6 +474,10 @@ nenhum estudo de ângulo de carregamento por foto de celular contra goniômetro;
 7. As proporções da estimativa da crista ilíaca (1,45 para fora e 0,2 do tronco para cima) **nunca foram comparadas com a crista
    marcada por um profissional**: são um palpite para a alça cair perto. Antes de pensar em tirar a conferência, medir o erro em
    fotos com a crista marcada à mão.
+8. As curvas da coluna pelo contorno das costas (`colunaPeloContorno`) foram calibradas em **duas fotos de perfil de uma criança**
+   (cifose e lordose de 23 a 26° e 30 a 35°, conforme o modelo), sem comparação com radiografia e sem adulto, roupa folgada, cabelo
+   comprido ou braço atrás das costas. As frações das janelas, o degrau de 0,06 e a leitura do sentido do olhar pelo nariz precisam de
+   mais casos. Antes de usar os números sem conferir os pontos, comparar com a coluna marcada à mão por um profissional.
 
 ## 10. Como acrescentar uma medida nova
 
