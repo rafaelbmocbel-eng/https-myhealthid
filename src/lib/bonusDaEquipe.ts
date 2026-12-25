@@ -57,6 +57,39 @@ export interface BonusNaGaveta {
   pedidos?: { id: string; item_nome: string; custo: number; codigo: string; valido_ate: string }[];
   pode_ajustar?: boolean;
   extrato?: LancamentoDoExtrato[];
+  // Os campos do piloto vieram depois: um servidor mais antigo não os devolve, e vale "sem piloto".
+  programa_ligado?: boolean;
+  piloto?: ParticipacaoNoPiloto;
+}
+
+/** Onde o cliente está no piloto do bônus. `modo` = o programa só vale para quem está no piloto; `pode_gerir` = só o administrador. */
+export interface ParticipacaoNoPiloto {
+  modo: boolean;
+  participa: boolean;
+  desde: string | null;
+  pode_gerir: boolean;
+}
+
+export interface ClienteDoPiloto {
+  paciente_id: string;
+  nome: string;
+  sobrenome: string | null;
+  profissional_nome: string | null;
+  desde: string;
+  saldo: number;
+}
+
+export interface PilotoDoBonus {
+  total: number;
+  clientes: ClienteDoPiloto[];
+}
+
+export interface CandidatoAoPiloto {
+  paciente_id: string;
+  nome: string;
+  sobrenome: string | null;
+  profissional_nome: string | null;
+  classificacao: string | null;
 }
 
 export interface ProgramaDeBonus {
@@ -79,6 +112,10 @@ export interface ProgramaDeBonus {
   v_nivel_platina: number;
   v_nivel_diamante: number;
   meta: number;
+  // O piloto veio depois: um servidor mais antigo não devolve, e vale "sem piloto".
+  so_piloto?: boolean;
+  aberto_a_todos_desde?: string | null;
+  piloto_total?: number;
   // Os campos de convite vieram depois: um servidor mais antigo não os devolve, e valem os padrões de PADRAO_DOS_CONVITES.
   convites_ativo?: boolean;
   v_convite_amigo?: number;
@@ -230,6 +267,10 @@ const ERROS_DA_EQUIPE: Record<string, string> = {
   convite_ja_resolvido: 'Este convite já foi resolvido e não pode mais ser cancelado.',
   sem_acesso: 'Você não tem acesso a este cliente para fazer isso.',
   tipo_invalido: 'Escolha se foi um amigo ou um familiar.',
+  troca_pendente: 'Este cliente tem um pedido de troca esperando. Entregue ou recuse o pedido antes de tirar do piloto.',
+  convites_so_sem_piloto: 'Enquanto o piloto estiver valendo, os convites ficam desligados. Primeiro se testa o bônus.',
+  cliente_fora_da_equipe: 'Algum cliente escolhido não é da sua equipe ou ainda não aceitou o termo atual. Atualize a busca.',
+  nao_esta_no_piloto: 'Este cliente já não está no piloto. Atualize a tela.',
 };
 
 export function textoDoErroDaEquipe(mensagem: string | undefined): string {
@@ -251,6 +292,7 @@ export function textoDoLimiteDoItem(item: Pick<ItemDoCatalogo, 'limite_qtd' | 'l
 /** Valores digitados: ficam como texto até o servidor receber. */
 export interface RascunhoDoPrograma {
   ativo: boolean;
+  so_piloto: boolean;
   convites_ativo: boolean;
   convite_quando: QuandoOConviteConta;
   convite_exige_sessao: boolean;
@@ -276,7 +318,7 @@ export interface RascunhoDoPrograma {
   convite_validade_dias: string;
 }
 
-export type CampoDoPrograma = Exclude<keyof RascunhoDoPrograma, 'ativo' | 'convites_ativo' | 'convite_quando' | 'convite_exige_sessao'>;
+export type CampoDoPrograma = Exclude<keyof RascunhoDoPrograma, 'ativo' | 'so_piloto' | 'convites_ativo' | 'convite_quando' | 'convite_exige_sessao'>;
 
 /** Faixa que o servidor aceita em cada campo (a mesma das restrições da tabela). */
 export const LIMITES_DO_PROGRAMA: Record<CampoDoPrograma, { min: number; max: number; rotulo: string; decimal?: boolean }> = {
@@ -311,6 +353,7 @@ function comoTexto(n: number): string {
 export function rascunhoDoPrograma(p: ProgramaDeBonus): RascunhoDoPrograma {
   const r = {
     ativo: p.ativo,
+    so_piloto: p.so_piloto ?? false,
     convites_ativo: p.convites_ativo ?? PADRAO_DOS_CONVITES.convites_ativo,
     convite_quando: p.convite_quando ?? PADRAO_DOS_CONVITES.convite_quando,
     convite_exige_sessao: p.convite_exige_sessao ?? PADRAO_DOS_CONVITES.convite_exige_sessao,
@@ -348,7 +391,8 @@ export function validarPrograma(r: RascunhoDoPrograma): ErrosDoFormulario {
 
 export function programaParaEnvio(r: RascunhoDoPrograma): Record<string, number | boolean | string> {
   const dados: Record<string, number | boolean | string> = {
-    ativo: r.ativo, convites_ativo: r.convites_ativo, convite_quando: r.convite_quando, convite_exige_sessao: r.convite_exige_sessao,
+    ativo: r.ativo, so_piloto: r.so_piloto, convites_ativo: r.so_piloto ? false : r.convites_ativo,
+    convite_quando: r.convite_quando, convite_exige_sessao: r.convite_exige_sessao,
   };
   for (const campo of CAMPOS_DO_PROGRAMA) dados[campo] = lerNumero(r[campo], LIMITES_DO_PROGRAMA[campo].decimal);
   return dados;
@@ -362,6 +406,16 @@ export function programaMudou(original: ProgramaDeBonus, r: RascunhoDoPrograma):
 /** Ligar o programa de novo (estava desligado) grava hoje como o início: pede confirmação antes. */
 export function estaLigandoAgora(original: ProgramaDeBonus, r: RascunhoDoPrograma): boolean {
   return r.ativo && !original.ativo;
+}
+
+/** Passar de "todos os clientes" para "só o piloto" com o programa já valendo: quem está fora deixa de ver e de ganhar. */
+export function estaFechandoNoPiloto(original: ProgramaDeBonus, r: RascunhoDoPrograma): boolean {
+  return original.ativo && !(original.so_piloto ?? false) && r.so_piloto;
+}
+
+/** Passar de "só o piloto" para "todos os clientes": o bônus abre para quem estava fora, a partir de hoje. */
+export function estaAbrindoParaTodos(original: ProgramaDeBonus, r: RascunhoDoPrograma): boolean {
+  return (original.so_piloto ?? false) && !r.so_piloto;
 }
 
 /** Ligar os convites (estavam desligados) abre o link público e a aba Convidar dos clientes: pede confirmação antes. */
@@ -531,3 +585,28 @@ export function valorDoAjuste(sentido: SentidoDoAjuste, valor: string): number {
   const n = lerNumero(valor);
   return sentido === 'menos' ? -n : n;
 }
+
+/** Nome e sobrenome do jeito que aparecem nas listas do piloto. */
+export function nomeNoPiloto(c: Pick<ClienteDoPiloto, 'nome' | 'sobrenome'>): string {
+  return [c.nome, c.sobrenome].map(parte => (parte ?? '').trim()).filter(Boolean).join(' ');
+}
+
+/** Duas letras para o círculo ao lado do nome (primeira do nome e primeira do sobrenome). */
+export function iniciaisNoPiloto(c: Pick<ClienteDoPiloto, 'nome' | 'sobrenome'>): string {
+  const primeira = (s: string | null) => (s ?? '').trim().charAt(0).toUpperCase();
+  return `${primeira(c.nome)}${primeira(c.sobrenome)}` || '?';
+}
+
+export const NOMES_DA_CLASSIFICACAO: Record<string, string> = {
+  inicio: 'Início', bronze: 'Bronze', prata: 'Prata', ouro: 'Ouro', platina: 'Platina', diamante: 'Diamante',
+};
+
+/** "No piloto desde 26/12" para a etiqueta do perfil. */
+export function textoDoPilotoDesde(desde: string | null): string {
+  return desde ? `No piloto desde ${dataCurtaDoBonus(desde)}` : 'No piloto';
+}
+
+export const TEXTO_DO_GRUPO_DE_TESTE = 'Você está num grupo pequeno que testa o bônus. As regras podem mudar durante o teste.';
+
+/** Quantos clientes a lista mostra antes de "ver todos". */
+export const CLIENTES_VISIVEIS_NO_PILOTO = 5;

@@ -55,7 +55,8 @@ e **não entrega nada sozinho**. Quem manda é a **sequência de meses**, não a
 
 O cartão em si não dá desconto. O desconto pequeno (no máximo 10% numa sessão, uma vez por mês) e os brindes vêm da troca de
 **bônus** (ver `docs/bonus-do-cliente.md`), que o Rafael pediu depois. As regras dos conselhos profissionais sobre oferta de vantagem
-continuam valendo: confirmar com advogado e contador antes de ligar o programa.
+continuam valendo: confirmar com advogado e contador antes de ligar o programa. O bônus pode ser testado primeiro com um grupo pequeno de clientes (**piloto**, escolhido pelo administrador): quem está fora
+do piloto não vê a aba Bônus, mas o cartão, os pontos e a classificação seguem iguais para todos.
 
 ### Relação com o XP e as Recompensas
 

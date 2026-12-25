@@ -63,6 +63,8 @@ export interface BonusDoCliente {
   itens?: ItemDeTroca[];
   pedidos?: PedidoDeTroca[];
   convites?: ResumoDosConvites;
+  /** O programa está em piloto e o cliente é de um grupo de teste. */
+  piloto?: boolean;
 }
 
 export interface LancamentoDoExtrato {

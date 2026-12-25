@@ -11,6 +11,7 @@ import {
   textoDoRodapeDosBonus, textoDoVencimento,
   type BonusDoCliente as Bonus, type FormaDeGanharBonus, type ItemDeTroca, type PedidoDeTroca,
 } from '@/lib/bonusDoCliente';
+import { TEXTO_DO_GRUPO_DE_TESTE } from '@/lib/bonusDaEquipe';
 import { textoDoConvidar } from '@/lib/convitesDoCliente';
 import { cn } from '@/lib/utils';
 
@@ -135,6 +136,14 @@ function ComoGanharBonus({ bonus }: { bonus: Bonus }) {
   );
 }
 
+function AvisoDoGrupoDeTeste() {
+  return (
+    <section aria-label="Grupo de teste" className="rounded-2xl border border-[#E0B13C] bg-[#FFF8E1] px-4 py-3.5 text-[13.5px] leading-normal text-[#5C4300] dark:bg-yellow-900/20 dark:text-yellow-100">
+      <strong>Grupo de teste.</strong> {TEXTO_DO_GRUPO_DE_TESTE}
+    </section>
+  );
+}
+
 function ConvidarAgora({ bonus, aoConvidar }: { bonus: Bonus; aoConvidar: () => void }) {
   return (
     <section className="flex flex-col gap-2.5 rounded-2xl border border-[#E0B13C] bg-[#FFF8E1] p-[18px] dark:bg-yellow-900/20" aria-label="Convidar alguém">
@@ -199,6 +208,7 @@ export default function BonusDoCliente({ pacienteId, bonus, aoConvidar }: { paci
   } else {
     corpo = (
       <div className="flex flex-col gap-7">
+        {bonus.piloto && <AvisoDoGrupoDeTeste />}
         <Saldo bonus={bonus} aoTrocar={() => setVista('trocar')} aoExtrato={() => setVista('extrato')} />
         <PedidosAbertos pedidos={bonus.pedidos ?? []} aoAbrir={pedido => setAberto({ pedido, saldo: null })} />
         <ComoGanharBonus bonus={bonus} />

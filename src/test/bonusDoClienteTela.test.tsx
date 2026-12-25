@@ -135,6 +135,20 @@ describe('Cartão com bônus: quando a aba existe', () => {
     expect(screen.queryByText('Seus bônus')).toBeNull();
   });
 
+  it('cliente do piloto vê o aviso de grupo de teste na aba Bônus; fora do piloto não há aviso', async () => {
+    servidor({ bonus: bonus({ piloto: true }) });
+    const a = abrir('/paciente/cartao?aba=bonus');
+    const aviso = await screen.findByRole('region', { name: 'Grupo de teste' });
+    expect(within(aviso).getByText('Grupo de teste.')).toBeTruthy();
+    expect(within(aviso).getByText(/Você está num grupo pequeno que testa o bônus\. As regras podem mudar durante o teste\./)).toBeTruthy();
+    a.unmount();
+
+    servidor({ bonus: bonus({ piloto: false }) });
+    abrir('/paciente/cartao?aba=bonus');
+    expect(await screen.findByText('Seus bônus')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Grupo de teste' })).toBeNull();
+  });
+
   it('tocar em Bônus troca o painel e tocar em Meu cartão volta', async () => {
     servidor({ bonus: bonus() });
     abrir('/paciente/cartao');

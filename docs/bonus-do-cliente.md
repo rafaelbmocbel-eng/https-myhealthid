@@ -78,6 +78,7 @@ Nenhuma tabela é aberta ao app. Tudo passa por funções (RPC) que conferem que
 3. **Free x premium**: nesta etapa todo cliente do programa ganha. Falta decidir se o bônus é só do premium.
 4. **Ligar o programa**: só o administrador liga. Antes, revisar os valores de exemplo e o custo estimado (1 bônus ≈ R$ 0,20).
 5. **Etapa 2** (convites): construída, veja a seção abaixo. Nasce desligada.
+6. **Piloto** (testar com um grupo pequeno antes de abrir para todos): construído, veja a seção **Piloto do bônus** no fim deste arquivo.
 
 ---
 
@@ -169,3 +170,58 @@ motivo.
 3. **Limite de tentativas** no link público.
 4. **Aspecto fiscal e dos conselhos** (mesmo ponto da etapa 1), agora também para o bônus de indicação.
 5. **Presentear sessão a um amigo** (etapa 3): já desenhada (4 telas mostradas ao Rafael), **não construída**. Fica para depois do teste do bônus e só começa com o OK dele.
+
+---
+
+# Piloto do bônus: testar com um grupo pequeno
+
+Pedido do Rafael: antes de abrir o bônus para todos, ligar só para os clientes que ele escolher. Desenho aprovado (3 telas: regras,
+perfil do cliente e app do cliente). Migração: `20261225150000_bonus_piloto.sql`. Teste de banco:
+`supabase/tests/database/47_piloto_do_bonus.test.sql`. Nada vem ligado: o programa continua desligado até o administrador ligar.
+
+## Como funciona
+
+- **Quem participa** (Configurações › Bônus do cliente): "Todos os clientes" ou "Só os clientes do piloto". A chave é `so_piloto` em
+  `bonus_programas` (padrão: desligada). Quem está fora do piloto **não vê a aba Bônus, não ganha, não troca e não aparece em ajuste**:
+  para o servidor, o programa não existe para ele. Cartão, pontos e classificação seguem como hoje.
+- **Quem está no piloto** fica na tabela `bonus_piloto_clientes` (fechada ao app, só funções). Só o **dono do programa** (administrador
+  da clínica, ou profissional sem clínica) escolhe quem entra e quem sai; a lista só aceita clientes da equipe dele que já aceitaram o termo.
+- **Sem contar o passado**: cada cliente começa a ganhar no dia em que entra (`desde`). Sessões, pagamentos e check-ins anteriores não
+  geram bônus. Quem sai e volta recomeça no dia da volta.
+- **Tirar do piloto guarda o saldo**: o servidor apura o que o cliente ganhou até aquele dia, marca `saiu_em` e para de contar. O saldo e o
+  extrato ficam; se voltar, retoma de onde estava. **Desvio do desenho, de propósito:** com um pedido de troca esperando, o servidor
+  recusa tirar (`troca_pendente`). Primeiro a equipe entrega ou recusa o pedido; senão o cliente ficaria com um código que ninguém honra.
+- **Convites ficam desligados no piloto** (`bonus_programas_piloto_sem_convites`: não existe piloto com convites ligados). Primeiro se
+  testa o bônus; os convites vêm depois.
+- **Abrir para todos**: ao passar de piloto para "Todos os clientes", o servidor grava `aberto_a_todos_desde` (hoje). Quem estava no piloto
+  mantém o que ganhou e a data de entrada; quem nunca esteve começa a contar a partir desse dia. Passar de "todos" para piloto, com o
+  programa valendo, também pede confirmação na tela.
+
+## Funções
+
+- Administrador (dono do programa; os outros recebem `so_administrador`): `bonus_piloto_listar`, `bonus_piloto_buscar` (2 letras ou
+  mais, no máximo 20, sem quem já está no piloto), `bonus_piloto_adicionar` (até 50 de uma vez), `bonus_piloto_tirar`.
+- `bonus_programa_salvar` aceita `so_piloto` (recusa piloto com convites: `convites_so_sem_piloto`); `bonus_programa_obter` devolve
+  `so_piloto`, `aberto_a_todos_desde` e `piloto_total`.
+- `bonus_do_cliente_da_equipe` devolve `programa_ligado` e `piloto {modo, participa, desde, pode_gerir}` mesmo para quem está fora;
+  `bonus_do_cliente` (cliente) devolve `piloto: true` quando o programa está em piloto.
+- Internas (fechadas a anon/authenticated): `_bonus_programa_bruto` (o programa da clínica, sem olhar o piloto) e
+  `_bonus_programa_do_paciente` (devolve vazio a quem não participa). Tudo que ganha, troca, ajusta ou convida passa por esta última.
+
+## Telas
+
+- Administrador: `ConfiguracoesBonus.tsx` com `PilotoDoBonus.tsx` (`QuemParticipa`, `ClientesDoPiloto`, `AdicionarAoPiloto`,
+  `ComoOPilotoTermina`). Mostra 5 clientes e "ver todos". O interruptor dos convites fica desligado e travado enquanto vale o piloto.
+- Perfil do cliente (gaveta do cartão): `BonusNaGaveta.tsx` mostra "No piloto desde dd/mm" e a chave **Participa do piloto** (só para o
+  administrador). Quem está fora vê "Fora do piloto" com a explicação; com o programa desligado, nada aparece.
+- App do cliente: aviso amarelo **Grupo de teste** no topo da aba Bônus ("Você está num grupo pequeno que testa o bônus. As regras
+  podem mudar durante o teste."). Quem não está no piloto nem vê a aba.
+
+## Pontos para decidir (Rafael) antes de ligar o piloto
+
+1. **Texto jurídico / LGPD**: o aviso "Grupo de teste" é só orientação de uso. Os textos de LGPD do bônus e dos convites (rascunho T1 a T3)
+   seguem **sem OK**; nada foi publicado.
+2. **Contador e advogado**: confirmar o aspecto fiscal e dos conselhos antes de ligar, mesmo só para o piloto.
+3. **"Pagamento em dia"** depende de o profissional registrar a sessão como paga.
+4. **Free x premium**: quem entra no piloto é escolha manual do administrador; a regra de elegibilidade continua em aberto.
+5. **Presentear sessão** (etapa 3) continua desenhada e **não construída**, para depois do teste.

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { CHAVE_DO_CARTAO_DA_EQUIPE, CHAVE_DOS_CARTOES, SemAcessoAoCartao } from '@/hooks/useCartaoDaEquipe';
-import type { BonusNaGaveta, ProgramaComCatalogo, TrocasDaEquipe } from '@/lib/bonusDaEquipe';
+import type { BonusNaGaveta, CandidatoAoPiloto, PilotoDoBonus, ProgramaComCatalogo, TrocasDaEquipe } from '@/lib/bonusDaEquipe';
 
 // As funções do bônus nasceram numa migração e ainda não estão nos tipos gerados do Supabase.
 type Resposta<T> = PromiseLike<{ data: T | null; error: { message: string; code?: string } | null }>;
@@ -16,6 +16,10 @@ interface BancoDoBonusDaEquipe {
   rpc(funcao: 'bonus_programa_obter'): Resposta<ProgramaComCatalogo>;
   rpc(funcao: 'bonus_programa_salvar', argumentos: { p_dados: Record<string, unknown> }): Resposta<ProgramaComCatalogo>;
   rpc(funcao: 'bonus_item_salvar', argumentos: { p_item: Record<string, unknown> }): Resposta<{ id: string; itens: ProgramaComCatalogo['itens'] }>;
+  rpc(funcao: 'bonus_piloto_listar'): Resposta<PilotoDoBonus>;
+  rpc(funcao: 'bonus_piloto_buscar', argumentos: { p_busca: string }): Resposta<CandidatoAoPiloto[]>;
+  rpc(funcao: 'bonus_piloto_adicionar', argumentos: { p_pacientes: string[] }): Resposta<{ adicionados: number; total: number }>;
+  rpc(funcao: 'bonus_piloto_tirar', argumentos: { p_paciente: string }): Resposta<{ total: number }>;
 }
 const banco = supabase as unknown as BancoDoBonusDaEquipe;
 
@@ -23,6 +27,8 @@ export const CHAVE_DA_CONTAGEM_DE_TROCAS = 'bonus-trocas-contagem';
 export const CHAVE_DAS_TROCAS = 'bonus-trocas-da-equipe';
 export const CHAVE_DO_BONUS_NA_GAVETA = 'bonus-na-gaveta';
 export const CHAVE_DO_PROGRAMA_DE_BONUS = 'bonus-programa';
+export const CHAVE_DO_PILOTO_DO_BONUS = 'bonus-piloto';
+export const CHAVE_DA_BUSCA_DO_PILOTO = 'bonus-piloto-busca';
 
 /** O servidor recusou por regra (não é o dono do programa, saldo curto...). A mensagem traz o código da regra. */
 export class RecusaDoBonus extends Error {
@@ -35,7 +41,7 @@ export class RecusaDoBonus extends Error {
 }
 
 export function erroDoServidor(erro: { message: string; code?: string }): Error {
-  if (erro.code === '42501' && !/so_|dono/.test(erro.message)) return new SemAcessoAoCartao();
+  if (erro.code === '42501' && !/so_|dono|cliente_fora_da_equipe/.test(erro.message)) return new SemAcessoAoCartao();
   return new RecusaDoBonus(erro.message, erro.code);
 }
 
@@ -175,4 +181,67 @@ export function useSalvarItem() {
       queryClient.invalidateQueries({ queryKey: ['bonus-do-cliente'] }),
     ]),
   });
+}
+
+/** Quem está no piloto do bônus (só o administrador; para os outros a recusa chega como erro). */
+export function usePilotoDoBonus(ativo = true) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: [CHAVE_DO_PILOTO_DO_BONUS, user?.id],
+    enabled: !!user && ativo,
+    staleTime: 15_000,
+    retry: false,
+    queryFn: async (): Promise<PilotoDoBonus> => {
+      const { data, error } = await banco.rpc('bonus_piloto_listar');
+      if (error) throw erroDoServidor(error);
+      if (!data) throw new Error('O servidor não devolveu a lista do piloto.');
+      return data;
+    },
+  });
+}
+
+/** Clientes da equipe que ainda não estão no piloto, pelo nome. Menos de 2 letras não busca. */
+export function useBuscaDoPiloto(busca: string) {
+  const { user } = useAuth();
+  const termo = busca.trim();
+  return useQuery({
+    queryKey: [CHAVE_DA_BUSCA_DO_PILOTO, user?.id, termo],
+    enabled: !!user && termo.length >= 2,
+    staleTime: 10_000,
+    retry: false,
+    queryFn: async (): Promise<CandidatoAoPiloto[]> => {
+      const { data, error } = await banco.rpc('bonus_piloto_buscar', { p_busca: termo });
+      if (error) throw erroDoServidor(error);
+      return data ?? [];
+    },
+  });
+}
+
+export function useAcoesDoPiloto() {
+  const queryClient = useQueryClient();
+  const aoTerminar = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: [CHAVE_DO_PILOTO_DO_BONUS] }),
+    queryClient.invalidateQueries({ queryKey: [CHAVE_DA_BUSCA_DO_PILOTO] }),
+    queryClient.invalidateQueries({ queryKey: [CHAVE_DO_PROGRAMA_DE_BONUS] }),
+    queryClient.invalidateQueries({ queryKey: [CHAVE_DO_BONUS_NA_GAVETA] }),
+    queryClient.invalidateQueries({ queryKey: [CHAVE_DAS_TROCAS] }),
+    queryClient.invalidateQueries({ queryKey: ['bonus-do-cliente'] }),
+  ]);
+  const adicionar = useMutation({
+    mutationFn: async (pacientes: string[]) => {
+      const { data, error } = await banco.rpc('bonus_piloto_adicionar', { p_pacientes: pacientes });
+      if (error) throw erroDoServidor(error);
+      return data;
+    },
+    onSettled: aoTerminar,
+  });
+  const tirar = useMutation({
+    mutationFn: async (paciente: string) => {
+      const { data, error } = await banco.rpc('bonus_piloto_tirar', { p_paciente: paciente });
+      if (error) throw erroDoServidor(error);
+      return data;
+    },
+    onSettled: aoTerminar,
+  });
+  return { adicionar, tirar };
 }

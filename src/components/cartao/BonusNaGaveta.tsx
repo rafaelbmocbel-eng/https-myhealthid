@@ -1,11 +1,16 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { TEXTO_SUAVE } from '@/components/cartao/Selos';
-import { useAjusteDeBonus, useBonusNaGaveta } from '@/hooks/useBonusDaEquipe';
+import { useAcoesDoPiloto, useAjusteDeBonus, useBonusNaGaveta } from '@/hooks/useBonusDaEquipe';
 import {
-  textoDoErroDaEquipe, textoDoPrazoDaTroca, validarAjuste, valorDoAjuste, type SentidoDoAjuste,
+  textoDoErroDaEquipe, textoDoPilotoDesde, textoDoPrazoDaTroca, validarAjuste, valorDoAjuste, type ParticipacaoNoPiloto, type SentidoDoAjuste,
 } from '@/lib/bonusDaEquipe';
 import { linhaDoExtrato, textoDeBonus, textoDoVencimento, type LancamentoDoExtrato } from '@/lib/bonusDoCliente';
 import { cn } from '@/lib/utils';
@@ -132,11 +137,94 @@ function Ajuste({ pacienteId, aberto, aoFechar }: { pacienteId: string; aberto: 
   );
 }
 
+const ETIQUETA = 'flex-none rounded-full px-3 py-1 text-xs font-semibold';
+
+/** A chave "Participa do piloto". Só o administrador (pode_gerir) a vê; quem entra começa a ganhar hoje, quem sai guarda o saldo. */
+function ChaveDoPiloto({ pacienteId, piloto }: { pacienteId: string; piloto: ParticipacaoNoPiloto }) {
+  const { adicionar, tirar } = useAcoesDoPiloto();
+  const [tirando, setTirando] = useState(false);
+  const ocupado = adicionar.isPending || tirar.isPending;
+
+  const colocar = async () => {
+    try {
+      await adicionar.mutateAsync([pacienteId]);
+      toast.success('Cliente no piloto. Começa a ganhar bônus a partir de hoje.');
+    } catch (e) {
+      console.error('[BonusNaGaveta] colocar no piloto falhou:', e);
+      toast.error(textoDoErroDaEquipe(e instanceof Error ? e.message : undefined));
+    }
+  };
+
+  const confirmarSaida = async () => {
+    setTirando(false);
+    try {
+      await tirar.mutateAsync(pacienteId);
+      toast.success('Cliente fora do piloto. O saldo fica guardado.');
+    } catch (e) {
+      console.error('[BonusNaGaveta] tirar do piloto falhou:', e);
+      toast.error(textoDoErroDaEquipe(e instanceof Error ? e.message : undefined));
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-[#E0B13C]/50 pt-3">
+      <label className="flex items-center justify-between gap-3">
+        <span className="flex min-w-0 flex-col">
+          <span className="text-sm font-bold">Participa do piloto</span>
+          <span className={cn('text-[13px] leading-snug', TEXTO_SUAVE)}>
+            {piloto.participa
+              ? 'Só o administrador mexe. Tirar guarda o saldo e para de contar.'
+              : 'Ao ligar, o cliente começa a ganhar bônus a partir de hoje.'}
+          </span>
+        </span>
+        <Switch
+          checked={piloto.participa}
+          disabled={ocupado}
+          aria-label="Participa do piloto"
+          onCheckedChange={v => { if (v) void colocar(); else setTirando(true); }}
+        />
+      </label>
+      <AlertDialog open={tirando} onOpenChange={setTirando}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Tirar este cliente do piloto?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Ele deixa de ver a aba Bônus e para de ganhar. O saldo fica guardado e volta se ele voltar para o piloto. As sessões que acontecerem fora do piloto não geram bônus depois.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="min-h-11">Voltar</AlertDialogCancel>
+            <AlertDialogAction className="min-h-11" onClick={() => void confirmarSaida()}>Tirar do piloto</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+function ForaDoPiloto({ pacienteId, piloto }: { pacienteId: string; piloto: ParticipacaoNoPiloto }) {
+  return (
+    <section aria-label="Bônus do cliente" className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs font-semibold uppercase tracking-[0.08em] text-[#7A5600] dark:text-yellow-200">Bônus</span>
+        <span className={cn(ETIQUETA, 'bg-[#EEF1F6] text-[#566074] dark:bg-white/10 dark:text-muted-foreground')}>Fora do piloto</span>
+      </div>
+      <p className={cn('m-0 text-[13.5px] leading-normal', TEXTO_SUAVE)}>
+        Este cliente <strong>não vê</strong> o bônus e <strong>não ganha</strong> bônus por enquanto. O cartão, os pontos e a classificação seguem normais.
+      </p>
+      {piloto.pode_gerir && <ChaveDoPiloto pacienteId={pacienteId} piloto={piloto} />}
+    </section>
+  );
+}
+
 /** O saldo de bônus do cliente dentro da gaveta do cartão. Sem programa ligado ou sem permissão, o bloco não aparece. */
 export default function BonusNaGaveta({ pacienteId }: { pacienteId: string }) {
   const { data } = useBonusNaGaveta(pacienteId);
   const [ajustando, setAjustando] = useState(false);
-  if (!data || !data.ativo || data.saldo === undefined) return null;
+  if (!data) return null;
+  const piloto = data.piloto;
+  if (!data.ativo && piloto?.modo && !piloto.participa && data.programa_ligado) return <ForaDoPiloto pacienteId={pacienteId} piloto={piloto} />;
+  if (!data.ativo || data.saldo === undefined) return null;
 
   const vence = textoDoVencimento(data.vencem);
   const pedidos = data.pedidos ?? [];
@@ -147,7 +235,12 @@ export default function BonusNaGaveta({ pacienteId }: { pacienteId: string }) {
     <section aria-label="Bônus do cliente" className="flex flex-col gap-3 rounded-2xl border border-[#E0B13C] bg-[#FFF8E1] p-5 dark:bg-yellow-900/20">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
-          <span className="text-xs font-semibold uppercase tracking-[0.08em] text-[#7A5600] dark:text-yellow-200">Bônus</span>
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-[0.08em] text-[#7A5600] dark:text-yellow-200">Bônus</span>
+            {piloto?.modo && piloto.participa && (
+              <span className={cn(ETIQUETA, 'bg-[#E4F4EC] text-[#1B7F4E] dark:bg-emerald-900/30 dark:text-emerald-300')}>{textoDoPilotoDesde(piloto.desde)}</span>
+            )}
+          </span>
           <span className="text-[34px] font-extrabold leading-none tabular-nums text-[#5C4300] dark:text-[#F2C45A]">{data.saldo.toLocaleString('pt-BR')}</span>
           {vence && <span className={cn('text-[13px]', TEXTO_SUAVE)}>{vence}</span>}
           {(data.reservado ?? 0) > 0 && <span className={cn('text-[13px]', TEXTO_SUAVE)}>{textoDeBonus(data.reservado ?? 0)} reservados em pedidos</span>}
@@ -190,6 +283,8 @@ export default function BonusNaGaveta({ pacienteId }: { pacienteId: string }) {
           </ul>
         </details>
       )}
+
+      {piloto?.modo && piloto.participa && piloto.pode_gerir && <ChaveDoPiloto pacienteId={pacienteId} piloto={piloto} />}
 
       <p className={cn('m-0 text-xs leading-normal', TEXTO_SUAVE)}>
         Todo ajuste manual pede o motivo e fica no extrato com o nome de quem fez.

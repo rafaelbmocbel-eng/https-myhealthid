@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-  cenariosDeCusto, custoEstimadoDoMes, estaLigandoAgora, filtrarTrocas, formatarReaisCurto, ganhoDoClienteFiel, itemEmBranco, itemParaEnvio,
+  cenariosDeCusto, custoEstimadoDoMes, estaAbrindoParaTodos, estaFechandoNoPiloto, estaLigandoAgora, iniciaisNoPiloto, nomeNoPiloto,
+  textoDoPilotoDesde, filtrarTrocas, formatarReaisCurto, ganhoDoClienteFiel, itemEmBranco, itemParaEnvio,
   lerNumero, programaMudou, programaParaEnvio, rascunhoDoItem, rascunhoDoPrograma, textoDeQuemEntregou, textoDoErroDaEquipe,
   textoDoItemNaTroca, textoDoLimiteDoItem, textoDoPedidoEm, textoDoPrazoDaTroca, textoDosMaisEntregues, validarAjuste, validarItem,
   validarPrograma, valorDoAjuste,
@@ -233,5 +234,72 @@ describe('ajuste manual', () => {
   it('tirar bônus vira número negativo', () => {
     expect(valorDoAjuste('mais', '30')).toBe(30);
     expect(valorDoAjuste('menos', '30')).toBe(-30);
+  });
+});
+
+describe('Piloto do bônus: o que o formulário envia e quando pede confirmação', () => {
+  it('programa sem piloto: o rascunho nasce com piloto desligado e o envio leva os dois campos', () => {
+    const r = rascunhoDoPrograma(programa());
+    expect(r.so_piloto).toBe(false);
+    const envio = programaParaEnvio(r);
+    expect(envio.so_piloto).toBe(false);
+    expect(envio.convites_ativo).toBe(false);
+  });
+
+  it('servidor antigo, sem o campo do piloto, vale como "todos os clientes"', () => {
+    const antigo = programa();
+    expect('so_piloto' in antigo).toBe(false);
+    expect(rascunhoDoPrograma(antigo).so_piloto).toBe(false);
+    expect(programaMudou(antigo, rascunhoDoPrograma(antigo))).toBe(false);
+  });
+
+  it('com piloto, o envio nunca leva convites ligados, mesmo que o rascunho tenha sobrado ligado', () => {
+    const r = { ...rascunhoDoPrograma(programa({ convites_ativo: true })), so_piloto: true };
+    expect(r.convites_ativo).toBe(true);
+    expect(programaParaEnvio(r)).toMatchObject({ so_piloto: true, convites_ativo: false });
+  });
+
+  it('sem piloto, os convites seguem o que o administrador escolheu', () => {
+    expect(programaParaEnvio(rascunhoDoPrograma(programa({ convites_ativo: true }))).convites_ativo).toBe(true);
+  });
+
+  it('mudar só a chave do piloto conta como alteração a salvar', () => {
+    const p = programa();
+    expect(programaMudou(p, { ...rascunhoDoPrograma(p), so_piloto: true })).toBe(true);
+  });
+
+  it('passar para o piloto só pede confirmação com o programa já valendo para todos', () => {
+    const valendo = programa({ ativo: true, desde: '2026-12-23' });
+    expect(estaFechandoNoPiloto(valendo, { ...rascunhoDoPrograma(valendo), so_piloto: true })).toBe(true);
+    expect(estaFechandoNoPiloto(valendo, rascunhoDoPrograma(valendo))).toBe(false);
+    const desligado = programa();
+    expect(estaFechandoNoPiloto(desligado, { ...rascunhoDoPrograma(desligado), so_piloto: true })).toBe(false);
+    const jaPiloto = programa({ ativo: true, desde: '2026-12-23', so_piloto: true });
+    expect(estaFechandoNoPiloto(jaPiloto, rascunhoDoPrograma(jaPiloto))).toBe(false);
+  });
+
+  it('abrir para todos pede confirmação só quando estava em piloto', () => {
+    const emPiloto = programa({ ativo: true, desde: '2026-12-23', so_piloto: true });
+    expect(estaAbrindoParaTodos(emPiloto, { ...rascunhoDoPrograma(emPiloto), so_piloto: false })).toBe(true);
+    expect(estaAbrindoParaTodos(emPiloto, rascunhoDoPrograma(emPiloto))).toBe(false);
+    const paraTodos = programa({ ativo: true, desde: '2026-12-23' });
+    expect(estaAbrindoParaTodos(paraTodos, rascunhoDoPrograma(paraTodos))).toBe(false);
+  });
+
+  it('nome, iniciais e etiqueta do piloto', () => {
+    expect(nomeNoPiloto({ nome: 'CLARA', sobrenome: 'ROCHA' })).toBe('CLARA ROCHA');
+    expect(nomeNoPiloto({ nome: 'CLARA', sobrenome: null })).toBe('CLARA');
+    expect(iniciaisNoPiloto({ nome: 'clara', sobrenome: 'rocha' })).toBe('CR');
+    expect(iniciaisNoPiloto({ nome: 'Clara', sobrenome: null })).toBe('C');
+    expect(iniciaisNoPiloto({ nome: '', sobrenome: null })).toBe('?');
+    expect(textoDoPilotoDesde('2026-12-26')).toBe('No piloto desde 26/12');
+    expect(textoDoPilotoDesde(null)).toBe('No piloto');
+  });
+
+  it('as recusas do servidor sobre o piloto viram frases na língua do administrador', () => {
+    expect(textoDoErroDaEquipe('troca_pendente')).toMatch(/pedido de troca esperando/);
+    expect(textoDoErroDaEquipe('convites_so_sem_piloto')).toMatch(/convites ficam desligados/);
+    expect(textoDoErroDaEquipe('cliente_fora_da_equipe')).toMatch(/não é da sua equipe/);
+    expect(textoDoErroDaEquipe('nao_esta_no_piloto')).toMatch(/já não está no piloto/);
   });
 });

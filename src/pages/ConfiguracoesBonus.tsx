@@ -11,11 +11,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
+import { AdicionarAoPiloto, ClientesDoPiloto, ComoOPilotoTermina, QuemParticipa } from '@/components/cartao/PilotoDoBonus';
 import { TEXTO_SUAVE } from '@/components/cartao/Selos';
 import { RecusaDoBonus, useProgramaDeBonus, useSalvarItem, useSalvarPrograma } from '@/hooks/useBonusDaEquipe';
 import {
-  LIMITES_DO_PROGRAMA, PERIODOS_DO_LIMITE, TIPOS_DE_ITEM, cenariosDeConvites, cenariosDeCusto, contaDosConvites, estaLigandoAgora,
-  estaLigandoConvites, itemEmBranco, itemParaEnvio, lerNumero, programaMudou, programaParaEnvio, rascunhoDoItem, rascunhoDoPrograma,
+  LIMITES_DO_PROGRAMA, PERIODOS_DO_LIMITE, TIPOS_DE_ITEM, cenariosDeConvites, cenariosDeCusto, contaDosConvites, estaAbrindoParaTodos,
+  estaFechandoNoPiloto, estaLigandoAgora, estaLigandoConvites, itemEmBranco, itemParaEnvio, lerNumero, programaMudou, programaParaEnvio, rascunhoDoItem, rascunhoDoPrograma,
   textoDoErroDaEquipe, textoDoLimiteDoItem, validarItem, validarPrograma,
   type CampoDoPrograma, type CenarioDeCusto, type ErrosDoFormulario, type ItemDoCatalogo, type ProgramaComCatalogo, type ProgramaDeBonus, type QuandoOConviteConta,
   type RascunhoDoItem, type RascunhoDoPrograma,
@@ -270,14 +271,14 @@ function ListaDeCenarios({ cenarios }: { cenarios: CenarioDeCusto[] }) {
   );
 }
 
-function LinhaComChave({ rotulo, dica, ligado, aoMudar }: { rotulo: string; dica: string; ligado: boolean; aoMudar: (v: boolean) => void }) {
+function LinhaComChave({ rotulo, dica, ligado, aoMudar, desabilitado }: { rotulo: string; dica: string; ligado: boolean; aoMudar: (v: boolean) => void; desabilitado?: boolean }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5 last:border-b-0">
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm font-bold">{rotulo}</span>
         <span className={cn('text-[13px] leading-snug', TEXTO_SUAVE)}>{dica}</span>
       </span>
-      <Switch checked={ligado} onCheckedChange={aoMudar} aria-label={rotulo} />
+      <Switch checked={ligado} disabled={desabilitado} onCheckedChange={aoMudar} aria-label={rotulo} />
     </div>
   );
 }
@@ -378,12 +379,40 @@ function CustoEstimado({ programa, itens, rascunho }: { programa: ProgramaDeBonu
   return <ListaDeCenarios cenarios={cenarios} />;
 }
 
+interface Confirmacao { programa: boolean; convites: boolean; abrirParaTodos: boolean; fecharNoPiloto: boolean }
+
+function tituloDaConfirmacao(c: Confirmacao | null): string {
+  if (c?.programa) return 'Ligar o programa de bônus?';
+  if (c?.convites) return 'Ligar os convites?';
+  if (c?.abrirParaTodos) return 'Abrir o bônus para todos os clientes?';
+  return 'Deixar o bônus só para o piloto?';
+}
+
+function textoDaConfirmacao(c: Confirmacao | null, noPiloto: number, soPiloto: boolean): string {
+  const partes: string[] = [];
+  if (c?.programa) {
+    partes.push(soPiloto
+      ? `O programa começa a valer hoje, só para os clientes do piloto (${noPiloto}). O que eles fizeram antes de entrar não gera bônus. Quem está fora do piloto não vê a aba Bônus.`
+      : 'O programa começa a valer hoje. O que os clientes fizeram antes de hoje não gera bônus. A aba Bônus passa a aparecer no app dos clientes.');
+  }
+  if (c?.convites) {
+    partes.push('Os convites também ficam ligados: o link de convite passa a valer, quem já fez uma sessão vê a aba Convidar e o cadastro por convite mostra uma caixa opcional sobre o primeiro nome.');
+  }
+  if (c?.abrirParaTodos && !c.programa) {
+    partes.push('O bônus passa a valer para todos os clientes a partir de hoje. O que eles fizeram antes de hoje não gera bônus. Quem estava no piloto mantém o que já ganhou e continua de onde parou.');
+  }
+  if (c?.fecharNoPiloto && !c.programa) {
+    partes.push('Quem não estiver no piloto deixa de ver a aba Bônus e de ganhar. O saldo deles fica guardado. Os convites ficam desligados enquanto o piloto valer.');
+  }
+  return partes.join(' ');
+}
+
 function Formulario({ dados }: { dados: ProgramaComCatalogo }) {
   const { programa, itens } = dados;
   const salvar = useSalvarPrograma();
   const [r, setR] = useState<RascunhoDoPrograma>(() => rascunhoDoPrograma(programa));
   const [tentou, setTentou] = useState(false);
-  const [confirmando, setConfirmando] = useState<{ programa: boolean; convites: boolean } | null>(null);
+  const [confirmando, setConfirmando] = useState<{ programa: boolean; convites: boolean; abrirParaTodos: boolean; fecharNoPiloto: boolean } | null>(null);
   const erros = validarPrograma(r);
   const mudou = programaMudou(programa, r);
   const mudar = (campo: CampoDoPrograma) => (valor: string) => setR(atual => ({ ...atual, [campo]: valor }));
@@ -415,7 +444,9 @@ function Formulario({ dados }: { dados: ProgramaComCatalogo }) {
   const gravar = async () => {
     try {
       await salvar.mutateAsync(programaParaEnvio(r));
-      toast.success(r.ativo ? 'Regras salvas.' : 'Regras salvas. O programa está desligado.');
+      if (!r.ativo) toast.success('Regras salvas. O programa está desligado.');
+      else if (r.so_piloto) toast.success('Regras salvas. O bônus vale só para o piloto.');
+      else toast.success('Regras salvas.');
       setTentou(false);
     } catch (e) {
       console.error('[ConfiguracoesBonus] salvar programa falhou:', e);
@@ -431,8 +462,10 @@ function Formulario({ dados }: { dados: ProgramaComCatalogo }) {
     }
     const ligandoPrograma = estaLigandoAgora(programa, r);
     const ligandoConvites = estaLigandoConvites(programa, r);
-    if (ligandoPrograma || ligandoConvites) {
-      setConfirmando({ programa: ligandoPrograma, convites: ligandoConvites });
+    const abrirParaTodos = r.ativo && estaAbrindoParaTodos(programa, r);
+    const fecharNoPiloto = estaFechandoNoPiloto(programa, r);
+    if (ligandoPrograma || ligandoConvites || abrirParaTodos || fecharNoPiloto) {
+      setConfirmando({ programa: ligandoPrograma, convites: ligandoConvites, abrirParaTodos, fecharNoPiloto });
       return;
     }
     void gravar();
@@ -462,21 +495,23 @@ function Formulario({ dados }: { dados: ProgramaComCatalogo }) {
           </div>
         )}
 
-        <section aria-label="Programa ligado" className={cn(CARTAO, 'flex flex-wrap items-center justify-between gap-4 p-5')}>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 className="text-[17px] font-bold tracking-tight">Programa ligado</h2>
-            <p className={cn('m-0 max-w-[62ch] text-[13.5px] leading-normal', TEXTO_SUAVE)}>
-              {programa.ativo
-                ? `Os clientes ganham e trocam bônus${programa.desde ? ` desde ${dataComAno(programa.desde)}` : ''}.`
-                : 'Desligado: ninguém ganha nem troca bônus e a aba Bônus não aparece para o cliente. Ao ligar, só vale o que acontecer dali em diante.'}
-            </p>
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <div className={cn('flex min-w-0 flex-col gap-5', !r.so_piloto && 'lg:col-span-2')}>
+            <QuemParticipa
+              programa={programa}
+              rascunho={r}
+              aoMudarPiloto={soPiloto => setR(atual => ({ ...atual, so_piloto: soPiloto, convites_ativo: soPiloto ? false : atual.convites_ativo }))}
+              aoMudarLigado={v => setR(atual => ({ ...atual, ativo: v }))}
+            />
+            {r.so_piloto && <ClientesDoPiloto programa={programa} />}
           </div>
-          <Switch
-            checked={r.ativo}
-            onCheckedChange={v => setR(atual => ({ ...atual, ativo: v }))}
-            aria-label="Programa de bônus ligado"
-          />
-        </section>
+          {r.so_piloto && (
+            <div className="flex min-w-0 flex-col gap-5">
+              <AdicionarAoPiloto />
+              <ComoOPilotoTermina />
+            </div>
+          )}
+        </div>
 
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-5">
@@ -500,8 +535,11 @@ function Formulario({ dados }: { dados: ProgramaComCatalogo }) {
             >
               <LinhaComChave
                 rotulo="Convites ligados"
-                dica={r.ativo ? 'Liga o link do convite e a aba Convidar do cliente.' : 'O programa de bônus está desligado: os convites só valem com ele ligado.'}
+                dica={r.so_piloto
+                  ? 'Ficam desligados enquanto o piloto estiver ativo. Primeiro testamos o bônus; os convites vêm depois.'
+                  : r.ativo ? 'Liga o link do convite e a aba Convidar do cliente.' : 'O programa de bônus está desligado: os convites só valem com ele ligado.'}
                 ligado={r.convites_ativo}
+                desabilitado={r.so_piloto}
                 aoMudar={v => setR(atual => ({ ...atual, convites_ativo: v }))}
               />
               {numero('v_convite_amigo', 'Quem convida um amigo ganha', 'zero desliga o bônus de quem convida', 'bônus')}
@@ -566,20 +604,14 @@ function Formulario({ dados }: { dados: ProgramaComCatalogo }) {
       <AlertDialog open={confirmando !== null} onOpenChange={aberto => { if (!aberto) setConfirmando(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{confirmando?.programa ? 'Ligar o programa de bônus?' : 'Ligar os convites?'}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirmando?.programa
-                ? 'O programa começa a valer hoje. O que os clientes fizeram antes de hoje não gera bônus. A aba Bônus passa a aparecer no app dos clientes.'
-                : ''}
-              {confirmando?.programa && confirmando.convites ? ' ' : ''}
-              {confirmando?.convites
-                ? 'Os convites também ficam ligados: o link de convite passa a valer, quem já fez uma sessão vê a aba Convidar e o cadastro por convite mostra uma caixa opcional sobre o primeiro nome.'
-                : ''}
-            </AlertDialogDescription>
+            <AlertDialogTitle>{tituloDaConfirmacao(confirmando)}</AlertDialogTitle>
+            <AlertDialogDescription>{textoDaConfirmacao(confirmando, programa.piloto_total ?? 0, r.so_piloto)}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="min-h-11">Voltar</AlertDialogCancel>
-            <AlertDialogAction className="min-h-11" onClick={() => { setConfirmando(null); void gravar(); }}>Ligar e salvar</AlertDialogAction>
+            <AlertDialogAction className="min-h-11" onClick={() => { setConfirmando(null); void gravar(); }}>
+              {confirmando?.programa || confirmando?.convites ? 'Ligar e salvar' : 'Confirmar e salvar'}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
