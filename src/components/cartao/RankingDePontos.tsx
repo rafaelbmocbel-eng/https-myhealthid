@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { SeloDoNivel, TEXTO_SUAVE } from '@/components/cartao/Selos';
+import { SeloDaClassificacao, TEXTO_SUAVE } from '@/components/cartao/Selos';
 import {
   larguraDaBarraDoRanking, maiorDoRanking, maisConstantes, nomeDoItem, quaseLa, textoDoValorDoRanking,
   textoSecundarioDoRanking, type DestaqueDoRanking, type ItemDoCartao, type ListaDeCartoes, type OrdemDosCartoes,
@@ -78,7 +78,7 @@ export default function RankingDePontos({ itens, ordem, niveis, visiveis, porPag
                 {item.profissional_nome && <span className={cn('break-words text-xs sm:truncate', TEXTO_SUAVE)}>{item.profissional_nome}</span>}
                 <span className={cn('text-xs sm:hidden', TEXTO_SUAVE)}>{textoSecundarioDoRanking(item, ordem)}</span>
               </div>
-              <span className="flex-none sm:w-[84px]"><SeloDoNivel nivel={item.nivel} /></span>
+              <span className="flex-none sm:w-[84px]"><SeloDaClassificacao classificacao={item.classificacao} /></span>
               <span className="order-last h-2.5 basis-full overflow-hidden rounded-full bg-[#E7EAF0] sm:order-none sm:basis-0 sm:flex-1 dark:bg-white/15" aria-hidden>
                 <span
                   className="block h-full rounded-full bg-[#F2C45A]"
@@ -108,7 +108,7 @@ export default function RankingDePontos({ itens, ordem, niveis, visiveis, porPag
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-stretch">
         <Destaques titulo="Mais constantes" vazio="Ainda não há cliente com sequência de meses." itens={maisConstantes(itens, niveis)} />
-        <Destaques titulo="Quase lá" vazio="Ninguém está perto do próximo nível agora." itens={quaseLa(itens, niveis)} />
+        <Destaques titulo="Quase lá" vazio="Ninguém está perto da próxima classificação agora." itens={quaseLa(itens)} />
       </div>
     </>
   );

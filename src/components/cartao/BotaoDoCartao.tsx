@@ -30,7 +30,7 @@ export default function BotaoDoCartao({ pacienteId, aoAbrir, variante }: Props) 
         )}
       >
         <Award className="h-3.5 w-3.5" aria-hidden />
-        <span>Cartão{data?.nivel ? ` · ${textoDoBotaoDoCartao(data).valor.split(' · ')[0]}` : ''}</span>
+        <span>Cartão{data ? ` · ${textoDoBotaoDoCartao(data).valor.split(' · ')[0]}` : ''}</span>
       </button>
     );
   }

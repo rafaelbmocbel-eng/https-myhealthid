@@ -12,6 +12,7 @@ import { useChancelaPendentes } from '@/hooks/useChancelaPendentes';
 import AppLayout from '@/components/AppLayout';
 import OnboardingGuide from '@/components/onboarding/OnboardingGuide';
 import PainelAtencaoHoje from '@/components/hoje/PainelAtencaoHoje';
+import CartoesDeCuidadoNaHoje from '@/components/hoje/CartoesDeCuidadoNaHoje';
 import PacotesECobrancas from '@/components/hoje/PacotesECobrancas';
 import { StatChip } from '@/components/hoje/StatChip';
 import { PuxarParaAtualizar } from '@/components/PuxarParaAtualizar';
@@ -267,6 +268,10 @@ export default function Hoje() {
                 </div>
               </button>
             </section>
+          </div>
+
+          <div className="shrink-0">
+            <CartoesDeCuidadoNaHoje />
           </div>
 
           {/* Upcoming sessions (2nd+) + Atalhos */}

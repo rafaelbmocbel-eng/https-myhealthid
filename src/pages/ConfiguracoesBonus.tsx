@@ -486,12 +486,12 @@ function Formulario({ dados }: { dados: ProgramaComCatalogo }) {
               {numero('v_mes_sem_faltar', 'Mês sem faltar', 'pelo menos 1 sessão e nenhuma falta sem aviso')}
               {numero('v_pagamento', 'Pagamento em dia', 'quando a cobrança da sessão é registrada como paga', 'por sessão')}
               {numero('max_pagamentos_mes', 'Pagamentos que contam por mês', 'depois disso, o pagamento deixa de render bônus no mês', 'por mês')}
-              <div className="border-t border-border px-5 py-3.5 text-sm font-bold">Chegar a um nível novo</div>
-              {numero('v_nivel_bronze', 'Bronze', undefined, 'bônus')}
-              {numero('v_nivel_prata', 'Prata', undefined, 'bônus')}
-              {numero('v_nivel_ouro', 'Ouro', undefined, 'bônus')}
-              {numero('v_nivel_platina', 'Platina', undefined, 'bônus')}
-              {numero('v_nivel_diamante', 'Diamante', undefined, 'bônus')}
+              <div className="border-t border-border px-5 py-3.5 text-sm font-bold">Chegar a mais meses seguidos com o cartão completo</div>
+              {numero('v_nivel_bronze', '1 mês seguido', undefined, 'bônus')}
+              {numero('v_nivel_prata', '3 meses seguidos', undefined, 'bônus')}
+              {numero('v_nivel_ouro', '6 meses seguidos', undefined, 'bônus')}
+              {numero('v_nivel_platina', '9 meses seguidos', undefined, 'bônus')}
+              {numero('v_nivel_diamante', '12 meses seguidos', undefined, 'bônus')}
             </Quadro>
 
             <Quadro

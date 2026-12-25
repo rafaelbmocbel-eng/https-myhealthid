@@ -3,7 +3,7 @@ import { ChevronRight, CalendarCheck } from 'lucide-react';
 import { useCartaoCuidado } from '@/hooks/useCartaoCuidado';
 import { useBonusDoCliente } from '@/hooks/useBonusDoCliente';
 import { textoDoAtalhoDeBonus } from '@/lib/bonusDoCliente';
-import { NOME_DO_NIVEL, resumoParaAtalho } from '@/lib/cartaoCuidado';
+import { NOME_DA_CLASSIFICACAO, resumoParaAtalho } from '@/lib/cartaoCuidado';
 
 /** Atalho do cartão de cuidado na Jornada: mostra o andamento do mês e abre a tela inteira. */
 export default function CartaoDeCuidadoAtalho({ pacienteId }: { pacienteId: string }) {
@@ -12,9 +12,9 @@ export default function CartaoDeCuidadoAtalho({ pacienteId }: { pacienteId: stri
   const { data: bonus } = useBonusDoCliente(pacienteId);
   const textoDoBonus = textoDoAtalhoDeBonus(bonus);
 
-  const resumoDoCartao = cartao ? resumoParaAtalho(cartao) : 'Seus carimbos do mês e o seu nível';
+  const resumoDoCartao = cartao ? resumoParaAtalho(cartao) : 'Seus carimbos do mês e a sua classificação';
   const resumo = textoDoBonus ? `${resumoDoCartao} · ${textoDoBonus}` : resumoDoCartao;
-  const nivel = cartao?.nivel ? NOME_DO_NIVEL[cartao.nivel] : null;
+  const classificacao = cartao && cartao.classificacao !== 'inicio' ? NOME_DA_CLASSIFICACAO[cartao.classificacao] : null;
 
   return (
     <button
@@ -26,7 +26,7 @@ export default function CartaoDeCuidadoAtalho({ pacienteId }: { pacienteId: stri
         <CalendarCheck className="h-5 w-5 text-[#203760] dark:text-white" aria-hidden />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-semibold">Cartão de cuidado{nivel ? ` · ${nivel}` : ''}</div>
+        <div className="text-sm font-semibold">Cartão de cuidado{classificacao ? ` · ${classificacao}` : ''}</div>
         <div className="text-[11px] text-muted-foreground">{resumo}</div>
       </div>
       <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />

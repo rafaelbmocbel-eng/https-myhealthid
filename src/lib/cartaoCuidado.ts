@@ -1,8 +1,16 @@
-// Cartão de cuidado: o servidor (função cartao_cuidado) calcula os carimbos, a sequência e o nível.
-// Aqui ficam só os textos e as regras de apresentação. Para mudar os benefícios ou os nomes dos níveis, é neste arquivo.
+// Cartão de cuidado: o servidor (função cartao_cuidado) calcula os carimbos, a sequência, os pontos e a classificação.
+// Aqui ficam só os textos e as regras de apresentação. Para mudar os benefícios ou os nomes, é neste arquivo.
+// Duas escadas, de propósito: a CLASSIFICAÇÃO (Início a Diamante) vem dos PONTOS acumulados e todo cliente tem uma;
+// a SEQUÊNCIA (meses completos seguidos) é o que libera os benefícios. O "nivel" do servidor é o da sequência.
 
 export type TipoDeCarimbo = 'sessao' | 'checkin' | 'treino' | 'myid';
 export type ChaveDoNivel = 'bronze' | 'prata' | 'ouro' | 'platina' | 'diamante';
+export type ChaveDaClassificacao = 'inicio' | ChaveDoNivel;
+
+export interface DegrauDaClassificacao {
+  chave: ChaveDaClassificacao;
+  pontos: number;
+}
 
 export interface CarimboDoMes {
   tipo: TipoDeCarimbo;
@@ -23,6 +31,11 @@ export interface CartaoDeCuidado {
   meses_para_proximo: number | null;
   pausado: boolean;
   niveis: { chave: ChaveDoNivel; meses: number }[];
+  pontos: number;
+  classificacao: ChaveDaClassificacao;
+  proxima_classificacao: ChaveDaClassificacao | null;
+  pontos_para_proxima: number | null;
+  classificacoes: DegrauDaClassificacao[];
 }
 
 export const NOME_DO_NIVEL: Record<ChaveDoNivel, string> = {
@@ -32,6 +45,30 @@ export const NOME_DO_NIVEL: Record<ChaveDoNivel, string> = {
   platina: 'Platina',
   diamante: 'Diamante',
 };
+
+/** Meses seguidos de cada marca da sequência. Os mesmos números de _cartao_niveis() no banco (há teste que compara). */
+export const MESES_DO_NIVEL: Record<ChaveDoNivel, number> = {
+  bronze: 1, prata: 3, ouro: 6, platina: 9, diamante: 12,
+};
+
+export function textoDosMesesSeguidos(meses: number): string {
+  return `${meses} ${meses === 1 ? 'mês seguido' : 'meses seguidos'}`;
+}
+
+export const NOME_DA_CLASSIFICACAO: Record<ChaveDaClassificacao, string> = {
+  inicio: 'Início',
+  ...NOME_DO_NIVEL,
+};
+
+const CLASSIFICACOES_FEMININAS: ChaveDaClassificacao[] = ['prata', 'platina'];
+
+/** O nome com a preposição certa: "para a Prata", "ao Ouro", "na Platina", "no Início". */
+export function comArtigo(chave: ChaveDaClassificacao, preposicao: 'para' | 'a' | 'em' | 'de'): string {
+  const nome = NOME_DA_CLASSIFICACAO[chave];
+  const feminino = CLASSIFICACOES_FEMININAS.includes(chave);
+  const juntas = { para: ['para o', 'para a'], a: ['ao', 'à'], em: ['no', 'na'], de: ['do', 'da'] } as const;
+  return `${juntas[preposicao][feminino ? 1 : 0]} ${nome}`;
+}
 
 export const NOME_DO_CARIMBO: Record<TipoDeCarimbo, string> = {
   sessao: 'Sessão',
@@ -120,8 +157,9 @@ export function porcentagemDoMes(cartao: CartaoDeCuidado): number {
 
 export function textoDoProgresso(cartao: CartaoDeCuidado): string {
   const fim = ultimoDiaDoMes(cartao.mes);
-  const falta = cartao.proximo_nivel && cartao.meses_para_proximo
-    ? ` ${cartao.meses_para_proximo === 1 ? 'Falta' : 'Faltam'} ${mais(cartao.meses_para_proximo, 'mês', 'meses')} para chegar ao ${NOME_DO_NIVEL[cartao.proximo_nivel]}.`
+  const proximo = situacaoDosBeneficios(cartao).find(b => !b.liberado);
+  const falta = proximo
+    ? ` ${proximo.faltam === 1 ? 'Falta' : 'Faltam'} ${textoDosMesesSeguidos(proximo.faltam)} para liberar: ${proximo.titulo}.`
     : '';
   if (cartao.pausado) {
     return 'O cartão está pausado. Este mês não entra na conta e a sua sequência fica guardada.';
@@ -134,57 +172,67 @@ export function textoDoProgresso(cartao: CartaoDeCuidado): string {
 }
 
 export interface EtapaDoCaminho {
-  chave: ChaveDoNivel;
+  chave: ChaveDaClassificacao;
   nome: string;
-  meses: number;
+  pontos: number;
   estado: 'feito' | 'atual' | 'a-conquistar';
 }
 
-export function etapasDoCaminho(cartao: CartaoDeCuidado): EtapaDoCaminho[] {
-  const atual = cartao.nivel ? cartao.niveis.findIndex(n => n.chave === cartao.nivel) : -1;
-  return cartao.niveis.map((n, i) => ({
-    chave: n.chave,
-    nome: NOME_DO_NIVEL[n.chave],
-    meses: n.meses,
+export function etapasDoCaminho(cartao: Pick<CartaoDeCuidado, 'classificacao' | 'classificacoes'>): EtapaDoCaminho[] {
+  const atual = cartao.classificacoes.findIndex(d => d.chave === cartao.classificacao);
+  return cartao.classificacoes.map((d, i) => ({
+    chave: d.chave,
+    nome: NOME_DA_CLASSIFICACAO[d.chave],
+    pontos: d.pontos,
     estado: i < atual ? 'feito' : i === atual ? 'atual' : 'a-conquistar',
   }));
 }
 
-/** Largura (em % da faixa inteira) da linha dourada: 20% por etapa, e o meio do trecho conforme os meses. */
-export function larguraDaLinhaDoCaminho(cartao: CartaoDeCuidado): number {
-  const meses = cartao.niveis.map(n => n.meses);
-  const seq = cartao.sequencia;
-  if (meses.length < 2 || seq < meses[0]) return 0;
-  const ultimo = meses.length - 1;
-  if (seq >= meses[ultimo]) return ultimo * 20;
-  let i = 0;
-  while (i < ultimo - 1 && seq >= meses[i + 1]) i += 1;
-  const fracao = (seq - meses[i]) / (meses[i + 1] - meses[i]);
-  return Math.round((i + fracao) * 20 * 10) / 10;
+/** Quanto do trecho atual da escada já foi feito, de 0 a 100 (no topo, 100). */
+export function porcentagemAteAProxima(cartao: Pick<CartaoDeCuidado, 'pontos' | 'classificacao' | 'classificacoes'>): number {
+  const i = cartao.classificacoes.findIndex(d => d.chave === cartao.classificacao);
+  const proximo = cartao.classificacoes[i + 1];
+  if (i < 0 || !proximo) return 100;
+  const de = cartao.classificacoes[i].pontos;
+  return Math.max(0, Math.min(100, Math.round(((cartao.pontos - de) / (proximo.pontos - de)) * 1000) / 10));
+}
+
+/** Largura (em % da faixa inteira) da linha dourada: o centro do primeiro degrau até o ponto em que a pessoa está. */
+export function larguraDaLinhaDoCaminho(cartao: Pick<CartaoDeCuidado, 'pontos' | 'classificacao' | 'classificacoes'>): number {
+  const n = cartao.classificacoes.length;
+  const i = cartao.classificacoes.findIndex(d => d.chave === cartao.classificacao);
+  if (n < 2 || i < 0) return 0;
+  const fracao = i === n - 1 ? 0 : porcentagemAteAProxima(cartao) / 100;
+  return Math.round((i + fracao) * (100 / n) * 10) / 10;
+}
+
+export function textoDosPontos(pontos: number): string {
+  return `${pontos} ${pontos === 1 ? 'ponto' : 'pontos'}`;
+}
+
+/** "Faltam 3 pontos para o Ouro." ou, no topo, que a pessoa já está na classificação mais alta. */
+export function textoDeQuantoFalta(cartao: Pick<CartaoDeCuidado, 'classificacao' | 'proxima_classificacao' | 'pontos_para_proxima'>): string {
+  if (!cartao.proxima_classificacao || cartao.pontos_para_proxima == null) {
+    return `Você chegou ${comArtigo(cartao.classificacao, 'a')}, a classificação mais alta.`;
+  }
+  const faltam = cartao.pontos_para_proxima;
+  return `${faltam === 1 ? 'Falta' : 'Faltam'} ${textoDosPontos(faltam)} ${comArtigo(cartao.proxima_classificacao, 'para')}.`;
 }
 
 export function textoDoCaminho(cartao: CartaoDeCuidado): string {
-  const proximo = cartao.proximo_nivel
-    ? cartao.niveis.find(n => n.chave === cartao.proximo_nivel)
-    : undefined;
-  const chegada = proximo
-    ? proximo.meses === 1
-      ? `O ${NOME_DO_NIVEL[proximo.chave]} chega com o seu primeiro mês completo.`
-      : `O ${NOME_DO_NIVEL[proximo.chave]} chega aos ${proximo.meses}.`
-    : '';
-  if (!cartao.nivel) {
-    return `Você ainda está começando. ${chegada}`.trim();
+  const onde = comArtigo(cartao.classificacao, 'em');
+  if (!cartao.proxima_classificacao) {
+    return `Você chegou ${comArtigo(cartao.classificacao, 'a')}, a classificação mais alta, com ${textoDosPontos(cartao.pontos)}. Os pontos já ganhos ficam com você.`;
   }
-  const sequencia = `com ${cartao.sequencia} ${cartao.sequencia === 1 ? 'mês seguido' : 'meses seguidos'}`;
-  if (!proximo) {
-    return `Você chegou ao ${NOME_DO_NIVEL[cartao.nivel]}, o nível mais alto, ${sequencia}.`;
+  if (cartao.pontos <= 0) {
+    return `Você está ${onde}. Cada carimbo vale 1 ponto e o primeiro leva você ${comArtigo(cartao.proxima_classificacao, 'a')}.`;
   }
-  return `Você está no ${NOME_DO_NIVEL[cartao.nivel]}, ${sequencia}. ${chegada}`;
+  return `Você está ${onde}, com ${textoDosPontos(cartao.pontos)}. ${textoDeQuantoFalta(cartao)} Os pontos já ganhos ficam com você.`;
 }
 
 export interface SituacaoDoBeneficio extends BeneficioDoCartao {
   liberado: boolean;
-  nomeDoNivel: string;
+  meses: number;
   faltam: number;
 }
 
@@ -196,7 +244,7 @@ export function situacaoDosBeneficios(cartao: CartaoDeCuidado): SituacaoDoBenefi
     return {
       ...b,
       liberado,
-      nomeDoNivel: NOME_DO_NIVEL[b.nivel],
+      meses,
       faltam: liberado ? 0 : meses - cartao.sequencia,
     };
   });

@@ -2,8 +2,8 @@
 // Quem calcula carimbos, nível, situação do mês e pacote é o servidor (funções cartao_cuidado_da_equipe e cartoes_dos_clientes);
 // aqui só se conta, filtra e escreve os textos. Os números do "pode perder a sequência" moram em _cartao_situacao, no banco.
 import {
-  BENEFICIOS, NOME_DO_CARIMBO, NOME_DO_NIVEL, soOMes,
-  type CartaoDeCuidado, type ChaveDoNivel, type TipoDeCarimbo,
+  BENEFICIOS, NOME_DA_CLASSIFICACAO, NOME_DO_CARIMBO, comArtigo, soOMes, textoDosMesesSeguidos,
+  type CartaoDeCuidado, type ChaveDaClassificacao, type ChaveDoNivel, type DegrauDaClassificacao, type TipoDeCarimbo,
 } from '@/lib/cartaoCuidado';
 import { nomeCompleto, semAcento } from '@/lib/clientesSumidos';
 
@@ -30,6 +30,9 @@ export interface ItemDoCartao {
   sequencia: number;
   pontos: number;
   nivel: ChaveDoNivel | null;
+  classificacao: ChaveDaClassificacao;
+  proxima_classificacao: ChaveDaClassificacao | null;
+  pontos_para_proxima: number | null;
   total: number;
   meta: number;
   faltam: number;
@@ -51,6 +54,7 @@ export interface ListaDeCartoes {
   total_clientes: number;
   truncado: boolean;
   niveis: { chave: ChaveDoNivel; meses: number }[];
+  classificacoes: DegrauDaClassificacao[];
   itens: ItemDoCartao[];
 }
 
@@ -111,7 +115,9 @@ export const FILTROS_DOS_CARTOES: [FiltroDosCartoes, string][] = [
   ['sem_cobranca', 'Sessão sem cobrança'],
 ];
 
+/** Os níveis da SEQUÊNCIA (meses seguidos), como no banco. Quem aparece na tela como classificação é ORDEM_DAS_CLASSIFICACOES. */
 export const ORDEM_DOS_NIVEIS: ('sem_nivel' | ChaveDoNivel)[] = ['sem_nivel', 'bronze', 'prata', 'ouro', 'platina', 'diamante'];
+export const ORDEM_DAS_CLASSIFICACOES: ChaveDaClassificacao[] = ['inicio', 'bronze', 'prata', 'ouro', 'platina', 'diamante'];
 
 const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -152,12 +158,8 @@ export function nomeDoItem(item: Pick<ItemDoCartao, 'nome' | 'sobrenome'>): stri
   return nomeCompleto(item);
 }
 
-export function chaveDoNivel(item: Pick<ItemDoCartao, 'nivel'>): 'sem_nivel' | ChaveDoNivel {
-  return item.nivel ?? 'sem_nivel';
-}
-
-export function nomeDoNivelDoItem(item: Pick<ItemDoCartao, 'nivel'>): string {
-  return item.nivel ? NOME_DO_NIVEL[item.nivel] : 'Sem nível';
+export function nomeDaClassificacaoDoItem(item: Pick<ItemDoCartao, 'classificacao'>): string {
+  return NOME_DA_CLASSIFICACAO[item.classificacao];
 }
 
 export function textoDaSequenciaDoItem(item: Pick<ItemDoCartao, 'sequencia'>): string {
@@ -165,11 +167,9 @@ export function textoDaSequenciaDoItem(item: Pick<ItemDoCartao, 'sequencia'>): s
   return mais(item.sequencia, 'mês seguido', 'meses seguidos');
 }
 
-export function contarPorNivel(itens: ItemDoCartao[]): Record<'sem_nivel' | ChaveDoNivel, number> {
-  const contagem: Record<'sem_nivel' | ChaveDoNivel, number> = {
-    sem_nivel: 0, bronze: 0, prata: 0, ouro: 0, platina: 0, diamante: 0,
-  };
-  for (const item of itens) contagem[chaveDoNivel(item)] += 1;
+export function contarPorClassificacao(itens: Pick<ItemDoCartao, 'classificacao'>[]): Record<ChaveDaClassificacao, number> {
+  const contagem: Record<ChaveDaClassificacao, number> = { inicio: 0, bronze: 0, prata: 0, ouro: 0, platina: 0, diamante: 0 };
+  for (const item of itens) contagem[item.classificacao] += 1;
   return contagem;
 }
 
@@ -287,8 +287,15 @@ export function textoDoValorDoRanking(item: ItemDoCartao, ordem: OrdemDosCartoes
   return `${item.pontos.toLocaleString('pt-BR')} pts`;
 }
 
+/** "faltam 9 pontos para a Platina" (ou, no topo, que já é a classificação mais alta). */
+export function textoDoQueFaltaNoItem(item: Pick<ItemDoCartao, 'proxima_classificacao' | 'pontos_para_proxima'>): string {
+  if (!item.proxima_classificacao || item.pontos_para_proxima == null) return 'classificação mais alta';
+  const faltam = item.pontos_para_proxima;
+  return `${faltam === 1 ? 'falta' : 'faltam'} ${mais(faltam, 'ponto', 'pontos')} ${comArtigo(item.proxima_classificacao, 'para')}`;
+}
+
 export function textoSecundarioDoRanking(item: ItemDoCartao, ordem: OrdemDosCartoes): string {
-  if (ordem === 'pontos') return textoDaSequenciaDoItem(item);
+  if (ordem === 'pontos') return textoDoQueFaltaNoItem(item);
   return `${item.pontos.toLocaleString('pt-BR')} pts`;
 }
 
@@ -303,11 +310,21 @@ export function maiorDoRanking(itens: ItemDoCartao[], ordem: OrdemDosCartoes): n
   return itens.reduce((maior, i) => Math.max(maior, valorDoRanking(i, ordem)), 0);
 }
 
-export function proximoNivelDoItem(
+/** Meses seguidos que o benefício pede (os mesmos meses do nível que o libera, vindos do servidor). */
+export function mesesDoBeneficio(chave: string, niveis: ListaDeCartoes['niveis']): number {
+  const beneficio = BENEFICIOS.find(b => b.chave === chave);
+  return niveis.find(n => n.chave === beneficio?.nivel)?.meses ?? 0;
+}
+
+/** O próximo benefício que a sequência do cliente ainda não liberou, e quantos meses faltam. */
+export function proximoBeneficioDoItem(
   item: Pick<ItemDoCartao, 'sequencia'>,
   niveis: ListaDeCartoes['niveis'],
-): { chave: ChaveDoNivel; faltam: number } | null {
-  const proximo = [...niveis].sort((a, b) => a.meses - b.meses).find(n => n.meses > item.sequencia);
+): { chave: string; faltam: number } | null {
+  const proximo = BENEFICIOS
+    .map(b => ({ chave: b.chave, meses: mesesDoBeneficio(b.chave, niveis) }))
+    .filter(b => b.meses > item.sequencia)
+    .sort((a, b) => a.meses - b.meses)[0];
   return proximo ? { chave: proximo.chave, faltam: proximo.meses - item.sequencia } : null;
 }
 
@@ -323,41 +340,38 @@ export function maisConstantes(itens: ItemDoCartao[], niveis: ListaDeCartoes['ni
     .sort((a, b) => b.sequencia - a.sequencia || b.pontos - a.pontos || porNome(a, b))
     .slice(0, limite)
     .map(item => {
-      const proximo = proximoNivelDoItem(item, niveis);
-      const desde = `${nomeDoItem(item)} está há ${mais(item.sequencia, 'mês seguido', 'meses seguidos')}`;
+      const proximo = proximoBeneficioDoItem(item, niveis);
+      const desde = `${nomeDoItem(item)} está há ${textoDosMesesSeguidos(item.sequencia)}`;
       if (proximo) {
         const quanto = proximo.faltam === 1 ? 'falta 1 mês' : `faltam ${proximo.faltam} meses`;
-        return { paciente_id: item.paciente_id, texto: `${desde} e ${quanto} para o ${NOME_DO_NIVEL[proximo.chave]}.` };
+        return { paciente_id: item.paciente_id, texto: `${desde} e ${quanto} para o próximo benefício.` };
       }
-      return { paciente_id: item.paciente_id, texto: `${desde} e já chegou ao ${item.nivel ? NOME_DO_NIVEL[item.nivel] : 'nível mais alto'}.` };
+      return { paciente_id: item.paciente_id, texto: `${desde} e já liberou todos os benefícios.` };
     });
 }
 
-/** Quem está mais perto do próximo nível (menos meses completos faltando). */
-export function quaseLa(itens: ItemDoCartao[], niveis: ListaDeCartoes['niveis'], limite = 3): DestaqueDoRanking[] {
+/** Quem está mais perto da próxima classificação (menos pontos faltando). Quem ainda está no Início não entra: o 1º ponto é só começar. */
+export function quaseLa(itens: ItemDoCartao[], limite = 3): DestaqueDoRanking[] {
   return itens
-    .flatMap(item => {
-      const proximo = item.sequencia >= 1 && !item.pausado ? proximoNivelDoItem(item, niveis) : null;
-      return proximo ? [{ item, proximo }] : [];
-    })
+    .filter(i => i.classificacao !== 'inicio' && i.proxima_classificacao !== null && i.pontos_para_proxima !== null)
     .sort((a, b) =>
-      a.proximo.faltam - b.proximo.faltam || b.item.total - a.item.total || b.item.pontos - a.item.pontos || porNome(a.item, b.item))
+      (a.pontos_para_proxima ?? 0) - (b.pontos_para_proxima ?? 0) || b.pontos - a.pontos || porNome(a, b))
     .slice(0, limite)
-    .map(({ item, proximo }) => ({
+    .map(item => ({
       paciente_id: item.paciente_id,
-      texto: `${nomeDoItem(item)} chega ao ${NOME_DO_NIVEL[proximo.chave]} com mais ${mais(proximo.faltam, 'mês completo', 'meses completos')}.`,
+      texto: `${nomeDoItem(item)} chega ${comArtigo(item.proxima_classificacao as ChaveDaClassificacao, 'a')} com mais ${mais(item.pontos_para_proxima ?? 0, 'ponto', 'pontos')}.`,
     }));
 }
 
 /** O que o botão do perfil mostra: "Prata · 4 de 6" e quanto falta no mês. */
 export function textoDoBotaoDoCartao(
-  cartao: Pick<CartaoDaEquipe, 'nivel' | 'total' | 'meta' | 'pausado' | 'mes_completo' | 'faltam'>,
+  cartao: Pick<CartaoDaEquipe, 'classificacao' | 'total' | 'meta' | 'pausado' | 'mes_completo' | 'faltam'>,
 ): { valor: string; sub: string } {
-  const nivel = cartao.nivel ? NOME_DO_NIVEL[cartao.nivel] : 'Sem nível';
-  if (cartao.pausado) return { valor: `${nivel} · em pausa`, sub: 'cartão em pausa' };
-  if (cartao.mes_completo) return { valor: `${nivel} · ${cartao.total} de ${cartao.meta}`, sub: 'mês completo' };
+  const classificacao = NOME_DA_CLASSIFICACAO[cartao.classificacao];
+  if (cartao.pausado) return { valor: `${classificacao} · em pausa`, sub: 'cartão em pausa' };
+  if (cartao.mes_completo) return { valor: `${classificacao} · ${cartao.total} de ${cartao.meta}`, sub: 'mês completo' };
   return {
-    valor: `${nivel} · ${cartao.total} de ${cartao.meta}`,
+    valor: `${classificacao} · ${cartao.total} de ${cartao.meta}`,
     sub: cartao.faltam === 1 ? 'falta 1 neste mês' : `faltam ${cartao.faltam} neste mês`,
   };
 }
@@ -454,12 +468,11 @@ export interface BeneficioParaEntregar {
   sobrenome: string | null;
   chave: string;
   titulo: string;
-  nivel: ChaveDoNivel;
-  nomeDoNivel: string;
+  meses: number;
 }
 
-/** Quem alcançou o nível do benefício e ainda não recebeu neste mês (uma linha por cliente e benefício). */
-export function beneficiosParaEntregar(itens: ItemDoCartao[], mesIso: string): BeneficioParaEntregar[] {
+/** Quem alcançou a sequência do benefício e ainda não recebeu neste mês (uma linha por cliente e benefício). */
+export function beneficiosParaEntregar(itens: ItemDoCartao[], mesIso: string, niveis: ListaDeCartoes['niveis']): BeneficioParaEntregar[] {
   const lista: BeneficioParaEntregar[] = [];
   for (const item of itens) {
     for (const chave of item.beneficios_pendentes) {
@@ -471,8 +484,7 @@ export function beneficiosParaEntregar(itens: ItemDoCartao[], mesIso: string): B
         sobrenome: item.sobrenome,
         chave,
         titulo: tituloDoBeneficio(chave, mesIso),
-        nivel: beneficio.nivel,
-        nomeDoNivel: NOME_DO_NIVEL[beneficio.nivel],
+        meses: mesesDoBeneficio(chave, niveis),
       });
     }
   }
@@ -513,17 +525,19 @@ export function textoDoResumoDoMes(cartao: Pick<CartaoDaEquipe, 'pausado' | 'mes
   return `${faltam} · ${textoDosDiasQueRestam(cartao.dias_restantes)}`;
 }
 
-export function textoDoProximoNivel(cartao: Pick<CartaoDaEquipe, 'pausado' | 'proximo_nivel' | 'nivel' | 'meses_para_proximo' | 'mes' | 'mes_completo' | 'sequencia'>): string {
+export function textoDaProximaMarcaDaSequencia(
+  cartao: Pick<CartaoDaEquipe, 'pausado' | 'proximo_nivel' | 'nivel' | 'meses_para_proximo' | 'mes' | 'mes_completo' | 'sequencia' | 'niveis'>,
+): string {
   if (cartao.pausado) return 'Cartão em pausa: o mês não entra na conta e a sequência fica guardada.';
   if (!cartao.proximo_nivel) {
-    return cartao.nivel ? `Chegou ao ${NOME_DO_NIVEL[cartao.nivel]}, o nível mais alto.` : '';
+    return cartao.nivel ? 'A sequência chegou à marca mais alta: 12 meses seguidos.' : '';
   }
   const faltam = cartao.meses_para_proximo ?? 1;
   const primeiro = cartao.mes_completo ? 1 : 0;
   const nomes = Array.from({ length: faltam }, (_, i) => soOMes(somarMeses(cartao.mes, primeiro + i)).toLowerCase());
-  const alvo = NOME_DO_NIVEL[cartao.proximo_nivel];
-  if (cartao.sequencia <= 0) return `Chega ao ${alvo} com o primeiro mês completo: ${listaComE(nomes)}.`;
-  return `Chega ao ${alvo} com mais ${mais(faltam, 'mês completo', 'meses completos')}: ${listaComE(nomes)}.`;
+  const meta = textoDosMesesSeguidos(cartao.niveis.find(n => n.chave === cartao.proximo_nivel)?.meses ?? cartao.sequencia + faltam);
+  if (cartao.sequencia <= 0) return `A sequência chega a ${meta} com o primeiro mês completo: ${listaComE(nomes)}.`;
+  return `A sequência chega a ${meta} com mais ${mais(faltam, 'mês completo', 'meses completos')}: ${listaComE(nomes)}.`;
 }
 
 export interface TextoDoBeneficio {

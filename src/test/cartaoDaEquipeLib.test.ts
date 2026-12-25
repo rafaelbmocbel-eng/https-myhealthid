@@ -1,20 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import {
-  barraDosMeses, batePeloFiltro, beneficiosParaEntregar, contarFiltros, contarPorNivel, filtrarCartoes,
-  larguraDaBarraDoRanking, maiorDoRanking, maisConstantes, ordenarCartoes, proximoNivelDoItem, quaseLa, resumoDosCartoes,
-  textoDaAtualizacao, textoDoBotaoDoCartao, textoDoValorDoRanking, textoDosPontos, valorDoRanking,
-  profissionaisDaLista, situacaoDoMes, textoDasSessoesSemCobranca, textoDoBeneficio, textoDoPacoteNaLinha,
-  textoDoPacoteNoPerfil, textoDoProximoNivel, textoDoResumoDoMes, textoDoRodapeDosCartoes, textoDoUltimoCarimbo, textoDosDiasQueRestam,
-  tituloDoBeneficio,
+  ORDEM_DAS_CLASSIFICACOES, barraDosMeses, batePeloFiltro, beneficiosParaEntregar, contarFiltros, contarPorClassificacao,
+  filtrarCartoes, larguraDaBarraDoRanking, maiorDoRanking, maisConstantes, nomeDaClassificacaoDoItem, ordenarCartoes,
+  proximoBeneficioDoItem, quaseLa, resumoDosCartoes, textoDaAtualizacao, textoDoBotaoDoCartao, textoDoValorDoRanking,
+  textoDosPontos, valorDoRanking, profissionaisDaLista, situacaoDoMes, textoDasSessoesSemCobranca, textoDoBeneficio,
+  textoDoPacoteNaLinha, textoDoPacoteNoPerfil, textoDaProximaMarcaDaSequencia, textoDoQueFaltaNoItem, textoDoResumoDoMes,
+  textoDoRodapeDosCartoes, textoDoUltimoCarimbo, textoDosDiasQueRestam, textoSecundarioDoRanking, tituloDoBeneficio,
   type BeneficioDaEquipe, type ItemDoCartao, type PacoteDoItem, type PacoteDoPerfil,
 } from '@/lib/cartaoDaEquipe';
 
 const SEM_PACOTE: PacoteDoItem = { situacao: 'sem_pacote', restantes: null, total: null, valido_ate: null, sem_cobranca: 0 };
 
+const ESCADA = [
+  { chave: 'inicio', pontos: 0 }, { chave: 'bronze', pontos: 1 }, { chave: 'prata', pontos: 10 },
+  { chave: 'ouro', pontos: 20 }, { chave: 'platina', pontos: 40 }, { chave: 'diamante', pontos: 60 },
+] as const;
+
+/** Os mesmos campos que o servidor devolve para um total de pontos. */
+function comPontos(pontos: number): Pick<ItemDoCartao, 'pontos' | 'classificacao' | 'proxima_classificacao' | 'pontos_para_proxima'> {
+  const i = ESCADA.reduce((achado, d, n) => (d.pontos <= pontos ? n : achado), 0);
+  const proxima = ESCADA[i + 1];
+  return {
+    pontos, classificacao: ESCADA[i].chave, proxima_classificacao: proxima?.chave ?? null,
+    pontos_para_proxima: proxima ? proxima.pontos - pontos : null,
+  };
+}
+
 function item(parte: Partial<ItemDoCartao> = {}): ItemDoCartao {
   return {
     paciente_id: 'p1', nome: 'Helena', sobrenome: 'Prado', profissional_id: 'u1', profissional_nome: 'Rodrigo Alves',
-    sequencia: 4, pontos: 10, nivel: 'prata', total: 4, meta: 6, faltam: 2, mes_completo: false, pausado: false, pausado_desde: null,
+    sequencia: 4, ...comPontos(10), nivel: 'prata', total: 4, meta: 6, faltam: 2, mes_completo: false, pausado: false, pausado_desde: null,
     situacao: 'andamento', ultimo_carimbo: { data: '2026-12-12', tipo: 'myid' }, pacote: SEM_PACOTE, beneficios_pendentes: [],
     ...parte,
   };
@@ -37,8 +52,16 @@ const LISTA: ItemDoCartao[] = [
 ];
 
 describe('contagens', () => {
-  it('conta quem está em cada nível, com "sem nível" para quem ainda não tem mês completo', () => {
-    expect(contarPorNivel(LISTA)).toEqual({ sem_nivel: 1, bronze: 1, prata: 2, ouro: 1, platina: 1, diamante: 0 });
+  it('conta quem está em cada classificação; o Início é de quem ainda não tem ponto', () => {
+    expect(contarPorClassificacao(COM_PONTOS)).toEqual({ inicio: 0, bronze: 1, prata: 1, ouro: 2, platina: 1, diamante: 1 });
+    expect(contarPorClassificacao([item(comPontos(0)), item(comPontos(0)), item(comPontos(1))]))
+      .toEqual({ inicio: 2, bronze: 1, prata: 0, ouro: 0, platina: 0, diamante: 0 });
+  });
+
+  it('todo cliente cai em exatamente uma classificação (a soma é o total)', () => {
+    const soma = Object.values(contarPorClassificacao(COM_PONTOS)).reduce((a, b) => a + b, 0);
+    expect(soma).toBe(COM_PONTOS.length);
+    expect(ORDEM_DAS_CLASSIFICACOES).toEqual(['inicio', 'bronze', 'prata', 'ouro', 'platina', 'diamante']);
   });
 
   it('conta cada filtro; "pacote acabando" inclui o pacote vencido', () => {
@@ -47,7 +70,7 @@ describe('contagens', () => {
 
   it('lista vazia: tudo zero', () => {
     expect(contarFiltros([])).toEqual({ todos: 0, risco: 0, pausa: 0, beneficio: 0, pacote: 0, sem_cobranca: 0 });
-    expect(contarPorNivel([]).sem_nivel).toBe(0);
+    expect(contarPorClassificacao([]).inicio).toBe(0);
   });
 });
 
@@ -119,15 +142,15 @@ describe('textos da linha', () => {
 });
 
 describe('benefícios', () => {
-  it('um item por cliente e benefício pendente, com o nível do benefício', () => {
-    const lista = beneficiosParaEntregar(LISTA, '2026-12-01');
+  it('um item por cliente e benefício pendente, com os meses seguidos que o benefício pede', () => {
+    const lista = beneficiosParaEntregar(LISTA, '2026-12-01', NIVEIS_DA_LISTA);
     expect(lista.map(b => `${b.paciente_id}:${b.chave}`)).toEqual(['a:relatorio', 'b:relatorio', 'b:prioridade']);
-    expect(lista[0]).toMatchObject({ titulo: 'Relatório de evolução de dezembro', nivel: 'prata', nomeDoNivel: 'Prata' });
-    expect(lista[2]).toMatchObject({ titulo: 'Prioridade para escolher horário', nivel: 'ouro' });
+    expect(lista[0]).toMatchObject({ titulo: 'Relatório de evolução de dezembro', meses: 3 });
+    expect(lista[2]).toMatchObject({ titulo: 'Prioridade para escolher horário', meses: 6 });
   });
 
   it('benefício desconhecido do servidor é ignorado', () => {
-    expect(beneficiosParaEntregar([item({ beneficios_pendentes: ['brinde'] })], '2026-12-01')).toEqual([]);
+    expect(beneficiosParaEntregar([item({ beneficios_pendentes: ['brinde'] })], '2026-12-01', NIVEIS_DA_LISTA)).toEqual([]);
   });
 
   it('o título do relatório leva o mês; os outros não', () => {
@@ -203,27 +226,33 @@ describe('perfil: meses, próximo nível e pacote', () => {
     expect(barraDosMeses(meses([['2026-11-01', 6, true, true], ['2026-12-01', 0, false, false]]), 6)[0].estado).toBe('completo');
   });
 
-  const cartao = { pausado: false, proximo_nivel: 'ouro' as const, nivel: 'prata' as const, meses_para_proximo: 2, mes: '2026-12-01', mes_completo: false, sequencia: 4 };
+  const cartao = {
+    pausado: false, proximo_nivel: 'ouro' as const, nivel: 'prata' as const, meses_para_proximo: 2, mes: '2026-12-01',
+    mes_completo: false, sequencia: 4, niveis: NIVEIS_DA_LISTA,
+  };
 
-  it('quando chega ao próximo nível: dezembro e janeiro', () => {
-    expect(textoDoProximoNivel(cartao)).toBe('Chega ao Ouro com mais 2 meses completos: dezembro e janeiro.');
+  it('quando a sequência chega à próxima marca: dezembro e janeiro', () => {
+    expect(textoDaProximaMarcaDaSequencia(cartao)).toBe('A sequência chega a 6 meses seguidos com mais 2 meses completos: dezembro e janeiro.');
   });
 
   it('com o mês atual completo, a conta começa no mês seguinte', () => {
-    expect(textoDoProximoNivel({ ...cartao, mes_completo: true })).toBe('Chega ao Ouro com mais 2 meses completos: janeiro e fevereiro.');
+    expect(textoDaProximaMarcaDaSequencia({ ...cartao, mes_completo: true }))
+      .toBe('A sequência chega a 6 meses seguidos com mais 2 meses completos: janeiro e fevereiro.');
   });
 
   it('falta um mês só, três meses e virada de ano', () => {
-    expect(textoDoProximoNivel({ ...cartao, meses_para_proximo: 1 })).toBe('Chega ao Ouro com mais 1 mês completo: dezembro.');
-    expect(textoDoProximoNivel({ ...cartao, meses_para_proximo: 3 })).toBe('Chega ao Ouro com mais 3 meses completos: dezembro, janeiro e fevereiro.');
+    expect(textoDaProximaMarcaDaSequencia({ ...cartao, meses_para_proximo: 1 }))
+      .toBe('A sequência chega a 6 meses seguidos com mais 1 mês completo: dezembro.');
+    expect(textoDaProximaMarcaDaSequencia({ ...cartao, meses_para_proximo: 3 }))
+      .toBe('A sequência chega a 6 meses seguidos com mais 3 meses completos: dezembro, janeiro e fevereiro.');
   });
 
-  it('sem sequência, o primeiro mês completo; nível mais alto; cartão em pausa', () => {
-    expect(textoDoProximoNivel({ ...cartao, nivel: null, sequencia: 0, proximo_nivel: 'bronze', meses_para_proximo: 1 }))
-      .toBe('Chega ao Bronze com o primeiro mês completo: dezembro.');
-    expect(textoDoProximoNivel({ ...cartao, nivel: 'diamante', proximo_nivel: null, meses_para_proximo: null }))
-      .toBe('Chegou ao Diamante, o nível mais alto.');
-    expect(textoDoProximoNivel({ ...cartao, pausado: true })).toContain('pausa');
+  it('sem sequência, o primeiro mês completo; marca mais alta; cartão em pausa', () => {
+    expect(textoDaProximaMarcaDaSequencia({ ...cartao, nivel: null, sequencia: 0, proximo_nivel: 'bronze', meses_para_proximo: 1 }))
+      .toBe('A sequência chega a 1 mês seguido com o primeiro mês completo: dezembro.');
+    expect(textoDaProximaMarcaDaSequencia({ ...cartao, nivel: 'diamante', proximo_nivel: null, meses_para_proximo: null }))
+      .toBe('A sequência chegou à marca mais alta: 12 meses seguidos.');
+    expect(textoDaProximaMarcaDaSequencia({ ...cartao, pausado: true })).toContain('pausa');
   });
 
   const pacote = (parte: Partial<PacoteDoPerfil>): PacoteDoPerfil => ({
@@ -263,7 +292,7 @@ const NIVEIS_DA_LISTA = [...NIVEIS];
 
 // Pontos distintos por cliente: a 30, b 55, c 5, d 80, e 12, f 30 (a e f empatam).
 const PONTOS: Record<string, number> = { a: 30, b: 55, c: 5, d: 80, e: 12, f: 30 };
-const COM_PONTOS: ItemDoCartao[] = LISTA.map(i => ({ ...i, pontos: PONTOS[i.paciente_id] }));
+const COM_PONTOS: ItemDoCartao[] = LISTA.map(i => ({ ...i, ...comPontos(PONTOS[i.paciente_id]) }));
 const ids = (itens: ItemDoCartao[]) => itens.map(i => i.paciente_id);
 
 describe('ordem da lista e do ranking', () => {
@@ -338,61 +367,83 @@ describe('resumo e números do ranking', () => {
   });
 });
 
-describe('próximo nível, "Mais constantes" e "Quase lá"', () => {
-  it('quanto falta para o próximo nível, e nada no último', () => {
-    expect(proximoNivelDoItem({ sequencia: 4 }, NIVEIS_DA_LISTA)).toEqual({ chave: 'ouro', faltam: 2 });
-    expect(proximoNivelDoItem({ sequencia: 0 }, NIVEIS_DA_LISTA)).toEqual({ chave: 'bronze', faltam: 1 });
-    expect(proximoNivelDoItem({ sequencia: 3 }, NIVEIS_DA_LISTA)).toEqual({ chave: 'ouro', faltam: 3 });
-    expect(proximoNivelDoItem({ sequencia: 12 }, NIVEIS_DA_LISTA)).toBeNull();
+describe('classificação na lista, "Mais constantes" e "Quase lá"', () => {
+  it('diz o nome da classificação e quanto falta para a próxima, no singular e no plural', () => {
+    const p = (n: number) => comPontos(n);
+    expect(nomeDaClassificacaoDoItem(p(0))).toBe('Início');
+    expect(nomeDaClassificacaoDoItem(p(22))).toBe('Ouro');
+    expect(textoDoQueFaltaNoItem(p(0))).toBe('falta 1 ponto para o Bronze');
+    expect(textoDoQueFaltaNoItem(p(5))).toBe('faltam 5 pontos para a Prata');
+    expect(textoDoQueFaltaNoItem(p(19))).toBe('falta 1 ponto para o Ouro');
+    expect(textoDoQueFaltaNoItem(p(30))).toBe('faltam 10 pontos para a Platina');
+    expect(textoDoQueFaltaNoItem(p(75))).toBe('classificação mais alta');
+  });
+
+  it('no ranking por pontos a segunda linha diz quanto falta; nas outras ordens, os pontos', () => {
+    const d = COM_PONTOS.find(i => i.paciente_id === 'd')!;
+    const b = COM_PONTOS.find(i => i.paciente_id === 'b')!;
+    expect(textoSecundarioDoRanking(b, 'pontos')).toBe('faltam 5 pontos para o Diamante');
+    expect(textoSecundarioDoRanking(d, 'pontos')).toBe('classificação mais alta');
+    expect(textoSecundarioDoRanking(b, 'meses')).toBe('55 pts');
+  });
+
+  it('o próximo benefício da sequência, e nada quando todos já foram liberados', () => {
+    expect(proximoBeneficioDoItem({ sequencia: 4 }, NIVEIS_DA_LISTA)).toEqual({ chave: 'prioridade', faltam: 2 });
+    expect(proximoBeneficioDoItem({ sequencia: 0 }, NIVEIS_DA_LISTA)).toEqual({ chave: 'relatorio', faltam: 3 });
+    expect(proximoBeneficioDoItem({ sequencia: 3 }, NIVEIS_DA_LISTA)).toEqual({ chave: 'prioridade', faltam: 3 });
+    expect(proximoBeneficioDoItem({ sequencia: 9 }, NIVEIS_DA_LISTA)).toBeNull();
   });
 
   it('"Mais constantes": maior sequência primeiro, sem quem está em pausa ou sem sequência', () => {
     const lista = maisConstantes(COM_PONTOS, NIVEIS_DA_LISTA);
     expect(lista.map(d => d.paciente_id)).toEqual(['d', 'b', 'a']);
-    expect(lista[0].texto).toBe('Clara Rocha está há 10 meses seguidos e faltam 2 meses para o Diamante.');
+    expect(lista[0].texto).toBe('Clara Rocha está há 10 meses seguidos e já liberou todos os benefícios.');
+    expect(lista[1].texto).toBe('Marcos Teixeira está há 7 meses seguidos e faltam 2 meses para o próximo benefício.');
     const todos = maisConstantes(COM_PONTOS, NIVEIS_DA_LISTA, 10);
     expect(todos.map(d => d.paciente_id)).toEqual(['d', 'b', 'a', 'c']);
-    expect(todos[3].texto).toBe('Paula Nunes está há 1 mês seguido e faltam 2 meses para o Prata.');
+    expect(todos[3].texto).toBe('Paula Nunes está há 1 mês seguido e faltam 2 meses para o próximo benefício.');
     expect(maisConstantes(COM_PONTOS, NIVEIS_DA_LISTA, 2).map(d => d.paciente_id)).toEqual(['d', 'b']);
   });
 
-  it('"Mais constantes": "falta 1 mês" e quem já está no nível mais alto', () => {
-    const quase = item({ paciente_id: 'q', nome: 'Rodrigo', sobrenome: 'Alves', sequencia: 5, nivel: 'prata' });
-    const topo = item({ paciente_id: 't', nome: 'Beatriz', sobrenome: 'Lima', sequencia: 14, nivel: 'diamante' });
-    const [primeiro, segundo] = maisConstantes([quase, topo], NIVEIS_DA_LISTA);
-    expect(primeiro.texto).toBe('Beatriz Lima está há 14 meses seguidos e já chegou ao Diamante.');
-    expect(segundo.texto).toBe('Rodrigo Alves está há 5 meses seguidos e falta 1 mês para o Ouro.');
+  it('"Mais constantes": "falta 1 mês" para o benefício', () => {
+    const quase = item({ paciente_id: 'q', nome: 'Rodrigo', sobrenome: 'Alves', sequencia: 5 });
+    expect(maisConstantes([quase], NIVEIS_DA_LISTA)[0].texto).toBe('Rodrigo Alves está há 5 meses seguidos e falta 1 mês para o próximo benefício.');
   });
 
-  it('"Quase lá": menos meses faltando primeiro; no empate, mais carimbos no mês', () => {
-    const perto = item({ paciente_id: 'p', nome: 'Tiago', sobrenome: 'Pires', sequencia: 5, nivel: 'prata', total: 1, pontos: 3 });
-    const lista = quaseLa([...COM_PONTOS, perto], NIVEIS_DA_LISTA);
-    expect(lista.map(d => d.paciente_id)).toEqual(['p', 'b', 'a']);
-    expect(lista[0].texto).toBe('Tiago Pires chega ao Ouro com mais 1 mês completo.');
-    expect(lista[1].texto).toBe('Marcos Teixeira chega ao Platina com mais 2 meses completos.');
+  it('"Quase lá": menos pontos faltando primeiro; no empate, mais pontos', () => {
+    const lista = quaseLa(COM_PONTOS, 10);
+    expect(lista.map(d => d.paciente_id)).toEqual(['b', 'c', 'e', 'a', 'f']);
+    expect(lista[0].texto).toBe('Marcos Teixeira chega ao Diamante com mais 5 pontos.');
+    expect(lista[1].texto).toBe('Paula Nunes chega à Prata com mais 5 pontos.');
+    expect(lista[2].texto).toBe('Davi Moreira chega ao Ouro com mais 8 pontos.');
+    expect(quaseLa(COM_PONTOS).map(d => d.paciente_id)).toEqual(['b', 'c', 'e']);
   });
 
-  it('"Quase lá" deixa de fora quem está em pausa, sem sequência ou no nível mais alto', () => {
-    const lista = quaseLa(COM_PONTOS, NIVEIS_DA_LISTA, 10).map(d => d.paciente_id);
-    expect(lista).not.toContain('f');
-    expect(lista).not.toContain('e');
-    expect(quaseLa([item({ sequencia: 12, nivel: 'diamante' })], NIVEIS_DA_LISTA)).toEqual([]);
+  it('"Quase lá" deixa de fora quem ainda está no Início e quem está na classificação mais alta', () => {
+    const lista = quaseLa([...COM_PONTOS, item({ paciente_id: 'z', ...comPontos(0) })], 10).map(d => d.paciente_id);
+    expect(lista).not.toContain('z');
+    expect(lista).not.toContain('d');
+    expect(quaseLa([item(comPontos(75))])).toEqual([]);
     expect(maisConstantes([], NIVEIS_DA_LISTA)).toEqual([]);
+  });
+
+  it('quem pontua uma vez só vê "1 ponto" no singular', () => {
+    expect(quaseLa([item({ paciente_id: 'u', nome: 'Ana', sobrenome: 'Lopes', ...comPontos(9) })])[0].texto).toBe('Ana Lopes chega à Prata com mais 1 ponto.');
   });
 });
 
 describe('botão do cartão no perfil e hora da atualização', () => {
-  const base = { nivel: 'prata' as const, total: 4, meta: 6, pausado: false, mes_completo: false, faltam: 2 };
+  const base = { classificacao: 'prata' as const, total: 4, meta: 6, pausado: false, mes_completo: false, faltam: 2 };
 
-  it('mostra nível, carimbos e quanto falta', () => {
+  it('mostra a classificação, os carimbos e quanto falta', () => {
     expect(textoDoBotaoDoCartao(base)).toEqual({ valor: 'Prata · 4 de 6', sub: 'faltam 2 neste mês' });
     expect(textoDoBotaoDoCartao({ ...base, total: 5, faltam: 1 }).sub).toBe('falta 1 neste mês');
     expect(textoDoBotaoDoCartao({ ...base, total: 6, faltam: 0, mes_completo: true }).sub).toBe('mês completo');
   });
 
-  it('cartão em pausa e cliente sem nível', () => {
+  it('cartão em pausa e cliente no Início', () => {
     expect(textoDoBotaoDoCartao({ ...base, pausado: true })).toEqual({ valor: 'Prata · em pausa', sub: 'cartão em pausa' });
-    expect(textoDoBotaoDoCartao({ ...base, nivel: null, total: 0, faltam: 6 }).valor).toBe('Sem nível · 0 de 6');
+    expect(textoDoBotaoDoCartao({ ...base, classificacao: 'inicio', total: 0, faltam: 6 }).valor).toBe('Início · 0 de 6');
   });
 
   it('"atualizando…" enquanto busca, a hora quando terminou e nada se ainda não houve resposta', () => {

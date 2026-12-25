@@ -8,24 +8,24 @@ import ConvitesDosClientes from '@/components/cartao/ConvitesDosClientes';
 import GavetaDoCartao from '@/components/cartao/GavetaDoCartao';
 import RankingDePontos from '@/components/cartao/RankingDePontos';
 import TrocasDeBonus from '@/components/cartao/TrocasDeBonus';
-import { Selo, SeloDoNivel, TEXTO_SUAVE } from '@/components/cartao/Selos';
+import { Selo, SeloDaClassificacao, TEXTO_SUAVE } from '@/components/cartao/Selos';
 import { useCartoesDosClientes, useEntregaDeBeneficio } from '@/hooks/useCartaoDaEquipe';
 import { useTrocasPendentes } from '@/hooks/useBonusDaEquipe';
-import { NOME_DO_NIVEL, soOMes } from '@/lib/cartaoCuidado';
+import { NOME_DA_CLASSIFICACAO, soOMes, textoDosMesesSeguidos, type ChaveDaClassificacao } from '@/lib/cartaoCuidado';
 import {
-  BENEFICIOS_VISIVEIS, FILTROS_DOS_CARTOES, ORDEM_DOS_NIVEIS, ORDENS_DO_RANKING, ORDENS_DOS_CARTOES, POR_PAGINA_DOS_CARTOES,
-  beneficiosParaEntregar, contarFiltros, contarPorNivel, filtrarCartoes, nomeDoItem, ordenarCartoes, profissionaisDaLista,
+  BENEFICIOS_VISIVEIS, FILTROS_DOS_CARTOES, ORDEM_DAS_CLASSIFICACOES, ORDENS_DO_RANKING, ORDENS_DOS_CARTOES, POR_PAGINA_DOS_CARTOES,
+  beneficiosParaEntregar, contarFiltros, contarPorClassificacao, filtrarCartoes, nomeDoItem, ordenarCartoes, profissionaisDaLista,
   resumoDosCartoes, situacaoDoMes, textoDaSequenciaDoItem, textoDoPacoteNaLinha, textoDoRodapeDosCartoes, textoDoUltimoCarimbo,
   type EscopoDosCartoes, type FiltroDosCartoes, type ItemDoCartao, type OrdemDosCartoes, type VisaoDosCartoes,
 } from '@/lib/cartaoDaEquipe';
 import { iniciais } from '@/lib/clientesSumidos';
 import { cn } from '@/lib/utils';
 
-function Quadro({ chave, quantidade, meses }: { chave: (typeof ORDEM_DOS_NIVEIS)[number]; quantidade: number; meses: number | null }) {
-  const legenda = meses === null ? 'sem mês completo' : `a partir de ${meses} ${meses === 1 ? 'mês' : 'meses'}`;
+function Quadro({ chave, quantidade, pontos }: { chave: ChaveDaClassificacao; quantidade: number; pontos: number }) {
+  const legenda = pontos <= 0 ? 'ainda sem ponto' : `a partir de ${pontos} ${pontos === 1 ? 'ponto' : 'pontos'}`;
   return (
-    <div role="group" aria-label={chave === 'sem_nivel' ? 'Sem nível' : NOME_DO_NIVEL[chave]} className="flex flex-col gap-1.5 rounded-2xl border border-border bg-card px-5 py-[18px]">
-      <SeloDoNivel nivel={chave === 'sem_nivel' ? null : chave} className="self-start" />
+    <div role="group" aria-label={NOME_DA_CLASSIFICACAO[chave]} className="flex flex-col gap-1.5 rounded-2xl border border-border bg-card px-5 py-[18px]">
+      <SeloDaClassificacao classificacao={chave} className="self-start" />
       <span className="text-[38px] font-extrabold leading-[1.1] tracking-tight tabular-nums">{quantidade}</span>
       <span className={cn('text-[13px]', TEXTO_SUAVE)}>{legenda}</span>
     </div>
@@ -125,7 +125,7 @@ const TITULOS_DAS_VISOES: Record<VisaoDosCartoes, string> = {
 };
 
 const TEXTOS_DAS_VISOES: Record<VisaoDosCartoes, string> = {
-  lista: 'Quem está em cada nível, quem pode perder a sequência, quantos pontos cada cliente tem e quais benefícios estão para entregar. Os números vêm dos registros do app, não de anotação manual.',
+  lista: 'Quem está em cada classificação, quem pode perder a sequência, quantos pontos cada cliente tem e quais benefícios estão para entregar. Os números vêm dos registros do app, não de anotação manual.',
   ranking: 'Quem mais vem ao cuidado. Cada carimbo do cartão vale 1 ponto (até 6 por mês). Só a equipe vê esta tela: o cliente não vê a posição de ninguém.',
   trocas: 'O que os clientes pediram com os bônus e ainda não foi entregue. Quem atende e a recepção entregam; o saldo de cada cliente só aparece para o administrador e o profissional responsável.',
   convites: 'Quem convidou quem, como o convite entrou e em que ponto está. A equipe não precisa fazer nada para o bônus sair: o servidor paga quando a 1ª sessão é marcada como atendida.',
@@ -156,7 +156,7 @@ export default function CartoesDosClientes() {
   const [ocupado, setOcupado] = useState<string | null>(null);
 
   const itens = useMemo(() => data?.itens ?? [], [data]);
-  const niveis = useMemo(() => contarPorNivel(itens), [itens]);
+  const porClassificacao = useMemo(() => contarPorClassificacao(itens), [itens]);
   const filtros = useMemo(() => contarFiltros(itens), [itens]);
   const profissionais = useMemo(() => profissionaisDaLista(itens), [itens]);
   const filtrados = useMemo(
@@ -171,12 +171,12 @@ export default function CartoesDosClientes() {
     [itens, profissionalId, metricaDoRanking],
   );
   const paraEntregar = useMemo(
-    () => (data ? beneficiosParaEntregar(filtrarCartoes(itens, { filtro: 'todos', profissionalId, busca: '' }), data.mes) : []),
+    () => (data ? beneficiosParaEntregar(filtrarCartoes(itens, { filtro: 'todos', profissionalId, busca: '' }), data.mes, data.niveis) : []),
     [data, itens, profissionalId],
   );
   const beneficiosMostrados = todosOsBeneficios ? paraEntregar : paraEntregar.slice(0, BENEFICIOS_VISIVEIS);
-  const mesesDoNivel = (chave: (typeof ORDEM_DOS_NIVEIS)[number]) =>
-    chave === 'sem_nivel' ? null : data?.niveis.find(n => n.chave === chave)?.meses ?? null;
+  const pontosDaClassificacao = (chave: ChaveDaClassificacao) =>
+    data?.classificacoes.find(c => c.chave === chave)?.pontos ?? 0;
 
   const trocarEscopo = (novo: EscopoDosCartoes) => {
     setEscopo(novo);
@@ -315,11 +315,14 @@ export default function CartoesDosClientes() {
 
         {data && visao === 'lista' && (
           <>
-            <div role="group" aria-label="Clientes em cada nível" className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))]">
-              {ORDEM_DOS_NIVEIS.map(chave => (
-                <Quadro key={chave} chave={chave} quantidade={niveis[chave]} meses={mesesDoNivel(chave)} />
-              ))}
-            </div>
+            <section aria-labelledby="titulo-das-classificacoes" className="flex flex-col gap-3">
+              <h2 id="titulo-das-classificacoes" className="text-[15px] font-bold tracking-tight">Clientes em cada classificação</h2>
+              <div role="group" aria-label="Clientes em cada classificação" className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))]">
+                {ORDEM_DAS_CLASSIFICACOES.map(chave => (
+                  <Quadro key={chave} chave={chave} quantidade={porClassificacao[chave]} pontos={pontosDaClassificacao(chave)} />
+                ))}
+              </div>
+            </section>
 
             <div role="group" aria-label="Resumo do mês" className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))]">
               <CartaoDoResumo
@@ -416,7 +419,7 @@ export default function CartoesDosClientes() {
                       <thead>
                         <tr className="bg-[#F3F5F8] text-xs font-semibold uppercase tracking-[0.06em] text-[#566074] dark:bg-white/5 dark:text-muted-foreground">
                           <th scope="col" className="w-[20%] px-3.5 py-3">Cliente</th>
-                          <th scope="col" className="w-[13%] px-3.5 py-3">Nível</th>
+                          <th scope="col" className="w-[13%] px-3.5 py-3">Classificação</th>
                           <th scope="col" className="w-[9%] bg-[#FFF3CC] px-3.5 py-3 text-[#7A5600] dark:bg-yellow-900/20 dark:text-yellow-200">Pontos</th>
                           <th scope="col" className="w-[15%] px-3.5 py-3">{soOMes(data.mes)}</th>
                           <th scope="col" className="w-[17%] px-3.5 py-3">Pacote</th>
@@ -442,7 +445,7 @@ export default function CartoesDosClientes() {
                               </th>
                               <td className="px-3.5 py-3">
                                 <div className="flex flex-col items-start gap-1">
-                                  <SeloDoNivel nivel={item.nivel} />
+                                  <SeloDaClassificacao classificacao={item.classificacao} />
                                   <span className={cn('text-xs', TEXTO_SUAVE)}>{textoDaSequenciaDoItem(item)}</span>
                                 </div>
                               </td>
@@ -489,7 +492,7 @@ export default function CartoesDosClientes() {
               <div className="flex flex-col gap-1">
                 <h2 className="text-[17px] font-bold tracking-tight">Benefícios para entregar</h2>
                 <p className={cn('m-0 max-w-[62ch] text-[13px] leading-normal', TEXTO_SUAVE)}>
-                  Quem alcançou o nível e ainda não recebeu o benefício deste mês. Marcar como entregue evita entregar duas vezes.
+                  Quem alcançou a sequência do benefício e ainda não recebeu neste mês. Marcar como entregue evita entregar duas vezes.
                 </p>
               </div>
               {paraEntregar.length === 0 ? (
@@ -501,7 +504,7 @@ export default function CartoesDosClientes() {
                       <li key={`${b.paciente_id}:${b.chave}`} className="flex flex-col items-start gap-2 border-b border-[#E7EAF0] pb-4 dark:border-border">
                         <span className="flex flex-wrap items-center gap-2">
                           <span className="text-[15px] font-bold">{nomeDoItem(b)}</span>
-                          <SeloDoNivel nivel={b.nivel} />
+                          <Selo tom="neutro">{textoDosMesesSeguidos(b.meses)}</Selo>
                         </span>
                         <span className={cn('text-sm', TEXTO_SUAVE)}>{b.titulo}</span>
                         <Button

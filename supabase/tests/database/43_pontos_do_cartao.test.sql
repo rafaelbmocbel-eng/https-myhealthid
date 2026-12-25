@@ -88,10 +88,10 @@ select is((select sum(total)::int from public._cartao_meses('70000000-0000-4000-
   'e batem também quando os carimbos vêm de origens diferentes');
 select is(public._cartao_pontos('70000000-0000-4000-8000-0000000000ff'), 0, 'cliente que não existe: zero, sem erro');
 
--- ══ 3) O cliente não recebe pontos ══
+-- ══ 3) O cliente vê só os próprios pontos (desde a classificação, migração 20261225110000) ══
 select public._pgtap_eu('c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1');
 set local role authenticated;
-select ok(not (public.cartao_cuidado('70000000-0000-4000-8000-000000000001') ? 'pontos'), 'o cartão do cliente continua sem pontos');
+select is((public.cartao_cuidado('70000000-0000-4000-8000-000000000001') ->> 'pontos'), '22', 'o cartão do cliente traz os pontos dele');
 select is((public.cartao_cuidado('70000000-0000-4000-8000-000000000001') ->> 'sequencia'), '3', 'e o resto do cartão dele segue igual');
 select throws_ok($$ select public.cartao_cuidado_da_equipe('70000000-0000-4000-8000-000000000001') $$, '42501', null, 'o cliente não abre a visão da equipe');
 select throws_ok($$ select public._cartao_pontos('70000000-0000-4000-8000-000000000001') $$, '42501', null, 'nem pede a conta dos pontos direto');
@@ -138,7 +138,7 @@ set local role anon;
 select throws_ok($$ select public.cartoes_dos_clientes('meus') $$, '42501', null, 'visitante sem login não vê pontos');
 reset role;
 select is((select count(*)::int from jsonb_object_keys(public._cartao_resumo('70000000-0000-4000-8000-000000000001')) k where k = 'pontos'), 0,
-  'o resumo de dentro não carrega pontos: eles só entram nas duas funções da equipe');
+  'o resumo de dentro não carrega pontos: quem soma é cada função do cartão (cliente e equipe)');
 
 select * from finish();
 rollback;

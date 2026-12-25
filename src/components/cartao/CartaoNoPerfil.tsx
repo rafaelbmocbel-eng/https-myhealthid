@@ -6,14 +6,14 @@ import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import BonusNaGaveta from '@/components/cartao/BonusNaGaveta';
 import ConviteNaGaveta from '@/components/cartao/ConviteNaGaveta';
-import { Selo, SeloDoNivel, TEXTO_SUAVE } from '@/components/cartao/Selos';
+import { Selo, TEXTO_SUAVE } from '@/components/cartao/Selos';
 import { SemAcessoAoCartao, useCartaoDaEquipe, useEntregaDeBeneficio } from '@/hooks/useCartaoDaEquipe';
 import {
-  NOME_DO_NIVEL, dataCurta, etapasDoCaminho, larguraDaLinhaDoCaminho, lugaresDoCartao, nomeDoMes,
-  textoDaSequencia, type TipoDeCarimbo,
+  NOME_DA_CLASSIFICACAO, comArtigo, dataCurta, etapasDoCaminho, larguraDaLinhaDoCaminho, lugaresDoCartao, nomeDoMes,
+  textoDaSequencia, textoDosMesesSeguidos, type TipoDeCarimbo,
 } from '@/lib/cartaoCuidado';
 import {
-  barraDosMeses, descricaoDoCarimbo, textoDoBeneficio, textoDoPacoteNoPerfil, textoDoProximoNivel,
+  barraDosMeses, descricaoDoCarimbo, textoDaProximaMarcaDaSequencia, textoDoBeneficio, textoDoPacoteNoPerfil,
   textoDoResumoDoMes, tituloDoBeneficio, tituloDoCarimbo, type CartaoDaEquipe, type MesNaBarra,
 } from '@/lib/cartaoDaEquipe';
 import { nomeCompleto } from '@/lib/clientesSumidos';
@@ -29,19 +29,22 @@ const ICONE_DO_CARIMBO: Record<TipoDeCarimbo, LucideIcon> = {
 const OURO = 'bg-[#F2C45A]';
 const CARTAO = 'rounded-2xl border border-border bg-card p-5';
 
-function NivelDoCliente({ cartao }: { cartao: CartaoDaEquipe }) {
+function ClassificacaoDoCliente({ cartao }: { cartao: CartaoDaEquipe }) {
   const etapas = etapasDoCaminho(cartao);
-  const nivel = cartao.nivel ? NOME_DO_NIVEL[cartao.nivel] : null;
+  const borda = `${50 / etapas.length}%`;
+  const subDosPontos = cartao.proxima_classificacao && cartao.pontos_para_proxima != null
+    ? `${cartao.pontos_para_proxima === 1 ? 'falta' : 'faltam'} ${cartao.pontos_para_proxima} ${comArtigo(cartao.proxima_classificacao, 'para')}`
+    : 'classificação mais alta';
   return (
     <section
-      aria-label="Nível do cliente"
+      aria-label="Classificação do cliente"
       className="flex flex-col gap-5 rounded-[22px] bg-[linear-gradient(160deg,#203760_0%,#172745_100%)] p-5 text-white shadow-[0_8px_24px_rgba(23,39,69,0.22)]"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
-          <span className="text-xs font-semibold uppercase tracking-[0.08em] text-white/80">Nível</span>
-          <span className={cn('font-extrabold leading-[1.1] tracking-tight text-[#F2C45A]', nivel ? 'text-[30px]' : 'text-2xl')}>
-            {nivel ?? 'Sem nível ainda'}
+          <span className="text-xs font-semibold uppercase tracking-[0.08em] text-white/80">Classificação</span>
+          <span className="text-[30px] font-extrabold leading-[1.1] tracking-tight text-[#F2C45A]">
+            {NOME_DA_CLASSIFICACAO[cartao.classificacao]}
           </span>
         </div>
         <span className="rounded-full border border-white/40 px-3 py-[7px] text-[13px] font-semibold">
@@ -52,7 +55,7 @@ function NivelDoCliente({ cartao }: { cartao: CartaoDaEquipe }) {
         <div className="flex flex-col gap-0.5 rounded-[14px] bg-white/10 px-3 py-2.5">
           <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/80">Pontos</dt>
           <dd className="m-0 text-[26px] font-extrabold leading-tight tabular-nums text-[#F2C45A]">{cartao.pontos.toLocaleString('pt-BR')}</dd>
-          <dd className="m-0 text-[11px] text-white/75">carimbos somados</dd>
+          <dd className="m-0 text-[11px] text-white/75">{subDosPontos}</dd>
         </div>
         <div className="flex flex-col gap-0.5 rounded-[14px] bg-white/10 px-3 py-2.5">
           <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/80">Este mês</dt>
@@ -62,11 +65,11 @@ function NivelDoCliente({ cartao }: { cartao: CartaoDaEquipe }) {
           <dd className="m-0 text-[11px] text-white/75">{cartao.pausado ? 'cartão em pausa' : cartao.mes_completo ? 'mês completo' : cartao.faltam === 1 ? 'falta 1' : `faltam ${cartao.faltam}`}</dd>
         </div>
       </dl>
-      <ol className="relative m-0 flex list-none items-start p-0" aria-label="Caminho dos níveis">
-        <div className="absolute left-[10%] right-[10%] top-[7px] h-[3px] rounded-full bg-white/25" aria-hidden />
+      <ol className="relative m-0 flex list-none items-start p-0" aria-label="Caminho da classificação">
+        <div className="absolute top-[7px] h-[3px] rounded-full bg-white/25" style={{ left: borda, right: borda }} aria-hidden />
         <div
-          className={cn('absolute left-[10%] top-[7px] h-[3px] rounded-full', OURO)}
-          style={{ width: `${larguraDaLinhaDoCaminho(cartao)}%` }}
+          className={cn('absolute top-[7px] h-[3px] rounded-full', OURO)}
+          style={{ left: borda, width: `${larguraDaLinhaDoCaminho(cartao)}%` }}
           aria-hidden
         />
         {etapas.map(etapa => (
@@ -84,11 +87,11 @@ function NivelDoCliente({ cartao }: { cartao: CartaoDaEquipe }) {
               aria-hidden
             />
             <span className={cn('text-xs', etapa.estado === 'atual' ? 'font-bold' : 'font-semibold text-white/85')}>{etapa.nome}</span>
-            <span className="text-[11px] text-white/65">{etapa.meses} {etapa.meses === 1 ? 'mês' : 'meses'}</span>
+            <span className="text-[11px] text-white/65">{etapa.pontos} {etapa.pontos === 1 ? 'pt' : 'pts'}</span>
           </li>
         ))}
       </ol>
-      <p className="m-0 text-[13px] leading-normal text-white/90">{textoDoProximoNivel(cartao)}</p>
+      <p className="m-0 text-[13px] leading-normal text-white/90">{textoDaProximaMarcaDaSequencia(cartao)}</p>
     </section>
   );
 }
@@ -177,7 +180,7 @@ function Beneficios({ cartao }: { cartao: CartaoDaEquipe }) {
     <section aria-label="Benefícios" className={cn(CARTAO, 'flex flex-col gap-3')}>
       <div className="flex flex-col gap-1">
         <h3 className="text-[17px] font-bold tracking-tight">Benefícios</h3>
-        <p className={cn('m-0 text-[13px] leading-normal', TEXTO_SUAVE)}>O app só mostra quem alcançou o nível. A entrega é da equipe.</p>
+        <p className={cn('m-0 text-[13px] leading-normal', TEXTO_SUAVE)}>O app só mostra quando o cliente alcança a sequência de meses. A entrega é da equipe.</p>
       </div>
       <ul className="m-0 flex list-none flex-col p-0">
         {cartao.beneficios.map(b => {
@@ -185,7 +188,7 @@ function Beneficios({ cartao }: { cartao: CartaoDaEquipe }) {
           return (
             <li key={b.chave} className="flex flex-col items-start gap-2 border-b border-[#E7EAF0] py-3.5 first:pt-1 last:border-b-0 dark:border-border">
               <div className="flex flex-wrap gap-2">
-                <SeloDoNivel nivel={b.nivel} />
+                <Selo tom="neutro">{textoDosMesesSeguidos(b.meses)}</Selo>
                 <Selo tom={texto.tom}>{texto.selo}</Selo>
               </div>
               <span className="text-sm font-bold">{tituloDoBeneficio(b.chave, cartao.mes)}</span>
@@ -329,7 +332,7 @@ export default function CartaoNoPerfil({ pacienteId }: { pacienteId: string }) {
 
       {data && (
         <>
-          <NivelDoCliente cartao={data} />
+          <ClassificacaoDoCliente cartao={data} />
           <BonusNaGaveta pacienteId={pacienteId} />
           <ConviteNaGaveta pacienteId={pacienteId} nome={nomeCompleto(data.paciente)} />
           <MesDoCliente cartao={data} />

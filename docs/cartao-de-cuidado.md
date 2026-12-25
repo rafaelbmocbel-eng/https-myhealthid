@@ -26,25 +26,32 @@ o cliente não tem como "se dar" carimbo, e o histórico antigo já conta desde 
 - **Sequência** = meses completos seguidos. Conta até o mês passado, e o mês atual entra assim que fecha os 6. Mês incompleto
   (que não é o atual) quebra a sequência.
 - **Pausa**: o cliente pausa no cartão. Mês com **10 dias ou mais** de pausa (`_cartao_dias_de_pausa()`) não conta e não quebra a sequência.
-- **Níveis** pela sequência: Bronze 1, Prata 3, Ouro 6, Platina 9, Diamante 12 meses. Ficam na função `cartao_cuidado`.
-- Quem ainda não tem sequência fica "sem nível ainda".
+- **Marcas da sequência** (meses seguidos): 1, 3, 6, 9 e 12 meses (`_cartao_niveis()`, chaves bronze a diamante no banco). Elas
+  liberam os benefícios e as regras de bônus "chegar a N meses seguidos". Na tela, **não** têm o nome Bronze/Prata: aparecem como
+  "3 meses seguidos", para não se misturar com a classificação (abaixo).
+- **Classificação** (todo cliente tem uma): vem dos **pontos**, não dos meses. Início 0, Bronze 1 a 9, Prata 10 a 19, Ouro 20 a 39,
+  Platina 40 a 59, Diamante 60 ou mais (`_cartao_classificacoes()`, migração `20261225110000_classificacao_do_cartao.sql`).
+  Como os pontos só crescem, **a classificação nunca cai**. A sequência pode quebrar; a classificação, não.
+- **O cliente vê os próprios pontos e a própria classificação** (e quanto falta para a próxima). Nunca vê pontos nem posição de outro
+  cliente, nem ranking.
 
 ### Onde mudar o quê
 
 | Quero mudar | Onde |
 |---|---|
-| Meta de carimbos, dias de pausa, níveis | migração `20261223170000_cartao_de_cuidado.sql` (nova migração que recria a função) |
-| Textos, nomes dos níveis, lista de benefícios | `src/lib/cartaoCuidado.ts` |
+| Meta de carimbos, dias de pausa, marcas da sequência (meses) | migração `20261223170000_cartao_de_cuidado.sql` (nova migração que recria a função) |
+| Cortes de pontos da classificação (0, 1, 10, 20, 40, 60) | nova migração que recria `_cartao_classificacoes()` (modelo: `20261225110000_classificacao_do_cartao.sql`); o teste `migracaoClassificacaoDoCartao.test.ts` confere o código |
+| Textos, nomes da classificação, lista de benefícios | `src/lib/cartaoCuidado.ts` |
 | Tela | `src/pages/paciente/PacienteCartao.tsx` e `src/components/paciente/CartaoDeCuidadoAtalho.tsx` |
 
 ### Benefícios
 
-Os três benefícios do desenho são **promessas feitas ao cliente**; o app só mostra "Liberado" quando o nível é alcançado e
-**não entrega nada sozinho**. A entrega é combinada com a equipe:
+Os três benefícios do desenho são **promessas feitas ao cliente**; o app só mostra "Liberado" quando a sequência chega à marca
+e **não entrega nada sozinho**. Quem manda é a **sequência de meses**, não a classificação por pontos. A entrega é combinada com a equipe:
 
-- Prata: relatório de evolução do mês
-- Ouro: prioridade para escolher horário
-- Platina: reavaliação completa incluída
+- 3 meses seguidos: relatório de evolução do mês
+- 6 meses seguidos: prioridade para escolher horário
+- 9 meses seguidos: reavaliação completa incluída
 
 O cartão em si não dá desconto. O desconto pequeno (no máximo 10% numa sessão, uma vez por mês) e os brindes vêm da troca de
 **bônus** (ver `docs/bonus-do-cliente.md`), que o Rafael pediu depois. As regras dos conselhos profissionais sobre oferta de vantagem
@@ -52,8 +59,8 @@ continuam valendo: confirmar com advogado e contador antes de ligar o programa.
 
 ### Relação com o XP e as Recompensas
 
-O cartão **não mexe** no sistema de XP (`xp_total`, `ganhar_xp`, `PacienteRecompensas`). São dois sistemas de nível com
-nomes parecidos (Bronze a Diamante): o do XP é por pontos; o do cartão é por meses seguidos. Hoje o XP quase não é usado
+O cartão **não mexe** no sistema de XP (`xp_total`, `ganhar_xp`, `PacienteRecompensas`). São dois sistemas com
+nomes parecidos (Bronze a Diamante): o do XP é o antigo e quase não é usado; a classificação do cartão é por pontos do cartão. Hoje o XP quase não é usado
 (0 recompensas e 0 resgates em produção).
 
 ## Clientes que sumiram
@@ -104,10 +111,10 @@ Desenho aprovado: Artifact "Cartão da equipe e cobrança" (privado do Rafael). 
 
 - **Perfil do cliente**: botão **"Cartão de cuidado"** (`BotaoDoCartao`), um ao lado da barra de resumo (sempre visível) e outro na
   grade de caixinhas. Ao clicar abre a **gaveta** (`GavetaDoCartao`): ao lado no computador, de baixo para cima no celular. A gaveta
-  **busca o cartão de novo a cada abertura** e mostra "atualizado às HH:mm". Dentro: nível e caminho, **pontos**, carimbos do mês com
+  **busca o cartão de novo a cada abertura** e mostra "atualizado às HH:mm". Dentro: **classificação**, pontos e o caminho (Início a Diamante), carimbos do mês com
   a data de cada um, benefícios com "Marcar como entregue", últimos 12 meses e o pacote (`CartaoNoPerfil.tsx`, uma coluna só). Rodapé:
   "Ver todos os cartões" e "Fechar". O bloco que ficava no meio da Visão Geral saiu.
-- **Página "Cartões dos clientes"** (`/cartoes-dos-clientes`): quadros por nível ("a partir de N meses"), resumo do mês, filtros,
+- **Página "Cartões dos clientes"** (`/cartoes-dos-clientes`): quadros "Clientes em cada classificação" (Início a Diamante, "a partir de N pontos"), resumo do mês, filtros,
   "Ordenar por", tabela com **Pontos**, pacote e situação, e "Benefícios para entregar". "Ver cartão" abre a mesma gaveta, sem sair
   da página. A chave **Lista / Ranking de pontos** (`?visao=ranking`) troca a tabela pelo ranking.
 - Entradas da página: item **"Cartões"** no menu (some para a recepção), busca global, menu "Mais ações" de Pacientes e cartão em
@@ -118,12 +125,14 @@ Desenho aprovado: Artifact "Cartão da equipe e cobrança" (privado do Rafael). 
 - **1 carimbo do cartão = 1 ponto**, no máximo **6 por mês**, somados desde o primeiro mês do cliente (conta o histórico todo).
   Calculado no servidor por `_cartao_pontos(paciente)` (migração `20261224140000_pontos_do_cartao.sql`), sempre a partir dos mesmos
   carimbos do cartão: ninguém marca à mão. **Não é o XP do app** (`ganhar_xp`) e não tem relação com ele.
-- **O cliente não vê pontos nem posição de ninguém.** `cartao_cuidado` (a função do cliente) não mudou e não devolve `pontos`.
-  Quem vê os pontos é quem já vê o cartão pela equipe (regra de "Quem vê", abaixo).
+- **O cliente vê só os próprios pontos e a própria classificação**; nunca os de outro cliente nem a posição no ranking
+  (`cartao_cuidado` devolve `pontos`, `classificacao`, `proxima_classificacao`, `pontos_para_proxima` e a escada). O ranking e a lista
+  continuam sendo só da equipe (regra de "Quem vê", abaixo).
 - Ordens da lista: pontos (padrão), meses seguidos, carimbos do mês e nome; o rodapé diz qual está valendo. O ranking mostra
   pontos no total, meses seguidos ou carimbos do mês, com filtro por profissional e "Mostrar mais 20".
-- "Mais constantes" (maiores sequências) e "Quase lá" (menos meses para o próximo nível) listam até 3 nomes cada e deixam de fora
-  cartões em pausa e quem ainda não tem sequência. Textos e contas em `src/lib/cartaoDaEquipe.ts` (`maisConstantes`, `quaseLa`).
+- "Mais constantes" (maiores sequências, com quantos meses faltam para o próximo benefício) e "Quase lá" (menos pontos para a próxima
+  classificação) listam até 3 nomes cada. "Mais constantes" deixa de fora cartões em pausa e quem não tem sequência; "Quase lá" deixa
+  de fora quem ainda está no Início e quem já está na classificação mais alta. Textos e contas em `src/lib/cartaoDaEquipe.ts` (`maisConstantes`, `quaseLa`).
 - O resumo "Pontos dos meus clientes" / "Pontos da clínica" soma os pontos da lista que está na tela (até 500 clientes).
 
 ### Quem vê (regra do servidor, `_cartao_acesso_equipe`)
@@ -143,25 +152,34 @@ Desenho aprovado: Artifact "Cartão da equipe e cobrança" (privado do Rafael). 
 - **Pode perder a sequência**: a sequência está viva (pelo menos 1 mês seguido), o mês não está completo nem em pausa e **faltam
   mais carimbos do que metade dos dias que restam** no mês (`_cartao_situacao`). Quem ainda não tem sequência fica "Começando".
 - **Benefício entregue vale por mês**: um registro por cliente, benefício e mês (`cartao_beneficios_entregues`). Só o mês atual pode
-  ser marcado ou desfeito, e só se o nível libera o benefício. Quem entregou e quando fica registrado.
+  ser marcado ou desfeito, e só se a sequência libera o benefício. Quem entregou e quando fica registrado.
 - **Pacote**: em dia, acabando (1 ou 2 restantes), vencido, convênio (`convenio_id` ou sessões recentes de convênio) ou sem pacote.
   O filtro "Pacote acabando" da página inclui também o vencido.
-- Os números (níveis e benefícios) moram nas funções `_cartao_niveis()` e `_cartao_beneficios()` **e** em `src/lib/cartaoCuidado.ts`;
-  o teste `src/test/migracaoCartaoDaEquipe.test.ts` falha se os dois lados ficarem diferentes.
-- O que o **cliente** vê não mudou (`cartao_cuidado` devolve o mesmo conteúdo de antes).
+- Os números (marcas da sequência e benefícios) moram nas funções `_cartao_niveis()` e `_cartao_beneficios()` **e** em
+  `src/lib/cartaoCuidado.ts`; os testes `migracaoCartaoDaEquipe.test.ts` e `migracaoClassificacaoDoCartao.test.ts` falham se os dois
+  lados ficarem diferentes (inclusive os cortes de pontos).
 
 ### Testes
 
-- Banco: `42_cartao_para_a_equipe.test.sql` e `43_pontos_do_cartao.test.sql` (pontos: teto de 6 por mês, soma do histórico, quem vê,
-  cliente sem `pontos`). O teste `13_clinica_prontuario_compartilhado.test.sql` confere que a tabela de entregas é fechada.
+- Banco: `42_cartao_para_a_equipe.test.sql`, `43_pontos_do_cartao.test.sql` (pontos: teto de 6 por mês, soma do histórico, quem vê,
+  cliente com os próprios pontos) e `46_classificacao_do_cartao.test.sql` (escada, limites, quem vê, anônimo e colega negados). O teste `13_clinica_prontuario_compartilhado.test.sql` confere que a tabela de entregas é fechada.
 - Front: `src/test/cartaoDaEquipeLib.test.ts`, `cartaoDaEquipeTelas.test.tsx`, `cartaoPontosEntradas.test.tsx` (menu e perfil),
-  `migracaoCartaoDaEquipe.test.ts` e `migracaoPontosDoCartao.test.ts`.
+  `migracaoCartaoDaEquipe.test.ts`, `migracaoPontosDoCartao.test.ts`, `migracaoClassificacaoDoCartao.test.ts` e
+  `hojeCartoesDeCuidado.test.tsx` (cartão na tela Hoje).
 
 ### Como desfazer
 
 O cabeçalho da migração traz os `drop`s (e manda voltar `cartao_cuidado` para a versão de `20261223170000`). No front, tirar a rota,
 o botão do perfil e as entradas. Para tirar só os pontos: a migração `20261224140000` traz como voltar as duas funções da equipe e
-apagar `_cartao_pontos`; no front, sai a coluna, o resumo e a chave Lista / Ranking.
+apagar `_cartao_pontos`; no front, sai a coluna, o resumo e a chave Lista / Ranking. Para tirar só a classificação: o cabeçalho de
+`20261225110000` diz como voltar as três funções e apagar as duas novas; no front, volta o selo de nível.
+
+### Cartão "Cartões de cuidado" na tela Hoje
+
+Cartão azul largo abaixo de Agenda e Zap & CRM (`src/components/hoje/CartoesDeCuidadoNaHoje.tsx`). Abre `/cartoes-dos-clientes`.
+O selo dourado mostra as **trocas de bônus esperando** (o mesmo número do menu, `useTrocasPendentes`) e some quando é zero.
+A recepção não vê os cartões dos clientes: no mesmo lugar o cartão vira **"Trocas de bônus"** e abre `/trocas-de-bonus` (mesma regra
+do menu, `ocultoParaRecepcao` / `soParaRecepcao`).
 
 ## Testes
 

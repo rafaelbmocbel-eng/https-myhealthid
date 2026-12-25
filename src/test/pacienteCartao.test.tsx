@@ -27,6 +27,20 @@ const NIVEIS = [
   { chave: 'platina', meses: 9 }, { chave: 'diamante', meses: 12 },
 ] as CartaoDeCuidado['niveis'];
 
+const ESCADA = [
+  { chave: 'inicio', pontos: 0 }, { chave: 'bronze', pontos: 1 }, { chave: 'prata', pontos: 10 },
+  { chave: 'ouro', pontos: 20 }, { chave: 'platina', pontos: 40 }, { chave: 'diamante', pontos: 60 },
+] as CartaoDeCuidado['classificacoes'];
+
+function comPontos(pontos: number): Partial<CartaoDeCuidado> {
+  const i = ESCADA.reduce((achado, d, n) => (d.pontos <= pontos ? n : achado), 0);
+  const proxima = ESCADA[i + 1];
+  return {
+    pontos, classificacao: ESCADA[i].chave, proxima_classificacao: proxima?.chave ?? null,
+    pontos_para_proxima: proxima ? proxima.pontos - pontos : null, classificacoes: ESCADA,
+  };
+}
+
 function cartao(extra: Partial<CartaoDeCuidado> = {}): CartaoDeCuidado {
   return {
     mes: '2026-12-01', meta: 6, dias_de_pausa: 10, total: 4,
@@ -35,8 +49,8 @@ function cartao(extra: Partial<CartaoDeCuidado> = {}): CartaoDeCuidado {
       { tipo: 'treino', data: '2026-12-10' }, { tipo: 'sessao', data: '2026-12-17' },
     ],
     mes_completo: false, dias_restantes: 8, sequencia: 4, nivel: 'prata', proximo_nivel: 'ouro', meses_para_proximo: 2,
-    pausado: false, niveis: NIVEIS, ...extra,
-  };
+    pausado: false, niveis: NIVEIS, ...comPontos(17), ...extra,
+  } as CartaoDeCuidado;
 }
 
 function servidor(c: CartaoDeCuidado | null, erro: string | null = null) {
@@ -65,22 +79,27 @@ beforeEach(() => {
 });
 
 describe('Cartão de cuidado: o que o cliente vê', () => {
-  it('mostra mês, nível, carimbos, barra e texto do mês', async () => {
+  it('mostra mês, classificação, pontos, carimbos, barra e texto do mês', async () => {
     servidor(cartao());
     abrir();
     expect(await screen.findByRole('heading', { name: 'Cartão de cuidado' })).toBeTruthy();
     expect(screen.getByText('Dezembro de 2026')).toBeTruthy();
+    expect(screen.getByText('Sua classificação')).toBeTruthy();
     expect(screen.getAllByText('Prata').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('17 pontos')).toBeTruthy();
+    expect(screen.getByText(/Faltam 3 pontos para o Ouro\. Cada carimbo vale 1 ponto\./)).toBeTruthy();
     expect(screen.getByText('4 meses seguidos')).toBeTruthy();
     expect(screen.getByText('4 de 6 carimbos')).toBeTruthy();
     expect(screen.getByText('Faltam 8 dias')).toBeTruthy();
-    const barra = screen.getByRole('progressbar');
+    const barra = screen.getByRole('progressbar', { name: 'Carimbos de dezembro' });
     expect(barra.getAttribute('aria-valuenow')).toBe('4');
     expect(barra.getAttribute('aria-valuemax')).toBe('6');
+    const barraDePontos = screen.getByRole('progressbar', { name: 'Pontos até a próxima classificação' });
+    expect(barraDePontos.getAttribute('aria-valuenow')).toBe('70');
     expect(screen.getByText('03/12')).toBeTruthy();
     expect(screen.getAllByText('A ganhar')).toHaveLength(2);
     expect(screen.getAllByText('até 31/12')).toHaveLength(2);
-    expect(screen.getByText('Complete os 6 carimbos até 31/12 para manter a sua sequência. Faltam 2 meses para chegar ao Ouro.')).toBeTruthy();
+    expect(screen.getByText('Complete os 6 carimbos até 31/12 para manter a sua sequência. Faltam 2 meses seguidos para liberar: Prioridade para escolher horário.')).toBeTruthy();
   });
 
   it('mostra as quatro formas de ganhar carimbo', async () => {
@@ -90,31 +109,38 @@ describe('Cartão de cuidado: o que o cliente vê', () => {
     for (const titulo of ['Sessão concluída', 'Check-in da semana', 'Treino feito', 'MyID refeito']) {
       expect(screen.getByText(titulo)).toBeTruthy();
     }
-    expect(screen.getByText(/O cartão guarda no máximo 6 por mês/)).toBeTruthy();
+    expect(screen.getByText(/vale 1 ponto\. O cartão guarda no máximo 6 por mês/)).toBeTruthy();
   });
 
-  it('mostra o caminho com o nível atual e os benefícios liberados e a liberar', async () => {
+  it('mostra o caminho da classificação e os benefícios da sequência, liberados e a liberar', async () => {
     servidor(cartao());
     abrir();
     await screen.findByText('Seu caminho');
     const caminho = screen.getAllByRole('listitem').filter(li => li.getAttribute('aria-current') === 'step');
     expect(caminho).toHaveLength(1);
     expect(within(caminho[0]).getByText('Prata')).toBeTruthy();
-    expect(screen.getByText('Você está no Prata, com 4 meses seguidos. O Ouro chega aos 6.')).toBeTruthy();
+    expect(within(caminho[0]).getByText('10 pontos')).toBeTruthy();
+    expect(screen.getByText('Você está na Prata, com 17 pontos. Faltam 3 pontos para o Ouro. Os pontos já ganhos ficam com você.')).toBeTruthy();
+    expect(screen.getByText('Benefícios da sequência')).toBeTruthy();
+    expect(screen.getByText('3 meses seguidos')).toBeTruthy();
+    expect(screen.getByText('6 meses seguidos')).toBeTruthy();
+    expect(screen.getByText('9 meses seguidos')).toBeTruthy();
+    expect(screen.queryByText(/Nível /)).toBeNull();
     expect(screen.getByText('Relatório de evolução do mês')).toBeTruthy();
     expect(screen.getByText('Liberado')).toBeTruthy();
     expect(screen.getByText('Em 2 meses')).toBeTruthy();
     expect(screen.getByText('Em 5 meses')).toBeTruthy();
   });
 
-  it('cliente novo: sem nível, nenhum carimbo e 6 lugares vazios numerados', async () => {
-    servidor(cartao({ total: 0, carimbos: [], sequencia: 0, nivel: null, proximo_nivel: 'bronze', meses_para_proximo: 1 }));
+  it('cliente novo: classificação Início, 0 ponto, nenhum carimbo e 6 lugares vazios numerados', async () => {
+    servidor(cartao({ total: 0, carimbos: [], sequencia: 0, nivel: null, proximo_nivel: 'bronze', meses_para_proximo: 1, ...comPontos(0) }));
     abrir();
-    expect(await screen.findByText('Sem nível ainda')).toBeTruthy();
+    expect((await screen.findAllByText('Início')).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('0 pontos').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Comece a sua sequência')).toBeTruthy();
     expect(screen.getByText('0 de 6 carimbos')).toBeTruthy();
     expect(screen.getAllByText('A ganhar')).toHaveLength(6);
-    expect(screen.getByText('Você ainda está começando. O Bronze chega com o seu primeiro mês completo.')).toBeTruthy();
+    expect(screen.getByText('Você está no Início. Cada carimbo vale 1 ponto e o primeiro leva você ao Bronze.')).toBeTruthy();
     expect(screen.queryByText('Liberado')).toBeNull();
   });
 

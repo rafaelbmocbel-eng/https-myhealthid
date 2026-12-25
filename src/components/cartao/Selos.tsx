@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { NOME_DO_NIVEL, type ChaveDoNivel } from '@/lib/cartaoCuidado';
+import { NOME_DA_CLASSIFICACAO, type ChaveDaClassificacao } from '@/lib/cartaoCuidado';
 import type { TomDoTexto } from '@/lib/cartaoDaEquipe';
 import { cn } from '@/lib/utils';
 
@@ -13,8 +13,8 @@ const COR_DO_TOM: Record<TomDoTexto, string> = {
   neutro: 'bg-[#EEF0F4] text-[#566074] dark:bg-white/10 dark:text-muted-foreground',
 };
 
-const COR_DO_NIVEL: Record<'sem_nivel' | ChaveDoNivel, string> = {
-  sem_nivel: COR_DO_TOM.neutro,
+const COR_DA_CLASSIFICACAO: Record<ChaveDaClassificacao, string> = {
+  inicio: COR_DO_TOM.neutro,
   bronze: 'bg-[#F7E5D6] text-[#8A4B16] dark:bg-orange-900/30 dark:text-orange-200',
   prata: 'bg-[#E9EDF3] text-[#4A5568] dark:bg-white/10 dark:text-slate-200',
   ouro: 'bg-[#FFF1C9] text-[#7A5600] dark:bg-yellow-900/30 dark:text-yellow-200',
@@ -30,11 +30,10 @@ export function Selo({ tom, children, className }: { tom: TomDoTexto; children: 
   );
 }
 
-export function SeloDoNivel({ nivel, className }: { nivel: ChaveDoNivel | null; className?: string }) {
-  const chave = nivel ?? 'sem_nivel';
+export function SeloDaClassificacao({ classificacao, className }: { classificacao: ChaveDaClassificacao; className?: string }) {
   return (
-    <span className={cn('inline-block whitespace-nowrap rounded-full px-2.5 py-[5px] text-xs font-semibold', COR_DO_NIVEL[chave], className)}>
-      {nivel ? NOME_DO_NIVEL[nivel] : 'Sem nível'}
+    <span className={cn('inline-block whitespace-nowrap rounded-full px-2.5 py-[5px] text-xs font-semibold', COR_DA_CLASSIFICACAO[classificacao], className)}>
+      {NOME_DA_CLASSIFICACAO[classificacao]}
     </span>
   );
 }

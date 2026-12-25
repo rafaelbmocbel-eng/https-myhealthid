@@ -103,7 +103,8 @@ describe('como ganhar', () => {
     expect(formas[1]).toMatchObject({ titulo: 'Fechar o mês (6 carimbos)', valor: '+20' });
     expect(formas[2]).toMatchObject({ titulo: 'Pagar em dia', detalhe: 'até 8 por mês', valor: '+5' });
     expect(formas[4].valor).toBe('+50 a +500');
-    expect(formas[4].detalhe).toBe('Bronze 50 · Prata 100 · Ouro 200 · Platina 300 · Diamante 500');
+    expect(formas[4].titulo).toBe('Meses seguidos com o cartão completo');
+    expect(formas[4].detalhe).toBe('1 mês 50 · 3 meses 100 · 6 meses 200 · 9 meses 300 · 12 meses 500');
   });
 
   it('valor zero esconde a forma de ganhar', () => {
@@ -168,6 +169,17 @@ describe('extrato', () => {
     { tipo: 'vencimento', regra: null, valor: -10, descricao: 'Bônus vencidos', data: '2027-01-05', anulado: false, situacao: null, motivo: null, feito_por: null },
     { tipo: 'ajuste', regra: null, valor: 20, descricao: 'Ajuste da equipe', data: '2027-01-04', anulado: false, situacao: null, motivo: null, feito_por: null },
   ];
+
+  it('o texto antigo "Nível Prata alcançado" vira a marca de meses seguidos; os outros textos ficam como estão', () => {
+    const nivel = (descricao: string): LancamentoDoExtrato => ({
+      tipo: 'ganho', regra: 'nivel', valor: 100, descricao, data: '2027-01-18', anulado: false, situacao: null, motivo: null, feito_por: null,
+    });
+    expect(linhaDoExtrato(nivel('Nível Bronze alcançado')).titulo).toBe('1 mês seguido com o cartão completo');
+    expect(linhaDoExtrato(nivel('Nível Prata alcançado')).titulo).toBe('3 meses seguidos com o cartão completo');
+    expect(linhaDoExtrato(nivel('Nível Diamante alcançado')).titulo).toBe('12 meses seguidos com o cartão completo');
+    expect(linhaDoExtrato(nivel('Bônus de boas-vindas')).titulo).toBe('Bônus de boas-vindas');
+    expect(linhaDoExtrato({ ...lancamentos[1], descricao: 'Nível Prata alcançado' }).titulo).toBe('Nível Prata alcançado');
+  });
 
   it('filtra ganhos (só o que entrou e valeu) e trocas', () => {
     expect(filtrarExtrato(lancamentos, 'tudo')).toHaveLength(5);

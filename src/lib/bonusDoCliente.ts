@@ -1,7 +1,7 @@
 // Bônus do cliente: o servidor calcula saldo, ganhos e trocas (funções bonus_*). Aqui ficam só os textos e as regras de apresentação.
 // Quem define os valores é a clínica (ou o profissional sem clínica); este arquivo nunca guarda um valor de bônus.
 
-import type { ChaveDoNivel } from '@/lib/cartaoCuidado';
+import { MESES_DO_NIVEL, textoDosMesesSeguidos, type ChaveDoNivel } from '@/lib/cartaoCuidado';
 
 export type TipoDeItem = 'brinde' | 'desconto' | 'sessao';
 export type PeriodoDoLimite = 'mes' | 'trimestre' | 'semestre';
@@ -184,9 +184,6 @@ export interface FormaDeGanharBonus {
   valor: string;
 }
 
-const NOME_DO_NIVEL_CURTO: Record<ChaveDoNivel, string> = {
-  bronze: 'Bronze', prata: 'Prata', ouro: 'Ouro', platina: 'Platina', diamante: 'Diamante',
-};
 const ORDEM_DOS_NIVEIS: ChaveDoNivel[] = ['bronze', 'prata', 'ouro', 'platina', 'diamante'];
 
 /** As formas de ganhar que a clínica deixou ligadas (valor acima de zero), na ordem em que o cliente as encontra. */
@@ -215,8 +212,8 @@ export function formasDeGanharBonus(bonus: BonusDoCliente): FormaDeGanharBonus[]
     const maior = Math.max(...valores);
     formas.push({
       chave: 'nivel',
-      titulo: 'Subir de nível no cartão',
-      detalhe: niveis.map(n => `${NOME_DO_NIVEL_CURTO[n]} ${r.niveis[n].toLocaleString('pt-BR')}`).join(' · '),
+      titulo: 'Meses seguidos com o cartão completo',
+      detalhe: niveis.map(n => `${MESES_DO_NIVEL[n]} ${MESES_DO_NIVEL[n] === 1 ? 'mês' : 'meses'} ${r.niveis[n].toLocaleString('pt-BR')}`).join(' · '),
       valor: menor === maior ? sinalDoValor(menor) : `${sinalDoValor(menor)} a ${sinalDoValor(maior)}`,
     });
   }
@@ -283,6 +280,15 @@ export interface LinhaDoExtrato {
   anulado: boolean;
 }
 
+const NIVEL_NO_TEXTO_ANTIGO = /^Nível (Bronze|Prata|Ouro|Platina|Diamante) alcançado$/;
+
+/** O banco grava "Nível Prata alcançado"; na tela isso é a marca de meses seguidos, para não se confundir com a classificação. */
+function tituloDoLancamento(l: LancamentoDoExtrato): string {
+  const achou = l.regra === 'nivel' ? NIVEL_NO_TEXTO_ANTIGO.exec(l.descricao) : null;
+  if (!achou) return l.descricao;
+  return `${textoDosMesesSeguidos(MESES_DO_NIVEL[achou[1].toLowerCase() as ChaveDoNivel])} com o cartão completo`;
+}
+
 export function linhaDoExtrato(l: LancamentoDoExtrato): LinhaDoExtrato {
   let detalhe = dataSemAno(l.data);
   if (l.tipo === 'troca' && l.situacao) detalhe = `${detalhe} · ${SITUACAO_DA_TROCA[l.situacao]}`;
@@ -290,7 +296,7 @@ export function linhaDoExtrato(l: LancamentoDoExtrato): LinhaDoExtrato {
   let tom: LinhaDoExtrato['tom'] = l.valor >= 0 ? 'ganho' : 'gasto';
   if (l.anulado) tom = 'apagado';
   return {
-    titulo: l.descricao,
+    titulo: tituloDoLancamento(l),
     detalhe,
     valor: sinalDoValor(l.valor),
     tom,

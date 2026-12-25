@@ -10,7 +10,7 @@ Teste de banco: `supabase/tests/database/44_bonus_do_cliente.test.sql`.
 
 | | Para que serve | Pode gastar? |
 |---|---|---|
-| Carimbo | cartão de cuidado: meta de 6 por mês, sequência, nível | não |
+| Carimbo | cartão de cuidado: meta de 6 por mês, sequência, classificação | não |
 | XP / pontos | ranking e jornada (`docs/fluxo-cliente-e-tiers.md` fala em "moeda única XP") | não |
 | **Bônus** | moeda que o cliente **gasta** no catálogo da clínica | sim, com validade |
 
@@ -27,7 +27,7 @@ Nada é "marcado". O servidor calcula de fatos que o app já guarda e grava **um
 | Mês completo | +20 | mês que fecha a meta de carimbos |
 | Mês sem faltar | +15 | mês encerrado com sessão feita e nenhuma falta |
 | Pagamento em dia | +5 por dia com pagamento, até 8 por mês | sessão paga em `controle_sessoes` ou venda confirmada |
-| Nível novo | Bronze 50 · Prata 100 · Ouro 200 · Platina 300 · Diamante 500 | primeira vez que chega ao nível |
+| Meses seguidos (antes "Nível novo") | 1 mês 50 · 3 meses 100 · 6 meses 200 · 9 meses 300 · 12 meses 500 | primeira vez que a sequência chega à marca (não depende da classificação por pontos) |
 
 - O valor da regra é gravado no lançamento na hora: mudar a regra não mexe no que o cliente já ganhou.
 - **Teto mensal** (exemplo 200) vale para ganhos recorrentes. Nível e ajuste manual ficam fora do teto.

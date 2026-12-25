@@ -19,9 +19,10 @@ import { usePacientePortal } from '@/hooks/usePacientePortal';
 import { useCartaoCuidado, usePausaDoCartao } from '@/hooks/useCartaoCuidado';
 import { useBonusDoCliente } from '@/hooks/useBonusDoCliente';
 import {
-  FORMAS_DE_GANHAR, NOME_DO_CARIMBO, NOME_DO_NIVEL, dataCurta, etapasDoCaminho, larguraDaLinhaDoCaminho,
-  lugaresDoCartao, nomeDoMes, porcentagemDoMes, situacaoDosBeneficios, soOMes, textoDaSequencia,
-  textoDoCaminho, textoDoPrazoDoBeneficio, textoDoProgresso, textoDosDiasRestantes, ultimoDiaDoMes,
+  FORMAS_DE_GANHAR, NOME_DA_CLASSIFICACAO, NOME_DO_CARIMBO, dataCurta, etapasDoCaminho, larguraDaLinhaDoCaminho,
+  lugaresDoCartao, nomeDoMes, porcentagemAteAProxima, porcentagemDoMes, situacaoDosBeneficios, soOMes, textoDaSequencia,
+  textoDeQuantoFalta, textoDoCaminho, textoDoPrazoDoBeneficio, textoDoProgresso, textoDosDiasRestantes, textoDosPontos,
+  ultimoDiaDoMes,
   type CartaoDeCuidado, type TipoDeCarimbo,
 } from '@/lib/cartaoCuidado';
 import { cn } from '@/lib/utils';
@@ -40,7 +41,6 @@ function CartaoDoMes({ cartao }: { cartao: CartaoDeCuidado }) {
   const lugares = lugaresDoCartao(cartao);
   const fim = ultimoDiaDoMes(cartao.mes);
   const mes = soOMes(cartao.mes);
-  const nivel = cartao.nivel ? NOME_DO_NIVEL[cartao.nivel] : null;
   const PilulaIcone = cartao.pausado ? PauseCircle : CalendarCheck;
   let lateral = textoDosDiasRestantes(cartao.dias_restantes);
   if (cartao.pausado) lateral = 'Pausado';
@@ -53,15 +53,30 @@ function CartaoDoMes({ cartao }: { cartao: CartaoDeCuidado }) {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
-          <span className="text-xs font-semibold uppercase tracking-[0.08em] text-white/80">Seu nível</span>
-          <span className={cn('font-extrabold leading-[1.1] tracking-tight text-[#F2C45A]', nivel ? 'text-[30px]' : 'text-2xl')}>
-            {nivel ?? 'Sem nível ainda'}
+          <span className="text-xs font-semibold uppercase tracking-[0.08em] text-white/80">Sua classificação</span>
+          <span className="text-[30px] font-extrabold leading-[1.1] tracking-tight text-[#F2C45A]">
+            {NOME_DA_CLASSIFICACAO[cartao.classificacao]}
           </span>
+          <span className="text-[13px] font-semibold text-white/90">{textoDosPontos(cartao.pontos)}</span>
         </div>
         <div className="flex items-center gap-2 rounded-full border border-white/40 px-3 py-[7px] text-[13px] font-semibold">
           <PilulaIcone className="h-4 w-4 text-[#F2C45A]" aria-hidden />
           {cartao.pausado ? 'Cartão pausado' : textoDaSequencia(cartao.sequencia)}
         </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <div
+          role="progressbar"
+          aria-label="Pontos até a próxima classificação"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={porcentagemAteAProxima(cartao)}
+          className="h-2 overflow-hidden rounded-full bg-white/20"
+        >
+          <div className={cn('h-full rounded-full', OURO)} style={{ width: `${porcentagemAteAProxima(cartao)}%` }} />
+        </div>
+        <p className="m-0 text-[13px] leading-normal text-white/90">{textoDeQuantoFalta(cartao)} Cada carimbo vale 1 ponto.</p>
       </div>
 
       <ul aria-label={`Carimbos de ${mes.toLowerCase()}`} className={cn('grid grid-cols-3 gap-x-2 gap-y-5', cartao.pausado && 'opacity-70')}>
@@ -129,7 +144,7 @@ function ComoGanhar({ meta }: { meta: number }) {
         })}
       </ul>
       <p className={cn('m-0 text-[13px] leading-normal', TEXTO_SUAVE)}>
-        O carimbo aparece assim que a atividade é concluída. O cartão guarda no máximo {meta} por mês.
+        O carimbo aparece assim que a atividade é concluída e vale 1 ponto. O cartão guarda no máximo {meta} por mês.
       </p>
     </section>
   );
@@ -137,14 +152,15 @@ function ComoGanhar({ meta }: { meta: number }) {
 
 function Caminho({ cartao }: { cartao: CartaoDeCuidado }) {
   const etapas = etapasDoCaminho(cartao);
+  const borda = `${50 / etapas.length}%`;
   return (
     <section className="flex flex-col gap-3.5">
       <h2 className="text-[17px] font-bold tracking-tight">Seu caminho</h2>
       <ol className="relative m-0 flex list-none items-start p-0">
-        <div className="absolute left-[10%] right-[10%] top-3.5 h-1 rounded-full bg-border" aria-hidden />
+        <div className="absolute top-3.5 h-1 rounded-full bg-border" style={{ left: borda, right: borda }} aria-hidden />
         <div
-          className={cn('absolute left-[10%] top-3.5 h-1 rounded-full', OURO)}
-          style={{ width: `${larguraDaLinhaDoCaminho(cartao)}%` }}
+          className={cn('absolute top-3.5 h-1 rounded-full', OURO)}
+          style={{ left: borda, width: `${larguraDaLinhaDoCaminho(cartao)}%` }}
           aria-hidden
         />
         {etapas.map(etapa => (
@@ -172,7 +188,7 @@ function Caminho({ cartao }: { cartao: CartaoDeCuidado }) {
             <span className={cn('text-[13px]', etapa.estado === 'a-conquistar' ? cn('font-semibold', TEXTO_SUAVE) : 'font-bold')}>
               {etapa.nome}
             </span>
-            <span className={cn('text-xs', TEXTO_SUAVE)}>{etapa.meses} {etapa.meses === 1 ? 'mês' : 'meses'}</span>
+            <span className={cn('text-xs', TEXTO_SUAVE)}>{etapa.pontos} {etapa.pontos === 1 ? 'ponto' : 'pontos'}</span>
           </li>
         ))}
       </ol>
@@ -184,7 +200,7 @@ function Caminho({ cartao }: { cartao: CartaoDeCuidado }) {
 function Beneficios({ cartao }: { cartao: CartaoDeCuidado }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-[17px] font-bold tracking-tight">Seus benefícios</h2>
+      <h2 className="text-[17px] font-bold tracking-tight">Benefícios da sequência</h2>
       <ul className="flex flex-col gap-2.5">
         {situacaoDosBeneficios(cartao).map(b => (
           <li key={b.chave} className="flex min-h-[44px] items-center gap-3 rounded-[14px] border border-border bg-card px-3.5 py-3">
@@ -199,7 +215,7 @@ function Beneficios({ cartao }: { cartao: CartaoDeCuidado }) {
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-sm font-bold">{b.titulo}</span>
-              <span className={cn('text-[13px]', TEXTO_SUAVE)}>Nível {b.nomeDoNivel}</span>
+              <span className={cn('text-[13px]', TEXTO_SUAVE)}>{b.meses} meses seguidos</span>
             </div>
             <span
               className={cn(

@@ -28,6 +28,11 @@ const CARTAO: CartaoDeCuidado = {
   carimbos: [{ tipo: 'sessao', data: '2027-01-05' }, { tipo: 'checkin', data: '2027-01-08' }],
   mes_completo: false, dias_restantes: 10, sequencia: 1, nivel: 'bronze', proximo_nivel: 'prata', meses_para_proximo: 2,
   pausado: false,
+  pontos: 2, classificacao: 'bronze', proxima_classificacao: 'prata', pontos_para_proxima: 8,
+  classificacoes: [
+    { chave: 'inicio', pontos: 0 }, { chave: 'bronze', pontos: 1 }, { chave: 'prata', pontos: 10 },
+    { chave: 'ouro', pontos: 20 }, { chave: 'platina', pontos: 40 }, { chave: 'diamante', pontos: 60 },
+  ] as CartaoDeCuidado['classificacoes'],
   niveis: [
     { chave: 'bronze', meses: 1 }, { chave: 'prata', meses: 3 }, { chave: 'ouro', meses: 6 },
     { chave: 'platina', meses: 9 }, { chave: 'diamante', meses: 12 },
