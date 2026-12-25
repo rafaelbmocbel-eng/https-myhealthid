@@ -1372,6 +1372,143 @@ describe('resumo da sessão', () => {
   });
 });
 
+describe('atalho "PDF da sessão (4 posições)" na tela de cada posição', () => {
+  const botaoDaSessao = () => screen.getByRole('button', { name: /PDF da sessão \(4 posições\)/ });
+  const botaoDaPosicao = () => screen.getByRole('button', { name: /PDF desta posição/ });
+  const comFotosNoPdf = () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ctxFalso() as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(() => 'data:image/jpeg;base64,AAAA');
+  };
+  const posicoesDoPdf = (chamada: number) => h.gerarSessao.mock.calls[chamada][0].vistas.map((v: { posicao: string }) => v.posicao);
+  const pdfPronto = { blob: new Blob(['pdf']), nome: 'Analise_angular_sessao_MATEUS.pdf' };
+
+  it('aparece logo depois de "PDF desta posição" e antes de "Baixar imagem", nas quatro posições', async () => {
+    renderizar('p1');
+    const corpos: [RegExp, Landmark[]][] = [[/Frente/, corpoFrente()], [/Perfil direito/, corpoPerfil('D')], [/Perfil esquerdo/, corpoPerfil('E')], [/Costas/, corpoFrente()]];
+    for (const [nome, corpo] of corpos) {
+      fireEvent.click(aba(nome));
+      await carregarFoto(corpo);
+      expect(botaoDaPosicao().nextElementSibling).toBe(botaoDaSessao());
+      expect(botaoDaSessao().nextElementSibling).toHaveTextContent('Baixar imagem');
+      expect(botaoDaSessao()).toBeEnabled();
+    }
+  });
+
+  it('gera o mesmo PDF da sessão que o resumo gera (mesmos dados), e não o PDF de uma posição só', async () => {
+    comFotosNoPdf();
+    renderizar('p1');
+    await carregarFoto(corpoFrente());
+    fireEvent.click(aba(/Perfil direito/));
+    await carregarFoto(corpoPerfil('D'));
+
+    fireEvent.click(botaoDaSessao());
+    await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(1));
+    expect(h.gerarPosicao).not.toHaveBeenCalled();
+    const dados = h.gerarSessao.mock.calls[0][0];
+    expect(posicoesDoPdf(0)).toEqual(['frente', 'perfil_d']);
+    await waitFor(() => expect(h.entregar).toHaveBeenCalledWith(expect.objectContaining({ nome: 'Analise_angular_sessao_MATEUS.pdf', pacienteId: 'p1', titulo: 'Análise angular da sessão' })));
+    await waitFor(() => expect(botaoDaSessao()).toBeEnabled());
+
+    fireEvent.click(screen.getByRole('button', { name: /Resumo da sessão/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Gerar PDF da sessão/ }));
+    await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(2));
+    expect(h.gerarSessao.mock.calls[1][0]).toEqual(dados);
+  });
+
+  it('o PDF de uma posição só continua gerando só a posição da tela', async () => {
+    renderizar('p1');
+    await carregarFoto(corpoFrente());
+    fireEvent.click(botaoDaPosicao());
+    await waitFor(() => expect(h.gerarPosicao).toHaveBeenCalledTimes(1));
+    expect(h.gerarSessao).not.toHaveBeenCalled();
+  });
+
+  it('respeita a caixinha "Incluir a foto com as marcações" que está na mesma tela', async () => {
+    comFotosNoPdf();
+    renderizar('p1');
+    await carregarFoto(corpoFrente());
+    fireEvent.click(botaoDaSessao());
+    await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(1));
+    expect(h.gerarSessao.mock.calls[0][0].vistas.map((v: { imagem: string | null }) => v.imagem)).toEqual(['data:image/jpeg;base64,AAAA']);
+    await waitFor(() => expect(botaoDaSessao()).toBeEnabled());
+
+    fireEvent.click(screen.getByLabelText('Incluir a foto com as marcações'));
+    fireEvent.click(botaoDaSessao());
+    await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(2));
+    expect(h.gerarSessao.mock.calls[1][0].vistas.map((v: { imagem: string | null }) => v.imagem)).toEqual([null]);
+  });
+
+  it('fica desligado enquanto nenhuma posição tem medidas e liga quando outra posição tem, mesmo que a desta tela não tenha', async () => {
+    renderizar('p1');
+    await carregarFoto(null);
+    expect(botaoDaPosicao()).toBeDisabled();
+    expect(botaoDaSessao()).toBeDisabled();
+
+    fireEvent.click(aba(/Perfil direito/));
+    await carregarFoto(corpoPerfil('D'));
+    expect(botaoDaSessao()).toBeEnabled();
+
+    fireEvent.click(aba(/Frente/));
+    expect(botaoDaPosicao()).toBeDisabled();
+    expect(botaoDaSessao()).toBeEnabled();
+    fireEvent.click(botaoDaSessao());
+    await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(1));
+    expect(posicoesDoPdf(0)).toEqual(['perfil_d']);
+  });
+
+  it('sem paciente também funciona, só que sem o vínculo com o cadastro', async () => {
+    renderizar();
+    await carregarFoto(corpoFrente());
+    fireEvent.click(botaoDaSessao());
+    await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(1));
+    expect(h.gerarSessao.mock.calls[0][0].paciente).toBe('Paciente');
+    await waitFor(() => expect(h.entregar).toHaveBeenCalledWith(expect.objectContaining({ pacienteId: null })));
+  });
+
+  it('enquanto gera, os dois botões de PDF ficam desligados e só o que foi tocado mostra o círculo girando', async () => {
+    renderizar('p1');
+    await carregarFoto(corpoFrente());
+    const girando = (b: HTMLElement) => b.querySelector('svg.animate-spin') !== null;
+
+    let liberarSessao: (r: typeof pdfPronto) => void = () => {};
+    h.gerarSessao.mockImplementation(() => new Promise<typeof pdfPronto>((ok) => { liberarSessao = ok; }));
+    fireEvent.click(botaoDaSessao());
+    await waitFor(() => expect(botaoDaSessao()).toBeDisabled());
+    expect(botaoDaPosicao()).toBeDisabled();
+    expect(girando(botaoDaSessao())).toBe(true);
+    expect(girando(botaoDaPosicao())).toBe(false);
+    liberarSessao(pdfPronto);
+    await waitFor(() => expect(botaoDaSessao()).toBeEnabled());
+    expect(girando(botaoDaSessao())).toBe(false);
+
+    let liberarPosicao: (r: typeof pdfPronto) => void = () => {};
+    h.gerarPosicao.mockImplementation(() => new Promise<typeof pdfPronto>((ok) => { liberarPosicao = ok; }));
+    fireEvent.click(botaoDaPosicao());
+    await waitFor(() => expect(botaoDaPosicao()).toBeDisabled());
+    expect(botaoDaSessao()).toBeDisabled();
+    expect(girando(botaoDaPosicao())).toBe(true);
+    expect(girando(botaoDaSessao())).toBe(false);
+    liberarPosicao(pdfPronto);
+    await waitFor(() => expect(botaoDaPosicao()).toBeEnabled());
+    expect(girando(botaoDaPosicao())).toBe(false);
+  });
+
+  it('se o PDF falhar, avisa e deixa tentar de novo (o círculo para de girar)', async () => {
+    renderizar('p1');
+    await carregarFoto(corpoFrente());
+    h.gerarSessao.mockRejectedValueOnce(new Error('sem memória'));
+    fireEvent.click(botaoDaSessao());
+    await waitFor(() => expect(h.erro).toHaveBeenCalledWith('Não consegui gerar o PDF.'));
+    await waitFor(() => expect(botaoDaSessao()).toBeEnabled());
+    expect(botaoDaSessao().querySelector('svg.animate-spin')).toBeNull();
+    expect(h.entregar).not.toHaveBeenCalled();
+
+    fireEvent.click(botaoDaSessao());
+    await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(h.entregar).toHaveBeenCalledTimes(1));
+  });
+});
+
 describe('comparar com a avaliação anterior', () => {
   const meds = (graus: number, texto: string, id = 'ombros') => [{ id, graus, texto }];
   const extras = (vista: string, medidas: unknown[], mais: Record<string, unknown> = {}) => ({ vista, medidas, metodo: 'marcacao_manual', nivel_graus: null, escala_cm_por_px: null, opcoes: {}, ...mais });
@@ -1424,6 +1561,50 @@ describe('comparar com a avaliação anterior', () => {
     expect(within(screen.getByTestId('comparacao-frente')).getByText(avisoDaPosicao)).toBeInTheDocument();
     expect(bloco.getByText(avisoGeral)).toBeInTheDocument();
     expect(dados.vistas[0].anterior.data).toBe('01/04/2026');
+  });
+
+  it('o atalho da tela da posição gera o PDF da sessão com a mesma comparação (e os mesmos avisos) do botão do resumo', async () => {
+    const ANTERIOR = [
+      nota('a1', '2026-04-01T12:00:00Z', extras('frente', meds(6, 'Linha dos ombros: 6,0° com a horizontal, lado direito mais alto.'), { esquema: 2, versao_pontos: 2, nivel_graus: 1.8, sessao: sessao('s-9', '2026-04-01T12:00:00.000Z') })),
+      nota('a2', '2026-04-01T12:05:00Z', extras('perfil', meds(3, 'Inclinação do tronco: 3,0°.', 'tronco-perfil'), { esquema: 2, lado_perfil: 'D', sessao: sessao('s-9', '2026-04-01T12:00:00.000Z') })),
+    ];
+    renderizar('p1', ANTERIOR);
+    await carregarFoto(corpoFrente());
+    await within(await screen.findByTestId('comparar-anterior')).findByText(/Frente: na avaliação anterior a foto foi nivelada/);
+    fireEvent.click(screen.getByRole('button', { name: /PDF da sessão \(4 posições\)/ }));
+    await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(1));
+    const dados = h.gerarSessao.mock.calls[0][0];
+    expect(dados.vistas[0].anterior.data).toBe('01/04/2026');
+    expect(dados.vistas[0].avisos).toHaveLength(1);
+    expect(dados.avisosGerais).toEqual(['Perfil direito: estava na avaliação anterior e ainda não foi feita nesta.']);
+
+    fireEvent.click(screen.getByRole('button', { name: /Resumo da sessão/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Gerar PDF da sessão/ }));
+    await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(2));
+    expect(h.gerarSessao.mock.calls[1][0]).toEqual(dados);
+  });
+
+  it('o atalho segue a avaliação anterior que o resumo escolheria, e não a que a posição da tela usaria sozinha', async () => {
+    const DE_MARCO = nota('b1', '2026-03-01T12:00:00Z', extras('frente', meds(6, 'Linha dos ombros: 6,0° com a horizontal, lado direito mais alto.'), { esquema: 2, versao_pontos: 2, sessao: sessao('s-8', '2026-03-01T12:00:00.000Z') }));
+    const DE_ABRIL = nota('b2', '2026-04-01T12:00:00Z', extras('perfil', meds(3, 'Inclinação do tronco: 3,0°.', 'tronco-perfil'), { esquema: 2, lado_perfil: 'D', sessao: sessao('s-9', '2026-04-01T12:00:00.000Z') }));
+    renderizar('p1', [DE_MARCO, DE_ABRIL]);
+    await carregarFoto(corpoFrente());
+    fireEvent.click(aba(/Perfil direito/));
+    await carregarFoto(corpoPerfil('D'));
+    fireEvent.click(aba(/Frente/));
+    await screen.findByTestId('comparar-anterior');
+    // Sozinha, a frente se compararia com a avaliação de março (a única que tem a frente); o PDF da sessão usa a de abril, como o resumo.
+    fireEvent.click(screen.getByRole('button', { name: /PDF da sessão \(4 posições\)/ }));
+    await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(1));
+    const dados = h.gerarSessao.mock.calls[0][0];
+    const vista = (posicao: string) => dados.vistas.find((v: { posicao: string }) => v.posicao === posicao);
+    expect(vista('frente').anterior).toBeNull();
+    expect(vista('perfil_d').anterior.data).toBe('01/04/2026');
+
+    fireEvent.click(screen.getByRole('button', { name: /Resumo da sessão/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Gerar PDF da sessão/ }));
+    await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(2));
+    expect(h.gerarSessao.mock.calls[1][0]).toEqual(dados);
   });
 
   it('o PDF desta posição leva os mesmos avisos que a tela mostra na comparação da posição, e nenhum quando é comparável', async () => {

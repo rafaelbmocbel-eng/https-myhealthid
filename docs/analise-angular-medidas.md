@@ -220,6 +220,14 @@ Pedido do Rafael em 16/12/2026: guardar a avaliação nos exames do cliente, com
   escreve; o cliente só lê uma sessão de laudo liberado).
 - **Aviso de privacidade.** A foto do corpo agora fica guardada (antes só o laudo salvo levava a foto). Antes de a Política de Privacidade
   citar isso, o Rafael precisa dar o OK do texto (regra do repositório: nada de texto jurídico sem o OK dele).
+- **Dois PDFs na tela de cada posição.** "PDF desta posição" gera o relatório da vista que está na tela. Ao lado dele, "PDF da sessão
+  (4 posições)" (pedido do Rafael em 25/12/2026, porque o PDF de todas as posições só aparecia no fim da aba Medidas do resumo) é um
+  atalho para o mesmo `gerarPdfDaSessao` do botão "Gerar PDF da sessão" do resumo: mesmos dados, mesma comparação com a avaliação
+  anterior e mesmos avisos. Leva as posições que já têm medidas (as vazias ficam de fora, mesmo com o "4" no nome) e fica desligado se
+  nenhuma tem; já uma posição vazia na tela não o desliga. A caixinha "Incluir a foto com as marcações" da tela é a mesma "Incluir as
+  fotos" do resumo (um estado só na página). Só aparece onde a posição já tem foto, como "PDF desta posição". O laudo por região
+  continua na aba "Laudo por região" do resumo. `useRelatoriosDaSessao` devolve `gerandoDaSessao` para só o botão tocado mostrar o
+  círculo girando; os dois ficam desligados enquanto um PDF é gerado.
 
 ## 3. Perfil: lado, para onde o paciente olha e avisos
 

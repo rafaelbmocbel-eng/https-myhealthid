@@ -238,7 +238,7 @@ export default function AnaliseAngular() {
     }));
   }, [noResumo, resumos, estado.itens, estilo]);
 
-  const { gerando, gerarPdf, gerarPdfDaSessao } = useRelatoriosDaSessao({
+  const { gerando, gerandoDaSessao, gerarPdf, gerarPdfDaSessao } = useRelatoriosDaSessao({
     estadoRef, posicao, resumo, temFoto: !!foto, paciente, profile, estilo, comFoto, anteriorDaPosicao, anteriorDoResumo, idadeAnos: paciente?.idade ?? null,
   });
 
@@ -458,7 +458,11 @@ export default function AnaliseAngular() {
                       </Button>
                       <div className="flex flex-wrap items-center gap-3 pt-1">
                         <Button variant="outline" onClick={gerarPdf} disabled={!temResultado || gerando} className="gap-1.5">
-                          {gerando ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF desta posição
+                          {gerando && !gerandoDaSessao ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF desta posição
+                        </Button>
+                        <Button variant="outline" onClick={() => void gerarPdfDaSessao()} disabled={posicoesFeitas.length === 0 || gerando} className="gap-1.5" data-testid="pdf-da-sessao"
+                          title="O mesmo PDF do resumo da sessão: todas as posições que já têm medidas">
+                          {gerandoDaSessao ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} PDF da sessão (4 posições)
                         </Button>
                         <Button variant="outline" onClick={() => void baixarImagem()} disabled={!temPontosMarcados || baixando} className="gap-1.5">
                           {baixando ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageDown className="h-4 w-4" />} Baixar imagem

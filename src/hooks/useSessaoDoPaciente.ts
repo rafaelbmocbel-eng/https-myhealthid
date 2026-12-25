@@ -290,6 +290,7 @@ export function useRelatoriosDaSessao(o: {
 }) {
   const { estadoRef, posicao, resumo, temFoto, paciente, profile, estilo, comFoto, anteriorDaPosicao, anteriorDoResumo, idadeAnos } = o;
   const [gerando, setGerando] = useState(false);
+  const [gerandoDaSessao, setGerandoDaSessao] = useState(false);
   const pacienteNome = paciente ? `${paciente.nome} ${paciente.sobrenome ?? ''}`.trim() : 'Paciente';
   const profissional = profile ? `${profile.nome} ${profile.sobrenome || ''}`.trim() + (profile.crefito ? ` · CREFITO ${profile.crefito}` : '') : undefined;
 
@@ -326,6 +327,7 @@ export function useRelatoriosDaSessao(o: {
 
   const gerarPdfDaSessao = async () => {
     setGerando(true);
+    setGerandoDaSessao(true);
     try {
       const vistas = vistasDoRelatorio(estadoRef.current, { anterior: anteriorDoResumo, comFoto, estilo });
       if (!vistas.length) { toast.error('Complete uma medida em alguma posição para gerar o PDF.'); return; }
@@ -336,8 +338,10 @@ export function useRelatoriosDaSessao(o: {
       toast.error('Não consegui gerar o PDF.');
     } finally {
       setGerando(false);
+      setGerandoDaSessao(false);
     }
   };
 
-  return { gerando, gerarPdf, gerarPdfDaSessao };
+  // `gerando` desliga os dois botões de PDF; `gerandoDaSessao` diz qual deles deve mostrar o círculo girando.
+  return { gerando, gerandoDaSessao, gerarPdf, gerarPdfDaSessao };
 }
