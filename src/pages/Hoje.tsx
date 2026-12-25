@@ -173,8 +173,6 @@ export default function Hoje() {
             <OnboardingGuide />
           </div>
 
-          <PainelAtencaoHoje />
-
           <PacotesECobrancas />
 
           {/* Desktop/Tablet: 2-column main area | Mobile: stacked */}
@@ -332,6 +330,8 @@ export default function Hoje() {
               )}
             </section>
           )}
+
+          <PainelAtencaoHoje />
         </div>
       </div>
     </AppLayout>

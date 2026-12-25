@@ -1,6 +1,6 @@
 # Painel "Quem precisa de atenção hoje"
 
-Lista no topo da tela **Hoje** (`/hoje`, só profissional) com os clientes ativos do próprio profissional que merecem um olhar.
+Lista no fim da tela **Hoje** (abaixo das próximas sessões e dos atalhos) (`/hoje`, só profissional) com os clientes ativos do próprio profissional que merecem um olhar.
 A lista não é gravada: é montada na tela, na hora, com o que o app já guarda. Quem decide a conduta é o profissional.
 
 Código: regras em `src/lib/atencaoHoje.ts` (testadas em `src/test/atencaoHoje.test.ts`), consulta em
