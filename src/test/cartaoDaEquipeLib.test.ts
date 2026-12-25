@@ -163,17 +163,28 @@ describe('benefícios', () => {
     entregue: false, entregue_em: null, entregue_por: null, ultima_entrega: null,
   };
 
+  const prioridade: BeneficioDaEquipe = { ...base, chave: 'prioridade', nivel: 'ouro', meses: 6 };
+
   it('liberado e ainda não entregue: oferece marcar', () => {
-    expect(textoDoBeneficio(base, '2026-12-01')).toEqual({
+    expect(textoDoBeneficio(prioridade, '2026-12-01')).toEqual({
       selo: 'Liberado', tom: 'bom', texto: 'Liberado em setembro. Dezembro ainda não foi entregue.', botao: 'Marcar dezembro como entregue',
     });
   });
 
   it('entregue: mostra quem e quando, e oferece desfazer', () => {
-    const t = textoDoBeneficio({ ...base, entregue: true, entregue_em: '2026-12-05T13:00:00+00:00', entregue_por: 'Rodrigo Alves' }, '2026-12-01');
+    const t = textoDoBeneficio({ ...prioridade, entregue: true, entregue_em: '2026-12-05T13:00:00+00:00', entregue_por: 'Rodrigo Alves' }, '2026-12-01');
     expect(t.selo).toBe('Entregue');
     expect(t.texto).toBe('Entregue em 05/12 por Rodrigo Alves. Vale para dezembro.');
     expect(t.botao).toBe('Desfazer');
+  });
+
+  it('o relatório tem botão próprio: entregar e, depois de entregue, reenviar (sem desfazer)', () => {
+    expect(textoDoBeneficio(base, '2026-12-01')).toEqual({
+      selo: 'Liberado', tom: 'bom', texto: 'Liberado em setembro. Dezembro ainda não foi entregue.', botao: 'Entregar relatório',
+    });
+    const entregue = textoDoBeneficio({ ...base, entregue: true, entregue_em: '2026-12-05T13:00:00+00:00', entregue_por: 'Rodrigo Alves' }, '2026-12-01');
+    expect(entregue.texto).toBe('Entregue em 05/12 por Rodrigo Alves. Vale para dezembro.');
+    expect(entregue.botao).toBe('Reenviar no WhatsApp');
   });
 
   it('ainda não liberado: diz com quantos meses libera e não oferece botão', () => {

@@ -15,7 +15,18 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@/integrations/supabase/client', () => ({
-  supabase: { rpc: (nome: string, args?: Record<string, unknown>) => h.rpc(nome, args) },
+  supabase: {
+    rpc: (nome: string, args?: Record<string, unknown>) => h.rpc(nome, args),
+    // A janela "Entregar relatório" lê o cadastro e as avaliações do cliente; aqui o cliente ainda não tem avaliação.
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: () => Promise.resolve({ data: { telefone: null }, error: null }),
+          order: () => Promise.resolve({ data: [], error: null }),
+        }),
+      }),
+    }),
+  },
 }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'user-1' } }) }));
 vi.mock('sonner', () => ({ toast: { success: (...a: unknown[]) => h.sucesso(...a), error: (...a: unknown[]) => h.erro(...a) } }));
@@ -129,7 +140,8 @@ describe('Cartão no perfil do cliente', () => {
     expect(screen.getByText('03/12')).toBeInTheDocument();
     expect(screen.getByText('Cada carimbo vem de um registro do app. Ninguém marca à mão, nem o cliente nem a equipe.')).toBeInTheDocument();
     expect(screen.getByText('Relatório de evolução de dezembro')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Marcar dezembro como entregue' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Entregar relatório' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Marcar dezembro como entregue' })).not.toBeInTheDocument();
     expect(screen.getAllByText('Ainda não')).toHaveLength(2);
     expect(screen.getByLabelText('dez: mês atual, 4/6')).toBeInTheDocument();
     expect(screen.getByLabelText('nov: mês completo')).toBeInTheDocument();
@@ -151,7 +163,7 @@ describe('Cartão no perfil do cliente', () => {
     let entregue = false;
     banco({
       cartao_cuidado_da_equipe: () => cartao({
-        beneficios: cartao().beneficios.map(b => (b.chave === 'relatorio' && entregue
+        beneficios: cartao().beneficios.map(b => (b.chave === 'prioridade' ? { ...b, liberado: true, liberado_em: '2026-12-01' } : b)).map(b => (b.chave === 'prioridade' && entregue
           ? { ...b, entregue: true, entregue_em: '2026-12-24T12:00:00+00:00', entregue_por: 'Rodrigo Alves' } : b)),
       }),
       marcar_beneficio_entregue: () => { entregue = true; return { entregue: true, mes: '2026-12-01' }; },
@@ -159,11 +171,44 @@ describe('Cartão no perfil do cliente', () => {
     render(noQuery(<CartaoNoPerfil pacienteId={PACIENTE} />));
     fireEvent.click(await screen.findByRole('button', { name: 'Marcar dezembro como entregue' }));
 
-    await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('marcar_beneficio_entregue', { p_paciente_id: PACIENTE, p_beneficio: 'relatorio' }));
+    await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('marcar_beneficio_entregue', { p_paciente_id: PACIENTE, p_beneficio: 'prioridade' }));
     await waitFor(() => expect(h.sucesso).toHaveBeenCalledTimes(1));
-    expect(h.sucesso.mock.calls[0][0]).toBe('Relatório de evolução de dezembro marcado como entregue.');
+    expect(h.sucesso.mock.calls[0][0]).toBe('Prioridade para escolher horário marcado como entregue.');
     expect(await screen.findByText('Entregue em 24/12 por Rodrigo Alves. Vale para dezembro.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Desfazer' })).toBeInTheDocument();
+  });
+
+  it('"Entregar relatório" abre a janela de entrega daquele cliente e não marca nada sozinho', async () => {
+    banco({ cartao_cuidado_da_equipe: cartao() });
+    render(noQuery(<CartaoNoPerfil pacienteId={PACIENTE} />));
+    fireEvent.click(await screen.findByRole('button', { name: 'Entregar relatório' }));
+    expect(await screen.findByRole('heading', { name: 'Entregar o relatório de evolução de dezembro' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveTextContent('Helena Prado');
+    expect(h.rpc).not.toHaveBeenCalledWith('marcar_beneficio_entregue', expect.anything());
+  });
+
+  it('relatório já entregue: oferece "Reenviar no WhatsApp" e não oferece "Desfazer"', async () => {
+    banco({
+      cartao_cuidado_da_equipe: cartao({
+        beneficios: cartao().beneficios.map(b => (b.chave === 'relatorio'
+          ? { ...b, entregue: true, entregue_em: '2026-12-05T13:00:00+00:00', entregue_por: 'Rodrigo Alves' } : b)),
+      }),
+    });
+    render(noQuery(<CartaoNoPerfil pacienteId={PACIENTE} />));
+    expect(await screen.findByText('Entregue em 05/12 por Rodrigo Alves. Vale para dezembro.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Desfazer' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reenviar no WhatsApp' }));
+    expect(await screen.findByRole('heading', { name: 'Reenviar o relatório de evolução de dezembro' })).toBeInTheDocument();
+  });
+
+  it('na lista "Benefícios para entregar", o relatório abre a mesma janela, com o nome do cliente', async () => {
+    banco({ cartoes_dos_clientes: lista(BASE) });
+    pagina();
+    const secao = await screen.findByRole('region', { name: 'Benefícios para entregar' });
+    fireEvent.click(within(secao).getByRole('button', { name: 'Entregar relatório: Relatório de evolução de dezembro, de Helena Prado' }));
+    expect(await screen.findByRole('heading', { name: 'Entregar o relatório de evolução de dezembro' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveTextContent('Helena Prado');
+    expect(h.rpc).not.toHaveBeenCalledWith('marcar_beneficio_entregue', expect.anything());
   });
 
   it('marcar outro benefício envia a chave dele, não a do relatório', async () => {
@@ -176,9 +221,11 @@ describe('Cartão no perfil do cliente', () => {
     render(noQuery(<CartaoNoPerfil pacienteId={PACIENTE} />));
     const secao = await screen.findByRole('region', { name: 'Benefícios' });
     const botoes = within(secao).getAllByRole('button', { name: 'Marcar dezembro como entregue' });
-    expect(botoes).toHaveLength(2);
-    fireEvent.click(botoes[1]);
+    expect(botoes).toHaveLength(1);
+    expect(within(secao).getByRole('button', { name: 'Entregar relatório' })).toBeInTheDocument();
+    fireEvent.click(botoes[0]);
     await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('marcar_beneficio_entregue', { p_paciente_id: PACIENTE, p_beneficio: 'prioridade' }));
+    expect(h.rpc).not.toHaveBeenCalledWith('marcar_beneficio_entregue', { p_paciente_id: PACIENTE, p_beneficio: 'relatorio' });
     expect(h.sucesso.mock.calls[0][0]).toBe('Prioridade para escolher horário marcado como entregue.');
   });
 
@@ -197,19 +244,19 @@ describe('Cartão no perfil do cliente', () => {
   it('desfazer a entrega chama o servidor', async () => {
     banco({
       cartao_cuidado_da_equipe: cartao({
-        beneficios: cartao().beneficios.map(b => (b.chave === 'relatorio'
-          ? { ...b, entregue: true, entregue_em: '2026-12-24T12:00:00+00:00', entregue_por: 'Rodrigo Alves' } : b)),
+        beneficios: cartao().beneficios.map(b => (b.chave === 'prioridade'
+          ? { ...b, liberado: true, liberado_em: '2026-12-01', entregue: true, entregue_em: '2026-12-24T12:00:00+00:00', entregue_por: 'Rodrigo Alves' } : b)),
       }),
       desfazer_beneficio_entregue: { entregue: false, mes: '2026-12-01' },
     });
     render(noQuery(<CartaoNoPerfil pacienteId={PACIENTE} />));
     fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
-    await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('desfazer_beneficio_entregue', { p_paciente_id: PACIENTE, p_beneficio: 'relatorio' }));
+    await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('desfazer_beneficio_entregue', { p_paciente_id: PACIENTE, p_beneficio: 'prioridade' }));
   });
 
   it('se o servidor recusar a marcação, avisa que nada foi gravado', async () => {
     banco({
-      cartao_cuidado_da_equipe: cartao(),
+      cartao_cuidado_da_equipe: cartao({ beneficios: cartao().beneficios.map(b => (b.chave === 'prioridade' ? { ...b, liberado: true, liberado_em: '2026-12-01' } : b)) }),
       marcar_beneficio_entregue: erroDoServidor('beneficio_nao_liberado', 'P0001'),
     });
     render(noQuery(<CartaoNoPerfil pacienteId={PACIENTE} />));
@@ -391,19 +438,22 @@ describe('Página Cartões dos clientes', () => {
 
   it('benefícios para entregar: marcar chama o servidor e a linha some quando a lista atualiza', async () => {
     let entregue = false;
+    const comPrioridade = BASE.map(i => (i.paciente_id === 'a' ? { ...i, beneficios_pendentes: ['prioridade'] } : i));
     banco({
-      cartoes_dos_clientes: () => lista(BASE.map(i => (i.paciente_id === 'a' && entregue ? { ...i, beneficios_pendentes: [] } : i))),
+      cartoes_dos_clientes: () => lista(comPrioridade.map(i => (i.paciente_id === 'a' && entregue ? { ...i, beneficios_pendentes: [] } : i))),
       marcar_beneficio_entregue: () => { entregue = true; return { entregue: true, mes: '2026-12-01' }; },
     });
     pagina();
     const secao = await screen.findByRole('region', { name: 'Benefícios para entregar' });
-    expect(within(secao).getByText('Relatório de evolução de dezembro')).toBeInTheDocument();
-    fireEvent.click(within(secao).getByRole('button', { name: 'Marcar como entregue: Relatório de evolução de dezembro, de Helena Prado' }));
+    expect(within(secao).getByText('Prioridade para escolher horário')).toBeInTheDocument();
+    fireEvent.click(within(secao).getByRole('button', { name: 'Marcar como entregue: Prioridade para escolher horário, de Helena Prado' }));
 
-    await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('marcar_beneficio_entregue', { p_paciente_id: 'a', p_beneficio: 'relatorio' }));
+    await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('marcar_beneficio_entregue', { p_paciente_id: 'a', p_beneficio: 'prioridade' }));
     await waitFor(() => expect(h.sucesso).toHaveBeenCalledTimes(1));
     expect(await within(secao).findByText('Nenhum benefício para entregar neste mês.')).toBeInTheDocument();
   });
+
+  const ENTREGAR = /Marcar como entregue|Entregar relatório/;
 
   const DOIS_BENEFICIOS: ItemDoCartao[] = [
     item('a', 'Helena', { sobrenome: 'Prado', beneficios_pendentes: ['relatorio'] }),
@@ -424,17 +474,17 @@ describe('Página Cartões dos clientes', () => {
     banco({ cartoes_dos_clientes: lista(DOIS_BENEFICIOS) });
     pagina();
     const secao = await screen.findByRole('region', { name: 'Benefícios para entregar' });
-    expect(within(secao).getAllByRole('button', { name: /Marcar como entregue/ })).toHaveLength(2);
+    expect(within(secao).getAllByRole('button', { name: ENTREGAR })).toHaveLength(2);
 
     fireEvent.click(screen.getByRole('button', { name: /Sessão sem cobrança\s*1/ }));
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2);
-    expect(within(secao).getAllByRole('button', { name: /Marcar como entregue/ })).toHaveLength(2);
+    expect(within(secao).getAllByRole('button', { name: ENTREGAR })).toHaveLength(2);
 
     fireEvent.change(screen.getByLabelText('Filtrar por profissional'), { target: { value: 'u1' } });
-    expect(within(secao).getAllByRole('button', { name: /Marcar como entregue/ })).toHaveLength(1);
+    expect(within(secao).getAllByRole('button', { name: ENTREGAR })).toHaveLength(1);
     expect(within(secao).getByText('Relatório de evolução de dezembro')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Filtrar por profissional'), { target: { value: 'u2' } });
-    expect(within(secao).getAllByRole('button', { name: /Marcar como entregue/ })).toHaveLength(1);
+    expect(within(secao).getAllByRole('button', { name: ENTREGAR })).toHaveLength(1);
     expect(within(secao).getByText('Prioridade para escolher horário')).toBeInTheDocument();
   });
 
@@ -456,12 +506,13 @@ describe('Página Cartões dos clientes', () => {
   });
 
   it('erro ao marcar: avisa e a linha continua', async () => {
-    banco({ cartoes_dos_clientes: lista(BASE), marcar_beneficio_entregue: erroDoServidor('falhou') });
+    const comPrioridade = BASE.map(i => (i.paciente_id === 'a' ? { ...i, beneficios_pendentes: ['prioridade'] } : i));
+    banco({ cartoes_dos_clientes: lista(comPrioridade), marcar_beneficio_entregue: erroDoServidor('falhou') });
     pagina();
     const secao = await screen.findByRole('region', { name: 'Benefícios para entregar' });
     fireEvent.click(within(secao).getByRole('button', { name: /Marcar como entregue/ }));
     await waitFor(() => expect(h.erro).toHaveBeenCalledTimes(1));
-    expect(within(secao).getByText('Relatório de evolução de dezembro')).toBeInTheDocument();
+    expect(within(secao).getByText('Prioridade para escolher horário')).toBeInTheDocument();
   });
 
   it('com mais de 6 benefícios, mostra 6 e "Ver todos"', async () => {
@@ -469,9 +520,9 @@ describe('Página Cartões dos clientes', () => {
     banco({ cartoes_dos_clientes: lista(muitos) });
     pagina();
     const secao = await screen.findByRole('region', { name: 'Benefícios para entregar' });
-    expect(within(secao).getAllByRole('button', { name: /Marcar como entregue/ })).toHaveLength(6);
+    expect(within(secao).getAllByRole('button', { name: /Entregar relatório/ })).toHaveLength(6);
     fireEvent.click(within(secao).getByRole('button', { name: 'Ver todos (8)' }));
-    expect(within(secao).getAllByRole('button', { name: /Marcar como entregue/ })).toHaveLength(8);
+    expect(within(secao).getAllByRole('button', { name: /Entregar relatório/ })).toHaveLength(8);
     expect(within(secao).getByRole('button', { name: 'Mostrar menos' })).toBeInTheDocument();
   });
 

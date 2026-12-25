@@ -5,6 +5,7 @@ import AppLayout from '@/components/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import ConvitesDosClientes from '@/components/cartao/ConvitesDosClientes';
+import EntregarRelatorio, { type AlvoDoRelatorio } from '@/components/cartao/EntregarRelatorio';
 import GavetaDoCartao from '@/components/cartao/GavetaDoCartao';
 import RankingDePontos from '@/components/cartao/RankingDePontos';
 import TrocasDeBonus from '@/components/cartao/TrocasDeBonus';
@@ -19,6 +20,7 @@ import {
   type EscopoDosCartoes, type FiltroDosCartoes, type ItemDoCartao, type OrdemDosCartoes, type VisaoDosCartoes,
 } from '@/lib/cartaoDaEquipe';
 import { iniciais } from '@/lib/clientesSumidos';
+import { CHAVE_DO_RELATORIO } from '@/lib/relatorioDeEvolucao';
 import { cn } from '@/lib/utils';
 
 function Quadro({ chave, quantidade, pontos }: { chave: ChaveDaClassificacao; quantidade: number; pontos: number }) {
@@ -196,6 +198,15 @@ export default function CartoesDosClientes() {
     }, { replace: true });
   };
   const abrirCartao = (item: ItemDoCartao) => setCartaoDoCliente({ id: item.paciente_id, nome: nomeDoItem(item) });
+
+  const [relatorio, setRelatorio] = useState<AlvoDoRelatorio | null>(null);
+  const abrirRelatorio = (b: ReturnType<typeof beneficiosParaEntregar>[number]) => setRelatorio({
+    pacienteId: b.paciente_id,
+    nomeDoCliente: nomeDoItem(b),
+    profissionalNome: b.profissional_nome,
+    tituloDoRelatorio: b.titulo,
+    reenvio: false,
+  });
 
   const entregar = async (b: ReturnType<typeof beneficiosParaEntregar>[number]) => {
     const chaveDaLinha = `${b.paciente_id}:${b.chave}`;
@@ -507,16 +518,27 @@ export default function CartoesDosClientes() {
                           <Selo tom="neutro">{textoDosMesesSeguidos(b.meses)}</Selo>
                         </span>
                         <span className={cn('text-sm', TEXTO_SUAVE)}>{b.titulo}</span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="min-h-11 rounded-[10px] border-[1.5px] border-[#203760] px-4 text-[13px] font-semibold text-[#203760] dark:border-white/40 dark:text-white"
-                          disabled={ocupado === `${b.paciente_id}:${b.chave}`}
-                          aria-label={`Marcar como entregue: ${b.titulo}, de ${nomeDoItem(b)}`}
-                          onClick={() => void entregar(b)}
-                        >
-                          Marcar como entregue
-                        </Button>
+                        {b.chave === CHAVE_DO_RELATORIO ? (
+                          <Button
+                            type="button"
+                            className="min-h-11 rounded-[10px] bg-[#203760] px-4 text-[13px] font-semibold text-white hover:bg-[#1A2D50]"
+                            aria-label={`Entregar relatório: ${b.titulo}, de ${nomeDoItem(b)}`}
+                            onClick={() => abrirRelatorio(b)}
+                          >
+                            Entregar relatório
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="min-h-11 rounded-[10px] border-[1.5px] border-[#203760] px-4 text-[13px] font-semibold text-[#203760] dark:border-white/40 dark:text-white"
+                            disabled={ocupado === `${b.paciente_id}:${b.chave}`}
+                            aria-label={`Marcar como entregue: ${b.titulo}, de ${nomeDoItem(b)}`}
+                            onClick={() => void entregar(b)}
+                          >
+                            Marcar como entregue
+                          </Button>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -536,6 +558,7 @@ export default function CartoesDosClientes() {
           </>
         )}
       </div>
+      {relatorio && <EntregarRelatorio alvo={relatorio} aoFechar={() => setRelatorio(null)} />}
       <GavetaDoCartao
         pacienteId={cartaoDoCliente?.id ?? null}
         nomeDoCliente={cartaoDoCliente?.nome}

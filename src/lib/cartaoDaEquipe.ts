@@ -6,6 +6,7 @@ import {
   type CartaoDeCuidado, type ChaveDaClassificacao, type ChaveDoNivel, type DegrauDaClassificacao, type TipoDeCarimbo,
 } from '@/lib/cartaoCuidado';
 import { nomeCompleto, semAcento } from '@/lib/clientesSumidos';
+import { CHAVE_DO_RELATORIO } from '@/lib/relatorioDeEvolucao';
 
 export type SituacaoDoMes = 'completo' | 'andamento' | 'risco' | 'pausa' | 'comecando';
 export type SituacaoDoPacote = 'em_dia' | 'acabando' | 'vencido' | 'convenio' | 'sem_pacote';
@@ -458,7 +459,7 @@ export function textoDoRodapeDosCartoes(mostrando: number, total: number, ordem:
 
 export function tituloDoBeneficio(chave: string, mesIso: string): string {
   const base = BENEFICIOS.find(b => b.chave === chave)?.titulo ?? chave;
-  if (chave === 'relatorio') return `${base.replace(/ do mês$/, '')} de ${soOMes(mesIso).toLowerCase()}`;
+  if (chave === CHAVE_DO_RELATORIO) return `${base.replace(/ do mês$/, '')} de ${soOMes(mesIso).toLowerCase()}`;
   return base;
 }
 
@@ -466,6 +467,7 @@ export interface BeneficioParaEntregar {
   paciente_id: string;
   nome: string;
   sobrenome: string | null;
+  profissional_nome: string | null;
   chave: string;
   titulo: string;
   meses: number;
@@ -482,6 +484,7 @@ export function beneficiosParaEntregar(itens: ItemDoCartao[], mesIso: string, ni
         paciente_id: item.paciente_id,
         nome: item.nome,
         sobrenome: item.sobrenome,
+        profissional_nome: item.profissional_nome,
         chave,
         titulo: tituloDoBeneficio(chave, mesIso),
         meses: mesesDoBeneficio(chave, niveis),
@@ -552,17 +555,19 @@ export function textoDoBeneficio(b: BeneficioDaEquipe, mesAtual: string): TextoD
   if (!b.liberado) {
     return { selo: 'Ainda não', tom: 'neutro', texto: `Libera com ${b.meses} meses seguidos.`, botao: null };
   }
+  const ehRelatorio = b.chave === CHAVE_DO_RELATORIO;
   if (b.entregue) {
     const quando = b.entregue_em ? ` em ${dataCurta(b.entregue_em)}` : '';
     const quem = b.entregue_por ? ` por ${b.entregue_por}` : '';
-    return { selo: 'Entregue', tom: 'bom', texto: `Entregue${quando}${quem}. Vale para ${mes}.`, botao: 'Desfazer' };
+    // O relatório sai pelo WhatsApp e não volta atrás: em vez de "Desfazer", a equipe pode reenviar.
+    return { selo: 'Entregue', tom: 'bom', texto: `Entregue${quando}${quem}. Vale para ${mes}.`, botao: ehRelatorio ? 'Reenviar no WhatsApp' : 'Desfazer' };
   }
   const desde = b.liberado_em ? `Liberado em ${soOMes(b.liberado_em).toLowerCase()}. ` : '';
   return {
     selo: 'Liberado',
     tom: 'bom',
     texto: `${desde}${soOMes(mesAtual)} ainda não foi entregue.`,
-    botao: `Marcar ${mes} como entregue`,
+    botao: ehRelatorio ? 'Entregar relatório' : `Marcar ${mes} como entregue`,
   };
 }
 

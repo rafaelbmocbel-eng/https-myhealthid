@@ -53,6 +53,28 @@ e **não entrega nada sozinho**. Quem manda é a **sequência de meses**, não a
 - 6 meses seguidos: prioridade para escolher horário
 - 9 meses seguidos: reavaliação completa incluída
 
+#### Entregar o relatório de evolução (pelo WhatsApp)
+
+Só o relatório tem botão próprio: **"Entregar relatório"** (no perfil do cliente e em "Benefícios para entregar"), em
+`src/components/cartao/EntregarRelatorio.tsx`; regras e textos em `src/lib/relatorioDeEvolucao.ts`. Decisão do Rafael: o PDF vai
+**só no WhatsApp do cliente**, anexado; **não fica guardado no app do cliente** e o app dele não mostra nada novo. Não há tabela
+nem função nova no banco: o registro de entrega é o mesmo `marcar_beneficio_entregue`.
+
+- A janela monta o PDF na hora (`gerarArquivoPDFEvolucao`, o mesmo "Relatório de Evolução" do MyID, com a marca da clínica) a partir
+  de `evolucao_paciente`, deixa **ver o PDF inteiro**, e mostra o WhatsApp do cadastro e a mensagem (editável).
+- **Precisa de pelo menos 2 avaliações do MyID.** Com menos, o botão fica travado e só dá para "marcar como entregue" (entrega em papel, por exemplo).
+- Enviar: o PDF sobe no bucket privado `documentos-enviados` (`<usuário>/pdfs/…`, link assinado de 90 dias) e vai pela função
+  `send-whatsapp` como documento, com a mensagem de legenda. **Só depois do envio aceito** o cartão marca "Entregue" (data e nome de
+  quem entregou). Se o envio falhar, nada é marcado e a janela oferece "Abrir no WhatsApp do cliente" (`wa.me`, a equipe toca em
+  enviar) e "Baixar o PDF"; nesse caminho a equipe marca a entrega depois, por "Só marcar como entregue".
+- A mensagem **não leva dado de saúde**, só o primeiro nome e o aviso de que o relatório está pronto. O arquivo se chama
+  `Relatorio_de_evolucao_de_<mês>.pdf`, sem o nome do cliente.
+- **Depois de entregue não há "Desfazer"** (o PDF já está com o cliente). O botão vira **"Reenviar no WhatsApp"**, que refaz o PDF
+  com os dados de hoje e manda de novo sem mexer no registro do cartão.
+- Se o provedor do WhatsApp da clínica um dia for a API oficial da Meta, a mensagem fora da janela de 24 h precisaria de modelo
+  aprovado; hoje a clínica usa Z-API (texto livre).
+- O envio sai do WhatsApp de **quem entrega** (`config_clinica` de quem está logado), não do profissional do cliente.
+
 O cartão em si não dá desconto. O desconto pequeno (no máximo 10% numa sessão, uma vez por mês) e os brindes vêm da troca de
 **bônus** (ver `docs/bonus-do-cliente.md`), que o Rafael pediu depois. As regras dos conselhos profissionais sobre oferta de vantagem
 continuam valendo: confirmar com advogado e contador antes de ligar o programa. O bônus pode ser testado primeiro com um grupo pequeno de clientes (**piloto**, escolhido pelo administrador): quem está fora
@@ -153,7 +175,8 @@ Desenho aprovado: Artifact "Cartão da equipe e cobrança" (privado do Rafael). 
 - **Pode perder a sequência**: a sequência está viva (pelo menos 1 mês seguido), o mês não está completo nem em pausa e **faltam
   mais carimbos do que metade dos dias que restam** no mês (`_cartao_situacao`). Quem ainda não tem sequência fica "Começando".
 - **Benefício entregue vale por mês**: um registro por cliente, benefício e mês (`cartao_beneficios_entregues`). Só o mês atual pode
-  ser marcado ou desfeito, e só se a sequência libera o benefício. Quem entregou e quando fica registrado.
+  ser marcado ou desfeito, e só se a sequência libera o benefício. Quem entregou e quando fica registrado. O relatório de evolução
+  é entregue pela janela "Entregar relatório" (acima), que marca por esta mesma função depois do envio.
 - **Pacote**: em dia, acabando (1 ou 2 restantes), vencido, convênio (`convenio_id` ou sessões recentes de convênio) ou sem pacote.
   O filtro "Pacote acabando" da página inclui também o vencido.
 - Os números (marcas da sequência e benefícios) moram nas funções `_cartao_niveis()` e `_cartao_beneficios()` **e** em

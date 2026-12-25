@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import BonusNaGaveta from '@/components/cartao/BonusNaGaveta';
+import EntregarRelatorio, { type AlvoDoRelatorio } from '@/components/cartao/EntregarRelatorio';
 import ConviteNaGaveta from '@/components/cartao/ConviteNaGaveta';
 import { Selo, TEXTO_SUAVE } from '@/components/cartao/Selos';
 import { SemAcessoAoCartao, useCartaoDaEquipe, useEntregaDeBeneficio } from '@/hooks/useCartaoDaEquipe';
@@ -17,6 +18,7 @@ import {
   textoDoResumoDoMes, tituloDoBeneficio, tituloDoCarimbo, type CartaoDaEquipe, type MesNaBarra,
 } from '@/lib/cartaoDaEquipe';
 import { nomeCompleto } from '@/lib/clientesSumidos';
+import { CHAVE_DO_RELATORIO } from '@/lib/relatorioDeEvolucao';
 import { cn } from '@/lib/utils';
 
 const ICONE_DO_CARIMBO: Record<TipoDeCarimbo, LucideIcon> = {
@@ -148,6 +150,15 @@ function MesDoCliente({ cartao }: { cartao: CartaoDaEquipe }) {
 function Beneficios({ cartao }: { cartao: CartaoDaEquipe }) {
   const { marcar, desfazer } = useEntregaDeBeneficio();
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const [relatorio, setRelatorio] = useState<AlvoDoRelatorio | null>(null);
+
+  const abrirRelatorio = (reenvio: boolean) => setRelatorio({
+    pacienteId: cartao.paciente.id,
+    nomeDoCliente: nomeCompleto(cartao.paciente),
+    profissionalNome: cartao.paciente.profissional_nome,
+    tituloDoRelatorio: tituloDoBeneficio(CHAVE_DO_RELATORIO, cartao.mes),
+    reenvio,
+  });
 
   const entregar = async (chave: string) => {
     setOcupado(chave);
@@ -197,9 +208,17 @@ function Beneficios({ cartao }: { cartao: CartaoDaEquipe }) {
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11 rounded-[10px] border-[1.5px] border-[#203760] px-4 text-[13px] font-semibold text-[#203760] dark:border-white/40 dark:text-white"
+                  className={cn(
+                    'min-h-11 rounded-[10px] border-[1.5px] border-[#203760] px-4 text-[13px] font-semibold dark:border-white/40',
+                    b.chave === CHAVE_DO_RELATORIO && !b.entregue
+                      ? 'bg-[#203760] text-white hover:bg-[#1A2D50] hover:text-white'
+                      : 'text-[#203760] dark:text-white',
+                  )}
                   disabled={ocupado === b.chave}
-                  onClick={() => void (b.entregue ? desfazerEntrega(b.chave) : entregar(b.chave))}
+                  onClick={() => {
+                    if (b.chave === CHAVE_DO_RELATORIO) { abrirRelatorio(b.entregue); return; }
+                    void (b.entregue ? desfazerEntrega(b.chave) : entregar(b.chave));
+                  }}
                 >
                   {texto.botao}
                 </Button>
@@ -208,6 +227,7 @@ function Beneficios({ cartao }: { cartao: CartaoDaEquipe }) {
           );
         })}
       </ul>
+      {relatorio && <EntregarRelatorio alvo={relatorio} aoFechar={() => setRelatorio(null)} />}
     </section>
   );
 }

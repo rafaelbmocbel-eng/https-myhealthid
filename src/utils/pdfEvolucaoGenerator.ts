@@ -135,6 +135,17 @@ export interface PDFEvolucaoData {
 }
 
 export async function gerarPDFEvolucao(data: PDFEvolucaoData): Promise<void> {
+  const { doc, nome } = await montarPDFEvolucao(data);
+  doc.save(nome);
+}
+
+/** O mesmo PDF como arquivo na mão, para anexar no WhatsApp em vez de abrir a janela "PDF pronto". */
+export async function gerarArquivoPDFEvolucao(data: PDFEvolucaoData): Promise<{ blob: Blob; nome: string }> {
+  const { doc, nome } = await montarPDFEvolucao(data);
+  return { blob: doc.output('blob'), nome };
+}
+
+async function montarPDFEvolucao(data: PDFEvolucaoData): Promise<{ doc: jsPDF; nome: string }> {
   // Nome do cliente nos documentos: MAIÚSCULO e sem acento.
   data = { ...data, pacienteNome: nomeDocumento(data.pacienteNome) };
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -438,5 +449,5 @@ export async function gerarPDFEvolucao(data: PDFEvolucaoData): Promise<void> {
     doc.text(`Página ${i} de ${totalPages}`, W - M, 293, { align: 'right' });
   }
 
-  doc.save(`Evolucao_${data.pacienteNome.replace(/\s+/g, '_')}_${data.dataEmissao.replace(/\//g, '-')}.pdf`);
+  return { doc, nome: `Evolucao_${data.pacienteNome.replace(/\s+/g, '_')}_${data.dataEmissao.replace(/\//g, '-')}.pdf` };
 }
