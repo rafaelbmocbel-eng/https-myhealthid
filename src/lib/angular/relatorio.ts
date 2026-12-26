@@ -109,6 +109,18 @@ export function tituloDeSecao(doc: jsPDF, txt: string, y: number) {
 const LARGURA_ROTULO = 40;
 export const TITULO_SECAO_MUSCULOS = 'Possíveis grupos musculares e incômodos (hipóteses)';
 
+/** Altura da faixa com o nome da região, mais o respiro que a separa do primeiro bloco do grupo. */
+export const ALTURA_FAIXA_DE_REGIAO = 6.4 + 2;
+
+/** Faixa clara com o nome da região, no estilo das faixas de região da tabela-resumo da sessão; devolve o y logo abaixo dela. */
+export function desenharFaixaDeRegiao(doc: jsPDF, nome: string, x: number, y: number, largura: number): number {
+  doc.setFillColor(...CAB); doc.roundedRect(x, y, largura, 6.4, 1.4, 1.4, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...AZUL);
+  doc.text(seguro(nome), x + 4, y + 4.3);
+  doc.setTextColor(20);
+  return y + ALTURA_FAIXA_DE_REGIAO;
+}
+
 export interface BlocoDeMusculosPronto {
   titulo: string[];
   condicional: string[];
@@ -296,13 +308,18 @@ export async function gerarRelatorioAngular(d: DadosRelatorioAngular): Promise<{
   const notasMusculares = muscular ? notasDaSecaoDeMusculos(muscular, false) : [];
   if (muscular && (muscular.blocos.length || notasMusculares.length)) {
     const blocos = muscular.blocos.map((b) => prepararBlocoMusculos(doc, b, LARG - 12, false));
-    garantir(8 + (blocos[0]?.altura ?? 6) + 4);
+    // Título (2 + 5), frase de abertura (4) e o primeiro grupo (faixa, bloco e o respiro de baixo) têm de caber juntos.
+    garantir(2 + 5 + 4 + (blocos[0] ? ALTURA_FAIXA_DE_REGIAO + blocos[0].altura + 3 : 7));
     y += 2;
     titulo(TITULO_SECAO_MUSCULOS);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(100);
     doc.text(seguro(blocos.length ? TEXTO_SECAO_MUSCULOS : TEXTO_SECAO_MUSCULOS_VAZIA), M, y); y += 4;
-    for (const p of blocos) {
-      garantir(p.altura + 3);
+    let regiaoAtual = '';
+    for (const [n, p] of blocos.entries()) {
+      const regiao = muscular.blocos[n].regiao;
+      const abreRegiao = regiao !== regiaoAtual;
+      garantir((abreRegiao ? ALTURA_FAIXA_DE_REGIAO : 0) + p.altura + 3);
+      if (abreRegiao) { y = desenharFaixaDeRegiao(doc, regiao, M, y, LARG); regiaoAtual = regiao; }
       doc.setFillColor(247, 249, 252); doc.setDrawColor(...BORDA); doc.setLineWidth(0.3);
       doc.roundedRect(M, y, LARG, p.altura, 2.2, 2.2, 'FD');
       doc.setFillColor(...AZUL); doc.roundedRect(M, y, 1.4, p.altura, 0.7, 0.7, 'F');

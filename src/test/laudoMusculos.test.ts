@@ -115,18 +115,80 @@ describe('seção de músculos dos PDFs', () => {
     { posicao: 'perfil_d' as const, medidas: [m('cva', 40), m('joelho', 168, { sentido: 'flexão' })] },
   ];
 
-  it('agrupa as medidas de mesma leitura e separa o que ficou sem hipótese', () => {
+  it('agrupa as medidas de mesma leitura, da cabeça aos pés, e separa o que ficou sem hipótese', () => {
     const s = secaoDeMusculos(posicoes, 30);
-    expect(s.blocos.map((b) => [b.vista, b.medidas])).toEqual([
-      ['Frente', ['Ombros 4,5° (leve)']],
-      ['Frente', ['Joelho direito 168,0° (acentuado)', 'Joelho esquerdo 170,0° (acentuado)']],
-      ['Perfil direito', ['Cabeça para a frente 40,0° (acentuado)']],
+    expect(s.blocos.map((b) => [b.regiao, b.vista, b.medidas])).toEqual([
+      ['Cabeça e pescoço', 'Perfil direito', ['Cabeça para a frente 40,0° (acentuado)']],
+      ['Ombros e braços', 'Frente', ['Ombros 4,5° (leve)']],
+      ['Joelhos', 'Frente', ['Joelho direito 168,0° (acentuado)', 'Joelho esquerdo 170,0° (acentuado)']],
     ]);
     expect(s.dentroDoErro).toEqual([{ regiao: 'Cabeça', vista: 'Frente' }]);
     expect(s.semHipotese.map((r) => [r.regiao, r.vista, r.motivo])).toEqual([
       ['Joelho esquerdo', 'Frente', 'joelho em varo'],
       ['Joelho de lado', 'Perfil direito', 'joelho em flexão no perfil'],
     ]);
+  });
+
+  // Uma sessão com as quatro posições; cada leitura cai numa região diferente (ou na mesma, em posições diferentes).
+  const COMPLETA = [
+    { posicao: 'costas' as const, medidas: [m('pelve', 6), m('ombros', 5)] },
+    { posicao: 'perfil_e' as const, medidas: [m('cva', 41)] },
+    { posicao: 'frente' as const, medidas: [m('joelho-d', 168, { sentido: 'valgo' }), m('ombros', 4.5), m('cabeca', 6)] },
+    { posicao: 'perfil_d' as const, medidas: [m('joelho', 172, { sentido: 'hiperextensão' }), m('cva', 40)] },
+  ];
+  const DA_CABECA_AOS_PES = [
+    ['Cabeça e pescoço', 'Frente'],
+    ['Cabeça e pescoço', 'Perfil direito'],
+    ['Cabeça e pescoço', 'Perfil esquerdo'],
+    ['Ombros e braços', 'Frente'],
+    ['Ombros e braços', 'Costas'],
+    ['Pelve e quadril', 'Costas'],
+    ['Joelhos', 'Frente'],
+    ['Joelhos', 'Perfil direito'],
+  ];
+
+  it('os blocos saem da cabeça aos pés, e na mesma medida na ordem das posições, qualquer que seja a ordem de chegada', () => {
+    expect(secaoDeMusculos(COMPLETA, 30).blocos.map((b) => [b.regiao, b.vista])).toEqual(DA_CABECA_AOS_PES);
+    const invertida = [...COMPLETA].reverse().map((p) => ({ ...p, medidas: [...p.medidas].reverse() }));
+    expect(secaoDeMusculos(invertida, 30).blocos.map((b) => [b.regiao, b.vista])).toEqual(DA_CABECA_AOS_PES);
+  });
+
+  it('dentro de um bloco as medidas seguem a ordem do catálogo: o direito antes do esquerdo, mesmo chegando ao contrário', () => {
+    const [b] = secaoDeMusculos([{ posicao: 'frente', medidas: [m('joelho-e', 170, { sentido: 'valgo' }), m('joelho-d', 168, { sentido: 'valgo' })] }], 30).blocos;
+    expect(b.medidas).toEqual(['Joelho direito 168,0° (acentuado)', 'Joelho esquerdo 170,0° (acentuado)']);
+    expect(b.regiao).toBe('Joelhos');
+  });
+
+  it('o bloco de dois lados fica no lugar do primeiro lado (o direito), não no do lado que chegou primeiro', () => {
+    const s = secaoDeMusculos([
+      { posicao: 'costas', medidas: [m('joelho-d', 168, { sentido: 'valgo' })] },
+      { posicao: 'frente', medidas: [m('joelho-e', 170, { sentido: 'valgo' }), m('joelho-d', 168, { sentido: 'valgo' })] },
+    ], 30);
+    expect(s.blocos.map((b) => [b.vista, b.medidas.length])).toEqual([['Frente', 2], ['Costas', 1]]);
+  });
+
+  it('medida do laudo fora da lista de regiões vai para o fim, no grupo "Outras medidas"', () => {
+    const s = secaoDeMusculos([{ posicao: 'frente', medidas: [m('retrope', 9, { sentido: 'valgo' }), m('ombros', 4.5)] }], 30);
+    expect(s.blocos.map((b) => b.regiao)).toEqual(['Ombros e braços', 'Outras medidas']);
+  });
+
+  it('as frases das regiões sem bloco também vão da cabeça aos pés, misturando as posições', () => {
+    const s = secaoDeMusculos([
+      { posicao: 'costas', medidas: [m('ombros', 1)] },
+      { posicao: 'perfil_d', medidas: [m('joelho', 168, { sentido: 'flexão' }), m('cva', 50)] },
+      { posicao: 'frente', medidas: [m('joelho-e', 191, { sentido: 'varo' }), m('ombros', 2), m('cabeca', 1)] },
+    ], 30);
+    expect(s.dentroDoErro).toEqual([
+      { regiao: 'Cabeça', vista: 'Frente' },
+      { regiao: 'Ombros', vista: 'Frente' },
+      { regiao: 'Ombros', vista: 'Costas' },
+    ]);
+    expect(s.semHipotese.map((r) => [r.regiao, r.vista])).toEqual([
+      ['Cabeça para a frente', 'Perfil direito'],
+      ['Joelho esquerdo', 'Frente'],
+      ['Joelho de lado', 'Perfil direito'],
+    ]);
+    expect(notasDaSecaoDeMusculos(s, true)[0]).toBe('Dentro do erro do método (3°), sem hipótese: Cabeça (frente), Ombros (frente), Ombros (costas).');
   });
 
   it('a mesma leitura em posições diferentes gera um bloco por posição', () => {
@@ -186,7 +248,7 @@ describe('regras que não dependem dos dados de hoje', () => {
   });
 
   it('o bloco sem incômodos e sem fontes não gera linha de incômodos, de força dos incômodos nem de fontes', () => {
-    const bloco = { vista: 'Frente', medidas: ['Cabeça 5,0° (leve)'], condicional: null, nota: 'Nota.', hipotese: { ...MUSCULOS.cabeca, incomodos: [], fontes: [] } };
+    const bloco = { vista: 'Frente', regiao: 'Cabeça e pescoço', medidas: ['Cabeça 5,0° (leve)'], condicional: null, nota: 'Nota.', hipotese: { ...MUSCULOS.cabeca, incomodos: [], fontes: [] } };
     const linhas = linhasDoBloco(bloco);
     expect(linhas.map((l) => l.rotulo)).toEqual(['Podem estar tensos ou encurtados', 'Se o exame confirmar', 'O que a pesquisa mostra']);
     expect(linhas[2].texto).toBe('Músculos: hipótese clínica, sem estudo conferido. Nota.');

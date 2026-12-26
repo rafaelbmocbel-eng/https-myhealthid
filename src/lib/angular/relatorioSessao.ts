@@ -11,7 +11,7 @@ import { ROTULO_CONFIRMAR, ehMedidaParaConfirmar, fraseDosPontos, type PontosDaP
 import { VISTAS_DA_SESSAO, paresDireitoEsquerdo, type ParDireitoEsquerdo, type PosicaoPostural } from './tiposSessao';
 import { TEXTO_SECAO_MUSCULOS, TEXTO_SECAO_MUSCULOS_VAZIA, notasDaSecaoDeMusculos, secaoDeMusculos } from './laudoPostural';
 import {
-  AZUL, BORDA, CAB, TITULO_SECAO_MUSCULOS, ajustarLinha, cabecalhoDoRelatorio, desenharAvisoDaAvaliacao, desenharBlocoMusculos, prepararAvisoDaAvaliacao, prepararBlocoMusculos,
+  ALTURA_FAIXA_DE_REGIAO, AZUL, BORDA, CAB, TITULO_SECAO_MUSCULOS, ajustarLinha, cabecalhoDoRelatorio, desenharAvisoDaAvaliacao, desenharBlocoMusculos, desenharFaixaDeRegiao, prepararAvisoDaAvaliacao, prepararBlocoMusculos,
   seguro, tituloDeSecao,
 } from './relatorio';
 
@@ -597,10 +597,16 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
   const notasMusculares = notasDaSecaoDeMusculos(muscular, true);
   if (muscular.blocos.length || notasMusculares.length) {
     const prontos = muscular.blocos.map((b) => prepararBlocoMusculos(doc, b, LARG - 12, true));
-    secao(TITULO_SECAO_MUSCULOS, 8 + (prontos[0] ? Math.min(prontos[0].altura, ALTURA_MAX_CAIXA) : 6));
+    // Frase de abertura (5,4), faixa, primeiro bloco e o respiro de baixo têm de caber junto do título.
+    secao(TITULO_SECAO_MUSCULOS, prontos[0] ? 5.4 + Math.min(ALTURA_FAIXA_DE_REGIAO + prontos[0].altura + 3, ALTURA_MAX_CAIXA) : 8 + 6);
     nota(prontos.length ? TEXTO_SECAO_MUSCULOS : TEXTO_SECAO_MUSCULOS_VAZIA);
-    for (const p of prontos) {
-      garantir(p.altura + 3);
+    let regiaoAtual = '';
+    for (const [n, p] of prontos.entries()) {
+      const regiao = muscular.blocos[n].regiao;
+      const abreRegiao = regiao !== regiaoAtual;
+      // A faixa da região nunca fica sozinha no fim da página: ela e o primeiro bloco do grupo vão juntos.
+      garantir((abreRegiao ? ALTURA_FAIXA_DE_REGIAO : 0) + p.altura + 3);
+      if (abreRegiao) { y = desenharFaixaDeRegiao(doc, regiao, M, y, LARG); regiaoAtual = regiao; }
       doc.setFillColor(247, 249, 252); doc.setDrawColor(...BORDA); doc.setLineWidth(0.3);
       doc.roundedRect(M, y, LARG, p.altura, 2.2, 2.2, 'FD');
       doc.setFillColor(...AZUL); doc.roundedRect(M, y, 1.4, p.altura, 0.7, 0.7, 'F');

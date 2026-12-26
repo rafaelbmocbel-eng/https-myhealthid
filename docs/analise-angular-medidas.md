@@ -573,7 +573,7 @@ descritos abaixo, com o que ficou de fora e por quê.
   "Outras medidas".
 - O que **não** mudou: o texto da medida, o `sentido` e o que vai para o prontuário. A posição na lista não é gravada em lugar nenhum,
   então nota antiga nenhuma muda. Um teste (`angularRegioes.test.ts`) trava que toda medida do catálogo tem região e a ordem em si.
-- As hipóteses musculares do PDF da sessão continuam **por posição** (não foram reordenadas).
+- As hipóteses musculares dos PDFs também saem da cabeça aos pés, com uma faixa por região (ver "Hipóteses musculares da cabeça aos pés", mais abaixo).
 
 ### Nome da região, número e lado em cada ângulo da foto
 
@@ -665,13 +665,28 @@ a foto não separa normal de alterado nessa região:
 
 1. Título e a lista das posições. 2. **Resumo por região** (a tabela), a caixa da conferência e, sob elas, a legenda e as notas das
 fontes. 3. **Um bloco por posição**: a foto **uma vez só** (encolhe de 95 até 70 mm para caber, e duas posições dividem a página quando
-cabem), a comparação com a avaliação anterior e o "Como foi medido". 4. As hipóteses musculares e os membros superiores, como antes.
+cabem), a comparação com a avaliação anterior e o "Como foi medido". 4. Os membros superiores e as hipóteses musculares, estas da cabeça aos
+pés, com uma faixa por região (seção seguinte).
 5. Rodapé em **todas** as páginas (`FRASE_RODAPE_SESSAO`). O PDF de uma posição só (`relatorio.ts`) usa o "alinhado" nas frases.
+
+### Hipóteses musculares da cabeça aos pés (pedido do Rafael, 26/12/2026)
+
+- `secaoDeMusculos` (`laudoPostural.ts`) devolve os blocos na mesma ordem do resumo por região: pelo lugar da **primeira medida do bloco** na
+  lista de `regioes.ts` (`ordemAnatomica`) e, na mesma medida, pela ordem das posições da sessão (frente, perfil direito, perfil esquerdo,
+  costas). Dentro de um bloco as medidas seguem o catálogo (direito antes do esquerdo), mesmo que cheguem ao contrário. As frases "dentro do
+  erro do método" e "sem hipótese" usam a mesma ordem, misturando as posições.
+- Cada bloco leva `regiao` (o nome da lista de regiões; "Outras medidas" para o que não tem região, que na prática não acontece com id real).
+- Os dois PDFs (`relatorioSessao.ts` e `relatorio.ts`) abrem um grupo por região com uma faixa clara (`desenharFaixaDeRegiao`, o mesmo estilo
+  da faixa da tabela-resumo), **só quando a região muda**. A faixa e o primeiro bloco do grupo vão sempre juntos (a faixa nunca fica sozinha no
+  fim da página), e o título da seção vai junto da primeira faixa. Se um grupo atravessa a página, a faixa não se repete: o nome da medida está
+  no título de cada bloco.
+- Não mudou: o texto de cada bloco (grupos, incômodos, o que a pesquisa mostra, fontes), a frase de abertura e o aviso da avaliação. A tela
+  "Laudo por região" continua **por posição**, porque é a tela de revisão (o profissional confirma ou descarta cada item, e a chave gravada é
+  `posição:medida`); reordená-la é outra decisão.
 
 ### O que ainda falta
 
 - O ângulo craniovertebral automático e as etiquetas foram conferidos em fotos sintéticas e em testes; falta medir contra a marcação de um
   profissional em fotos reais (ver a seção 9).
-- Reordenar da cabeça aos pés também a parte das hipóteses musculares do PDF da sessão (hoje por posição) é um passo opcional.
 - Se a cifose e a lordose passarem a usar o método das tangentes (que tem faixas infantis publicadas), o número muda e as notas antigas
   deixam de ser comparáveis: só com decisão do Rafael.

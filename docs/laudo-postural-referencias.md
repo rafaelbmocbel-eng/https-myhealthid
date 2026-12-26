@@ -154,6 +154,10 @@ Limites que o Rafael precisa saber:
   continua com esse teste; vale rever.
 - O PDF não conhece a revisão do profissional: lista as hipóteses de todas as regiões
   acima do erro, mesmo as que ele marcou "não confirmado" na aba do laudo.
+- No PDF as hipóteses vêm **da cabeça aos pés**, com uma faixa por região (Cabeça e pescoço,
+  Ombros e braços, Tronco e coluna, Pelve e quadril, Joelhos, Tornozelos e pés); as frases
+  "dentro do erro do método" e "sem hipótese" seguem a mesma ordem. Só a ordem e as faixas
+  mudaram: o texto de cada hipótese e as fontes são os mesmos.
 
 ## "Alinhado" e coluna Referência do PDF da sessão (decisão do Rafael, 26/12/2026)
 

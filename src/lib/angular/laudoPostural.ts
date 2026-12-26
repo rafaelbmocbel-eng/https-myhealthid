@@ -1,6 +1,7 @@
 import type { MedidaSalva } from './comparar';
 import { FONTES, MUSCULOS, ROTULO_EVIDENCIA, temHipotese, type HipoteseMuscular } from './laudoMusculos';
-import { ROTULO_VISTA_SESSAO, type PosicaoPostural } from './tiposSessao';
+import { NOME_SEM_REGIAO, ordemAnatomica, regiaoDaMedida } from './regioes';
+import { ROTULO_VISTA_SESSAO, VISTAS_DA_SESSAO, type PosicaoPostural } from './tiposSessao';
 
 /*
  * Laudo postural por região: classifica cada medida da sessão, sugere hipóteses e testes físicos e guarda a revisão do
@@ -379,6 +380,8 @@ export const AVISO_AVALIACAO_TEXTO = 'Este relatório vem só de uma foto. Os gr
 
 export interface BlocoDeMusculos {
   vista: string;
+  /** Região do corpo das medidas do bloco ("Cabeça e pescoço", "Joelhos"...); as medidas fora da lista de regiões ficam em "Outras medidas". */
+  regiao: string;
   /** Uma entrada por medida do bloco, com o valor e o nível: "Joelho direito 176,3° (leve)". */
   medidas: string[];
   condicional: string | null;
@@ -396,30 +399,58 @@ export interface SecaoDeMusculos {
 
 const valorDaMedida = (m: MedidaSalva) => (m.unidade ? '' : ` ${f1(m.graus)}°`);
 
+interface Marcada<T> { id: string; posicao: PosicaoPostural; valor: T }
+
+/** Da cabeça aos pés, como o catálogo; na mesma medida, na ordem das posições da sessão (frente antes de costas, perfil direito antes do esquerdo). */
+function compararLugar(a: Marcada<unknown>, b: Marcada<unknown>): number {
+  const oa = ordemAnatomica(a.id);
+  const ob = ordemAnatomica(b.id);
+  if (oa !== ob) return oa < ob ? -1 : 1;
+  return VISTAS_DA_SESSAO.indexOf(a.posicao) - VISTAS_DA_SESSAO.indexOf(b.posicao);
+}
+
+/** Ordena pelo lugar da medida; quem empata fica na ordem em que veio. */
+function daCabecaAosPes<T>(itens: readonly Marcada<T>[]): Marcada<T>[] {
+  return itens.map((x, i) => ({ x, i })).sort((a, b) => compararLugar(a.x, b.x) || a.i - b.i).map(({ x }) => x);
+}
+
+interface BlocoEmMontagem { posicao: PosicaoPostural; vista: string; medidas: Marcada<string>[]; condicional: string | null; hipotese: HipoteseMuscular; nota: string }
+
 /**
- * Hipóteses de grupos musculares e incômodos da sessão, para os PDFs: medidas com a mesma leitura (os dois joelhos, por
- * exemplo) ficam num bloco só. Não depende da revisão do profissional: é o que a foto permite levantar.
+ * Hipóteses de grupos musculares e incômodos da sessão, para os PDFs, da cabeça aos pés (a mesma ordem do resumo por região):
+ * medidas com a mesma leitura (os dois joelhos, por exemplo) ficam num bloco só, e cada bloco leva o nome da região para o PDF
+ * abrir um grupo por região. As frases das regiões sem bloco seguem a mesma ordem. Não depende da revisão do profissional: é o
+ * que a foto permite levantar.
  */
 export function secaoDeMusculos(
   posicoes: readonly { posicao: PosicaoPostural; medidas: readonly MedidaSalva[] }[],
   idadeAnos: number | null,
 ): SecaoDeMusculos {
-  const blocos = new Map<string, BlocoDeMusculos>();
-  const dentroDoErro: SecaoDeMusculos['dentroDoErro'] = [];
-  const semHipotese: RegiaoSemHipotese[] = [];
+  const emMontagem = new Map<string, BlocoEmMontagem>();
+  const dentroDoErro: Marcada<SecaoDeMusculos['dentroDoErro'][number]>[] = [];
+  const semHipotese: Marcada<RegiaoSemHipotese>[] = [];
   for (const i of montarItens(posicoes, idadeAnos, {})) {
     const d = i.musculos;
     const vista = ROTULO_VISTA_SESSAO[i.posicao];
-    if (d.tipo === 'dentro_do_erro') dentroDoErro.push({ regiao: i.regiao, vista });
-    if (d.tipo === 'sem_hipotese') semHipotese.push({ regiao: i.regiao, vista, motivo: d.motivo });
+    const lugar = { id: i.medida.id, posicao: i.posicao };
+    if (d.tipo === 'dentro_do_erro') dentroDoErro.push({ ...lugar, valor: { regiao: i.regiao, vista } });
+    if (d.tipo === 'sem_hipotese') semHipotese.push({ ...lugar, valor: { regiao: i.regiao, vista, motivo: d.motivo } });
     if (d.tipo !== 'hipotese') continue;
-    const medida = `${i.regiao}${valorDaMedida(i.medida)} (${ROTULO_NIVEL[i.classificacao.nivel].toLowerCase()})`;
+    const medida = { ...lugar, valor: `${i.regiao}${valorDaMedida(i.medida)} (${ROTULO_NIVEL[i.classificacao.nivel].toLowerCase()})` };
     const k = `${i.posicao}|${d.chave}`;
-    const existente = blocos.get(k);
+    const existente = emMontagem.get(k);
     if (existente) existente.medidas.push(medida);
-    else blocos.set(k, { vista, medidas: [medida], condicional: d.condicional, hipotese: d.hipotese, nota: d.nota });
+    else emMontagem.set(k, { posicao: i.posicao, vista, medidas: [medida], condicional: d.condicional, hipotese: d.hipotese, nota: d.nota });
   }
-  return { blocos: [...blocos.values()], dentroDoErro, semHipotese };
+  const blocos = daCabecaAosPes([...emMontagem.values()].map((b) => {
+    const medidas = daCabecaAosPes(b.medidas);
+    const bloco: BlocoDeMusculos = {
+      vista: b.vista, regiao: regiaoDaMedida(medidas[0].id)?.nome ?? NOME_SEM_REGIAO, medidas: medidas.map((x) => x.valor),
+      condicional: b.condicional, hipotese: b.hipotese, nota: b.nota,
+    };
+    return { id: medidas[0].id, posicao: b.posicao, valor: bloco };
+  }));
+  return { blocos: blocos.map((x) => x.valor), dentroDoErro: daCabecaAosPes(dentroDoErro).map((x) => x.valor), semHipotese: daCabecaAosPes(semHipotese).map((x) => x.valor) };
 }
 
 export const TEXTO_SECAO_MUSCULOS = 'Hipóteses tiradas só da foto, para o fisioterapeuta conferir no exame físico. Não são diagnóstico.';
@@ -437,7 +468,7 @@ export function notasDaSecaoDeMusculos(s: SecaoDeMusculos, comVista: boolean): s
 }
 
 /** Linhas rotuladas de um bloco, na ordem em que o laudo mostra; listas vazias não geram linha. */
-export function linhasDoBloco(b: BlocoDeMusculos): { rotulo: string; texto: string; apoio: boolean }[] {
+export function linhasDoBloco(b: Pick<BlocoDeMusculos, 'hipotese' | 'nota'>): { rotulo: string; texto: string; apoio: boolean }[] {
   const h = b.hipotese;
   const linhas: { rotulo: string; texto: string; apoio: boolean }[] = [];
   if (h.tensos.length) linhas.push({ rotulo: ROTULO_TENSOS, texto: h.tensos.join('; '), apoio: false });

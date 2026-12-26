@@ -1364,3 +1364,154 @@ describe('PDFs: grupos musculares, incômodos e o aviso de que o fisioterapeuta 
     expect(r.texto).toContain(AVISO);
   });
 });
+
+// ---------------------------------------------------------------------------
+describe('PDFs: hipóteses musculares da cabeça aos pés, uma faixa por região', () => {
+  const TITULO_SECAO = 'Possíveis grupos musculares e incômodos (hipóteses)';
+  const NOMES_DE_REGIAO = ['Cabeça e pescoço', 'Ombros e braços', 'Tronco e coluna', 'Pelve e quadril', 'Joelhos', 'Tornozelos e pés', 'Corpo todo (fio de prumo)', 'Outras medidas'];
+  const base1 = { paciente: 'Maria da Conceição', data: '05/10/2026', metodo: 'marcacao_manual' as const };
+  const daSecao = (lista: Escrita[]) => lista.slice(lista.findIndex((e) => e.tam === 10.5 && e.texto === TITULO_SECAO));
+  // Caixas de largura inteira desenhadas do título da seção em diante (os blocos e o aviso): antes dele vêm a leitura, as tabelas e as fotos.
+  const caixasDaSecao = (lista: Caixa[], titulo: Escrita) => lista.filter((c) => c.estilo === 'FD' && c.w === 182 && (c.pagina > titulo.pagina || (c.pagina === titulo.pagina && c.y >= titulo.y)));
+  // Faixa de região: 8 pt em negrito a 18 mm; título de bloco: 8,8 pt a 20 mm. A tabela-resumo também tem faixas de região, por isso só se lê depois do título da seção.
+  const ehFaixa = (e: Escrita) => e.tam === 8 && e.x === 18 && NOMES_DE_REGIAO.includes(e.texto);
+  const ehBloco = (e: Escrita) => e.tam === 8.8 && e.x === 20 && /^(Frente|Costas|Perfil direito|Perfil esquerdo): /.test(e.texto);
+  const roteiro = (lista: Escrita[]) => daSecao(lista).filter((e) => ehFaixa(e) || ehBloco(e)).map((e) => (ehFaixa(e) ? `# ${e.texto}` : e.texto));
+  // Menor de 18 anos não tem nível para o ângulo craniovertebral: a ordem e os nomes são os mesmos, só o parêntese final muda.
+  const semNivel = (linhas: string[]) => linhas.map((t) => t.replace(/ \((leve|acentuado|sem classificação)\)$/, ''));
+
+  const COMPLETA = [
+    vista('costas', 'Costas', [m('pelve', 6, { texto: 'Pelve 6°.' }), m('ombros', 5, { texto: 'Ombros 5°.' })]),
+    vista('perfil_e', 'Perfil esquerdo', [m('cva', 41, { texto: 'CVA 41°.' })]),
+    vista('frente', 'Frente', [m('joelho-d', 168, { sentido: 'valgo', texto: 'Joelho D.' }), m('ombros', 4.5, { texto: 'Ombros 4,5°.' }), m('cabeca', 6, { texto: 'Cabeça 6°.' })]),
+    vista('perfil_d', 'Perfil direito', [m('joelho', 172, { sentido: 'hiperextensão', texto: 'Joelho de lado.' }), m('cva', 40, { texto: 'CVA 40°.' })]),
+  ];
+  const ESPERADO = [
+    '# Cabeça e pescoço',
+    'Frente: Cabeça 6,0° (leve)',
+    'Perfil direito: Cabeça para a frente 40,0° (acentuado)',
+    'Perfil esquerdo: Cabeça para a frente 41,0° (acentuado)',
+    '# Ombros e braços',
+    'Frente: Ombros 4,5° (leve)',
+    'Costas: Ombros 5,0° (leve)',
+    '# Pelve e quadril',
+    'Costas: Pelve 6,0° (leve)',
+    '# Joelhos',
+    'Frente: Joelho direito 168,0° (acentuado)',
+    'Perfil direito: Joelho de lado 172,0° (acentuado)',
+  ];
+
+  it('sessão: uma faixa por região da cabeça aos pés, cada uma antes dos seus blocos, qualquer que seja a ordem em que as posições chegam', async () => {
+    const r = await gerar(COMPLETA, { idadeAnos: 30 });
+    expect(roteiro(r.escritas)).toEqual(ESPERADO);
+    const invertida = await gerar([...COMPLETA].reverse().map((v) => ({ ...v, medidas: [...v.medidas].reverse() })), { idadeAnos: 30 });
+    expect(roteiro(invertida.escritas)).toEqual(ESPERADO);
+  });
+
+  it('sessão: a faixa é um retângulo azul-claro de 6,4 mm na largura do texto, e o bloco começa logo abaixo dela', async () => {
+    const r = await gerar(COMPLETA, { idadeAnos: 30 });
+    const secao = daSecao(r.escritas);
+    const faixa = secao.find(ehFaixa)!;
+    const retangulo = r.caixas.find((c) => c.estilo === 'F' && c.pagina === faixa.pagina && c.h === 6.4 && Math.abs(c.y + 4.3 - faixa.y) < 0.01)!;
+    expect(retangulo).toBeDefined();
+    expect(retangulo.x).toBe(14);
+    expect(retangulo.w).toBe(182);
+    const primeiroBloco = secao.find(ehBloco)!;
+    expect(primeiroBloco.pagina).toBe(faixa.pagina);
+    expect(primeiroBloco.y - faixa.y).toBeGreaterThan(7);
+    expect(primeiroBloco.y - faixa.y).toBeLessThan(10);
+  });
+
+  it('sessão: as frases das regiões sem bloco seguem a mesma ordem, misturando as posições', async () => {
+    const r = await gerar([
+      vista('costas', 'Costas', [m('ombros', 1, { texto: 'Ombros 1°.' })]),
+      vista('perfil_d', 'Perfil direito', [m('joelho', 168, { sentido: 'flexão', texto: 'Joelho.' }), m('cva', 50, { texto: 'CVA 50°.' })]),
+      vista('frente', 'Frente', [m('joelho-e', 191, { sentido: 'varo', texto: 'Joelho E.' }), m('ombros', 2, { texto: 'Ombros 2°.' }), m('cabeca', 1, { texto: 'Cabeça 1°.' })]),
+    ], { idadeAnos: 30 });
+    expect(r.texto).toContain('Dentro do erro do método (3°), sem hipótese: Cabeça (frente), Ombros (frente), Ombros (costas).');
+    const i = (t: string) => r.texto.indexOf(t);
+    expect(i('Cabeça para a frente (perfil direito)')).toBeGreaterThan(-1);
+    expect(i('Cabeça para a frente (perfil direito)')).toBeLessThan(i('Joelho esquerdo (frente)'));
+    expect(i('Joelho esquerdo (frente)')).toBeLessThan(i('Joelho de lado (perfil direito)'));
+  });
+
+  it('sessão: a faixa nunca fica sozinha no fim da página, em qualquer altura em que a seção comece', async () => {
+    const vistasDaVez = (n: number) => COMPLETA.map((v) => (v.posicao === 'perfil_e'
+      ? { ...v, medidas: [...v.medidas, ...Array.from({ length: n }, (_, i) => m(`livre-${i}`, 10 + i, { texto: `Medida livre ${i}.` }))] }
+      : v));
+    let comFaixaNoTopo = 0;
+    let comMaisDeUmaPagina = 0;
+    // A idade muda a altura dos blocos (a nota de menores entra) e a quantidade de linhas muda onde a seção começa: juntas, cobrem as alturas de página.
+    for (const [n, idade] of Array.from({ length: 25 }, (_, i) => i).flatMap((i) => [[i, 30], [i, 9]] as const)) {
+      const r = await gerar(vistasDaVez(n), { idadeAnos: idade });
+      expect(semNivel(roteiro(r.escritas)), `n=${n}, idade ${idade}`).toEqual(semNivel(ESPERADO));
+      const secao = daSecao(r.escritas);
+      expect(secao[0].pagina, `n=${n}, idade ${idade}: o título da seção vai junto da primeira faixa`).toBe(secao.find(ehFaixa)!.pagina);
+      for (const c of caixasDaSecao(r.caixas, secao[0])) {
+        expect(c.y + c.h, `n=${n}, idade ${idade}: caixa na página ${c.pagina} passou do fim do conteúdo`).toBeLessThanOrEqual(268.01);
+      }
+      for (const [k, e] of secao.entries()) {
+        if (!ehFaixa(e)) continue;
+        const proxima = secao.slice(k + 1).find(ehBloco)!;
+        expect(proxima.pagina, `n=${n}, faixa "${e.texto}" na página ${e.pagina}`).toBe(e.pagina);
+        if (e.y < 30) comFaixaNoTopo++;
+      }
+      if (new Set(secao.map((x) => x.pagina)).size > 1) comMaisDeUmaPagina++;
+    }
+    expect(comFaixaNoTopo, 'alguma faixa caiu no topo de uma página nova').toBeGreaterThan(0);
+    expect(comMaisDeUmaPagina, 'a seção atravessou páginas em alguns casos').toBeGreaterThan(0);
+  });
+
+  it('uma posição: as faixas também saem da cabeça aos pés, mesmo com as medidas fora de ordem', async () => {
+    const medidas = [
+      m('cva', 40, { texto: 'a' }), m('pelve-perfil', 14, { sentido: 'anterior', texto: 'c' }), m('cifose', 50, { texto: 'd' }),
+      m('protracao-ombro', 22, { texto: 'b' }), m('lordose', 45, { texto: 'e' }), m('joelho', 172, { sentido: 'hiperextensão', texto: 'f' }),
+    ];
+    escritas.length = 0;
+    await gerarRelatorioAngular({ ...base1, vistaNome: 'perfil direito', medidas, posicaoDoLaudo: 'perfil_d', idadeAnos: 30 });
+    const secao = daSecao(escritas);
+    const faixas = secao.filter(ehFaixa).map((e) => e.texto);
+    expect(faixas).toEqual(['Cabeça e pescoço', 'Ombros e braços', 'Tronco e coluna', 'Pelve e quadril', 'Joelhos']);
+    const blocos = secao.filter((e) => e.tam === 8.8 && e.x === 20).map((e) => e.texto);
+    expect(blocos.map((t) => t.replace(/ \d.*$/, ''))).toEqual(['Cabeça para a frente', 'Ombro para a frente', 'Curva torácica', 'Curva lombar', 'Inclinação da pelve', 'Joelho de lado']);
+  });
+
+  it('uma posição: a faixa vai junto do primeiro bloco do grupo, em qualquer altura da página', async () => {
+    // O que vem acima das hipóteses desloca o ponto onde elas começam: a altura da foto (de 27 a 118 mm, de 3 em 3 mm), as linhas da tabela de medidas
+    // (6,4 mm cada) e as linhas do rodapé do método (3,3 mm cada, que também mudam o fim da página). A idade muda a altura dos blocos.
+    // Juntas, fazem cada bloco que abre uma região cair em todas as folgas possíveis, inclusive nos 5,4 mm em que só a conta da faixa o empurra para a página seguinte.
+    const NOTA_DO_METODO = 'Observação do profissional sobre o método de marcação. ';
+    const semFoto = Array.from({ length: 17 }, (_, i) => [i, 0] as const);
+    const comFoto = [0, 5, 10, 15].flatMap((i) => Array.from({ length: 31 }, (_, f) => [i, 90 + f * 10] as const));
+    const combinacoes = [...semFoto, ...comFoto].flatMap(([i, px]) => [30, 9].flatMap((idade) => [0, 3].map((rep) => [i, idade, rep, px] as const)));
+    for (const [n, idade, rep, px] of combinacoes) {
+      const medidas = [
+        m('cva', 40, { texto: 'a' }), m('protracao-ombro', 22, { texto: 'b' }), m('cifose', 50, { texto: 'd' }), m('lordose', 45, { texto: 'e' }),
+        m('pelve-perfil', 14, { sentido: 'anterior', texto: 'c' }), m('joelho', 172, { sentido: 'hiperextensão', texto: 'f' }),
+        ...Array.from({ length: n }, (_, i) => m(`livre-${i}`, 10 + i, { texto: `Medida livre ${i}: ${10 + i}° com a horizontal.` })),
+      ];
+      escritas.length = 0;
+      caixas.length = 0;
+      await gerarRelatorioAngular({ ...base1, vistaNome: 'perfil direito', medidas, posicaoDoLaudo: 'perfil_d', idadeAnos: idade, notaExtra: NOTA_DO_METODO.repeat(rep) || undefined, imagem: px ? { url: foto(600, px), w: 600, h: px } : undefined });
+      const secao = daSecao(escritas);
+      const quando = `n=${n}, idade ${idade}, rodapé ${rep}, foto ${px}`;
+      expect(secao[0].pagina, `${quando}: o título da seção vai junto da primeira faixa`).toBe(secao.find(ehFaixa)!.pagina);
+      // O rodapé do método começa 4 mm abaixo do fim do conteúdo; nenhuma caixa pode invadi-lo.
+      const fimDoConteudo = escritas.find((e) => e.texto.startsWith('Pontos marcados manualmente'))!.y - 4;
+      for (const c of caixasDaSecao(caixas, secao[0])) {
+        expect(c.y + c.h, `${quando}: caixa na página ${c.pagina} passou do fim do conteúdo`).toBeLessThanOrEqual(fimDoConteudo + 0.01);
+      }
+      for (const [k, e] of secao.entries()) {
+        if (!ehFaixa(e)) continue;
+        const proxima = secao.slice(k + 1).find((x) => x.tam === 8.8 && x.x === 20)!;
+        expect(proxima.pagina, `${quando}, faixa "${e.texto}" na página ${e.pagina}`).toBe(e.pagina);
+      }
+    }
+  }, 60_000);
+
+  it('sem hipótese nenhuma não há faixa de região', async () => {
+    const r = await gerar([vista('frente', 'Frente', [m('ombros', 1.2, { texto: 'Ombros 1,2°.' })])], { idadeAnos: 30 });
+    expect(daSecao(r.escritas).filter(ehFaixa)).toEqual([]);
+    expect(r.texto).toContain('Nenhuma região acima do erro do método tem hipótese de grupo muscular a levantar.');
+  });
+});

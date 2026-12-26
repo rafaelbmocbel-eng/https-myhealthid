@@ -84,7 +84,7 @@ function MusculosDaRegiao({ item }: { item: ItemDoLaudo }) {
   }
   if (d.tipo !== 'hipotese') return null;
   const h = d.hipotese;
-  const linhas = linhasDoBloco({ vista: '', medidas: [], condicional: d.condicional, hipotese: h, nota: d.nota }).filter((l) => l.rotulo !== ROTULO_FONTES && l.rotulo !== ROTULO_PESQUISA);
+  const linhas = linhasDoBloco({ hipotese: h, nota: d.nota }).filter((l) => l.rotulo !== ROTULO_FONTES && l.rotulo !== ROTULO_PESQUISA);
   return (
     <div className="space-y-1.5 rounded-xl border border-border/60 bg-muted/30 p-2.5" data-testid={`musculos-${item.chave}`}>
       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Grupos musculares e incômodos (hipóteses)</p>
