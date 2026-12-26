@@ -51,10 +51,11 @@ vi.mock('jspdf', async (importarOriginal) => {
 import { addLogoToDoc } from '@/utils/pdfLogoHelper';
 import { seguro, gerarRelatorioAngular } from '../lib/angular/relatorio';
 import {
-  FRASE_NIVEL_AUSENTE, LARGURA_MAX_FOTO_PDF, NOTA_MEMBROS_SUPERIORES,
+  FRASE_NIVEL_AUSENTE, FRASE_RODAPE_SESSAO, LARGURA_MAX_FOTO_PDF, NOTA_MEMBROS_SUPERIORES, TITULO_RESUMO_POR_REGIAO,
   fraseDoMetodo, gerarRelatorioSessao, paresMembrosSuperiores,
   type DadosRelatorioSessao, type VistaDoRelatorioSessao,
 } from '../lib/angular/relatorioSessao';
+import { LEGENDA_DO_RESUMO, TEXTO_DA_CONFERENCIA, TEXTO_DA_CONFERENCIA_SEM_ALERTA, TITULO_DA_CONFERENCIA } from '../lib/angular/resumoPorRegiao';
 import type { MedidaSalva } from '../lib/angular/comparar';
 
 // JPEG 1x1 válido; o teste troca a altura e a largura declaradas no cabeçalho para dar proporção à foto (o jsPDF só lê o cabeçalho).
@@ -251,7 +252,7 @@ describe('PDF da sessão: uma posição', () => {
     expect(r.nome).toBe('Analise_angular_sessao_MARIA_DA_CONCEICAO_2026-10-05.pdf');
     expect(r.blob.size).toBeGreaterThan(1000);
     expect(r.paginas).toBe(1);
-    expect(titulos(r)).toEqual(['Posições feitas e não feitas', 'Frente', 'Leitura', 'Como foi medido', 'Possíveis grupos musculares e incômodos (hipóteses)']);
+    expect(titulos(r)).toEqual(['Posições feitas e não feitas', 'Resumo por região (da cabeça aos pés)', 'Frente', 'Como foi medido', 'Possíveis grupos musculares e incômodos (hipóteses)']);
     expect(r.texto).toContain('A avaliação do fisioterapeuta é necessária');
     expect(r.texto).toContain('Nenhuma região acima do erro do método tem hipótese de grupo muscular a levantar.');
     expect(r.texto).toContain('Dentro do erro do método (3°), sem hipótese: Ombros (frente).');
@@ -320,18 +321,20 @@ describe('PDF da sessão: quatro posições', () => {
     expect(r.texto).toContain('4 posições feitas');
   });
 
-  it('com foto de 95 mm e seis medidas por posição: de 4 a 6 páginas, número de páginas igual ao do arquivo e nas legendas', async () => {
+  it('com foto de 95 mm e seis medidas por posição: de 3 a 6 páginas, número de páginas igual ao do arquivo e nas legendas', async () => {
     const seis = Array.from({ length: 6 }, (_, i) => m(`livre-${i}`, 10 + i));
     const r = await gerar(['frente', 'perfil_d', 'perfil_e', 'costas'].map((p) => vista(p as 'frente', p, seis, { imagem: foto(600, 800) })));
-    expect(r.paginas).toBeGreaterThanOrEqual(4);
+    expect(r.paginas).toBeGreaterThanOrEqual(3);
     expect(r.paginas).toBeLessThanOrEqual(6);
     expect(r.escritas.filter((e) => /^Página \d+ de \d+$/.test(e.texto)).map((e) => e.texto)).toEqual(Array.from({ length: r.paginas }, (_, i) => `Página ${i + 1} de ${r.paginas}`));
   });
 
-  it('seções: posições, miniaturas, um bloco por posição, membros superiores; e nenhum bloco de comparação sem avaliação anterior', async () => {
+  it('seções: posições, resumo por região, um bloco por posição, membros superiores; sem miniaturas, sem "Leitura" e sem tabela por posição quando não há avaliação anterior', async () => {
     const r = await gerar(quatroPosicoes());
     const t = titulos(r);
-    expect(t.slice(0, 2)).toEqual(['Posições feitas e não feitas', 'Fotos da sessão']);
+    expect(t.slice(0, 2)).toEqual(['Posições feitas e não feitas', 'Resumo por região (da cabeça aos pés)']);
+    expect(t).not.toContain('Fotos da sessão');
+    expect(t).not.toContain('Leitura');
     expect(t.filter((x) => ['Frente', 'Perfil direito', 'Perfil esquerdo', 'Costas'].includes(x))).toEqual(['Frente', 'Perfil direito', 'Perfil esquerdo', 'Costas']);
     expect(t.filter((x) => x === 'Como foi medido')).toHaveLength(4);
     expect(t.slice(-2)).toEqual(['Membros superiores', 'Possíveis grupos musculares e incômodos (hipóteses)']);
@@ -344,17 +347,20 @@ describe('PDF da sessão: quatro posições', () => {
     expect(titulos(r).filter((x) => ['Frente', 'Perfil direito', 'Perfil esquerdo', 'Costas'].includes(x))).toEqual(['Frente', 'Perfil direito', 'Perfil esquerdo', 'Costas']);
   });
 
-  it('miniaturas: uma por foto, em até 4 colunas na mesma linha, com a legenda da posição; a foto grande reaproveita a mesma imagem no arquivo', async () => {
+  it('fotos sem repetição: cada foto aparece uma vez só, sob o título da sua posição, e entra no arquivo uma vez só', async () => {
     const r = await gerar(quatroPosicoes());
-    const miniaturas = r.figuras.filter((f) => f.pagina === 1).slice(0, 4);
-    expect(miniaturas).toHaveLength(4);
-    expect(new Set(miniaturas.map((f) => Math.round(f.y))).size).toBe(1);
-    expect(miniaturas.map((f) => f.x)).toEqual([...miniaturas.map((f) => f.x)].sort((a, b) => a - b));
-    expect(r.figuras).toHaveLength(8);
-    const legendas = r.escritas.filter((e) => e.tam === 8 && e.alinhamento === 'center').map((e) => e.texto);
-    expect(legendas).toEqual(['Frente', 'Perfil direito', 'Perfil esquerdo', 'Costas']);
-    // Quatro fotos desenhadas duas vezes cada uma entram no arquivo uma vez só.
+    expect(r.figuras).toHaveLength(4);
+    const posicaoDe = (nome: string) => r.escritas.find((e) => e.tam === 10.5 && e.texto === nome)!;
+    ['Frente', 'Perfil direito', 'Perfil esquerdo', 'Costas'].forEach((nome, i) => {
+      const titulo = posicaoDe(nome);
+      const f = r.figuras[i];
+      expect(f.pagina, nome).toBe(titulo.pagina);
+      expect(f.y, nome).toBeGreaterThan(titulo.y);
+      // A foto é a primeira coisa depois do título: nenhum texto de 8 a 10 pt entre os dois.
+      expect(r.escritas.filter((e) => e.pagina === titulo.pagina && e.y > titulo.y && e.y < f.y), nome).toHaveLength(0);
+    });
     expect(r.bruto.match(/\/Subtype \/Image/g)?.length ?? 0).toBeLessThanOrEqual(4);
+    expect(r.escritas.filter((e) => e.tam === 8 && e.alinhamento === 'center')).toHaveLength(0);
   });
 
   it('as fotos não passam de 95 mm de altura e mantêm a proporção', async () => {
@@ -433,20 +439,29 @@ describe('PDF da sessão: quatro posições', () => {
     expect(r.escritas.filter((e) => e.texto === 'Diferença (D - E)')).toHaveLength(1);
   });
 
-  it('a primeira posição começa na página da capa com a foto reduzida para caber (de 70 a 95 mm) em vez de deixar a página meio vazia', async () => {
-    // Capa: cabeçalho, resumo e faixa de miniaturas ocupam cerca de 150 mm; sobram uns 117 mm, de onde sai a foto de 70 a 95 mm.
+  it('duas posições por página: a primeira vem inteira (95 mm) no alto e a segunda encolhe (de 70 a 95 mm) para caber, com o "Como foi medido", no que sobra', async () => {
     const r = await gerar(quatroPosicoes());
-    const tituloFrente = r.escritas.find((e) => e.tam === 10.5 && e.texto === 'Frente');
-    expect(tituloFrente?.pagina).toBe(1);
-    const primeiraGrande = r.figuras.filter((f) => f.h > 60)[0];
-    expect(primeiraGrande.pagina).toBe(1);
-    expect(primeiraGrande.h).toBeGreaterThanOrEqual(70);
-    expect(primeiraGrande.h).toBeLessThan(95);
-    // As demais não encolhem: começam no alto de uma página com tudo que cabe.
-    for (const f of r.figuras.filter((x) => x.h > 60).slice(1, 3)) expect(f.h).toBe(95);
+    const grandes = r.figuras.filter((f) => f.h > 60);
+    expect(grandes).toHaveLength(4);
+    for (const f of grandes) {
+      expect(f.h).toBeGreaterThanOrEqual(70);
+      expect(f.h).toBeLessThanOrEqual(95);
+    }
+    expect(grandes[1].pagina).toBe(grandes[0].pagina);
+    expect(grandes[3].pagina).toBe(grandes[2].pagina);
+    expect(grandes[0].h).toBe(95);
+    expect(grandes[2].h).toBe(95);
+    expect(grandes[1].h).toBeLessThan(95);
+    expect(grandes[3].h).toBeLessThan(95);
+    // A foto de cada posição não fica separada do "Como foi medido" dela.
+    const metodos = r.escritas.filter((e) => e.tam === 10.5 && e.texto === 'Como foi medido');
+    grandes.forEach((f, i) => {
+      expect(metodos[i].pagina).toBe(f.pagina);
+      expect(metodos[i].y).toBeGreaterThan(f.y + f.h);
+    });
   });
 
-  it('com uma foto só (sem miniaturas) a capa leva a foto inteira, de 95 mm', async () => {
+  it('com uma foto só e poucas medidas, a foto vem inteira, de 95 mm, na primeira página', async () => {
     const r = await gerar([vista('frente', 'Frente', [m('ombros', 2)], { imagem: foto(600, 800) })]);
     expect(r.figuras).toHaveLength(1);
     expect(r.figuras[0].h).toBe(95);
@@ -498,7 +513,7 @@ describe('PDF da sessão: comparação com a avaliação anterior', () => {
 
   const AVISO_NIVEL = 'Frente: na avaliação anterior a foto foi nivelada (correção de 1,8°); nesta não consta correção de nível. Os ângulos podem não ser comparáveis.';
 
-  it('os avisos de comparabilidade da posição saem sob a tabela dela, antes da leitura, no mesmo texto da tela', async () => {
+  it('os avisos de comparabilidade da posição saem sob a tabela dela, antes do "Como foi medido", no mesmo texto da tela', async () => {
     const r = await gerar([vista('frente', 'Frente', agora, { anterior: { data: '01/09/2026', medidas: antes }, avisos: [AVISO_NIVEL, 'Frente: outro aviso de comparação.'] })]);
     const i = (texto: string) => r.escritas.findIndex((e) => e.texto === texto || e.texto.startsWith(texto));
     expect(r.texto).toContain(AVISO_NIVEL);
@@ -506,7 +521,7 @@ describe('PDF da sessão: comparação com a avaliação anterior', () => {
     const iAviso = i('Frente: na avaliação anterior a foto foi nivelada');
     expect(iAviso).toBeGreaterThan(i('Variação'));
     expect(iAviso).toBeGreaterThan(i('A variação é só a diferença numérica'));
-    expect(iAviso).toBeLessThan(r.escritas.findIndex((e) => e.tam === 10.5 && e.texto === 'Leitura'));
+    expect(iAviso).toBeLessThan(r.escritas.findIndex((e) => e.tam === 10.5 && e.texto === 'Como foi medido'));
     expect(r.escritas.findIndex((e) => e.texto === 'Frente: outro aviso de comparação.')).toBeGreaterThan(iAviso);
   });
 
@@ -565,27 +580,31 @@ describe('PDF da sessão: marca "estimativa: confirme"', () => {
   ];
   const perfil = [m('joelho', 4, { texto: 'Joelho: 176,0°, flexão.' }), m('cva', 48, { texto: 'Ângulo craniovertebral: 48,0°.' }), m('pelve-perfil', 8, { texto: 'Inclinação pélvica: 8,0°, anterior.' })];
 
-  it('na tabela da posição, só as medidas que pedem confirmação levam a marca sob o nome', async () => {
+  it('no resumo por região, só as medidas que pedem confirmação levam a marca sob o nome', async () => {
     const r = await gerar([vista('frente', 'Frente', frente), vista('perfil_d', 'Perfil direito', perfil)]);
-    const iMembros = r.escritas.findIndex((e) => e.tam === 10.5 && e.texto === 'Membros superiores');
-    const marcas = r.escritas.slice(0, iMembros).filter((e) => e.texto === MARCA);
-    // quadris, pelve, linha dos joelhos e braço (frente) + joelho (perfil); ombros, joelho de frente, CVA e pelve de perfil ficam sem marca.
-    expect(marcas).toHaveLength(5);
-    const nomeDaMarca = (marca: Escrita) => r.escritas.filter((e) => e.pagina === marca.pagina && e.x === marca.x && e.y < marca.y && e.tam === 9).pop()?.texto;
-    expect(marcas.map(nomeDaMarca)).toEqual(['Alinhamento do braço direito', 'Desnível da pelve', 'Linha dos quadris (sugerida pelo modelo)', 'Linha dos joelhos (desnível)', 'Ângulo do joelho']);
+    const iResumo = r.escritas.findIndex((e) => e.tam === 10.5 && e.texto === 'Resumo por região (da cabeça aos pés)');
+    const iFrente = r.escritas.findIndex((e) => e.tam === 10.5 && e.texto === 'Frente');
+    const noResumo = r.escritas.slice(iResumo, iFrente);
+    const marcas = noResumo.flatMap((e, i) => (e.texto === MARCA ? [i] : []));
+    // Ângulo craniovertebral, braço, pelve, quadris, linha dos joelhos (frente) e joelho (perfil); ombros, joelho de frente e pelve de perfil ficam sem marca.
+    expect(marcas).toHaveLength(6);
+    // O nome da medida são as linhas logo antes da marca, na mesma coluna.
+    const nomeAntesDaMarca = (i: number) => {
+      const linhas: string[] = [];
+      for (let k = i - 1; k >= 0 && noResumo[k].x === noResumo[i].x && noResumo[k].pagina === noResumo[i].pagina && noResumo[k].tam === 8.5; k--) linhas.unshift(noResumo[k].texto);
+      return linhas.join(' ');
+    };
+    expect(marcas.map(nomeAntesDaMarca)).toEqual(['Ângulo craniovertebral', 'Alinhamento do braço (D / E)', 'Desnível da pelve (cristas)', 'Linha dos quadris', 'Linha dos joelhos', 'Ângulo do joelho (perfil)']);
   });
 
-  it('na leitura, o texto das medidas que pedem confirmação termina com "(estimativa: confirme)"; as outras não', async () => {
+  it('o resumo não repete as frases da leitura (a "Leitura" saiu do relatório): só o número, a palavra do lado e a marca de confirmação', async () => {
     const r = await gerar([vista('frente', 'Frente', frente), vista('perfil_d', 'Perfil direito', perfil)]);
-    expect(r.texto).toContain(`Linha dos quadris: 1,9° com a horizontal, lado direito mais alto. (${MARCA})`);
-    expect(r.texto).toContain(`Linha da pelve: 1,2° com a horizontal, lado esquerdo mais alto. (${MARCA})`);
-    expect(r.texto).toContain(`Linha dos joelhos: 0,8° com a horizontal, lado esquerdo mais alto. (${MARCA})`);
-    expect(r.texto).toContain(`Joelho: 176,0°, flexão. (${MARCA})`);
-    expect(r.texto).toContain('Linha dos ombros: 2,1° com a horizontal, lado direito mais alto.');
-    expect(r.texto).not.toContain(`lado direito mais alto. (${MARCA})\nLinha dos ombros`);
-    expect(r.texto).not.toContain(`Joelho direito: 174,0°, valgo. (${MARCA})`);
-    expect(r.texto).not.toContain(`Ângulo craniovertebral: 48,0°. (${MARCA})`);
-    expect(r.texto).not.toContain(`Linha dos ombros: 2,1° com a horizontal, lado direito mais alto. (${MARCA})`);
+    expect(r.texto).not.toContain('com a horizontal, lado');
+    expect(r.texto).not.toContain('Joelho direito: 174,0°, valgo.');
+    expect(r.texto).not.toContain(`(${MARCA})`);
+    expect(r.texto).toContain('Desnível dos ombros');
+    expect(r.escritas.some((e) => e.texto === '2,1°')).toBe(true);
+    expect(r.escritas.some((e) => e.texto === 'alinhado')).toBe(true);
   });
 
   it('na tabela dos membros superiores, braço, punho e carregamento levam a marca, e cotovelo de perfil também', async () => {
@@ -597,12 +616,184 @@ describe('PDF da sessão: marca "estimativa: confirme"', () => {
   });
 });
 
+const alto = (graus: number, lado: 'direito' | 'esquerdo') => `Linha: ${String(graus).replace('.', ',')}° com a horizontal, lado ${lado} mais alto.`;
+// Frente × costas e perfil D × perfil E: o ângulo craniovertebral, os ombros, a cifose e os quadris passam de 3° de diferença; a pelve fica exatamente em 3,0°.
+const comAlertas = (): VistaDoRelatorioSessao[] => [
+  vista('frente', 'Frente', [m('ombros', 5, { texto: alto(5, 'direito') }), m('pelve', 2, { texto: alto(2, 'direito') }), m('quadris', 6, { texto: alto(6, 'direito') }), m('linha-tornozelos', 1, { texto: alto(1, 'esquerdo') })], { imagem: foto(600, 800) }),
+  vista('perfil_d', 'Perfil direito', [m('cva', 52.7), m('curvas-coluna', 25.7)], { imagem: foto(600, 800) }),
+  vista('perfil_e', 'Perfil esquerdo', [m('cva', 46.1), m('curvas-coluna', 35.7)], { imagem: foto(600, 800) }),
+  vista('costas', 'Costas', [m('ombros', 1, { texto: alto(1, 'esquerdo') }), m('pelve', 1, { texto: alto(1, 'esquerdo') }), m('quadris', 1, { texto: alto(1, 'esquerdo') })], { imagem: foto(600, 800) }),
+];
+
+// ---------------------------------------------------------------------------
+describe('PDF da sessão: resumo por região e conferência entre as vistas', () => {
+  const junto = (t: string) => t.replace(/\s+/g, ' ');
+  const FAIXAS = ['Cabeça e pescoço', 'Ombros e braços', 'Tronco e coluna', 'Pelve e quadril', 'Joelhos', 'Tornozelos e pés'];
+
+  const doResumo = (r: { escritas: Escrita[] }) => {
+    const ini = r.escritas.findIndex((e) => e.tam === 10.5 && e.texto === TITULO_RESUMO_POR_REGIAO);
+    const fim = r.escritas.findIndex((e, k) => k > ini && e.tam === 10.5);
+    return { ini, fim, tudo: r.escritas.slice(ini, fim) };
+  };
+
+  it('o resumo vem depois das posições feitas e antes das fotos, e a conferência vem logo depois dele', async () => {
+    const r = await gerar(comAlertas());
+    expect(titulos(r).slice(0, 4)).toEqual(['Posições feitas e não feitas', TITULO_RESUMO_POR_REGIAO, TITULO_DA_CONFERENCIA, 'Frente']);
+    expect(titulos(r).filter((t) => t === TITULO_RESUMO_POR_REGIAO)).toHaveLength(1);
+  });
+
+  it('as colunas são Medida, uma por posição com medidas (na ordem de fotografar) e Referência', async () => {
+    const r = await gerar(comAlertas());
+    const cab = r.escritas.find((e) => e.tam === 8.5 && e.texto === 'Medida')!;
+    const linha = r.escritas.filter((e) => e.pagina === cab.pagina && e.y === cab.y).sort((a, b) => a.x - b.x).map((e) => e.texto);
+    expect(linha).toEqual(['Medida', 'Frente', 'Perfil D', 'Perfil E', 'Costas', 'Referência']);
+
+    const so = await gerar([vista('costas', 'Costas', [m('ombros', 1, { texto: alto(1, 'esquerdo') })]), vista('frente', 'Frente', [m('ombros', 2, { texto: alto(2, 'direito') })]), vista('perfil_d', 'Perfil direito', [])]);
+    const cab2 = so.escritas.find((e) => e.tam === 8.5 && e.texto === 'Medida')!;
+    expect(so.escritas.filter((e) => e.pagina === cab2.pagina && e.y === cab2.y).sort((a, b) => a.x - b.x).map((e) => e.texto)).toEqual(['Medida', 'Frente', 'Costas', 'Referência']);
+  });
+
+  it('uma nota antiga de perfil (sem lado) vira a coluna "Perfil" e nunca é conferida com os perfis D e E', async () => {
+    const r = await gerar([vista('perfil_sem_lado', 'Perfil', [m('cva', 40)]), vista('perfil_d', 'Perfil direito', [m('cva', 50)]), vista('perfil_e', 'Perfil esquerdo', [m('cva', 50.5)])]);
+    const cab = r.escritas.find((e) => e.tam === 8.5 && e.texto === 'Medida')!;
+    expect(r.escritas.filter((e) => e.pagina === cab.pagina && e.y === cab.y).sort((a, b) => a.x - b.x).map((e) => e.texto)).toEqual(['Medida', 'Perfil D', 'Perfil E', 'Perfil', 'Referência']);
+    expect(r.escritas.filter((e) => e.texto === '!')).toHaveLength(0);
+  });
+
+  it('as faixas de região vêm da cabeça aos pés e cada medida aparece uma vez só, na ordem da região', async () => {
+    const r = await gerar(comAlertas());
+    const { tudo } = doResumo(r);
+    expect(tudo.filter((e) => e.tam === 8 && FAIXAS.includes(e.texto)).map((e) => e.texto)).toEqual(['Cabeça e pescoço', 'Ombros e braços', 'Tronco e coluna', 'Pelve e quadril', 'Tornozelos e pés']);
+
+    const texto = junto(tudo.map((e) => e.texto).join(' '));
+    const nomes = ['Ângulo craniovertebral', 'Desnível dos ombros', 'Cifose torácica (superfície)', 'Desnível da pelve (cristas)', 'Linha dos quadris', 'Linha dos tornozelos'];
+    const posicoes = nomes.map((n) => texto.indexOf(n));
+    expect(posicoes.every((p) => p >= 0)).toBe(true);
+    expect([...posicoes].sort((a, b) => a - b)).toEqual(posicoes);
+    for (const n of nomes) expect(texto.split(n).length - 1, n).toBe(1);
+    // A medida das duas posições (ombros, de frente e de costas) é uma linha só, com os dois números.
+    expect(tudo.some((e) => e.tam === 8.5 && e.texto === '5,0°')).toBe(true);
+    expect(tudo.some((e) => e.tam === 8.5 && e.texto === '1,0°')).toBe(true);
+  });
+
+  it('dentro de 3° a célula diz "alinhado" e mantém o número; acima dele, traz o lado', async () => {
+    const r = await gerar(comAlertas());
+    const { tudo } = doResumo(r);
+    const sub = (numero: string) => {
+      const n = tudo.find((e) => e.tam === 8.5 && e.texto === numero)!;
+      expect(n, numero).toBeDefined();
+      return tudo.find((e) => e.tam === 7 && e.pagina === n.pagina && Math.abs(e.x - n.x) < 0.01 && e.y > n.y + 0.5 && e.y < n.y + 5)?.texto;
+    };
+    expect(sub('5,0°')).toBe('D mais alto');
+    expect(sub('6,0°')).toBe('D mais alto');
+    expect(sub('2,0°')).toBe('alinhado');
+    expect(tudo.filter((e) => e.tam === 7 && e.texto === 'alinhado').length).toBeGreaterThanOrEqual(5);
+    expect(r.texto).not.toMatch(/valgo|varo|à frente do ombro \(|lado direito mais alto/);
+  });
+
+  it('a medida que difere entre duas vistas ganha a marca "!" nas duas células e a caixa de conferência a lista da cabeça aos pés, com o nome em negrito', async () => {
+    const r = await gerar(comAlertas());
+    expect(r.escritas.filter((e) => e.texto === '!' && e.tam === 6)).toHaveLength(8);
+
+    const iTitulo = r.escritas.findIndex((e) => e.tam === 10.5 && e.texto === TITULO_DA_CONFERENCIA);
+    const iFrente = r.escritas.findIndex((e) => e.tam === 10.5 && e.texto === 'Frente');
+    const caixa = r.escritas.slice(iTitulo, iFrente).filter((e) => e.tam === 8.2);
+    expect(junto(caixa.map((e) => e.texto).join(' '))).toContain(seguro(TEXTO_DA_CONFERENCIA));
+    const rotulos = caixa.filter((e) => e.texto.endsWith(': ')).map((e) => e.texto.slice(0, -2));
+    expect(rotulos).toEqual(['Ângulo craniovertebral', 'Desnível dos ombros', 'Cifose torácica (superfície)', 'Linha dos quadris']);
+    expect(junto(caixa.map((e) => e.texto).join(' ')).match(/passa do erro do método \(cerca de 3°\)\./g)).toHaveLength(4);
+    expect(junto(caixa.map((e) => e.texto).join(' '))).not.toContain('Desnível da pelve');
+    expect(junto(caixa.map((e) => e.texto).join(' '))).toContain('perfil D 52,7° × perfil E 46,1°. A diferença (6,6°) passa do erro do método (cerca de 3°).');
+  });
+
+  it('sem medida que apareça em duas vistas, não há caixa de conferência; a legenda e o resumo continuam', async () => {
+    for (const vistas of [
+      [vista('frente', 'Frente', [m('ombros', 5, { texto: alto(5, 'direito') })])],
+      [vista('frente', 'Frente', [m('ombros', 5, { texto: alto(5, 'direito') })]), vista('perfil_d', 'Perfil direito', [m('cva', 50)])],
+      [vista('perfil_d', 'Perfil direito', [m('cva', 50)]), vista('costas', 'Costas', [m('ombros', 1, { texto: alto(1, 'esquerdo') })])],
+    ]) {
+      const r = await gerar(vistas);
+      expect(titulos(r)).not.toContain(TITULO_DA_CONFERENCIA);
+      expect(r.texto).not.toContain('compara sozinho');
+      expect(titulos(r)).toContain(TITULO_RESUMO_POR_REGIAO);
+      expect(junto(r.texto)).toContain(seguro(LEGENDA_DO_RESUMO));
+    }
+  });
+
+  it('comparadas e sem diferença acima do erro do método: a caixa diz isso e nenhuma célula fica marcada; 3,0° ainda não passa, 3,1° passa', async () => {
+    const limite = await gerar([vista('frente', 'Frente', [m('ombros', 2, { texto: alto(2, 'direito') })]), vista('costas', 'Costas', [m('ombros', 1, { texto: alto(1, 'esquerdo') })])]);
+    expect(titulos(limite)).toContain(TITULO_DA_CONFERENCIA);
+    expect(junto(limite.texto)).toContain(seguro(TEXTO_DA_CONFERENCIA_SEM_ALERTA));
+    expect(junto(limite.texto)).not.toContain(seguro(TEXTO_DA_CONFERENCIA));
+    expect(limite.escritas.filter((e) => e.texto === '!')).toHaveLength(0);
+
+    const passou = await gerar([vista('frente', 'Frente', [m('ombros', 2, { texto: alto(2, 'direito') })]), vista('costas', 'Costas', [m('ombros', 1.1, { texto: alto(1.1, 'esquerdo') })])]);
+    expect(junto(passou.texto)).toContain(seguro(TEXTO_DA_CONFERENCIA));
+    expect(junto(passou.texto)).not.toContain(seguro(TEXTO_DA_CONFERENCIA_SEM_ALERTA));
+    expect(passou.escritas.filter((e) => e.texto === '!')).toHaveLength(2);
+  });
+
+  it('a referência do ângulo craniovertebral depende da idade: adulto só tem o corte de 45,5°; criança ou idade não informada traz também o estudo de meninas de 7 anos', async () => {
+    const perfil = [vista('perfil_d', 'Perfil direito', [m('cva', 48.3)])];
+    const adulto = await gerar(perfil, { idadeAnos: 34 });
+    expect(junto(adulto.texto)).toContain('Adulto: abaixo de 45,5° = cabeça à frente de moderada a grave [1].');
+    expect(junto(adulto.texto)).toContain('[1] Mostafaee N e col. Physiother Theory Pract 2024;40(2):377-385 (doi 10.1080/09593985.2022.2117581)');
+    expect(adulto.texto).not.toContain('Stolinski');
+    expect(adulto.texto).not.toContain('meninas de 7 anos');
+    expect(adulto.texto).not.toContain('[2]');
+
+    for (const extra of [{ idadeAnos: 8 }, {}]) {
+      const r = await gerar(perfil, extra);
+      const t = junto(r.texto);
+      expect(t).toContain('Estudo (foto, meninas de 7 anos): mediana 58° (percentis 3 a 97: 45° a 71°) [1]. Adulto: abaixo de 45,5° = cabeça à frente de moderada a grave [2].');
+      expect(t.indexOf('[1] Stolinski L e col.')).toBeGreaterThan(0);
+      expect(t.indexOf('[2] Mostafaee N e col.')).toBeGreaterThan(t.indexOf('[1] Stolinski L e col.'));
+    }
+  });
+
+  it('as fontes são numeradas na ordem em que aparecem na tabela (da cabeça aos pés) e só entram as que foram citadas', async () => {
+    const dados = [
+      vista('frente', 'Frente', [m('joelho-d', 174, { sentido: 'valgo' }), m('joelho-e', 176, { sentido: 'valgo' })]),
+      vista('perfil_d', 'Perfil direito', [m('curvas-coluna', 25.7), m('cva', 52.7)]),
+    ];
+    const r = await gerar(dados, { idadeAnos: 8 });
+    const t = junto(r.texto);
+    const ordem = ['[1] Stolinski L e col.', '[2] Mostafaee N e col.', '[3] O número do app é a dobra', '[4] Heath CH, Staheli LT.'].map((f) => t.indexOf(f));
+    expect(ordem.every((i) => i > 0)).toBe(true);
+    expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
+    expect(t).not.toContain('[5]');
+    expect(t).toContain('Sem referência comparável [3].');
+    expect(t).toContain('Criança: o valgo muda com a idade [4].');
+    // As notas vêm depois da tabela e da legenda, e antes da primeira posição.
+    expect(t.indexOf(seguro(LEGENDA_DO_RESUMO))).toBeLessThan(ordem[0]);
+    const iHeath = r.escritas.findIndex((e) => e.texto.startsWith('[4] Heath CH'));
+    expect(iHeath).toBeGreaterThan(0);
+    expect(iHeath).toBeLessThan(r.escritas.findIndex((e) => e.tam === 10.5 && e.texto === 'Frente'));
+
+    const sem = await gerar([vista('frente', 'Frente', [m('ombros', 2, { texto: alto(2, 'direito') })])], { idadeAnos: 8 });
+    expect(sem.texto).not.toMatch(/\[\d\]/);
+  });
+
+  it('o rodapé com as ressalvas, a frase da coluna Referência e a numeração saem em todas as páginas', async () => {
+    const r = await gerar(comAlertas(), { idadeAnos: 8 });
+    expect(r.paginas).toBeGreaterThan(2);
+    for (let p = 1; p <= r.paginas; p++) {
+      const rodape = r.escritas.filter((e) => e.pagina === p && e.tam === 7.2 && e.y > 271 && e.y < 284);
+      expect(junto(rodape.map((e) => e.texto).join(' ')), `página ${p}`).toBe(seguro(FRASE_RODAPE_SESSAO));
+      expect(r.escritas.some((e) => e.pagina === p && e.texto === `Página ${p} de ${r.paginas}`), `página ${p}`).toBe(true);
+    }
+    expect(FRASE_RODAPE_SESSAO).toContain('a coluna Referência traz o ideal geométrico e, só quando há fonte publicada, a faixa do estudo');
+    expect(FRASE_RODAPE_SESSAO).not.toMatch(/valores? de refer[êe]ncia|miniatura/i);
+  });
+});
+
 // ---------------------------------------------------------------------------
 describe('PDF da sessão: palavras que o relatório não pode ter', () => {
-  const PROIBIDAS = /\b(normal|normais|anormal|alterad[oa]s?|bom|boa|ruim|ruins|patol[óo]gic[oa]s?|saud[áa]ve[li]s?|ideal|d[ée]ficit|melhorou|piorou)\b/i;
+  // "ideal" e "faixa" saíram da lista: a coluna Referência traz o ideal geométrico (0°, 90° ou 180°) e diz "Sem faixa validada" onde não há fonte.
+  const PROIBIDAS = /\b(normal|normais|anormal|alterad[oa]s?|bom|boa|ruim|ruins|patol[óo]gic[oa]s?|saud[áa]ve[li]s?|d[ée]ficit|melhorou|piorou)\b/i;
   const comparativo = (v: VistaDoRelatorioSessao) => ({ ...v, anterior: { data: '01/09/2026', medidas: v.medidas.map((x) => ({ ...x, graus: x.graus + 1 })) } });
 
-  it('1 e 4 posições, com e sem avaliação anterior: sem "conferidos pelo profissional", sem classificação e sem valor de referência', async () => {
+  it('1 e 4 posições, com e sem avaliação anterior: sem "conferidos pelo profissional", sem classificação e sem referência de normalidade', async () => {
     const um = await gerar([vista('frente', 'Frente', FRENTE_COM_MEMBROS, { metodo: 'automatica_conferida' })]);
     const quatro = await gerar(quatroPosicoes());
     const comparados = await gerar(quatroPosicoes().map(comparativo));
@@ -610,8 +801,8 @@ describe('PDF da sessão: palavras que o relatório não pode ter', () => {
       expect(r.texto).not.toMatch(/conferid/i);
       expect(r.bruto).not.toMatch(/conferid/i);
       expect(r.texto).not.toMatch(PROIBIDAS);
-      expect(r.texto).not.toMatch(/\b(faixa|refer[êe]ncia de normalidade|valor ideal)\b/i);
-      expect(r.texto).toContain('sem valor de referência');
+      expect(r.texto).not.toMatch(/\b(refer[êe]ncia de normalidade|valor ideal)\b/i);
+      expect(r.texto).toContain('Sem faixa validada');
       expect(r.texto).toContain('repita nas mesmas condições: mesma distância, altura da câmera e roupa');
       expect(r.texto).toContain('Estimativa por foto');
     }
@@ -645,15 +836,15 @@ describe('PDF da sessão: posição sem foto', () => {
     expect(r.texto.match(/Não foi possível incluir a foto neste relatório\./g)).toHaveLength(2);
     expect(r.escritas.filter((e) => e.tam === 8.5 && e.texto.endsWith('sem foto neste relatório'))).toHaveLength(3);
     expect(titulos(r)).toEqual(expect.arrayContaining(['Frente', 'Perfil direito', 'Perfil esquerdo', 'Costas', 'Membros superiores']));
-    // Só uma foto: não há faixa de miniaturas.
-    expect(titulos(r)).not.toContain('Fotos da sessão');
+    // A única foto que entrou aparece uma vez só.
+    expect(r.figuras).toHaveLength(1);
   });
 
-  it('todas as posições sem foto: sem miniaturas, sem imagem no arquivo', async () => {
+  it('todas as posições sem foto: sem imagem no arquivo e o resumo por região continua inteiro', async () => {
     const r = await gerar(quatroPosicoes().map((v) => ({ ...v, imagem: undefined })));
     expect(r.figuras).toHaveLength(0);
     expect(r.bruto).not.toContain('/Subtype /Image');
-    expect(titulos(r)).not.toContain('Fotos da sessão');
+    expect(titulos(r)).toContain('Resumo por região (da cabeça aos pés)');
   });
 });
 
@@ -748,8 +939,7 @@ describe('PDF da sessão: página, margens e sobreposição', () => {
     }))],
   ];
 
-  it.each(cenarios)('%s: o conteúdo termina antes do rodapé, nada se sobrepõe e as fotos ficam dentro da página', async (_nome, dados) => {
-    const r = await gerar(dados());
+  const conferirPaginas = (r: Awaited<ReturnType<typeof gerar>>) => {
     const rodape = r.escritas.filter((e) => e.y > 271);
     const conteudo = r.escritas.filter((e) => e.y <= 271);
 
@@ -786,6 +976,19 @@ describe('PDF da sessão: página, margens e sobreposição', () => {
         for (const c of brancas) if (tocam(alvo, c, 0.01)) throw new Error(`página ${p}: título dentro de uma caixa`);
       }
     }
+  
+  };
+
+  it.each(cenarios)('%s: o conteúdo termina antes do rodapé, nada se sobrepõe e as fotos ficam dentro da página', async (_nome, dados) => {
+    conferirPaginas(await gerar(dados()));
+  });
+
+  it('com alertas, idade de criança, referências longas e foto em retrato e paisagem: nada se sobrepõe nem passa da margem', async () => {
+    const dados = comAlertas();
+    dados[2] = { ...dados[2], imagem: foto(800, 450) };
+    const r = await gerar(dados, { idadeAnos: 8 });
+    conferirPaginas(r);
+    for (const e of r.escritas.filter((x) => x.y < 271 && x.alinhamento === 'left')) expect(e.x + e.larg, e.texto.slice(0, 30)).toBeLessThanOrEqual(196.05);
   });
 
   it('o cabeçalho de continuação só aparece a partir da segunda página e nada além dele fica acima do conteúdo', async () => {
@@ -797,20 +1000,33 @@ describe('PDF da sessão: página, margens e sobreposição', () => {
     expect(noAlto).toHaveLength(r.paginas - 1);
   });
 
-  it('as caixas "Leitura" e "Como foi medido" não são partidas entre duas páginas quando cabem numa, qualquer que seja o ponto em que cairiam', async () => {
-    // Cada linha extra de tabela empurra a caixa 6,4 mm: de 30 a 46 linhas ela passa por todas as alturas possíveis do fim da segunda página.
-    for (let k = 30; k <= 46; k++) {
+  it('a caixa "Como foi medido" não é partida entre duas páginas quando cabe numa, qualquer que seja o ponto em que cairia', async () => {
+    // Cada linha extra do resumo empurra o resto 6,4 mm: de 20 a 60 linhas a caixa passa por todas as alturas possíveis do fim de uma página.
+    for (let k = 20; k <= 60; k++) {
       const sem = Array.from({ length: k }, (_, i) => m(`livre-${i}`, 5 + i));
-      const com = [1, 2, 3, 4].map((i) => m(`reta-${i}`, i, { texto: `Reta ${i}: ${i},0° com a vertical, lado direito mais alto.` }));
-      const r = await gerar([vista('frente', 'Frente', [...sem, ...com], { imagem: foto(600, 800) })]);
-      const paginasDaLeitura = new Set(r.escritas.filter((e) => e.tam === 8.6).map((e) => e.pagina));
-      expect(paginasDaLeitura.size, `${k} linhas de tabela`).toBe(1);
-      expect(r.escritas.filter((e) => e.tam === 8.6)).toHaveLength(4);
-      // O mesmo vale para a caixa "Como foi medido": título, método e correção de nível na mesma página.
+      const r = await gerar([vista('frente', 'Frente', sem, { imagem: foto(600, 800) })]);
       const tituloMetodo = r.escritas.find((e) => e.tam === 10.5 && e.texto === 'Como foi medido');
       const linhasMetodo = r.escritas.filter((e) => e.tam === 8.2);
-      expect(linhasMetodo.length, `${k} linhas de tabela`).toBeGreaterThanOrEqual(2);
-      expect(new Set([tituloMetodo?.pagina, ...linhasMetodo.map((e) => e.pagina)]).size, `${k} linhas de tabela`).toBe(1);
+      expect(linhasMetodo.length, `${k} linhas no resumo`).toBeGreaterThanOrEqual(2);
+      expect(new Set([tituloMetodo?.pagina, ...linhasMetodo.map((e) => e.pagina)]).size, `${k} linhas no resumo`).toBe(1);
+      // A foto e a caixa do método ficam juntas: o título "Frente", a foto e o "Como foi medido" na mesma página.
+      const tituloFoto = r.escritas.find((e) => e.tam === 10.5 && e.texto === 'Frente');
+      expect(new Set([tituloFoto?.pagina, r.figuras[0].pagina, tituloMetodo?.pagina]).size, `${k} linhas no resumo`).toBe(1);
+    }
+  });
+
+  it('a caixa "Conferência entre as vistas" não é partida entre duas páginas quando cabe numa, qualquer que seja o ponto em que cairia', async () => {
+    for (let k = 10; k <= 40; k++) {
+      const sem = Array.from({ length: k }, (_, i) => m(`livre-${i}`, 5 + i));
+      const r = await gerar([
+        vista('frente', 'Frente', [m('ombros', 5, { texto: 'Linha dos ombros: 5,0° com a horizontal, lado direito mais alto.' }), m('quadris', 6, { texto: 'Linha dos quadris: 6,0° com a horizontal, lado direito mais alto.' }), ...sem]),
+        vista('costas', 'Costas', [m('ombros', 1, { texto: 'Linha dos ombros: 1,0° com a horizontal, lado esquerdo mais alto.' }), m('quadris', 1, { texto: 'Linha dos quadris: 1,0° com a horizontal, lado esquerdo mais alto.' })]),
+      ]);
+      const iTitulo = r.escritas.findIndex((e) => e.tam === 10.5 && e.texto === 'Conferência entre as vistas (o app compara sozinho)');
+      const iFrente = r.escritas.findIndex((e) => e.tam === 10.5 && e.texto === 'Frente');
+      const caixa = r.escritas.slice(iTitulo, iFrente).filter((e) => e.tam === 8.2 || e.tam === 10.5);
+      expect(caixa.length, `${k} linhas no resumo`).toBeGreaterThan(4);
+      expect(new Set(caixa.map((e) => e.pagina)).size, `${k} linhas no resumo`).toBe(1);
     }
   });
 
@@ -938,13 +1154,26 @@ describe('relatório de uma vista (gerarRelatorioAngular) depois da refatoraçã
     escritas.length = 0;
     await gerarRelatorioAngular({
       ...dados, metodo: 'automatica_conferida',
-      medidas: [m('ombros', 2.1, { texto: 'Linha dos ombros: 2,1° com a horizontal, lado direito mais alto.' }), m('quadris', 1.9, { texto: 'Linha dos quadris: 1,9° com a horizontal, lado direito mais alto.' })],
+      medidas: [m('ombros', 4.1, { texto: 'Linha dos ombros: 4,1° com a horizontal, lado direito mais alto.' }), m('quadris', 3.9, { texto: 'Linha dos quadris: 3,9° com a horizontal, lado direito mais alto.' })],
     });
     const texto = escritas.map((e) => e.texto).join(' ');
-    expect(texto).toContain('Linha dos quadris: 1,9° com a horizontal, lado direito mais alto. (estimativa: confirme)');
-    expect(texto).toContain('Linha dos ombros: 2,1° com a horizontal, lado direito mais alto.');
+    expect(texto).toContain('Linha dos quadris: 3,9° com a horizontal, lado direito mais alto. (estimativa: confirme)');
+    expect(texto).toContain('Linha dos ombros: 4,1° com a horizontal, lado direito mais alto.');
     expect(texto).not.toContain('lado direito mais alto. (estimativa: confirme) Linha dos ombros');
     expect(texto.match(/\(estimativa: confirme\)/g)).toHaveLength(1);
+  });
+
+  it('dentro de 3° a leitura diz "alinhado (até 3° é o erro do método)" e mantém o número; acima de 3° mantém o lado', async () => {
+    escritas.length = 0;
+    await gerarRelatorioAngular({
+      ...dados, metodo: 'marcacao_manual',
+      medidas: [m('ombros', 2.1, { texto: 'Linha dos ombros: 2,1° com a horizontal, lado direito mais alto.' }), m('pelve', 4.2, { texto: 'Linha da pelve: 4,2° com a horizontal, lado esquerdo mais alto.' })],
+    });
+    const texto = escritas.map((e) => e.texto).join(' ');
+    expect(texto).toContain('Linha dos ombros: 2,1° com a horizontal, alinhado (até 3° é o erro do método).');
+    expect(texto).not.toContain('Linha dos ombros: 2,1° com a horizontal, lado direito mais alto');
+    expect(texto).toContain('Linha da pelve: 4,2° com a horizontal, lado esquerdo mais alto.');
+    expect(texto.match(/alinhado \(até 3° é o erro do método\)/g)).toHaveLength(1);
   });
 
   it('os avisos de comparabilidade saem sob a tabela, antes da leitura, sem encostar em nada', async () => {

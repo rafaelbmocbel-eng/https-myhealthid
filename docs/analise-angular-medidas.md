@@ -7,8 +7,10 @@ devolve, a cautela de uso e o que a evidência sustenta. Código: `src/lib/angul
 `src/components/angular/iconesMedida.ts` (ícones). Testes: `src/test/angularMedidasSessao.test.ts`.
 
 > É **apoio à avaliação do profissional**. O app mostra o valor medido, o lado e, na comparação, a variação
-> numérica. **Não diagnostica, não dá nota e não traz valor de referência**: nenhuma faixa "normal" entra sem
-> fonte verificada. Quem interpreta é o profissional.
+> numérica. **Não diagnostica e não dá nota.** A coluna "Referência" do PDF da sessão traz só o ideal geométrico (0°, 90° ou
+> 180°, com 3° de tolerância, que é o erro do método) e, onde há fonte publicada e verificada, a faixa do estudo com a
+> citação; no resto diz "Sem faixa validada": nenhuma faixa "normal" entra sem fonte verificada (seção 11). Quem interpreta é
+> o profissional.
 
 ## 1. Princípios que valem para todas as medidas
 
@@ -41,11 +43,13 @@ devolve, a cautela de uso e o que a evidência sustenta. Código: `src/lib/angul
   outro lado do vértice ou ao lado das retas, onde houver lugar. Quando dois números de medidas diferentes se batem,
   `separarRotulos` afasta o segundo o mínimo (passos de 12% da largura ou 20% da altura primeiro).
 - **Só medida e lado.** Texto neutro, sem "normal", "alterado", "melhora" ou "piora". Pequenas assimetrias são
-  frequentes em adultos jovens (PMID 21807260) e não devem ser tratadas como alteração por si só.
+  frequentes em adultos jovens (PMID 21807260) e não devem ser tratadas como alteração por si só. Dentro de 3° do ideal o
+  texto diz "alinhado" e o número continua (seção 11).
 - **Para comparar avaliações:** mesma distância e altura da câmera, mesma roupa, mesma posição e, de preferência, o
   mesmo avaliador (a concordância entre avaliadores é menor que a do mesmo avaliador, PMID 29281461).
-- **Sem valor de referência.** O ângulo de carregamento de 11,5° de um estudo vem de 16 quadros de tenistas de elite
-  (PMID 38226669) e não é referência populacional.
+- **Referência só com fonte.** O ângulo de carregamento de 11,5° de um estudo vem de 16 quadros de tenistas de elite
+  (PMID 38226669) e não é referência populacional: continua **sem** faixa. O que a coluna Referência traz, e o que não traz,
+  está na seção 11.
 
 ## 2. Como a marcação automática funciona
 
@@ -279,7 +283,8 @@ escreve a palavra na foto (ver "Quadril, joelho e tornozelo de perfil").
 
 ## 5. Catálogo
 
-A ordem de exibição é a ordem do array `MEDIDAS`. "Auto" = o app sugere os pontos; "À mão" = só se marca à mão.
+A ordem de exibição é a ordem do array `MEDIDAS`, que já sai ordenado **da cabeça aos pés** por `regioes.ts` (seção 11); a tabela
+abaixo ainda está agrupada por assunto. "Auto" = o app sugere os pontos; "À mão" = só se marca à mão.
 Cada resultado tem nome reconhecido por `nomeDoResultado` e ícone em `ICONE_MEDIDA`.
 
 ### Ombros e membros superiores
@@ -320,7 +325,7 @@ Cautelas desta região:
 | `cabeca-ombros` | Cabeça em relação aos ombros | frente, costas | lóbulo D, lóbulo E, margem superior do ombro D, do E | Auto (orelha; ombros pelo contorno do corpo, ou o centro do ombro sem ele; o profissional arrasta até o lóbulo e a margem) | orelha, não o lóbulo; ombros como em `ombros` | ângulo agudo entre a reta dos lóbulos e a dos ombros e o lado; mais os dois ângulos, para fora, entre a **linha da cabeça** e a reta dos ombros (`-angulo-dir` e `-angulo-esq`, somam 180°) |
 | `tronco` | Alinhamento do tronco | frente, costas | C7, ponto médio entre os pés ou da pelve | Auto, com troca: ponto médio dos ombros no lugar do C7 e ponto médio dos quadris | não marca o C7 | desvio da vertical e lado do pescoço (esquerda ou direita da imagem) |
 | `prumo-frente` | Fio de prumo (frente e costas) | frente, costas | apoio, cabeça, C7, pelve | por `pontosDoPrumo` (tornozelos, orelhas, ombros, quadris) | centros articulares | desvio de cada ponto até o fio (graus, cm ou % da altura) |
-| `cva` | Ângulo craniovertebral | perfil | **tragus**, C7 (ordem trocada: o tragus vem primeiro) | Parcial: só o tragus, pela orelha (7/8) do lado do perfil; o C7 é à mão | orelha no lugar do tragus | ângulo da reta C7–tragus com a horizontal |
+| `cva` | Ângulo craniovertebral | perfil | **tragus**, C7 (ordem trocada: o tragus vem primeiro) | Auto: o tragus pela orelha (7/8) do lado do perfil e o C7 pelo contorno das costas (o primeiro dos cinco pontos de `colunaPeloContorno`, `sugerirCva`), como **estimativa a conferir**; sem contorno, só o tragus e o C7 é à mão. Arrastar o C7 move junto o primeiro ponto de `curvas-coluna` (mesma posição) | orelha no lugar do tragus; C7 pela silhueta, não pelo osso | ângulo da reta C7–tragus com a horizontal |
 | `protracao-ombro` | Protração do ombro (C7–acrômio) | perfil | C7, acrômio | À mão (pontos ósseos) | — | ângulo da reta C7–acrômio com a horizontal |
 | `tronco-perfil` | Inclinação do tronco | perfil | ombro, quadril | Auto (lado do perfil) | centro do ombro e do quadril, não o acrômio nem o trocânter | desvio da vertical |
 | `cabeca-anterior` | Anteriorização da cabeça (orelha × ombro) | perfil | tragus (orelha), ombro (acrômio) | Auto (centro da orelha e do ombro do lado do perfil; o profissional arrasta até o tragus e o acrômio) | centro da orelha e do ombro, não o tragus nem o acrômio | ângulo da reta ombro–orelha com a vertical + `cabeça à frente/atrás do ombro` (só com o ângulo a partir do limite de sentido); mais `-cm`, a distância horizontal orelha–ombro, só com a escala marcada |
@@ -457,8 +462,8 @@ a pose 2D é aproximada e a concordância depende do plano, da articulação, da
 36680411).
 
 **Não prometer:** precisão clínica ou "alta precisão"; substituição de goniômetro, de foto com marcadores ou de análise
-3D; decisão longitudinal precisa; diagnóstico, nota, escore ou valor de referência de postura ou de carregamento do
-cotovelo; medida de rotação (plano transversal) ou de posição da escápula; que o mesmo resultado sai de avaliadores ou
+3D; decisão longitudinal precisa; diagnóstico, nota, escore ou faixa de normalidade de postura ou de carregamento do
+cotovelo (a coluna Referência traz só o ideal geométrico e faixas com fonte: seção 11); medida de rotação (plano transversal) ou de posição da escápula; que o mesmo resultado sai de avaliadores ou
 de configurações de câmera diferentes. Sem marcadores físicos, os pontos automáticos do MediaPipe **não são um "SAPO
 validado"**.
 
@@ -504,7 +509,10 @@ nenhum estudo de ângulo de carregamento por foto de celular contra goniômetro;
   `curvas-coluna-lordose`). Como o cálculo é outro, os valores das duas famílias **não são comparáveis entre si**: o comparador
   só pareia id com id.
 - `cabeca-anterior` e `curvas-coluna` entram no catálogo depois de `cotovelo-perfil` e antes de `cva`; a ordem do array é a
-  ordem da tela e do comparador, e as notas antigas não mudam.
+  ordem da tela e do comparador, e as notas antigas não mudam. Em 26/12/2026 a ordem passou a ser a da cabeça aos pés
+  (`regioes.ts`, seção 11): nada grava a posição da medida na lista, então nenhuma nota antiga muda.
+- `cva` passou a ter sugestão automática do C7 (estimativa pelo contorno das costas) e entrou na lista de medidas que pedem
+  "estimativa: confirme" (`ehMedidaParaConfirmar`). O valor e os pontos gravados são os mesmos de antes.
 - Contrato aditivo: nenhuma nota antiga deixa de ser lida.
 
 ## 9. A validar com foto real
@@ -535,11 +543,135 @@ nenhum estudo de ângulo de carregamento por foto de celular contra goniômetro;
 
 ## 10. Como acrescentar uma medida nova
 
-1. Inclua a `Medida` em `MEDIDAS`, na posição em que deve aparecer (a ordem do array é a ordem da tela e do comparador).
+1. Inclua a `Medida` em `MEDIDAS` e o id dela em `MEDIDAS_DA_REGIAO` (`regioes.ts`): a ordem da tela, do comparador e do PDF é a da
+   região, da cabeça aos pés, e um teste trava medida sem região. Se o resultado aparece no PDF da sessão, dê a ele uma linha em
+   `ESPECS` (`resumoPorRegiao.ts`) com a referência (ideal geométrico ou "Sem faixa validada"); sem linha, ele cai numa linha própria
+   da região, com "Sem faixa validada".
 2. Dê `sugerir` + `origemSugestao` **ou** `semAuto` + `motivoSemAuto`. Ponha os pontos sugeríveis primeiro.
 3. Se disser um sentido, use só palavras de `SENTIDO`; se precisar de palavra nova, acrescente a `SENTIDO`, ao teste
    que trava a lista e a esta tabela, e avise quem cuida do comparador.
-4. Definição neutra: o que o modelo marca, a cautela e "sem classificação". Sem valor de referência.
+4. Definição neutra: o que o modelo marca, a cautela e "sem classificação". Faixa de normalidade só com fonte verificada e o OK do
+   Rafael (seção 11); sem isso, "Sem faixa validada".
 5. Ícone em `ICONE_MEDIDA` (e a letra em `LADO_MEDIDA` se o id terminar em `-d` ou `-e`).
 6. Testes com pontos sintéticos de geometria conhecida, dos dois lados e das vistas em que a medida vale; depois
    desfaça a correção por um instante e confirme que o teste falha.
+
+## 11. Ordem da cabeça aos pés, "alinhado" e resumo por região (26/12/2026)
+
+Pedido do Rafael em 26/12/2026, depois de ver as fotos e o PDF de 9 páginas: a foto não dizia de que região era cada ângulo, a lista e
+o PDF não seguiam um caminho (da cabeça aos pés), faltavam os valores fisiológicos e a curva da cervical. Ele aprovou quatro pontos,
+descritos abaixo, com o que ficou de fora e por quê.
+
+### Ordem da cabeça aos pés
+
+- `src/lib/angular/regioes.ts` é a **única** tabela da ordem: sete regiões (Cabeça e pescoço, Ombros e braços, Tronco e coluna, Pelve e
+  quadril, Joelhos, Tornozelos e pés, Corpo todo (fio de prumo)), cada uma com os ids das suas medidas. Dentro da região, as de frente e
+  costas vêm antes das de perfil. `MEDIDAS` é ordenado por ela quando o módulo carrega (`ordenarCabecaAosPes`), então a lista da tela, o
+  comparador de fotos e o PDF seguem a mesma sequência; a medida que abre selecionada é a primeira da lista, agora a da cabeça.
+- Resultados com id composto (`ombros-cm`, `cabeca-ombros-angulo-dir`, `prumo-perfil-orelha-graus`) herdam a região e o lugar da medida de
+  origem (vale o prefixo mais longo). Ferramentas livres e referências da foto (nível, escala, altura) não têm região e vêm depois, em
+  "Outras medidas".
+- O que **não** mudou: o texto da medida, o `sentido` e o que vai para o prontuário. A posição na lista não é gravada em lugar nenhum,
+  então nota antiga nenhuma muda. Um teste (`angularRegioes.test.ts`) trava que toda medida do catálogo tem região e a ordem em si.
+- As hipóteses musculares do PDF da sessão continuam **por posição** (não foram reordenadas).
+
+### Nome da região, número e lado em cada ângulo da foto
+
+- `etiquetas.ts` e `leituraDasMedidas.ts`: cada medida ganha, nas margens da foto, uma caixa escura com o nome curto, o número e a palavra
+  do lado, ligada por uma linha ao ponto da foto. Linhas de nível tocam a ponta do lado em que a caixa ficou. De perfil, o lado da caixa
+  vem da face (costas ou frente) e de para onde o paciente olha.
+- **Selos de quem é quem.** De frente e de costas, círculos "D" e "E" "do paciente" nos cantos de cima (o direito do paciente aparece à
+  esquerda da imagem de frente e à direita de costas). De perfil, uma pílula como "Perfil direito · olha para a direita →".
+- Só com zoom 1: com zoom, as caixas saem da tela e o número volta para junto do ponto que está sendo ajustado. As caixas aparecem também
+  na imagem baixada e no PDF. O tamanho acompanha o "tamanho do rótulo" do estilo.
+
+### "Alinhado" dentro de 3°
+
+- **Regra.** Nas medidas com um ideal geométrico (0° para nível ou vertical, 90° ou 180° para ângulos e retas), se o desvio do ideal,
+  arredondado a 1 casa, é de **até 3°** (`ERRO_DO_METODO_GRAUS`), a palavra do lado (valgo, varo, "à frente", "atrás", "D mais alto"...)
+  dá lugar a "alinhado". **O número continua** (179,9° segue 179,9°): só a palavra muda. A lista de ids com ideal é `IDEAL_DA_MEDIDA` em
+  `leituraDasMedidas.ts`.
+- **Quem nunca é "alinhado":** ângulo craniovertebral, cifose e lordose, inclinação pélvica de perfil, retropé, protração do ombro,
+  carregamento do cotovelo, punho, ângulo Q, fio de prumo e tudo em centímetros ou porcentagem: não há ideal geométrico com fonte.
+- **Onde aparece:** na caixa da foto, na lista de resultados e no PDF de uma posição (o trecho que dizia o lado vira "alinhado (até 3° é o
+  erro do método)", em `textoParaExibir`) e na célula da tabela-resumo da sessão.
+- **Onde não muda:** o texto gravado, o `sentido` (o comparador pareia as avaliações por essas palavras; ver seção 4) e o **laudo por
+  região**, que continua com os critérios de `laudoPostural.ts` (até 3° dentro do erro; de 3° a 6° leve; acima de 6° acentuado, como
+  critério da clínica).
+- **Por que 3°:** é o `ERRO_DO_METODO_GRAUS`, escolhido entre o menor erro publicado em foto (2,6°, Heitz 2018) e um número redondo
+  (`docs/laudo-postural-referencias.md`). Dentro dele o método não distingue o desvio de zero, e dar um lado a ele seria dizer mais do que a
+  foto sabe.
+
+### Coluna "Referência" do PDF da sessão: só o que tem fonte
+
+`src/lib/angular/resumoPorRegiao.ts` monta a tabela-resumo (uma linha por medida, da cabeça aos pés, uma coluna por posição fotografada;
+direito e esquerdo na mesma linha, "178,3° / 179,7°"). A coluna Referência traz:
+
+- **O ideal geométrico** (0°, 90° ou 180°) com o erro do método de 3°. É geometria, não faixa de normalidade.
+- **Ângulo craniovertebral.** Adulto (18 anos ou mais): "abaixo de 45,5° = cabeça à frente de moderada a grave" (Mostafaee 2024,
+  [DOI](https://doi.org/10.1080/09593985.2022.2117581): 90 adultos de 20 a 50 anos, corte entre leve e moderada a grave). Idade desconhecida
+  ou menor de 18 anos: o estudo de foto de meninas de 7 anos (mediana 58°, percentis 3 a 97 de 45° a 71°; Stolinski 2017,
+  [DOI](https://doi.org/10.1186/s13013-017-0146-7)) mais o corte de adultos. O app só mostra o que o estudo mediu: não classifica.
+- **Joelho de frente.** "Criança: o valgo muda com a idade" (Heath e Staheli 1993, PMID 8459023: em crianças de 2 a 11 anos, até 12° de
+  valgo clínico está dentro do esperado; é o ângulo do exame, não o da foto, e o texto diz isso).
+- **Cifose torácica e lordose lombar:** "Sem referência comparável". O número do app é a dobra no ápice entre dois trechos da curva,
+  marcada sobre a pele; os estudos medem o ângulo entre as tangentes no começo e no fim da curva, que dá um número maior. Por isso os
+  dois não se comparam, e nenhuma faixa entra.
+- **O resto:** "Sem faixa validada". A legenda do PDF diz que isso significa "sem faixa de normalidade com fonte verificada: o app mostra
+  só o número e o lado, sem classificar".
+- As fontes são numeradas ([1], [2]...) na ordem em que aparecem na tabela, com a nota logo abaixo da legenda.
+
+### Ângulo craniovertebral automático
+
+- `sugerirCva` (`medidas.ts`) põe o **tragus** (a orelha, 7 ou 8 do lado do perfil) e o **C7** pelo contorno das costas (o primeiro dos
+  cinco pontos de `colunaPeloContorno`, `origem: CVA_PELO_CONTORNO`). É uma **estimativa**: o C7 vem da silhueta, não do osso. A medida
+  entrou na lista do "estimativa: confirme" (`ehMedidaParaConfirmar`), na tela e no PDF.
+- Os dois pontos de C7 (o do ângulo craniovertebral e o primeiro de `curvas-coluna`) ficam na **mesma posição**, e pontos de medidas
+  diferentes em coordenadas idênticas se movem juntos: arrastar o C7 de uma medida move o da outra. Sem contorno das costas, só o tragus
+  é sugerido e o C7 é marcado à mão, como antes.
+
+### Curva da cervical: decisão de não medir
+
+Pergunta do Rafael: por que não há cifose e lordose da cervical? **Não foi construída**, e a tabela-resumo não tem linha para ela, porque
+a foto não separa normal de alterado nessa região:
+
+- **O normal é muito largo, e inclui cifose.** Lee 2012 ([DOI](https://doi.org/10.1097/BSD.0b013e318261f346), radiografia de 181 crianças
+  sem queixa): lordose cervical média de −4,8 ± 12,0° (negativo é lordose), e 44,2% tinham cifose cervical. Virk 2020
+  ([DOI](https://doi.org/10.2106/JBJS.19.01384), revisão e 84 voluntários sem queixa): três morfotipos normais, de cifótico (média −8,6°)
+  a lordose grande (média 21,2°), e a conclusão de que a definição de normal é ampla.
+- **O erro da foto é grande.** Gadotti 2013 ([DOI](https://doi.org/10.1016/j.jmpt.2013.09.002), 39 mulheres): o erro padrão da medida
+  entre avaliadores foi grande e clinicamente relevante para a lordose cervical por fotogrametria, e a concordância visual entre
+  avaliadores nas fotos foi ruim (κ = 0,37).
+- O que existe da região continua: inclinação da cabeça, cabeça × ombros, cabeça à frente do ombro e ângulo craniovertebral. Duas ideias
+  foram oferecidas ao Rafael e ele não as escolheu, então **não foram feitas**: uma cervical opcional (só o número, sem referência) e
+  mostrar só o desvio em vez de "179,9°".
+
+### Conferência entre as vistas
+
+- `PARES_DE_VISTAS` compara a mesma medida em duas fotos. **Frente × costas:** cabeça, os dois ângulos cabeça × ombros, ombros, braços,
+  cotovelos, pelve, quadris, joelhos, linha dos joelhos e dos tornozelos. **Perfil D × perfil E:** cabeça à frente, ângulo craniovertebral,
+  protração, cotovelo, tronco, curvas, pelve de perfil, quadril, joelho, perna e tornozelo. Ficam de fora o alinhamento do tronco de
+  frente e de costas (o lado dele é o da imagem, que se inverte), o punho (a mão muda de posição) e o braço de perfil (cada foto mostra
+  um braço). O perfil sem lado (nota antiga) nunca é comparado.
+- Cada leitura vira um desvio **com sinal** (valgo +, varo −; direito mais alto +, esquerdo mais alto −; flexão +, extensão −...), para só
+  subtrair valores do mesmo lado do ideal. Sem lado claro, a medida não é comparada. Se a diferença, arredondada a 1 casa, é **maior que
+  3°**, vira alerta (3,0° passa; 3,1° alerta).
+- O alerta pinta de amarelo as duas células (com a marca "!" no PDF) e entra na caixa "Conferência entre as vistas (o app compara
+  sozinho)", da cabeça aos pés, com as duas leituras e a diferença. O texto da caixa lista as causas possíveis (mudança real entre as
+  fotos, câmera inclinada, pontos marcados em lugares diferentes) e pede para conferir antes de concluir: **o app não diz qual das duas
+  está certa**. Sem alerta, a caixa diz que não houve diferença acima do erro do método.
+
+### Como o PDF da sessão ficou (`relatorioSessao.ts`)
+
+1. Título e a lista das posições. 2. **Resumo por região** (a tabela), a caixa da conferência e, sob elas, a legenda e as notas das
+fontes. 3. **Um bloco por posição**: a foto **uma vez só** (encolhe de 95 até 70 mm para caber, e duas posições dividem a página quando
+cabem), a comparação com a avaliação anterior e o "Como foi medido". 4. As hipóteses musculares e os membros superiores, como antes.
+5. Rodapé em **todas** as páginas (`FRASE_RODAPE_SESSAO`). O PDF de uma posição só (`relatorio.ts`) usa o "alinhado" nas frases.
+
+### O que ainda falta
+
+- O ângulo craniovertebral automático e as etiquetas foram conferidos em fotos sintéticas e em testes; falta medir contra a marcação de um
+  profissional em fotos reais (ver a seção 9).
+- Reordenar da cabeça aos pés também a parte das hipóteses musculares do PDF da sessão (hoje por posição) é um passo opcional.
+- Se a cifose e a lordose passarem a usar o método das tangentes (que tem faixas infantis publicadas), o número muda e as notas antigas
+  deixam de ser comparáveis: só com decisão do Rafael.

@@ -155,6 +155,28 @@ Limites que o Rafael precisa saber:
 - O PDF não conhece a revisão do profissional: lista as hipóteses de todas as regiões
   acima do erro, mesmo as que ele marcou "não confirmado" na aba do laudo.
 
+## "Alinhado" e coluna Referência do PDF da sessão (decisão do Rafael, 26/12/2026)
+
+Detalhes de código e do PDF em `docs/analise-angular-medidas.md`, seção 11. Aqui, o que tem fonte:
+
+- **"Alinhado"** (palavra que substitui valgo, varo, "à frente", "atrás" e "D mais alto") vale quando a medida está a até **3°** do ideal
+  geométrico (0°, 90° ou 180°), que é o `ERRO_DO_METODO_GRAUS` desta página. O número continua visível. Vale na foto, nas listas, no
+  PDF e na tabela-resumo. **O Laudo por região não mudou**: continua com até 3° dentro do erro, de 3° a 6° leve e acima de 6° acentuado, e
+  o limite de 6° segue sendo critério da clínica e só aparece lá, não no PDF da sessão.
+- **A coluna Referência só traz o que tem fonte** (e o que não tem diz "Sem faixa validada"):
+  - ideal geométrico com o erro de 3° (geometria, não faixa de normalidade);
+  - ângulo craniovertebral: adulto (18 anos ou mais) pelo corte de 45,5° (Mostafaee 2024); idade desconhecida ou menor de 18 anos, o
+    estudo de foto de meninas de 7 anos (Stolinski 2017: mediana 58°, percentis 3 a 97 de 45° a 71°) mais o corte de adultos;
+  - joelho de frente: "Criança: o valgo muda com a idade" (Heath e Staheli 1993, ângulo clínico, não o da foto);
+  - cifose e lordose: **"Sem referência comparável"**. O número do app é a dobra no ápice entre dois trechos da curva marcada sobre a
+    pele. Stolinski 2017 mede a cifose torácica e a lordose lombar pelo ângulo entre as **tangentes** ao contorno do corpo (C7–T1 e
+    T12–L1; T12–L1 e L5–S1), que dá um número maior: os dois não se comparam, e nenhuma faixa entra.
+- **Cervical: sem curva, de propósito.** O normal da cervical é muito largo e inclui cifose (Lee 2012: radiografia de 181 crianças sem
+  queixa, lordose média de −4,8 ± 12,0° e 44,2% com cifose cervical; Virk 2020: três morfotipos normais, de cifótico a lordose grande), e na
+  foto o erro entre avaliadores é grande para a lordose cervical (Gadotti 2013). Uma curva por foto não separaria normal de alterado.
+  Continuam as medidas da região que têm leitura própria: inclinação da cabeça, cabeça × ombros, cabeça à frente do ombro e ângulo
+  craniovertebral. Cervical opcional (só o número) e mostrar só o desvio em vez de "179,9°" foram oferecidas ao Rafael e ele não as escolheu: **não foram feitas**.
+
 ## Decisões ainda pendentes do Rafael
 
 1. Revisar o texto-padrão de causas, testes e condutas por região
@@ -203,6 +225,9 @@ Limites que o Rafael precisa saber:
 - Raczkowski et al., 2010. Diferença no comprimento das pernas e escoliose funcional. *Arch Med Sci* — https://doi.org/10.5114/aoms.2010.14262
 - Kobayashi et al., 2020. Diferença de 20 mm ou mais e escoliose em crianças. *Asian Spine J* — https://doi.org/10.31616/asj.2019.0374
 - Schmid et al., 2026. Sinais de Trendelenburg e Duchenne e paralisia glútea experimental. *Clin Biomech* — https://doi.org/10.1016/j.clinbiomech.2026.106931
+- Lee CS et al., 2012. Alinhamento sagital da coluna em 181 crianças sem queixa (cervical). *J Spinal Disord Tech* — https://doi.org/10.1097/BSD.0b013e318261f346
+- Virk S et al., 2020. Os três morfotipos sagitais da cervical normal, revisão e voluntários sem queixa. *J Bone Joint Surg Am* — https://doi.org/10.2106/JBJS.19.01384
+- Gadotti IC et al., 2013. Confiabilidade da postura craniocervical por fotos e radiografias. *J Manipulative Physiol Ther* — https://doi.org/10.1016/j.jmpt.2013.09.002
 - Kistner F et al., 2012 e 2013. Mochila e ângulo craniovertebral em crianças. *Work* — https://doi.org/10.3233/WOR-2012-1289 · *Pediatr Phys Ther* — https://doi.org/10.1097/PEP.0b013e31827ab2f7
 
 ## Pontos dos ombros, da pelve e da cabeça (decisão do Rafael, 15/12/2026)

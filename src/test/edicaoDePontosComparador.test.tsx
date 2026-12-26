@@ -97,8 +97,9 @@ describe('comparador, modo Marcar: editar pontos', () => {
     expect(posicaoDaAlca('braco-d:0')).toEqual(P(110, 120));
   });
 
-  it('arrastar com tudo completo não liga o marcar nem mostra o aviso', () => {
+  it('arrastar com a ferramenta ativa completa não liga o marcar nem mostra o aviso', () => {
     abrirMarcar();
+    escolher('Desnível dos ombros');
     arrastar('braco-d:2', P(130, 720));
     expect(screen.queryByTestId('aviso-marcando')).toBeNull();
     expect(alcas()).toHaveLength(7);

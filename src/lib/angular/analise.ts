@@ -4,6 +4,7 @@ import type { LadoPerfil } from './tiposSessao';
 import { contextoDesenho, itensDaMedida, itensDeEstimativa, ordenarCamadas, separarRotulos, type ItemDesenho } from './desenho';
 import { pintarItens } from './desenharCanvas';
 import { escalaDoEstiloNaArte, rotuloValor, type EstiloMarcacao } from './estilo';
+import { pedidosDaMedida, posicionarEtiquetas, selosDaVista, type PedidoDeEtiqueta } from './etiquetas';
 
 /*
  * Estado serializável de uma análise em foto e o que se tira dele: resultados, itens de desenho,
@@ -209,42 +210,68 @@ export interface OpcoesItens {
   espMinima?: number;
   /** Mostra as estimativas ainda não conferidas (a pelve) como reta tracejada com etiqueta; sem isso (imagem, PDF, arte), elas não aparecem. */
   estimativas?: boolean;
+  /**
+   * Põe o número de cada medida da postura numa etiqueta nas margens (nome, valor e lado, com uma linha até o ponto) e os selos D/E, no lugar do
+   * rótulo junto do ponto. É para a foto inteira: com zoom, na comparação e na arte o número continua junto do ponto. Sem o rótulo ligado no estilo, não há etiqueta.
+   */
+  etiquetas?: boolean;
 }
 
 /** O que a etiqueta da estimativa diz, por medida provisória. */
 const ETIQUETA_DA_ESTIMATIVA: Record<string, string> = { pelve: 'Pelve: arraste até a crista' };
+
+/** O texto que cada medida mostra junto dos seus pontos (o número, e a palavra do lado nas de perfil); sem etiquetas é o único lugar do número. */
+function rotulosDaMedida(m: Medida, meus: ResultadoAnalise[], casas: 0 | 1): { principal?: string; porPonto?: Record<number, string> } {
+  const rot: { principal?: string; porPonto?: Record<number, string> } = {};
+  if (m.calcularVarios) {
+    rot.porPonto = {};
+    for (const r of meus) if (r.ponto !== undefined) rot.porPonto[r.ponto] = `${r.curto ?? ''} ${formatarResultado(r, casas)}`.trim();
+  } else if (meus[0]) {
+    rot.principal = formatarResultado(meus[0], casas);
+    // Quadril, joelho e tornozelo de perfil: a palavra (flexão, extensão, dorsiflexão...) vem escrita ao lado do número.
+    if (m.sentidoNoRotulo && meus[0].sentido) rot.principal = `${rot.principal} ${meus[0].sentido}`;
+    // Medida com resultado em cm (desnível dos ombros e da pelve, orelha à frente do ombro): com escala, o valor em cm vai antes do ângulo, no mesmo rótulo.
+    const emCm = meus[0].unidade !== 'cm' ? meus.find((r) => r.unidade === 'cm' && r.ponto === undefined) : undefined;
+    if (emCm) rot.principal = `${formatarResultado(emCm, casas)} · ${rot.principal}`;
+    // Extras com vértice (triângulo da cabeça) são rotulados cada um no seu vértice.
+    for (const r of meus) {
+      if (r.ponto === undefined) continue;
+      rot.porPonto ??= {};
+      rot.porPonto[r.ponto] = formatarResultado(r, casas);
+    }
+  }
+  return rot;
+}
 
 /** Itens de desenho de todas as medidas marcadas, prontos para o SVG ou o canvas pintarem. */
 export function itensDaAnalise(a: AnaliseFotoJson, estilo: EstiloMarcacao, o: OpcoesItens = {}): ItemDesenho[] {
   const c = contextoDesenho(a.largura, a.altura, estilo, { zoom: o.zoom, k: o.k, giro: a.giro, espMin: o.espMinima });
   const casas = estilo.casasRotulo ?? 1;
   const resultados = calcularResultados(a);
+  const comEtiquetas = !!o.etiquetas && estilo.mostrarRotulo;
+  const pedidos: PedidoDeEtiqueta[] = [];
+  const pontosDasEtiquetas: Ponto[] = [];
   const itens = medidasDaVista(a.vista).flatMap((m) => {
     const p = a.pontos[m.id];
     if (!p?.length || (m.auxiliar && o.auxiliares === false)) return [];
     if (pendente(a, m.id)) return o.estimativas ? itensDeEstimativa(p, ETIQUETA_DA_ESTIMATIVA[m.id] ?? 'Arraste até o ponto', c, m.id) : [];
     const meus = resultados.filter((r) => r.medidaId === m.id);
-    const rot: { principal?: string; porPonto?: Record<number, string> } = {};
-    if (m.calcularVarios) {
-      rot.porPonto = {};
-      for (const r of meus) if (r.ponto !== undefined) rot.porPonto[r.ponto] = `${r.curto ?? ''} ${formatarResultado(r, casas)}`.trim();
-    } else if (meus[0]) {
-      rot.principal = formatarResultado(meus[0], casas);
-      // Quadril, joelho e tornozelo de perfil: a palavra (flexão, extensão, dorsiflexão...) vem escrita ao lado do número.
-      if (m.sentidoNoRotulo && meus[0].sentido) rot.principal = `${rot.principal} ${meus[0].sentido}`;
-      // Medida com resultado em cm (desnível dos ombros e da pelve, orelha à frente do ombro): com escala, o valor em cm vai antes do ângulo, no mesmo rótulo.
-      const emCm = meus[0].unidade !== 'cm' ? meus.find((r) => r.unidade === 'cm' && r.ponto === undefined) : undefined;
-      if (emCm) rot.principal = `${formatarResultado(emCm, casas)} · ${rot.principal}`;
-      // Extras com vértice (triângulo da cabeça) são rotulados cada um no seu vértice.
-      for (const r of meus) {
-        if (r.ponto === undefined) continue;
-        rot.porPonto ??= {};
-        rot.porPonto[r.ponto] = formatarResultado(r, casas);
-      }
+    const daMedida = comEtiquetas ? pedidosDaMedida(m, p, meus, { casas, vista: a.vista, olhaPara: a.opcoes.olhaPara }) : [];
+    if (daMedida.length) {
+      pedidos.push(...daMedida);
+      pontosDasEtiquetas.push(...p);
     }
-    return itensDaMedida(m, p, rot, c, { olhaPara: a.opcoes.olhaPara, refCompasso: a.opcoes.compassoRef });
+    return itensDaMedida(m, p, daMedida.length ? {} : rotulosDaMedida(m, meus, casas), c, { olhaPara: a.opcoes.olhaPara, refCompasso: a.opcoes.compassoRef });
   });
-  return separarRotulos(ordenarCamadas(itens), a.largura, a.altura);
+  const desenho = separarRotulos(ordenarCamadas(itens), a.largura, a.altura);
+  if (!pedidos.length) return desenho;
+  // O eixo do corpo é a média dos pontos medidos: as medidas dos dois lados são simétricas em volta dele.
+  const eixoX = pontosDasEtiquetas.reduce((s, q) => s + q.x, 0) / pontosDasEtiquetas.length;
+  return [
+    ...desenho,
+    ...selosDaVista(c, { vista: a.vista, lado: a.lado, olhaPara: a.opcoes.olhaPara }),
+    ...posicionarEtiquetas(pedidos, c, { vista: a.vista, eixoX }),
+  ];
 }
 
 export interface OpcoesCanvas extends OpcoesItens {
@@ -281,7 +308,7 @@ export function canvasComMedidas(a: AnaliseFoto, estilo: EstiloMarcacao, o: Opco
 
 /** Foto marcada em JPEG reduzido para o PDF (inclui nível, escala e altura, como no relatório anterior). */
 export function imagemParaPdf(a: AnaliseFoto, estilo: EstiloMarcacao, larguraMax = 1100): { url: string; w: number; h: number } | null {
-  const cv = canvasComMedidas(a, estilo, { larguraMax, ladoMax: larguraMax * 2, auxiliares: true });
+  const cv = canvasComMedidas(a, estilo, { larguraMax, ladoMax: larguraMax * 2, auxiliares: true, etiquetas: true });
   return cv ? { url: cv.toDataURL('image/jpeg', 0.88), w: cv.width, h: cv.height } : null;
 }
 

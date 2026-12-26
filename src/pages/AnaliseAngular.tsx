@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Camera, ClipboardCheck, Columns2, Copy, FileDown, Film, ImageDown, Instagram, Loader2, Ruler, SkipForward, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -35,6 +35,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 import { medidasDaVista, nomeDoResultado, type Medida, type UnidadePrumo } from '@/lib/angular/medidas';
 import { paresMembrosSuperiores } from '@/lib/angular/relatorioSessao';
+import { textoParaExibir } from '@/lib/angular/leituraDasMedidas';
+import { agruparPorRegiao } from '@/lib/angular/regioes';
 import { compararSessoes, type SessaoParaComparar } from '@/lib/angular/comparar';
 import { sessoesComPosicao } from '@/lib/angular/sessao';
 import { ESQUEMA_ANALISE_FOTO, ROTULO_VISTA_SESSAO, VERSAO_DOS_PONTOS, VISTAS_DA_SESSAO, vistaBaseDaSessao, type VistaSessao } from '@/lib/angular/tiposSessao';
@@ -176,7 +178,7 @@ export default function AnaliseAngular() {
     if (!foto) return;
     setBaixando(true);
     try {
-      const cv = canvasComMedidas(analise, estilo, { auxiliares: false });
+      const cv = canvasComMedidas(analise, estilo, { auxiliares: false, etiquetas: true });
       const blob = cv ? await canvasParaBlob(cv) : null;
       if (!blob) { toast.error('Não consegui gerar a imagem.'); return; }
       baixarBlob(blob, nomeArquivoImagem(vista, new Date(), 'png', lado));
@@ -198,7 +200,7 @@ export default function AnaliseAngular() {
   const abrirArteDaLivre = (arte: AnaliseParaExportar, landmarks: (Landmark[] | null)[]) => setArteSocial({ arte, landmarks });
 
   const copiar = async () => {
-    const texto = medidasAtuais.map((m) => `• ${m.texto}`).join('\n');
+    const texto = agruparPorRegiao(medidasAtuais).map((g) => `${g.regiao ? `${g.regiao.nome}\n` : ''}${g.itens.map((m) => `• ${textoParaExibir(m) ?? m.texto}`).join('\n')}`).join('\n');
     try { await navigator.clipboard.writeText(`Análise angular — vista ${ROTULO_VISTA_SESSAO[posicao].toLowerCase()}\n${texto}`); toast.success('Resumo copiado.'); }
     catch { toast.error('Não consegui copiar.'); }
   };
@@ -437,7 +439,12 @@ export default function AnaliseAngular() {
                       <p className="text-sm font-semibold">Resultado <span className="text-xs font-normal text-muted-foreground">· {ROTULO_VISTA_SESSAO[posicao]}</span></p>
                       {!temResultado && pendentes.length === 0 ? <p className="text-xs text-muted-foreground">Complete uma medida para ver o resultado.</p> : (
                         <ul className="space-y-1.5 text-sm tabular-nums">
-                          {medidasAtuais.map((m) => <li key={m.id}><TextoDaMedida m={m} pontosEstimados={aConfirmar.includes(m.id)} /></li>)}
+                          {agruparPorRegiao(medidasAtuais).map((g) => (
+                            <Fragment key={g.regiao?.id ?? 'sem-regiao'}>
+                              {g.regiao && <li className="pt-1 text-[11px] font-semibold uppercase tracking-wide text-primary first:pt-0" data-testid={`regiao-${g.regiao.id}`}>{g.regiao.nome}</li>}
+                              {g.itens.map((m) => <li key={m.id}><TextoDaMedida m={m} pontosEstimados={aConfirmar.includes(m.id)} /></li>)}
+                            </Fragment>
+                          ))}
                           {pendentes.map(([id, faltam]) => (
                             <li key={`pendente-${id}`} className="text-muted-foreground" data-testid={`pendente-${id}`}>
                               {nomeDoResultado(id) ?? id}: falta conferir {faltam.length === 1 ? '1 ponto' : `os ${faltam.length} pontos`} (arraste {faltam.length === 1 ? 'o ponto' : 'cada um'} até {ONDE_ARRASTAR[id] ?? 'o lugar certo'}; o número aparece depois).
@@ -495,7 +502,7 @@ export default function AnaliseAngular() {
                     )}
 
                     <p className="px-1 text-[11px] leading-snug text-muted-foreground">
-                      A marcação automática acha centros de articulação (nos ombros, a borda de cima do corpo na foto), não os pontos ósseos da clínica (acrômio, crista ilíaca, C7, trocânter): use como ponto de partida, confira e ajuste. Na pelve, os pontos são só uma estimativa pelas proporções do corpo: o número aparece depois que você leva cada um até a crista. No ângulo craniovertebral o C7 sempre é marcado à mão. Sem a referência de nível, os ângulos usam a horizontal e a vertical da foto: com a câmera torta, os desníveis saem errados. Serve para acompanhar a evolução entre fotos feitas do mesmo jeito; não define diagnóstico.
+                      A marcação automática acha centros de articulação (nos ombros, a borda de cima do corpo na foto), não os pontos ósseos da clínica (acrômio, crista ilíaca, C7, trocânter): use como ponto de partida, confira e ajuste. Na pelve, os pontos são só uma estimativa pelas proporções do corpo: o número aparece depois que você leva cada um até a crista. No ângulo craniovertebral, o C7 é estimado pelo contorno das costas quando ele aparece na foto; sem o contorno, é marcado à mão. Sem a referência de nível, os ângulos usam a horizontal e a vertical da foto: com a câmera torta, os desníveis saem errados. Serve para acompanhar a evolução entre fotos feitas do mesmo jeito; não define diagnóstico.
                     </p>
                   </aside>
                 )}

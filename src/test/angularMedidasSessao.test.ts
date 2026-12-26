@@ -14,6 +14,7 @@ import { ehMedidaParaConfirmar } from '@/lib/angular/sessao';
 import { ICONE_MEDIDA, LADO_MEDIDA } from '@/components/angular/iconesMedida';
 import { ESTILO_PADRAO } from '@/lib/angular/estilo';
 import type { ItemDesenho } from '@/lib/angular/desenho';
+import { espelhar, silhuetaDePerfil } from './helpers/corpoDePerfil';
 
 const P = (x: number, y: number): Ponto => ({ x, y });
 const med = (id: string) => MEDIDAS.find((m) => m.id === id)!;
@@ -796,7 +797,7 @@ describe('cifose e lordose: estimativa de superfície, não é Cobb', () => {
   });
 });
 
-describe('ângulo craniovertebral com o tragus sugerido e o C7 à mão', () => {
+describe('ângulo craniovertebral: tragus pela orelha do modelo e C7 pelo contorno das costas', () => {
   it('o tragus vem primeiro (é o que a orelha do modelo sugere) e o valor não depende da ordem', () => {
     const m = med('cva');
     expect(m.pontos[0]).toMatch(/Tragus/);
@@ -806,21 +807,84 @@ describe('ângulo craniovertebral com o tragus sugerido e o C7 à mão', () => {
     expect(m.calcular([P(0, 100), P(100, 0)])!.valor).toBeCloseTo(45, 6);
   });
 
-  it('a sugestão traz só o tragus (ponto 1 de 2) e a medida fica pela metade até o C7 ser marcado', () => {
+  it('sem o contorno do corpo, a sugestão traz só o tragus (ponto 1 de 2) e a medida fica pela metade até o C7 ser marcado', () => {
     const lm = pontosDoModelo({ [I.orelhaE]: [0.5, 0.0625], [I.ombroE]: [0.5, 0.25] });
     const s = sugerirPontos(lm, 'perfil', W, H, 'E');
     expect(s.sugeridos.cva).toEqual([P(512, 128)]);
     expect(s.origens.cva).toMatch(/orelha \(modelo\), no lugar do tragus/);
+    expect(s.pelaSilhueta).not.toContain('cva');
     const a = base({ vista: 'perfil', lado: 'E', pontos: { cva: s.sugeridos.cva } });
     expect(calcularResultados(a)).toEqual([]);
     expect(de(itensDaAnalise(a, ESTILO_PADRAO), 'ponto')).toHaveLength(1);
   });
+
+  describe('com o contorno das costas na foto', () => {
+    // Perfil esquerdo (o paciente olha para a esquerda: nariz à esquerda da orelha), foto de 1024 x 2048 e máscara de 256 x 512 (mesma proporção):
+    // o ombro do modelo cai na linha 128 (y = 512), o quadril na 256 (y = 1024) e o tronco mede 512 px. As costas ficam à direita do tronco.
+    const modelo = (sobre: Record<number, [number, number, number?]> = {}) => pontosDoModelo({
+      [I.nariz]: [0.40625, 0.0625], [I.orelhaE]: [0.5, 0.0625], [I.ombroE]: [0.5, 0.25], [I.quadrilE]: [0.5, 0.5],
+      [I.ombroD]: [0.5, 0.25, 0.1], [I.quadrilD]: [0.5, 0.5, 0.1], [I.orelhaD]: [0.5, 0.0625, 0.1],
+      ...sobre,
+    });
+    const costas = () => espelhar(silhuetaDePerfil({ largura: 256, altura: 512, ombro: 128, quadril: 256, costasEm: 100, espessura: 70, cifose: 0.12, lordose: 0.09, gluteo: 0.11 }));
+    const sugerir = (lm: Landmark[], silhueta: ReturnType<typeof costas> | null = costas()) => sugerirPontos(lm, 'perfil', W, H, 'E', { silhueta });
+
+    it('a orelha do modelo vai no lugar do tragus e o C7 sai do mesmo contorno das curvas da coluna, logo acima do ombro', () => {
+      const s = sugerir(modelo());
+      const [tragus, c7] = s.sugeridos.cva;
+      expect(s.sugeridos.cva).toHaveLength(2);
+      expect(tragus).toEqual(P(512, 128));
+      expect(c7).toEqual(s.sugeridos['curvas-coluna'][0]);
+      // O C7 fica 0,08 do tronco (512 px) acima do ombro (y = 512), com a precisão de uma linha da máscara (4 px), e na borda das costas (à direita do tronco, x > 512).
+      expect(Math.abs(c7.y - (512 - 0.08 * 512))).toBeLessThanOrEqual(4);
+      expect(c7.x).toBeGreaterThan(512);
+      expect(s.pelaSilhueta).toEqual(expect.arrayContaining(['cva', 'curvas-coluna']));
+      expect(s.origens.cva).toMatch(/orelha \(modelo\), no lugar do tragus, e C7 pelo contorno das costas/);
+      expect(s.descartados.filter((d) => d.medidaId === 'cva')).toEqual([]);
+    });
+
+    it('com os dois pontos já sai o ângulo: a reta C7–tragus com a horizontal', () => {
+      const s = sugerir(modelo());
+      const [tragus, c7] = s.sugeridos.cva;
+      const a = base({ vista: 'perfil', lado: 'E', pontos: { cva: s.sugeridos.cva } });
+      const r = calcularResultados(a).filter((x) => x.medidaId === 'cva');
+      expect(r).toHaveLength(1);
+      const esperado = (Math.atan2(Math.abs(c7.y - tragus.y), Math.abs(c7.x - tragus.x)) * 180) / Math.PI;
+      expect(r[0].valor).toBeCloseTo(esperado, 6);
+      expect(de(itensDaAnalise(a, ESTILO_PADRAO), 'ponto')).toHaveLength(2);
+    });
+
+    it('um braço fora do corpo deixa um degrau no contorno: o C7 não é sugerido e fica só o tragus, como antes', () => {
+      const s0 = costas();
+      const dados = Uint8Array.from(s0.dados);
+      for (let j = 160; j < 190; j++) for (let i = 180; i < 215; i++) dados[j * s0.largura + i] = 255;
+      const s = sugerir(modelo(), { ...s0, dados });
+      expect(s.sugeridos.cva).toEqual([P(512, 128)]);
+      expect(s.pelaSilhueta).not.toContain('cva');
+      expect(s.descartados).toContainEqual({ medidaId: 'curvas-coluna', motivo: expect.stringMatching(/degrau/) });
+    });
+
+    it('sem o ombro ou o quadril do lado da foto, ou com a máscara de outra foto, o C7 fica à mão', () => {
+      expect(sugerir(modelo({ [I.quadrilE]: [0.5, 0.5, 0.2] })).sugeridos.cva).toEqual([P(512, 128)]);
+      expect(sugerir(modelo({ [I.ombroE]: [0.5, 0.25, 0.2] })).sugeridos.cva).toEqual([P(512, 128)]);
+      const outraFoto = espelhar(silhuetaDePerfil({ largura: 200, altura: 300, ombro: 90, quadril: 165, costasEm: 70, espessura: 40, cifose: 0.12, lordose: 0.09, gluteo: 0.11 }));
+      const s = sugerir(modelo(), outraFoto);
+      expect(s.sugeridos.cva).toEqual([P(512, 128)]);
+      expect(s.pelaSilhueta).not.toContain('cva');
+    });
+
+    it('sem a orelha do lado da foto não há sugestão nenhuma, mesmo com o contorno', () => {
+      const s = sugerir(modelo({ [I.orelhaE]: [0.5, 0.0625, 0.2] }));
+      expect(s.sugeridos.cva).toBeUndefined();
+      expect(s.descartados).toContainEqual({ medidaId: 'cva', motivo: 'não achei a orelha esquerda' });
+    });
+  });
 });
 
 describe('sugerirPontos: de frente e de costas', () => {
-  it('de frente, usa os 33 pontos: ombros, cotovelos, braços, pelve (estimada), quadris, cabeça, tronco, joelhos e linhas, na ordem do catálogo', () => {
+  it('de frente, usa os 33 pontos: cabeça, ombros, braços, cotovelos, tronco, pelve (estimada), quadris, joelhos e linhas, da cabeça aos pés', () => {
     const s = sugerirPontos(corpo('frente'), 'frente', W, H);
-    expect(Object.keys(s.sugeridos)).toEqual(['ombros', 'cotovelos', 'braco-d', 'braco-e', 'pelve', 'quadris', 'cabeca', 'cabeca-ombros', 'tronco', 'joelho-d', 'joelho-e', 'linha-joelhos', 'linha-tornozelos']);
+    expect(Object.keys(s.sugeridos)).toEqual(['cabeca', 'cabeca-ombros', 'ombros', 'braco-d', 'braco-e', 'cotovelos', 'tronco', 'pelve', 'quadris', 'joelho-d', 'joelho-e', 'linha-joelhos', 'linha-tornozelos']);
     expect(s.sugeridos.ombros).toEqual([P(384, 512), P(640, 512)]);
     expect(s.sugeridos.cotovelos).toEqual([P(320, 768), P(704, 768)]);
     expect(s.sugeridos['braco-d']).toEqual([P(384, 512), P(320, 768)]);
@@ -869,8 +933,8 @@ describe('sugerirPontos: de frente e de costas', () => {
   it('o que falta vira motivo legível em vez de sumir', () => {
     const s = sugerirPontos(corpo('frente', ['cotoveloD']), 'frente', W, H);
     expect(s.descartados).toEqual([
-      { medidaId: 'cotovelos', motivo: 'não achei o cotovelo direito' },
       { medidaId: 'braco-d', motivo: 'não achei o cotovelo direito' },
+      { medidaId: 'cotovelos', motivo: 'não achei o cotovelo direito' },
     ]);
     expect(s.sugeridos['braco-e']).toBeDefined();
     expect(s.sugeridos.cotovelos).toBeUndefined();
@@ -1027,7 +1091,7 @@ describe('sugerirPontos: perfil com o lado informado', () => {
 
   it('usa o lado informado: o braço, o cotovelo, o tronco, o joelho e a perna do lado da foto', () => {
     const s = sugerirPontos(perfilE(), 'perfil', W, H, 'E');
-    expect(Object.keys(s.sugeridos)).toEqual(['braco-e', 'cotovelo-perfil', 'cabeca-anterior', 'cva', 'tronco-perfil', 'quadril-perfil', 'joelho', 'perna-vertical', 'tornozelo-perfil']);
+    expect(Object.keys(s.sugeridos)).toEqual(['cabeca-anterior', 'cva', 'braco-e', 'cotovelo-perfil', 'tronco-perfil', 'quadril-perfil', 'joelho', 'perna-vertical', 'tornozelo-perfil']);
     expect(s.sugeridos['cabeca-anterior']).toEqual([P(512, 128), P(512, 512)]);
     expect(s.sugeridos['braco-e']).toEqual([P(512, 512), P(576, 768)]);
     expect(s.sugeridos['cotovelo-perfil']).toEqual([P(512, 512), P(576, 768), P(512, 1024)]);
@@ -1047,7 +1111,7 @@ describe('sugerirPontos: perfil com o lado informado', () => {
     const s = sugerirPontos(perfilE({ [I.orelhaE]: [0.5, 0.0625, 0.2], [I.olhoE]: [0.46875, 0.0625, 0.9] }), 'perfil', W, H, 'E');
     expect(s.sugeridos.cva).toBeUndefined();
     expect(s.sugeridos['cabeca-anterior']).toBeUndefined();
-    expect(s.descartados).toEqual([{ medidaId: 'cabeca-anterior', motivo: 'não achei a orelha esquerda' }, SEM_CONTORNO, { medidaId: 'cva', motivo: 'não achei a orelha esquerda' }]);
+    expect(s.descartados).toEqual([{ medidaId: 'cabeca-anterior', motivo: 'não achei a orelha esquerda' }, { medidaId: 'cva', motivo: 'não achei a orelha esquerda' }, SEM_CONTORNO]);
   });
 
   it('o quadril de perfil lê o ombro, o quadril e o joelho do lado da foto; sem o ombro, ou sem o joelho, vira motivo de descarte', () => {
@@ -1176,7 +1240,7 @@ describe('sugerirPontos: perfil com o lado informado', () => {
     }, 0.1);
     const s = sugerirPontos(lm, 'perfil', W, H, 'D');
     expect(s.avisos).toEqual([]);
-    expect(Object.keys(s.sugeridos)).toEqual(['braco-d', 'cotovelo-perfil', 'cabeca-anterior', 'cva', 'tronco-perfil', 'quadril-perfil', 'joelho', 'perna-vertical', 'tornozelo-perfil']);
+    expect(Object.keys(s.sugeridos)).toEqual(['cabeca-anterior', 'cva', 'braco-d', 'cotovelo-perfil', 'tronco-perfil', 'quadril-perfil', 'joelho', 'perna-vertical', 'tornozelo-perfil']);
     expect(s.sugeridos['cabeca-anterior']).toEqual([P(512, 128), P(512, 512)]);
     expect(s.sugeridos['braco-d']).toEqual([P(512, 512), P(448, 768)]);
     expect(s.sugeridos['cotovelo-perfil']).toEqual([P(512, 512), P(448, 768), P(448, 1024)]);
@@ -1349,9 +1413,9 @@ describe('medidas novas: catálogo, ordem, ícones e cautela', () => {
     expect(nomeDoResultado('escapulas')).toBe('Desnível dos ângulos inferiores das escápulas');
   });
 
-  it('a ordem de exibição é a do catálogo: membros superiores logo depois dos ombros, e a linha dos quadris logo depois da pelve', () => {
+  it('a ordem de exibição é a da cabeça aos pés: os membros superiores ficam com os ombros, e a linha dos quadris logo depois da pelve', () => {
     const pos = (id: string) => MEDIDAS.findIndex((m) => m.id === id);
-    const ordem = ['ombros', 'cotovelos', 'braco-d', 'braco-e', 'carregamento-d', 'punho-d', 'escapulas', 'pelve', 'quadris'].map(pos);
+    const ordem = ['cabeca', 'ombros', 'escapulas', 'braco-d', 'braco-e', 'cotovelos', 'carregamento-d', 'punho-d', 'tronco', 'pelve', 'quadris', 'joelho-d', 'linha-joelhos', 'linha-tornozelos'].map(pos);
     expect(ordem.every((i) => i >= 0)).toBe(true);
     expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
     expect(pos('quadris')).toBe(pos('pelve') + 1);
@@ -2042,8 +2106,8 @@ describe('curvas da coluna (perfil): cifose e lordose em cinco pontos', () => {
     expect(catalogoDa('curvas-coluna-lordose')?.regiao).toBe('Curva lombar');
   });
 
-  it('na comparação, a lordose entra logo depois da cifose destas curvas', () => {
-    const linhas = parearMedidas([], ['cva', 'curvas-coluna', 'curvas-coluna-lordose', 'cifose'].map((id) => ({ id, graus: 1, texto: '' })));
-    expect(linhas.map((l) => l.id).slice(0, 3)).toEqual(['curvas-coluna', 'curvas-coluna-lordose', 'cva']);
+  it('na comparação, a cabeça vem antes da coluna e a lordose entra logo depois da cifose destas curvas', () => {
+    const linhas = parearMedidas([], ['cifose', 'cva', 'curvas-coluna', 'curvas-coluna-lordose'].map((id) => ({ id, graus: 1, texto: '' })));
+    expect(linhas.map((l) => l.id)).toEqual(['cva', 'curvas-coluna', 'curvas-coluna-lordose', 'cifose']);
   });
 });

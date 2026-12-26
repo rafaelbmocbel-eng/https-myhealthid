@@ -27,6 +27,27 @@ export function pintarItens(ctx: CanvasRenderingContext2D, itens: ItemDesenho[],
       ctx.beginPath(); ctx.arc(it.x, it.y, it.raio, 0, Math.PI * 2);
       ctx.fillStyle = it.cor; ctx.fill();
       ctx.lineWidth = it.larguraAnel; ctx.strokeStyle = it.anel; ctx.stroke();
+    } else if (it.tipo === 'etiqueta') {
+      if (it.guia) {
+        ctx.strokeStyle = it.guia.cor; ctx.lineWidth = it.guia.largura;
+        ctx.beginPath(); ctx.moveTo(it.guia.de.x, it.guia.de.y); ctx.lineTo(it.guia.ate.x, it.guia.ate.y); ctx.stroke();
+      }
+      const { x, y, largura, altura } = it, r = Math.min(it.raio, largura / 2, altura / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + largura, y, x + largura, y + altura, r);
+      ctx.arcTo(x + largura, y + altura, x, y + altura, r);
+      ctx.arcTo(x, y + altura, x, y, r);
+      ctx.arcTo(x, y, x + largura, y, r);
+      ctx.closePath();
+      ctx.fillStyle = it.fundo; ctx.fill();
+      ctx.lineWidth = it.larguraBorda; ctx.strokeStyle = it.borda; ctx.stroke();
+      ctx.textBaseline = 'alphabetic';
+      for (const t of it.textos) {
+        ctx.font = `${t.negrito ? 700 : 400} ${t.fonte}px ${FAMILIA_ROTULO}`;
+        ctx.textAlign = t.alinhar === 'centro' ? 'center' : 'left';
+        ctx.fillStyle = t.cor; ctx.fillText(t.texto, t.x, t.y);
+      }
     } else {
       const x = it.x - it.largura / 2, y = it.y - it.altura / 2, r = it.altura / 2;
       if (it.fundo) {

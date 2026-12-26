@@ -2,6 +2,7 @@ import type { LadoPerfil } from './tiposSessao';
 import type { Landmark } from './pose';
 import { topoDoCorpo, type Silhueta } from './silhueta';
 import { colunaPeloContorno } from './colunaPeloContorno';
+import { ordenarCabecaAosPes } from './regioes';
 
 export interface Ponto { x: number; y: number }
 
@@ -437,6 +438,25 @@ function sugerirColuna(lm: Landmark[], c: ContextoSugestao): ResultadoSugestao {
   return 'motivo' in coluna ? coluna : { pontos: coluna.pontos, pelaSilhueta: true, origem: COLUNA_PELO_CONTORNO };
 }
 
+const CVA_PELO_CONTORNO = 'orelha (modelo), no lugar do tragus, e C7 pelo contorno das costas na foto (estimativa); arraste os dois pontos até o tragus e a vértebra C7';
+
+/**
+ * Ângulo craniovertebral: a orelha do modelo no lugar do tragus e o C7 pelo contorno das costas (o mesmo ponto de partida das curvas da coluna).
+ * Sem o contorno, ou se ele não mostrar as costas com clareza, sugere só a orelha e o C7 fica à mão, como antes.
+ */
+function sugerirCva(lm: Landmark[], c: ContextoSugestao): ResultadoSugestao {
+  const lado = ladoDaSugestao(lm, c);
+  const orelha = lerPontos(lm, c, [['orelha', lado]]);
+  if ('motivo' in orelha) return orelha;
+  const soAOrelha = { pontos: orelha.pontos };
+  const tronco = lerPontos(lm, c, [['ombro', lado], ['quadril', lado]]);
+  const silhueta = silhuetaDaFoto(c.silhueta, c.w, c.h);
+  if ('motivo' in tronco || !silhueta) return soAOrelha;
+  const coluna = colunaPeloContorno({ silhueta, w: c.w, h: c.h, ombro: tronco.pontos[0], quadril: tronco.pontos[1], olhaPara: olharDoPerfil(lm, lado) });
+  if ('motivo' in coluna) return soAOrelha;
+  return { pontos: [orelha.pontos[0], coluna.pontos[0]], pelaSilhueta: true, origem: CVA_PELO_CONTORNO };
+}
+
 /** Calcanhar e ponta do pé mais perto que esta fração do comprimento da perna (joelho–tornozelo) estão colados: o ângulo do pé sairia ao acaso. Um pé de verdade mede perto de 0,6. */
 const PE_CURTO_DEMAIS = 0.25;
 /** Com o pé tão em pé que a ponta quase não sai da vertical do calcanhar (fração do comprimento do pé), o lado da ponta não é conferido. */
@@ -656,7 +676,7 @@ export function alturaEmPixels(p: Ponto[] | undefined): number | null {
 
 const LADOS = [{ s: 'd', nome: 'direito', fem: 'direita', lado: 'D' }, { s: 'e', nome: 'esquerdo', fem: 'esquerda', lado: 'E' }] as const;
 
-export const MEDIDAS: Medida[] = [
+const MEDIDAS_BASE: Medida[] = [
   {
     id: 'ombros', nome: 'Desnível dos ombros', vistas: ['frente', 'costas'], grupo: 'postura', desenho: 'horizontal',
     pontos: ['Margem superior do ombro direito do paciente', 'Margem superior do ombro esquerdo do paciente'],
@@ -875,12 +895,9 @@ export const MEDIDAS: Medida[] = [
   {
     id: 'cva', nome: 'Ângulo craniovertebral', vistas: ['perfil'], grupo: 'postura', desenho: 'horizontal',
     pontos: ['Tragus (orelha)', 'C7 (vértebra proeminente)'],
-    definicao: 'Ângulo da reta C7–tragus com a horizontal. O modelo sugere a orelha no lugar do tragus; o C7 é marcado à mão. O app mostra só o valor medido, sem classificar.',
+    definicao: 'Ângulo da reta C7–tragus com a horizontal. No Automático, o modelo sugere a orelha no lugar do tragus e o app estima o C7 pelo contorno das costas na foto (logo acima do ombro): é só um ponto de partida, arraste os dois pontos até o tragus e a vértebra C7 e confira com a lupa. Sem o contorno, o C7 é marcado à mão. O app mostra só o valor medido, sem classificar.',
     origemSugestao: 'orelha (modelo), no lugar do tragus; o C7 é à mão',
-    sugerir: (lm, c) => {
-      const r = lerPontos(lm, c, [['orelha', ladoDaSugestao(lm, c)]]);
-      return 'motivo' in r ? r : { pontos: r.pontos };
-    },
+    sugerir: sugerirCva,
     calcular: ([tragus, c7]) => {
       const ang = anguloComHorizontal(c7, tragus);
       if (ang === null) return null;
@@ -1156,6 +1173,9 @@ export const MEDIDAS: Medida[] = [
     calcular: () => null,
   },
 ];
+
+/** O catálogo na ordem da cabeça aos pés (`regioes.ts`): é a ordem da lista na tela, da escolha da ferramenta, do comparador e do PDF. */
+export const MEDIDAS: Medida[] = ordenarCabecaAosPes(MEDIDAS_BASE);
 
 /** Pares de pontos ligados por reta: os declarados ou, sem isso, todos em sequência. */
 export const segmentosDaMedida = (m: Medida): [number, number][] =>

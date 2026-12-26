@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { FileDown, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { grau, variacaoTexto, type ComparacaoPosicao, type ComparacaoSessoes, type MedidaSalva } from '@/lib/angular/comparar';
+import { textoParaExibir } from '@/lib/angular/leituraDasMedidas';
 import { nomeDoResultado } from '@/lib/angular/medidas';
+import { agruparPorRegiao } from '@/lib/angular/regioes';
 import { NOTA_MEMBROS_SUPERIORES, type GrupoMembroSuperior } from '@/lib/angular/relatorioSessao';
 import { dataDaSessao, rotuloDaSessao, type SessaoAgrupada } from '@/lib/angular/sessao';
 import { ROTULO_VISTA_SESSAO, type VistaSessao } from '@/lib/angular/tiposSessao';
@@ -14,7 +16,7 @@ import { DICA_COMPARAR, ROTULO_CONFIRMAR, ROTULO_PONTOS_ESTIMADOS, ehMedidaParaC
 export function TextoDaMedida({ m, pontosEstimados = false }: { m: Pick<MedidaSalva, 'id' | 'texto' | 'graus' | 'unidade'>; pontosEstimados?: boolean }) {
   return (
     <>
-      {m.texto ?? `${nomeDoResultado(m.id) ?? m.id}: ${grau(m.graus, m.unidade)}`}
+      {textoParaExibir(m) ?? `${nomeDoResultado(m.id) ?? m.id}: ${grau(m.graus, m.unidade)}`}
       {ehMedidaParaConfirmar(m.id) && <span className="text-muted-foreground"> ({ROTULO_CONFIRMAR})</span>}
       {pontosEstimados && <span className="text-muted-foreground" data-testid="pontos-estimados"> ({ROTULO_PONTOS_ESTIMADOS})</span>}
     </>
@@ -137,7 +139,16 @@ export default function ResumoSessao({
                 </span>
               </div>
               {p.medidas.length > 0
-                ? <ul className="mt-1 space-y-0.5 text-xs tabular-nums">{p.medidas.map((m) => <li key={m.id}><TextoDaMedida m={m} /></li>)}</ul>
+                ? (
+                  <ul className="mt-1 space-y-0.5 text-xs tabular-nums">
+                    {agruparPorRegiao(p.medidas).map((g) => (
+                      <Fragment key={g.regiao?.id ?? 'sem-regiao'}>
+                        {g.regiao && <li className="pt-1 text-[10px] font-semibold uppercase tracking-wide text-primary">{g.regiao.nome}</li>}
+                        {g.itens.map((m) => <li key={m.id}><TextoDaMedida m={m} /></li>)}
+                      </Fragment>
+                    ))}
+                  </ul>
+                )
                 : <p className="mt-1 text-xs text-muted-foreground">{p.estado === 'pulada' ? 'Posição pulada nesta sessão.' : 'Ainda sem medidas nesta posição.'}</p>}
               <Button type="button" variant="ghost" size="sm" className="mt-1 h-10 px-2 text-xs" onClick={() => aoIr(p.posicao)}>
                 {p.medidas.length > 0 ? 'Abrir esta posição' : 'Fazer esta posição'}

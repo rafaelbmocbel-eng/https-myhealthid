@@ -26,6 +26,9 @@ export function contextoDesenho(w: number, h: number, estilo: EstiloMarcacao, o:
 
 export interface Halo { cor: string; largura: number }
 
+/** Uma linha de texto de uma etiqueta: `y` é a linha de base e `x` o começo do texto (ou o centro, em `alinhar: 'centro'`). */
+export interface TextoDaEtiqueta { texto: string; x: number; y: number; fonte: number; negrito: boolean; cor: string; alinhar: 'inicio' | 'centro' }
+
 export type ItemDesenho =
   | { tipo: 'reta'; a: Ponto; b: Ponto; largura: number; cor: string; tracejado?: [number, number]; opacidade?: number; halo?: Halo; grupo?: string }
   | { tipo: 'arco'; path: string; centro: Ponto; raio: number; inicio: number; delta: number; largura: number; cor: string; halo?: Halo; grupo?: string }
@@ -33,6 +36,12 @@ export type ItemDesenho =
   | {
     tipo: 'rotulo'; texto: string; x: number; y: number; largura: number; altura: number; fonte: number;
     fundo?: string; borda: string; larguraBorda: number; cor: string; contorno?: string; larguraContorno: number; grupo?: string;
+  }
+  | {
+    /** Caixa escura com texto, fora do corpo, ligada por uma linha a um ponto da foto (`guia`); `x` e `y` são o canto de cima. Também serve de selo (D/E). */
+    tipo: 'etiqueta'; x: number; y: number; largura: number; altura: number; raio: number;
+    fundo: string; borda: string; larguraBorda: number; guia?: { de: Ponto; ate: Ponto; cor: string; largura: number };
+    textos: TextoDaEtiqueta[]; grupo?: string;
   };
 
 export type PapelPonto = 'a' | 'b' | 'v';
@@ -455,7 +464,7 @@ export function itensDeEstimativa(p: Ponto[], texto: string, c: ContextoDesenho,
   return [itemReta(p[0], p[1], c, { tracejada: true, grupo: g }), ...rotuloNoMeio(texto, p[0], p[1], menor, g)];
 }
 
-const CAMADA: Record<ItemDesenho['tipo'], number> = { reta: 0, arco: 1, ponto: 2, rotulo: 3 };
+const CAMADA: Record<ItemDesenho['tipo'], number> = { reta: 0, arco: 1, ponto: 2, rotulo: 3, etiqueta: 4 };
 
 /** Põe retas e arcos por baixo, depois os pontos e, por cima de tudo, os rótulos (ordem estável). */
 export function ordenarCamadas(itens: ItemDesenho[]): ItemDesenho[] {

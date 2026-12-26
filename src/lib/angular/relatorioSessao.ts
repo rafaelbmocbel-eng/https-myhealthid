@@ -4,6 +4,9 @@ import { molduraEmTodasPaginas } from '@/lib/pdf/moldura';
 import { nomeDocumento } from '@/lib/pdf/entrega';
 import { POSICOES_DA_NOTA, ROTULO_POSICAO_DA_NOTA, grau, parearMedidas, sentidoDe, variacaoTexto, type LinhaPareada, type MedidaSalva, type PosicaoDaNota, type UnidadeMedida } from './comparar';
 import { nomeDoResultado } from './medidas';
+import {
+  LEGENDA_DO_RESUMO, TEXTO_DA_CONFERENCIA, TEXTO_DA_CONFERENCIA_SEM_ALERTA, TITULO_DA_CONFERENCIA, resumoPorRegiao, type CelulaDoResumo, type PosicaoDeFoto, type TomDaCelula,
+} from './resumoPorRegiao';
 import { ROTULO_CONFIRMAR, ehMedidaParaConfirmar, fraseDosPontos, type PontosDaPosicao } from './sessao';
 import { VISTAS_DA_SESSAO, paresDireitoEsquerdo, type ParDireitoEsquerdo, type PosicaoPostural } from './tiposSessao';
 import { TEXTO_SECAO_MUSCULOS, TEXTO_SECAO_MUSCULOS_VAZIA, notasDaSecaoDeMusculos, secaoDeMusculos } from './laudoPostural';
@@ -51,7 +54,9 @@ export interface DadosRelatorioSessao {
 /** Largura (px) a que as fotos devem chegar ao PDF: quatro fotos maiores deixam o arquivo pesado para mandar no WhatsApp. A tela deve montar a foto já nesta largura (`imagemParaPdf(analise, estilo, LARGURA_MAX_FOTO_PDF)`); aqui ela só é reduzida de novo se vier maior. */
 export const LARGURA_MAX_FOTO_PDF = 800;
 
-export const FRASE_RODAPE_SESSAO = 'Estimativa por foto, não é diagnóstico nem substitui a avaliação do profissional. Para acompanhar a evolução, repita nas mesmas condições: mesma distância, altura da câmera e roupa. O relatório mostra só a medida, o lado e a variação numérica, sem valor de referência.';
+export const FRASE_RODAPE_SESSAO = 'Estimativa por foto, não é diagnóstico nem substitui a avaliação do profissional. Para acompanhar a evolução, repita nas mesmas condições: mesma distância, altura da câmera e roupa. O relatório mostra a medida, o lado e a variação numérica; a coluna Referência traz o ideal geométrico e, só quando há fonte publicada, a faixa do estudo.';
+
+export const TITULO_RESUMO_POR_REGIAO = 'Resumo por região (da cabeça aos pés)';
 
 export const NOTA_MEMBROS_SUPERIORES = 'Ângulos projetados no plano da foto, que é em duas dimensões: estimativa a confirmar. Pontos sugeridos pela detecção automática são o centro da articulação que o modelo marca, não o ponto ósseo; os demais foram marcados à mão. A diferença é direito menos esquerdo, só aritmética: não classifica nenhum dos lados.';
 
@@ -196,7 +201,6 @@ const ALTURA_MAX_CAIXA = LIMITE - TOPO - 5;
 const ALTURA_FOTO = 95;
 /** A foto só encolhe para caber no que resta da página até este tamanho; abaixo disso o bloco vai para a página seguinte. */
 const ALTURA_FOTO_MIN = 70;
-const ALTURA_MINIATURA = 56;
 /** Respiro acima de cada título de seção (fora do topo da página). */
 const RESPIRO_TITULO = 4.5;
 const ALT_CAB = 7;
@@ -204,19 +208,54 @@ const ALT_MIN = 6.4;
 const LH = 3.9;
 const LH_SUB = 3.1;
 const CINZA = 110;
+const NOME_DA_COLUNA: Record<PosicaoDeFoto, string> = { frente: 'Frente', perfil_d: 'Perfil D', perfil_e: 'Perfil E', costas: 'Costas', perfil_sem_lado: 'Perfil' };
+/** Largura (mm) de cada coluna de posição na tabela-resumo: dá para "178,3° / 179,7°" (direito / esquerdo) em frente e costas. */
+const LARGURA_DA_COLUNA: Record<PosicaoDeFoto, number> = { frente: 26, perfil_d: 21, perfil_e: 21, costas: 26, perfil_sem_lado: 21 };
+const LARGURA_MIN_MEDIDA = 35;
+const LARGURA_MAX_REFERENCIA = 64;
+const FUNDO_ALERTA: [number, number, number] = [255, 241, 200];
+const COR_DA_MARCA_DE_ALERTA: [number, number, number] = [200, 110, 0];
+/** Cinza do número por tom: o que está alinhado esmaece, para o olho achar o que não está; "—" some. */
+const CINZA_DO_TOM: Record<TomDaCelula, number> = { vazio: 150, normal: 20, alinhado: 95, alerta: 20 };
+const TAM_RESUMO = 8.5;
+const LH_RESUMO = 3.7;
+const TAM_REFERENCIA = 7;
+const LH_REFERENCIA = 3;
 
-interface Coluna { titulo: string; x: number; w: number }
-interface Celula { linhas: string[]; sub?: string[]; negrito?: boolean }
+interface OpcoesDaCelula { sub?: string; negrito?: boolean; tam?: number; lh?: number; cinza?: number; alerta?: boolean }
+
+/** `x` e `w` são onde o texto começa e a largura em que ele quebra; `x0` e `w0`, a coluna inteira, para pintar o fundo de uma célula em destaque. */
+interface Coluna { titulo: string; x: number; w: number; x0?: number; w0?: number }
+interface Celula {
+  linhas: string[];
+  sub?: string[];
+  negrito?: boolean;
+  /** Corpo e entrelinha menores, para a tabela-resumo; sem isto valem 9 pt e `LH`. */
+  tam?: number;
+  lh?: number;
+  /** Cinza do texto (0 preto, 255 branco); sem isto, 20. */
+  cinza?: number;
+  /** Fundo amarelo e a marca "!" no canto: a medida que difere entre duas vistas. */
+  alerta?: boolean;
+}
 type LinhaTabela = { faixa: string } | { celulas: Celula[] };
 
 const alturaDaLinha = (l: LinhaTabela) => {
   if ('faixa' in l) return 6;
-  const miolo = Math.max(...l.celulas.map((c) => 4.4 + (c.linhas.length - 1) * LH + (c.sub?.length ? 3 + (c.sub.length - 1) * LH_SUB : 0)));
+  const miolo = Math.max(...l.celulas.map((c) => 4.4 + (c.linhas.length - 1) * (c.lh ?? LH) + (c.sub?.length ? 3 + (c.sub.length - 1) * LH_SUB : 0)));
   return Math.max(ALT_MIN, miolo + 2);
 };
 
+/** Um parágrafo da caixa de texto: só linhas, ou um rótulo em negrito seguido da primeira linha (as demais começam na margem). */
+type Paragrafo = string[] | { rotulo: string; linhas: string[] };
+const linhasDo = (p: Paragrafo) => (Array.isArray(p) ? p : p.linhas);
+
 /** Altura da caixa de texto: o texto começa 5 mm abaixo do topo, `lh` entre linhas, 1,6 mm entre parágrafos e 2,8 mm de folga embaixo. */
-const alturaDaCaixa = (ps: string[][], lh: number) => 5 + (ps.reduce((s, p) => s + p.length, 0) - 1) * lh + (ps.length - 1) * 1.6 + 2.8;
+const alturaDaCaixa = (ps: Paragrafo[], lh: number) => 5 + (ps.reduce((s, p) => s + linhasDo(p).length, 0) - 1) * lh + (ps.length - 1) * 1.6 + 2.8;
+
+interface CoresDaCaixa { fundo: [number, number, number]; borda: [number, number, number]; barra: [number, number, number] }
+const CORES_NORMAIS: CoresDaCaixa = { fundo: [247, 249, 252], borda: BORDA, barra: AZUL };
+const CORES_DE_ALERTA: CoresDaCaixa = { fundo: [255, 248, 225], borda: [226, 190, 96], barra: COR_DA_MARCA_DE_ALERTA };
 
 const dataArquivo = (br: string) => br.split('/').reverse().join('-');
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -234,6 +273,23 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
   const quebrar = (txt: string, largura: number, tamanho: number, negrito = false) => {
     doc.setFont('helvetica', negrito ? 'bold' : 'normal'); doc.setFontSize(tamanho);
     return doc.splitTextToSize(seguro(txt), largura) as string[];
+  };
+
+  /** Frase com o rótulo em negrito na frente: a primeira linha cabe ao lado dele, as outras usam a largura toda. */
+  const quebrarComRotulo = (rotulo: string, detalhe: string, largura: number, tamanho: number): Paragrafo => {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(tamanho);
+    const lugarDoRotulo = doc.getTextWidth(`${seguro(rotulo)}: `);
+    doc.setFont('helvetica', 'normal');
+    const palavras = seguro(detalhe).split(/\s+/).filter(Boolean);
+    const linhas: string[] = [];
+    let atual = '';
+    for (const palavra of palavras) {
+      const tentativa = atual ? `${atual} ${palavra}` : palavra;
+      const limite = linhas.length === 0 ? largura - lugarDoRotulo : largura;
+      if (atual && doc.getTextWidth(tentativa) > limite) { linhas.push(atual); atual = palavra; } else { atual = tentativa; }
+    }
+    if (atual) linhas.push(atual);
+    return { rotulo, linhas };
   };
 
   const feitas = vistas.filter((v) => v.medidas.length > 0);
@@ -265,7 +321,7 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
   };
 
   // Caixa com barra azul, no estilo da "Leitura" do relatório de uma vista. Quem a chama abre a seção com a altura da caixa inteira (`secao`), então ela só continua na página seguinte se for maior que uma página.
-  const caixaDeTexto = (paragrafos: string[][], tamanho: number, lh: number) => {
+  const caixaDeTexto = (paragrafos: Paragrafo[], tamanho: number, lh: number, cores: CoresDaCaixa = CORES_NORMAIS) => {
     let i = 0;
     while (i < paragrafos.length) {
       garantir(alturaDaCaixa([paragrafos[i]], lh));
@@ -273,19 +329,38 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
       while (j < paragrafos.length && y + alturaDaCaixa(paragrafos.slice(i, j + 1), lh) <= LIMITE) j++;
       const grupo = paragrafos.slice(i, j);
       const altBox = alturaDaCaixa(grupo, lh);
-      doc.setFillColor(247, 249, 252); doc.setDrawColor(...BORDA); doc.setLineWidth(0.3);
+      doc.setFillColor(...cores.fundo); doc.setDrawColor(...cores.borda); doc.setLineWidth(0.3);
       doc.roundedRect(M, y, LARG, altBox, 2.2, 2.2, 'FD');
-      doc.setFillColor(...AZUL); doc.roundedRect(M, y, 1.4, altBox, 0.7, 0.7, 'F');
+      doc.setFillColor(...cores.barra); doc.roundedRect(M, y, 1.4, altBox, 0.7, 0.7, 'F');
       doc.setFont('helvetica', 'normal'); doc.setFontSize(tamanho); doc.setTextColor(20);
       let yy = y + 5;
       for (const p of grupo) {
-        for (const ln of p) { doc.text(ln, M + 6, yy); yy += lh; }
-        yy += 1.6;
+        const linhas = linhasDo(p);
+        linhas.forEach((ln, q) => {
+          if (q === 0 && !Array.isArray(p)) {
+            doc.setFont('helvetica', 'bold');
+            const rotulo = `${seguro(p.rotulo)}: `;
+            const lugarDoRotulo = doc.getTextWidth(rotulo);
+            doc.text(rotulo, M + 6, yy);
+            doc.setFont('helvetica', 'normal');
+            doc.text(ln, M + 6 + lugarDoRotulo, yy);
+            return;
+          }
+          doc.text(ln, M + 6, yy + q * lh);
+        });
+        yy += linhas.length * lh + 1.6;
       }
       y += altBox + 3;
       i = j;
       if (i < paragrafos.length) novaPagina();
     }
+  };
+
+  /** Círculo âmbar com "!" (a Helvetica não desenha o triângulo de aviso), centrado em (cx, cy). */
+  const marcaDeAlerta = (cx: number, cy: number) => {
+    doc.setFillColor(...COR_DA_MARCA_DE_ALERTA); doc.circle(cx, cy, 1.2, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(6); doc.setTextColor(255);
+    doc.text('!', cx, cy + 0.8, { align: 'center' });
   };
 
   const tabela = (colunas: Coluna[], linhas: LinhaTabela[]) => {
@@ -315,12 +390,17 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
           t(l.faixa, M + 4, yy + 4.1);
         } else {
           l.celulas.forEach((c, n) => {
-            const x = colunas[n].x;
-            doc.setFont('helvetica', c.negrito ? 'bold' : 'normal'); doc.setFontSize(9); doc.setTextColor(20);
-            c.linhas.forEach((ln, q) => doc.text(ln, x, yy + 4.4 + q * LH));
+            const { x, x0, w0 } = colunas[n];
+            const lh = c.lh ?? LH;
+            if (c.alerta && x0 !== undefined && w0 !== undefined) {
+              doc.setFillColor(...FUNDO_ALERTA); doc.rect(x0 + 0.2, yy + 0.2, w0 - 0.4, alturas[k] - 0.4, 'F');
+              marcaDeAlerta(x0 + w0 - 2.2, yy + 2.6);
+            }
+            doc.setFont('helvetica', c.negrito ? 'bold' : 'normal'); doc.setFontSize(c.tam ?? 9); doc.setTextColor(c.cinza ?? 20);
+            c.linhas.forEach((ln, q) => doc.text(ln, x, yy + 4.4 + q * lh));
             if (c.sub?.length) {
               doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(CINZA);
-              const base = yy + 4.4 + (c.linhas.length - 1) * LH + 3;
+              const base = yy + 4.4 + (c.linhas.length - 1) * lh + 3;
               c.sub.forEach((ln, q) => doc.text(ln, x, base + q * LH_SUB));
             }
           });
@@ -335,10 +415,14 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
     y += 3;
   };
 
-  const celula = (txt: string, largura: number, o: { sub?: string; negrito?: boolean } = {}): Celula => ({
-    linhas: quebrar(txt, largura, 9, o.negrito),
+  const celula = (txt: string, largura: number, o: OpcoesDaCelula = {}): Celula => ({
+    linhas: quebrar(txt, largura, o.tam ?? 9, o.negrito),
     ...(o.sub ? { sub: quebrar(o.sub, largura, 7) } : {}),
     ...(o.negrito ? { negrito: true } : {}),
+    ...(o.tam ? { tam: o.tam } : {}),
+    ...(o.lh ? { lh: o.lh } : {}),
+    ...(o.cinza !== undefined ? { cinza: o.cinza } : {}),
+    ...(o.alerta ? { alerta: true } : {}),
   });
 
   const rotuloDoSentido = (m: MedidaSalva | null) => (m ? sentidoDe(m)?.rotulo : undefined);
@@ -379,57 +463,72 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
     for (const aviso of d.avisosGerais ?? []) nota(aviso);
   }
 
-  // --- Faixa de miniaturas -------------------------------------------------
-  const comFoto = vistas.flatMap((v, i) => (fotos[i] ? [{ v, foto: fotos[i] as FotoPronta, i }] : []));
-  if (comFoto.length > 1) {
-    const gap = 4, cw = (LARG - 3 * gap) / 4;
-    const rotuloH = 3.4 + 1.5;
-    const medidasMiniatura = (foto: FotoPronta) => {
-      let w = Math.min(cw - 3, ALTURA_MINIATURA * foto.proporcao);
-      let h = w / foto.proporcao;
-      if (h > ALTURA_MINIATURA) { h = ALTURA_MINIATURA; w = h * foto.proporcao; }
-      return { w, h };
-    };
-    const alturaDaFaixa = (itens: typeof comFoto) => Math.max(...itens.map((c) => medidasMiniatura(c.foto).h)) + 2.4 + 3.6 + rotuloH;
-    secao('Fotos da sessão', alturaDaFaixa(comFoto.slice(0, 4)));
-    for (let i = 0; i < comFoto.length; i += 4) {
-      const linha = comFoto.slice(i, i + 4);
-      const altLinha = alturaDaFaixa(linha);
-      if (i > 0) garantir(altLinha);
-      linha.forEach(({ v, foto, i: idx }, k) => {
-        const x0 = M + k * (cw + gap);
-        const { w, h } = medidasMiniatura(foto);
-        const x = x0 + (cw - w) / 2;
-        doc.setFillColor(255, 255, 255); doc.setDrawColor(...BORDA); doc.setLineWidth(0.3);
-        doc.roundedRect(x - 1.2, y, w + 2.4, h + 2.4, 2, 2, 'FD');
-        doc.addImage(foto.url, foto.formato, x, y + 1.2, w, h, `foto-${idx}`, 'FAST');
-        quebrar(v.vistaNome, cw, 8, true).slice(0, 2).forEach((ln, q) => {
-          doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(60);
-          doc.text(ln, x0 + cw / 2, y + h + 2.4 + 3.6 + q * 3.4, { align: 'center' });
-        });
-      });
-      doc.setTextColor(20);
-      y += altLinha + 2;
+  // --- Resumo por região --------------------------------------------------
+  const resumo = resumoPorRegiao(vistas.map((v) => ({ posicao: v.posicao, medidas: v.medidas })), { idadeAnos: d.idadeAnos });
+  if (resumo.grupos.length) {
+    const larguras = resumo.colunas.map((p) => LARGURA_DA_COLUNA[p]);
+    const somaDados = larguras.reduce((n, w) => n + w, 0);
+    const larguraRef = Math.min(LARGURA_MAX_REFERENCIA, LARG - LARGURA_MIN_MEDIDA - somaDados);
+    const colunas: Coluna[] = [];
+    let x = M;
+    for (const [titulo, largura] of [['Medida', LARG - somaDados - larguraRef], ...resumo.colunas.map((p, i): [string, number] => [NOME_DA_COLUNA[p], larguras[i]]), ['Referência', larguraRef]] as [string, number][]) {
+      colunas.push({ titulo, x: x + 1.6, w: largura - 2.6, x0: x, w0: largura });
+      x += largura;
     }
+    const celulaDoResumo = (c: CelulaDoResumo, largura: number) => {
+      const alerta = c.tom === 'alerta';
+      return celula(c.texto, alerta ? largura - 3.2 : largura, { tam: TAM_RESUMO, lh: LH_RESUMO, sub: c.sub, cinza: CINZA_DO_TOM[c.tom], alerta });
+    };
+    const linhas = resumo.grupos.flatMap((g): LinhaTabela[] => [
+      { faixa: g.titulo },
+      ...g.linhas.map((l): LinhaTabela => ({
+        celulas: [
+          celula(l.nome, colunas[0].w, { tam: TAM_RESUMO, lh: LH_RESUMO, sub: l.pedeConfirmar ? ROTULO_CONFIRMAR : undefined }),
+          ...l.celulas.map((c, i) => celulaDoResumo(c, colunas[i + 1].w)),
+          celula(l.referencia, colunas[colunas.length - 1].w - 1.2, { tam: TAM_REFERENCIA, lh: LH_REFERENCIA, cinza: 70 }),
+        ],
+      })),
+    ]);
+    const inicio = linhas.slice(0, 3).reduce((n, l) => n + alturaDaLinha(l), 0);
+    secao(TITULO_RESUMO_POR_REGIAO, ALT_CAB + inicio);
+    tabela(colunas, linhas);
+
+    if (resumo.conferencia.comparadas > 0) {
+      const { alertas } = resumo.conferencia;
+      const paragrafos: Paragrafo[] = alertas.length
+        ? [quebrar(TEXTO_DA_CONFERENCIA, LARG - 12, 8.2), ...alertas.map((a) => quebrarComRotulo(a.rotulo, a.detalhe, LARG - 12, 8.2))]
+        : [quebrar(TEXTO_DA_CONFERENCIA_SEM_ALERTA, LARG - 12, 8.2)];
+      secao(TITULO_DA_CONFERENCIA, Math.min(alturaDaCaixa(paragrafos, 3.7), ALTURA_MAX_CAIXA));
+      caixaDeTexto(paragrafos, 8.2, 3.7, alertas.length ? CORES_DE_ALERTA : CORES_NORMAIS);
+    }
+    nota(LEGENDA_DO_RESUMO);
+    for (const f of resumo.fontes) nota(`[${f.numero}] ${f.texto}`);
   }
 
   // --- Um bloco por posição ------------------------------------------------
   vistas.forEach((v, idx) => {
     const foto = fotos[idx];
-    const pares = parearMedidas(v.anterior?.medidas ?? [], v.medidas);
+    const comAntes = !!v.anterior;
+    const pares = comAntes ? parearMedidas(v.anterior?.medidas ?? [], v.medidas) : [];
     const linhas = pares.filter((l) => l.depois);
     const soAntes = pares.filter((l) => !l.depois && l.antes);
-    const comAntes = !!v.anterior;
     const dataAnterior = v.anterior?.data?.trim() ?? '';
     const primeirasLinhas = linhas.length ? Math.min(linhas.length, 3) * ALT_MIN : 8;
+    const comoFoiMedido = [
+      quebrar(`Método: ${fraseDoMetodo(v.metodo, v.pontos)}`, LARG - 12, 8.2),
+      quebrar(`Correção de nível: ${v.notaNivel?.trim() || FRASE_NIVEL_AUSENTE}`, LARG - 12, 8.2),
+    ];
+    const alturaComo = RESPIRO_TITULO + 5 + alturaDaCaixa(comoFoiMedido, 3.7);
 
-    // Título, foto e as primeiras linhas da tabela ficam juntos. Se a foto inteira não cabe no que resta da página mas uma foto menor cabe, ela encolhe em vez de deixar a página vazia.
+    // A foto fica junto do que vem logo depois dela: as primeiras linhas da comparação com a avaliação anterior ou, sem ela, o "Como foi medido".
+    // Se a foto inteira não cabe no que resta da página mas uma foto menor cabe, ela encolhe em vez de deixar a página vazia.
+    const junto = comAntes ? ALT_CAB + primeirasLinhas : alturaComo;
     let fotoH = foto ? Math.min(ALTURA_FOTO, LARG / foto.proporcao) : 0;
     if (foto) {
-      const resto = LIMITE - y - RESPIRO_TITULO - 5 - ALT_CAB - primeirasLinhas - 7;
+      const resto = LIMITE - y - RESPIRO_TITULO - 5 - junto - 7;
       if (y > TOPO + 0.5 && fotoH > resto && resto >= ALTURA_FOTO_MIN) fotoH = Math.floor(resto * 10) / 10;
     }
-    secao(v.vistaNome, (foto ? fotoH + 7 : 6) + ALT_CAB + primeirasLinhas);
+    secao(v.vistaNome, (foto ? fotoH + 7 : 6) + junto);
 
     if (foto) {
       const h = fotoH, w = h * foto.proporcao;
@@ -442,39 +541,29 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
       nota(v.imagem ? 'Não foi possível incluir a foto neste relatório.' : 'Foto não incluída neste relatório (a foto não fica guardada no prontuário).');
     }
 
-    if (!linhas.length) {
+    if (!v.medidas.length) {
       nota('Nenhuma medida registrada nesta posição.', 8.5);
-    } else {
-      const colunas: Coluna[] = comAntes
-        ? [{ titulo: 'Medida', x: M + 4, w: 80 }, { titulo: 'Agora', x: M + 88, w: 29 }, { titulo: dataAnterior ? `Antes (${dataAnterior})` : 'Antes', x: M + 120, w: 32 }, { titulo: 'Variação', x: M + 154, w: 26 }]
-        : [{ titulo: 'Medida', x: M + 4, w: 108 }, { titulo: 'Agora', x: M + 116, w: 60 }];
+    } else if (comAntes) {
+      const colunas: Coluna[] = [{ titulo: 'Medida', x: M + 4, w: 80 }, { titulo: 'Agora', x: M + 88, w: 29 }, { titulo: dataAnterior ? `Antes (${dataAnterior})` : 'Antes', x: M + 120, w: 32 }, { titulo: 'Variação', x: M + 154, w: 26 }];
       tabela(colunas, linhas.map((l) => {
         const agora = l.depois!;
-        const celulas = [celula(l.nome, colunas[0].w - 2, { sub: ehMedidaParaConfirmar(l.id) ? ROTULO_CONFIRMAR : undefined }), celula(grau(agora.graus, agora.unidade), colunas[1].w - 2, { sub: rotuloDoSentido(agora) })];
-        if (comAntes) celulas.push(celula(l.antes ? grau(l.antes.graus, l.antes.unidade) : '—', colunas[2].w - 2, { sub: rotuloDoSentido(l.antes) }), variacaoDaLinha(l, colunas[3].w - 2, celula));
-        return { celulas };
+        return {
+          celulas: [
+            celula(l.nome, colunas[0].w - 2, { sub: ehMedidaParaConfirmar(l.id) ? ROTULO_CONFIRMAR : undefined }),
+            celula(grau(agora.graus, agora.unidade), colunas[1].w - 2, { sub: rotuloDoSentido(agora) }),
+            celula(l.antes ? grau(l.antes.graus, l.antes.unidade) : '—', colunas[2].w - 2, { sub: rotuloDoSentido(l.antes) }),
+            variacaoDaLinha(l, colunas[3].w - 2, celula),
+          ],
+        };
       }));
-      if (comAntes && !dataAnterior) nota('Data da avaliação anterior não informada.');
-      if (comAntes) {
-        nota('A variação é só a diferença numérica entre as duas avaliações (agora menos antes): não indica melhora nem piora. Se o lado mudou ou as unidades são diferentes, ela não é calculada.');
-      }
+      if (!dataAnterior) nota('Data da avaliação anterior não informada.');
+      nota('A variação é só a diferença numérica entre as duas avaliações (agora menos antes): não indica melhora nem piora. Se o lado mudou ou as unidades são diferentes, ela não é calculada.');
       if (soAntes.length) {
         nota(`Marcadas só na avaliação anterior (não marcadas agora): ${soAntes.map((l) => l.nome).join('; ')}.`);
       }
     }
     for (const aviso of v.avisos ?? []) nota(aviso);
 
-    // Leitura: o texto de cada medida traz o lado, que o número sozinho não mostra.
-    const leitura = linhas.filter((l) => l.depois?.texto).map((l) => quebrar(`${l.depois!.texto!}${ehMedidaParaConfirmar(l.id) ? ` (${ROTULO_CONFIRMAR})` : ''}`, LARG - 12, 8.6));
-    if (leitura.length) {
-      secao('Leitura', Math.min(alturaDaCaixa(leitura, 4), ALTURA_MAX_CAIXA));
-      caixaDeTexto(leitura, 8.6, 4);
-    }
-
-    const comoFoiMedido = [
-      quebrar(`Método: ${fraseDoMetodo(v.metodo, v.pontos)}`, LARG - 12, 8.2),
-      quebrar(`Correção de nível: ${v.notaNivel?.trim() || FRASE_NIVEL_AUSENTE}`, LARG - 12, 8.2),
-    ];
     secao('Como foi medido', alturaDaCaixa(comoFoiMedido, 3.7));
     caixaDeTexto(comoFoiMedido, 8.2, 3.7);
   });

@@ -108,8 +108,9 @@ export function EditorDaFoto({
   const kEstilo = escalaDoEstilo(foto.w, foto.h, zoom);
   const pxPorUnidade = larguraTela > 0 ? larguraTela / foto.w : 0;
   const itensTela = useMemo(
-    () => itensDaAnalise(analise, estilo, { k: escalaNaTela(kEstilo, pxPorUnidade, estilo.tamanhoRotulo), espMinima: pxPorUnidade > 0 ? (estilo.espessura * ESP_MIN_TELA_PX) / pxPorUnidade : 0, estimativas: true }),
-    [analise, estilo, kEstilo, pxPorUnidade],
+    // As etiquetas das margens são da foto inteira: com zoom elas saem da tela, e o número volta para junto do ponto que está sendo ajustado.
+    () => itensDaAnalise(analise, estilo, { k: escalaNaTela(kEstilo, pxPorUnidade, estilo.tamanhoRotulo), espMinima: pxPorUnidade > 0 ? (estilo.espessura * ESP_MIN_TELA_PX) / pxPorUnidade : 0, estimativas: true, etiquetas: zoom <= 1 }),
+    [analise, estilo, kEstilo, pxPorUnidade, zoom],
   );
   const opacidadePorGrupo = useMemo(
     () => (semAlcas ? undefined : Object.fromEntries(disponiveis.filter((m) => m.id !== medidaAtiva.id).map((m) => [m.id, 0.6]))),

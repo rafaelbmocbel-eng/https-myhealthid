@@ -402,8 +402,13 @@ describe('ehMedidaParaConfirmar: quais medidas saem com "estimativa: confirme"',
     for (const id of ['quadril-perfil-d', 'tornozelo-perfil-e', 'quadril-perfil-cm']) expect(ehMedidaParaConfirmar(id), id).toBe(false);
   });
 
-  it('as demais não ganham a marca: o joelho de frente e de costas (valgo e varo), a pelve de perfil, ombros, cabeça, tronco, CVA e fio de prumo', () => {
-    for (const id of ['joelho-d', 'joelho-e', 'pelve-perfil', 'ombros', 'ombros-cm', 'cabeca', 'tronco', 'tronco-perfil', 'cva', 'linha-tornozelos', 'perna-vertical', 'prumo-perfil-quadril-cm', 'prumo-frente-ombro-graus', 'livre', 'regua', '']) {
+  it('o ângulo craniovertebral também: a orelha do modelo no lugar do tragus e o C7 vindo do contorno das costas são pontos de partida', () => {
+    expect(ehMedidaParaConfirmar('cva')).toBe(true);
+    expect(ehMedidaParaConfirmar('cva-d')).toBe(false);
+  });
+
+  it('as demais não ganham a marca: o joelho de frente e de costas (valgo e varo), a pelve de perfil, ombros, cabeça, tronco e fio de prumo', () => {
+    for (const id of ['joelho-d', 'joelho-e', 'pelve-perfil', 'ombros', 'ombros-cm', 'cabeca', 'tronco', 'tronco-perfil', 'linha-tornozelos', 'perna-vertical', 'prumo-perfil-quadril-cm', 'prumo-frente-ombro-graus', 'livre', 'regua', '']) {
       expect(ehMedidaParaConfirmar(id), id).toBe(false);
     }
   });

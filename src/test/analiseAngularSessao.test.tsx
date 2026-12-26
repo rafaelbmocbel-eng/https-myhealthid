@@ -225,6 +225,9 @@ const tocar = (x: number, y: number) => {
   fireEvent.pointerDown(svgDaFoto(), { clientX: x, clientY: y, pointerId: 1 });
   fireEvent.pointerUp(svgDaFoto(), { clientX: x, clientY: y, pointerId: 1 });
 };
+// A lista vai da cabeça aos pés e a ferramenta ativa de início é a primeira dela (a cabeça): quem marca os ombros à mão escolhe a ferramenta antes.
+const escolherFerramenta = (nome: string) =>
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Ferramentas de medida' })).getByRole('button', { name: nome }));
 
 // Arrasta o primeiro ponto sugerido (como o dedo do profissional): a posição deixa de estar salva.
 function arrastarUmPonto() {
@@ -504,6 +507,7 @@ describe('marcação automática', () => {
     fireEvent.change(screen.getByLabelText(/Escolher da galeria:/), { target: { files: [arquivo()] } });
     await waitFor(() => expect(h.detectar).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(svgDaFoto()).not.toBeNull());
+    escolherFerramenta('Desnível dos ombros');
     tocar(100, 100);
     tocar(300, 100);
     expect(textoDaLista()).toContain('Linha dos ombros nivelada (0,0°).');
@@ -519,6 +523,7 @@ describe('marcação automática', () => {
     renderizar();
     await carregarFoto(null);
     // Ombros marcados à mão, nivelados (100,100) e (300,100); o Automático acharia 8,5°.
+    escolherFerramenta('Desnível dos ombros');
     tocar(100, 100);
     tocar(300, 100);
     expect(textoDaLista()).toContain('Linha dos ombros nivelada (0,0°).');
@@ -747,8 +752,8 @@ describe('salvar no prontuário', () => {
     fireEvent.click(screen.getByTestId('salvar-posicao'));
     await waitFor(() => expect(notasGravadas()).toHaveLength(1));
     const nota = notasGravadas()[0];
-    // O cotovelo da linha dos cotovelos e o do braço são o mesmo ponto do corpo (o Automático os põe no mesmo lugar): andam juntos.
-    expect(nota.dados_extras.pontos_ajustados).toEqual(['cotovelos', 'braco-d']);
+    // O primeiro ponto da lista (o lóbulo da orelha) é o mesmo da linha da cabeça e do triângulo cabeça × ombros (o Automático os põe no mesmo lugar): andam juntos.
+    expect(nota.dados_extras.pontos_ajustados).toEqual(['cabeca', 'cabeca-ombros']);
     expect(nota.descricao).toContain('Pontos sugeridos por detecção automática (confirmar na foto) em 12 medidas, 2 ajustadas à mão.');
   });
 
@@ -756,6 +761,7 @@ describe('salvar no prontuário', () => {
     prepararGestos();
     renderizar('p1');
     await carregarFoto(null);
+    escolherFerramenta('Desnível dos ombros');
     tocar(100, 100);
     tocar(300, 130);
     fireEvent.click(screen.getByTestId('salvar-posicao'));
@@ -775,6 +781,7 @@ describe('salvar no prontuário', () => {
     fireEvent.change(screen.getByLabelText(/Escolher da galeria:/), { target: { files: [arquivo()] } });
     await waitFor(() => expect(h.detectar).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(svgDaFoto()).not.toBeNull());
+    escolherFerramenta('Desnível dos ombros');
     tocar(100, 100);
     tocar(300, 100);
     liberar(corpoFrente());
@@ -940,7 +947,7 @@ describe('salvar sem enganar: nota sumida, resposta perdida e edição durante a
     await waitFor(() => expect(estadoDaAba(/Frente/)).toBe('salva'));
     expect(operacoes('update')).toHaveLength(1);
     expect(operacoes('insert')).toHaveLength(1);
-    expect(notasGravadas()[0].dados_extras.pontos_ajustados).toEqual(['cotovelos', 'braco-d']);
+    expect(notasGravadas()[0].dados_extras.pontos_ajustados).toEqual(['cabeca', 'cabeca-ombros']);
     expect(fecharAPagina()).toBe(false);
   });
 
@@ -1834,6 +1841,7 @@ describe('pontos estimados: ombros pelo contorno do corpo e pelve por conferir',
     };
     const alcasDaColuna = () => [0, 1, 2, 3, 4].map((i) => centro('curvas-coluna', i));
     const FRASE = 'Os pontos da coluna ficaram onde o contorno das costas na foto indicou as curvas (estimativa de superfície), sem ajuste à mão.';
+    const FRASE_CVA = 'No ângulo craniovertebral, o C7 ficou onde o contorno das costas na foto indicou (estimativa) e a orelha, onde o modelo a sugeriu, sem ajuste à mão.';
 
     it('com a silhueta, o Automático marca os cinco pontos sobre o contorno das costas e as duas curvas saem como estimativa a conferir', async () => {
       h.silhueta = costas();
@@ -1842,11 +1850,23 @@ describe('pontos estimados: ombros pelo contorno do corpo e pelve por conferir',
       for (let i = 1; i < 5; i++) expect(pontos[i].y).toBeGreaterThan(pontos[i - 1].y);
       for (const p of pontos) expect(p.x).toBeLessThan(500);
       const linhas = linhasEstimadas();
-      expect(linhas).toHaveLength(2);
+      expect(linhas).toHaveLength(3);
       expect(linhas.filter((t) => t.startsWith('Cifose torácica'))).toHaveLength(1);
       expect(linhas.filter((t) => t.startsWith('Lordose lombar'))).toHaveLength(1);
+      expect(linhas.filter((t) => t.startsWith('Ângulo craniovertebral'))).toHaveLength(1);
       for (const t of linhas) expect(t).toContain('(estimativa: confira os pontos)');
       expect(textoDaLista()).toMatch(/Cifose torácica \(estimativa de superfície\): \d+,\d° de desvio/);
+    });
+
+    it('o ângulo craniovertebral ganha o C7 do mesmo contorno (logo acima do ombro), com a orelha no lugar do tragus', async () => {
+      h.silhueta = costas();
+      await abrirPerfilDireito();
+      const tragus = centro('cva', 0), c7 = centro('cva', 1);
+      const ombro = centro('curvas-coluna', 0);
+      expect(c7.x).toBeCloseTo(ombro.x, 6);
+      expect(c7.y).toBeCloseTo(ombro.y, 6);
+      expect(c7.y).toBeGreaterThan(tragus.y);
+      expect(c7.x).toBeLessThan(tragus.x);
     });
 
     it('salvar com os pontos como vieram diz na nota que a coluna veio do contorno; ajustar um ponto tira o aviso e a frase', async () => {
@@ -1856,13 +1876,40 @@ describe('pontos estimados: ombros pelo contorno do corpo e pelve por conferir',
       await waitFor(() => expect(notasGravadas()).toHaveLength(1));
       expect(medidasGravadas(notasGravadas()[0])).toContain('curvas-coluna');
       expect(notasGravadas()[0].descricao).toContain(FRASE);
+      expect(notasGravadas()[0].descricao).toContain(FRASE_CVA);
 
       arrastarAlca('curvas-coluna', 1, 8, 0);
+      expect(linhasEstimadas().map((t) => t.split(':')[0])).toEqual(['Ângulo craniovertebral']);
+      arrastarAlca('cva', 1, 6, 0);
       expect(linhasEstimadas()).toHaveLength(0);
       fireEvent.click(screen.getByTestId('salvar-posicao'));
       await waitFor(() => expect(operacoes('update')).toHaveLength(1));
       const nota = operacoes('update')[0].payload as { descricao: string };
       expect(nota.descricao).not.toContain('Os pontos da coluna');
+      expect(nota.descricao).not.toContain('No ângulo craniovertebral');
+    });
+
+    it('arrastar o C7 do ângulo craniovertebral leva junto o primeiro ponto da coluna (é o mesmo ponto do corpo): as duas medidas passam a ser do profissional', async () => {
+      h.silhueta = costas();
+      await abrirPerfilDireito();
+      const antes = centro('curvas-coluna', 0);
+      arrastarAlca('cva', 1, 6, 0);
+      const depois = centro('curvas-coluna', 0);
+      expect(depois.x).not.toBeCloseTo(antes.x, 1);
+      expect(centro('cva', 1).x).toBeCloseTo(depois.x, 6);
+      expect(centro('cva', 1).y).toBeCloseTo(depois.y, 6);
+      expect(linhasEstimadas()).toHaveLength(0);
+      fireEvent.click(screen.getByTestId('salvar-posicao'));
+      await waitFor(() => expect(notasGravadas()).toHaveLength(1));
+      expect(notasGravadas()[0].descricao).not.toContain(FRASE);
+      expect(notasGravadas()[0].descricao).not.toContain('No ângulo craniovertebral');
+    });
+
+    it('arrastar só a orelha deixa o C7 como estimativa: a frase do ângulo craniovertebral continua e a da coluna também', async () => {
+      h.silhueta = costas();
+      await abrirPerfilDireito();
+      arrastarAlca('cva', 0, 0, 5);
+      expect(linhasEstimadas().map((t) => t.split(':')[0]).sort()).toEqual(['Cifose torácica (estimativa de superfície)', 'Lordose lombar (estimativa de superfície)']);
     });
 
     it('sem a silhueta, a coluna fica à mão e o painel "Não marquei" diz o motivo', async () => {
@@ -1890,7 +1937,8 @@ describe('pontos estimados: ombros pelo contorno do corpo e pelve por conferir',
       const pontos = alcasDaColuna();
       for (let i = 1; i < 5; i++) expect(pontos[i].y).toBeGreaterThan(pontos[i - 1].y);
       for (const p of pontos) expect(p.x).toBeGreaterThan(500);
-      expect(linhasEstimadas()).toHaveLength(2);
+      expect(linhasEstimadas()).toHaveLength(3);
+      expect(centro('cva', 1).x).toBeGreaterThan(500);
     });
   });
 });

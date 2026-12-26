@@ -31,6 +31,17 @@ export function ItensSvg({ itens, opacidadePorGrupo }: { itens: ItemDesenho[]; o
         if (it.tipo === 'ponto') {
           return <circle key={i} cx={it.x} cy={it.y} r={it.raio} fill={it.cor} stroke={it.anel} strokeWidth={it.larguraAnel} opacity={opacidadeGrupo} />;
         }
+        if (it.tipo === 'etiqueta') {
+          return (
+            <g key={i} opacity={opacidadeGrupo}>
+              {it.guia && <line x1={it.guia.de.x} y1={it.guia.de.y} x2={it.guia.ate.x} y2={it.guia.ate.y} stroke={it.guia.cor} strokeWidth={it.guia.largura} />}
+              <rect x={it.x} y={it.y} width={it.largura} height={it.altura} rx={it.raio} fill={it.fundo} stroke={it.borda} strokeWidth={it.larguraBorda} />
+              {it.textos.map((t, j) => (
+                <text key={j} x={t.x} y={t.y} textAnchor={t.alinhar === 'centro' ? 'middle' : 'start'} fontFamily={FAMILIA_ROTULO} fontWeight={t.negrito ? 700 : 400} fontSize={t.fonte} fill={t.cor}>{t.texto}</text>
+              ))}
+            </g>
+          );
+        }
         return (
           <g key={i} opacity={opacidadeGrupo}>
             {it.fundo && <rect x={it.x - it.largura / 2} y={it.y - it.altura / 2} width={it.largura} height={it.altura} rx={it.altura / 2} fill={it.fundo} stroke={it.borda} strokeWidth={it.larguraBorda} />}

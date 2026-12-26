@@ -122,11 +122,17 @@ describe('ComparadorFotos', () => {
     expect(screen.queryByRole('button', { name: /Baixar para Instagram/ })).toBeNull();
   });
 
-  it('na edição lista as ferramentas da vista e volta à comparação', () => {
+  it('na edição lista as ferramentas da vista da cabeça aos pés, com a da cabeça ativa, e volta à comparação', () => {
     render(<ComparadorFotos vista="frente" atual={POS} outra={PRE} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Marcar' }));
     const ferramentas = within(screen.getByRole('navigation', { name: 'Ferramentas de medida' }));
-    expect(ferramentas.getByRole('button', { name: 'Desnível dos ombros' })).toHaveAttribute('aria-pressed', 'true');
+    expect(ferramentas.getByRole('button', { name: 'Inclinação da cabeça' })).toHaveAttribute('aria-pressed', 'true');
+    expect(ferramentas.getByRole('button', { name: 'Desnível dos ombros' })).toHaveAttribute('aria-pressed', 'false');
+    const nomes = ferramentas.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(nomes.indexOf('Inclinação da cabeça')).toBeGreaterThanOrEqual(0);
+    expect(nomes.indexOf('Inclinação da cabeça')).toBeLessThan(nomes.indexOf('Desnível dos ombros'));
+    expect(nomes.indexOf('Desnível dos ombros')).toBeLessThan(nomes.indexOf('Desnível da pelve'));
+    expect(nomes.indexOf('Desnível da pelve')).toBeLessThan(nomes.indexOf('Joelho direito'));
     expect(ferramentas.getByRole('button', { name: 'Joelho direito' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ângulo craniovertebral' })).toBeNull();
     fireEvent.click(ferramentas.getByRole('button', { name: 'Joelho direito' }));
@@ -196,14 +202,17 @@ describe('ComparadorFotos: correções de revisão', () => {
   const alcas = (container: HTMLElement) => Array.from(container.querySelectorAll('svg circle[fill="transparent"]')).map((c) => Number(c.getAttribute('r')));
 
   it('o alvo de toque dos pontos é o mesmo marcando ou não: ativa 24 px, as outras 16 px (nunca 5)', () => {
+    const escolherOmbros = () => fireEvent.click(within(screen.getByRole('navigation', { name: 'Ferramentas de medida' })).getByRole('button', { name: 'Desnível dos ombros' }));
     const umPonto = foto({ ombros: [{ x: 100, y: 100 }] });
     const { container, unmount } = render(<ComparadorFotos vista="frente" atual={umPonto} outra={umPonto} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Marcar' }));
+    escolherOmbros();
     expect(alcas(container)).toEqual([24]);
     unmount();
 
     const completo = render(<ComparadorFotos vista="frente" atual={POS} outra={PRE} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Marcar' }));
+    escolherOmbros();
     const raios = alcas(completo.container);
     expect(raios).toContain(24);
     expect(raios).toContain(16);

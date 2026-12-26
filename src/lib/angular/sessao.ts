@@ -258,11 +258,12 @@ export function tituloDaAnaliseLivre(nomeLivre?: string | null): string {
 // Medidas que a tela e o PDF marcam com "estimativa: confirme". Cotovelo, braço, carregamento, punho e escápula: o erro do modelo de pose
 // nesses pontos não foi medido. Pelve e quadris (frente e costas) têm confiabilidade ruim ou heterogênea em pose e o joelho de perfil teve erro
 // grande em foto parada (docs/analise-angular-medidas.md); a linha dos joelhos usa os mesmos centros articulares do modelo, sem validação em foto.
-// A anteriorização da cabeça usa o centro da orelha e do ombro no lugar do tragus e do acrômio, sem validação em foto.
+// A anteriorização da cabeça usa o centro da orelha e do ombro no lugar do tragus e do acrômio, sem validação em foto. O ângulo craniovertebral
+// também troca o tragus pela orelha do modelo, e o C7 sugerido sai do contorno das costas: ponto de partida a conferir, não a vértebra.
 // O quadril e o tornozelo de perfil (tronco × coxa e perna × pé) usam os mesmos centros articulares do modelo e, no tornozelo, o calcanhar e a ponta do pé:
 // os estudos acham o maior erro nas articulações de baixo e nenhum mediu o modelo em foto parada de perfil.
 // O joelho de frente e de costas (`joelho-d`, `joelho-e`) e a pelve de perfil ficam de fora.
-const PARA_CONFIRMAR = /^((cotovelos?|braco|carregamento|punho|escapulas?)(-|$)|(quadris|pelve|pelve-cm|linha-joelhos|joelho|quadril-perfil|tornozelo-perfil|cabeca-anterior|cabeca-anterior-cm)$)/;
+const PARA_CONFIRMAR = /^((cotovelos?|braco|carregamento|punho|escapulas?)(-|$)|(quadris|pelve|pelve-cm|linha-joelhos|joelho|quadril-perfil|tornozelo-perfil|cabeca-anterior|cabeca-anterior-cm|cva)$)/;
 
 export const ROTULO_CONFIRMAR = 'estimativa: confirme';
 
@@ -314,6 +315,8 @@ const MEDIDAS_COM_PONTO_DA_CABECA = ['cabeca', 'cabeca-ombros'];
 const MEDIDA_COM_PONTO_ESTIMADO = 'pelve';
 /** O modelo não marca a coluna: os cinco pontos das curvas saem do contorno das costas na foto. */
 const MEDIDA_DA_COLUNA = 'curvas-coluna';
+/** O modelo também não marca o C7: no ângulo craniovertebral ele sai do mesmo contorno. */
+const MEDIDA_DO_C7 = 'cva';
 
 /**
  * Frase do método de uma posição: diz em quantas medidas o modelo sugeriu os pontos, quantas dessas o profissional ajustou à mão e quantas
@@ -333,7 +336,8 @@ export function fraseDosPontos(metodo: MetodoAnalise, pontos?: PontosDaPosicao |
   const cabeca = semAjuste(MEDIDAS_COM_PONTO_DA_CABECA) ? ' Os pontos da cabeça ficaram onde o modelo os sugeriu, sem ajuste para o lóbulo da orelha.' : '';
   const pelve = pontos.sugeridas.includes(MEDIDA_COM_PONTO_ESTIMADO) ? ' Na pelve, o modelo não marca a crista ilíaca: os pontos partiram de uma estimativa pelas proporções do corpo e a posição final é a marcada à mão pelo profissional.' : '';
   const coluna = semAjuste([MEDIDA_DA_COLUNA], true) ? ' Os pontos da coluna ficaram onde o contorno das costas na foto indicou as curvas (estimativa de superfície), sem ajuste à mão.' : '';
-  return `${base} em ${n} ${n === 1 ? 'medida' : 'medidas'}, ${ajuste}${soMao}.${ombrosDoContorno}${ombrosDoModelo}${cabeca}${pelve}${coluna}`;
+  const c7 = semAjuste([MEDIDA_DO_C7], true) ? ' No ângulo craniovertebral, o C7 ficou onde o contorno das costas na foto indicou (estimativa) e a orelha, onde o modelo a sugeriu, sem ajuste à mão.' : '';
+  return `${base} em ${n} ${n === 1 ? 'medida' : 'medidas'}, ${ajuste}${soMao}.${ombrosDoContorno}${ombrosDoModelo}${cabeca}${pelve}${coluna}${c7}`;
 }
 
 /** Texto do prontuário. Não afirma que o profissional conferiu os pontos: isso o aplicativo não verifica. */

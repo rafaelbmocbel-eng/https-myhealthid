@@ -4,6 +4,7 @@ import { molduraEmTodasPaginas } from '@/lib/pdf/moldura';
 import { nomeDocumento } from '@/lib/pdf/entrega';
 import { addLogoToDoc } from '@/utils/pdfLogoHelper';
 import { compararMedidas, grau, variacaoTexto, type MedidaSalva } from './comparar';
+import { textoParaExibir } from './leituraDasMedidas';
 import { nomeDoResultado } from './medidas';
 import { ROTULO_CONFIRMAR, ehMedidaParaConfirmar, fraseDosPontos, type PontosDaPosicao } from './sessao';
 import { AVISO_AVALIACAO_TEXTO, AVISO_AVALIACAO_TITULO, TEXTO_SECAO_MUSCULOS, TEXTO_SECAO_MUSCULOS_VAZIA, linhasDoBloco, notasDaSecaoDeMusculos, secaoDeMusculos, type BlocoDeMusculos } from './laudoPostural';
@@ -266,7 +267,7 @@ export async function gerarRelatorioAngular(d: DadosRelatorioAngular): Promise<{
   }
 
   // Leitura
-  const itens = linhas.filter((l) => l.atual?.texto).map((l) => doc.splitTextToSize(seguro(`${l.atual!.texto!}${ehMedidaParaConfirmar(l.id) ? ` (${ROTULO_CONFIRMAR})` : ''}`), LARG - 12) as string[]);
+  const itens = linhas.filter((l) => l.atual?.texto).map((l) => doc.splitTextToSize(seguro(`${textoParaExibir(l.atual!) ?? l.atual!.texto!}${ehMedidaParaConfirmar(l.id) ? ` (${ROTULO_CONFIRMAR})` : ''}`), LARG - 12) as string[]);
   if (itens.length) {
     const altBox = itens.reduce((s, q) => s + q.length * 4 + 1.6, 0) + 5;
     if (y + altBox + 8 > 282) y = novaPagina();
