@@ -66,7 +66,8 @@ profissional** (notificação) e não cobra nada.
 ## Pontos em aberto (decisão do Rafael)
 
 - Tabela de preços definida pelo administrador (hoje cada profissional guarda o seu).
-- Reembolso, nota fiscal e "trocar de plano" não estão definidos para pacote vendido por aqui.
+- Reembolso e "trocar de plano" não estão definidos para pacote vendido por aqui. O controle das notas fiscais das cobranças pagas
+  (anotar número, "não precisa", planilha da contabilidade) está em `docs/notas-fiscais-controle.md`.
 
 ## Testes
 

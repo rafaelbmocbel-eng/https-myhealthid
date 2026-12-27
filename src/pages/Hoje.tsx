@@ -13,6 +13,7 @@ import AppLayout from '@/components/AppLayout';
 import OnboardingGuide from '@/components/onboarding/OnboardingGuide';
 import PainelAtencaoHoje from '@/components/hoje/PainelAtencaoHoje';
 import CartoesDeCuidadoNaHoje from '@/components/hoje/CartoesDeCuidadoNaHoje';
+import NotasFiscaisNaHoje from '@/components/hoje/NotasFiscaisNaHoje';
 import PacotesECobrancas from '@/components/hoje/PacotesECobrancas';
 import { StatChip } from '@/components/hoje/StatChip';
 import { PuxarParaAtualizar } from '@/components/PuxarParaAtualizar';
@@ -267,6 +268,8 @@ export default function Hoje() {
               </button>
             </section>
           </div>
+
+          <NotasFiscaisNaHoje />
 
           <div className="shrink-0">
             <CartoesDeCuidadoNaHoje />

@@ -56,6 +56,7 @@ const MinhaClinica = lazyWithRetry(() => import("./pages/MinhaClinica"));
 const AgendaClinica = lazyWithRetry(() => import("./pages/AgendaClinica"));
 const AssistenteClinica = lazyWithRetry(() => import("./pages/AssistenteClinica"));
 const MinhasVendas = lazyWithRetry(() => import("./pages/MinhasVendas"));
+const NotasFiscais = lazyWithRetry(() => import("./pages/NotasFiscais"));
 const AceitarConviteClinica = lazyWithRetry(() => import("./pages/AceitarConviteClinica"));
 const LayoutEditor = lazyWithRetry(() => import("./pages/LayoutEditor"));
 const EditarPaciente = lazyWithRetry(() => import("./pages/EditarPaciente"));
@@ -244,6 +245,7 @@ const App = () => (
                 <Route path="/assistente" element={<ProfessionalGuard><AssistenteClinica /></ProfessionalGuard>} />
                 <Route path="/assistente-clinica" element={<ProfessionalGuard><AssistenteClinica /></ProfessionalGuard>} />
                 <Route path="/minhas-vendas" element={<ProfessionalGuard><MinhasVendas /></ProfessionalGuard>} />
+                <Route path="/notas-fiscais" element={<ProfessionalGuard><NotasFiscais /></ProfessionalGuard>} />
                 <Route path="/clinica/convite/:token" element={<AceitarConviteClinica />} />
                 <Route path="/configuracoes/exportar" element={<ProfessionalGuard><ExportarDados /></ProfessionalGuard>} />
                 <Route path="/configuracoes/layout" element={<ProfessionalGuard><LayoutEditor /></ProfessionalGuard>} />

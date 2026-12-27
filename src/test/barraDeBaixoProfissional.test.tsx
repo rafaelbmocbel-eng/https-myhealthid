@@ -66,7 +66,7 @@ describe('Barra de baixo do profissional (celular)', () => {
     abrir('/hoje');
     fireEvent.click(screen.getByRole('button', { name: /Mais/ }));
     const folha = screen.getByRole('dialog');
-    for (const rotulo of ['Vitrine', 'Configurações', 'Financeiro', 'Minhas vendas']) {
+    for (const rotulo of ['Vitrine', 'Configurações', 'Financeiro', 'Minhas vendas', 'Notas fiscais']) {
       expect(within(folha).getByRole('link', { name: new RegExp(rotulo) })).toBeInTheDocument();
     }
     expect(within(folha).getByRole('link', { name: /Configurações/ })).toHaveAttribute('href', '/configuracoes');
@@ -133,7 +133,7 @@ describe('Menu completo (logo no topo)', () => {
     const menu = screen.getByRole('navigation', { name: 'Menu completo' });
     expect(within(menu).getAllByRole('link').map(a => a.textContent)).toEqual([
       'Hoje', 'Agenda', 'Pacientes', 'Cartões', 'Aplicações', 'Zap', 'Financeiro',
-      'Minhas vendas', 'Minha clínica', 'Controle CASSI', 'Vitrine', 'Configurações',
+      'Minhas vendas', 'Notas fiscais', 'Minha clínica', 'Controle CASSI', 'Vitrine', 'Configurações',
     ]);
     expect(within(menu).getByRole('link', { name: 'Cartões' })).toHaveAttribute('href', '/cartoes-dos-clientes');
     expect(within(menu).getByRole('link', { name: 'Zap' })).toHaveAttribute('href', '/crm/inbox');
@@ -181,9 +181,28 @@ describe('Menu completo (logo no topo)', () => {
     expect(within(screen.getByRole('navigation', { name: 'Menu completo' })).queryByRole('link', { name: /Trocas de bônus/ })).toBeNull();
   });
 
+  it('Notas fiscais é só do administrador da clínica ou de quem atende sozinho', () => {
+    const rotulosDoMenu = () => within(screen.getByRole('navigation', { name: 'Menu completo' })).getAllByRole('link').map(a => a.textContent);
+    abrirMenu();
+    expect(rotulosDoMenu()).toContain('Notas fiscais');
+    expect(within(screen.getByRole('navigation', { name: 'Menu completo' })).getByRole('link', { name: 'Notas fiscais' })).toHaveAttribute('href', '/notas-fiscais');
+    cleanup();
+    h.papel = 'dono';
+    abrirMenu();
+    expect(rotulosDoMenu()).toContain('Notas fiscais');
+    cleanup();
+    h.papel = 'profissional';
+    abrirMenu();
+    expect(rotulosDoMenu()).not.toContain('Notas fiscais');
+    cleanup();
+    h.papel = 'recepcao';
+    abrirMenu();
+    expect(rotulosDoMenu()).not.toContain('Notas fiscais');
+  });
+
   it('o que o plano não libera não aparece', () => {
     h.modulos = false;
     abrirMenu();
-    expect(within(screen.getByRole('navigation', { name: 'Menu completo' })).getAllByRole('link').map(a => a.textContent)).toEqual(['Hoje', 'Cartões', 'Minhas vendas', 'Controle CASSI', 'Configurações']);
+    expect(within(screen.getByRole('navigation', { name: 'Menu completo' })).getAllByRole('link').map(a => a.textContent)).toEqual(['Hoje', 'Cartões', 'Minhas vendas', 'Notas fiscais', 'Controle CASSI', 'Configurações']);
   });
 });

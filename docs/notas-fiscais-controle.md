@@ -1,0 +1,141 @@
+# Notas fiscais do mês: controle e planilha da contabilidade
+
+Pedido do Rafael (27/12/2026). O desenho (tela principal, as duas folhas, a janela da planilha, a planilha em si, o mês sem
+cobranças e os dois avisos) foi mostrado antes de construir e aprovado ("Pode construir").
+
+**A ideia:** o app **não emite** a nota fiscal e **não confere** se ela existe. Ele mostra, mês a mês, as cobranças **pagas**, deixa
+a pessoa anotar **o número e a data da nota que ela mesma emitiu** (ou o motivo de a cobrança **não precisar** de nota) e entrega a
+**planilha do mês** para a contabilidade. Emitir a nota continua sendo feito pelo site da prefeitura ou pela contabilidade.
+
+## Quem usa
+
+Só o **administrador da clínica** ou quem **atende sozinho** (mesma regra do cadastro fiscal: `dono_do_cadastro_fiscal()`; no front,
+`useEhDonoFiscal`). Profissional membro e recepção:
+
+- não veem o item "Notas fiscais" no menu, nem o cartão na tela Hoje, nem a etiqueta em Minhas vendas;
+- se abrirem o endereço `/notas-fiscais` à mão, leem "Esta página é do administrador da clínica." e nada é pedido ao servidor;
+- no servidor, qualquer função daqui responde `so_o_administrador`.
+
+## O que entra na lista
+
+- Só cobrança **paga** (`vendas.status = 'confirmado'`) e com **valor maior que zero**.
+- O **mês** é o da data da venda, no horário de Brasília (o banco só guarda `data_venda`; por isso a coluna se chama **Data da venda**
+  e não "Data do pagamento").
+- Venda **A receber** entra quando o pagamento for confirmado. O rodapé da tela avisa quantas ainda estão em "A receber".
+- Se uma venda com nota anotada depois for cancelada ou voltar para "A receber", ela **sai da lista** (a anotação continua guardada).
+- Excluir uma venda que tem anotação de nota é **bloqueado** pelo banco (`on delete restrict`); o app explica: "Esta venda tem a
+  situação da nota anotada. Desfaça isso em Notas fiscais antes de excluir a venda."
+
+## Onde aparece
+
+| Onde | O que mostra |
+|---|---|
+| Menu › **Notas fiscais** (logo depois de "Minhas vendas"), rota `/notas-fiscais` (`?mes=AAAA-MM`) | A tela principal. |
+| Tela **Hoje** | Cartão "Notas fiscais de dezembro · Faltam 3 notas · R$ 1.500,00" (ícone âmbar, toque abre o mês). |
+| **Minhas vendas** | Etiqueta **Falta nota / Com nota / Não precisa** em cada venda paga. Ela **tomou o lugar** do botão "Emitir nota" (`BotaoNotaFiscal`), que nunca funcionou (`integracao_pendente`). Tocar na etiqueta abre o mês da venda. |
+
+O cartão da tela Hoje (`lembreteDeNotas`):
+
+- soma o **mês atual e o anterior**; com falta nos dois, o título fica "Notas fiscais de novembro e dezembro" e o toque abre o **mês
+  mais antigo** com falta;
+- só aparece **depois que a pessoa anotou a primeira nota** (`iniciou`): quem ainda não usa o controle, ou não precisa de nota, não
+  recebe cobrança nenhuma;
+- some quando não falta nota.
+
+## A tela principal
+
+1. Cabeçalho com voltar, ícone e **Notas fiscais do mês**; seletor de mês ("Dezembro 2026"); a seta para frente não passa do mês atual.
+2. **Profissional** (todos os profissionais ou um) — só para o administrador que vê a clínica toda. Quem atende sozinho não vê o
+   seletor nem o nome do profissional nas linhas.
+3. **Como funciona** (cartão recolhido). Abre sozinho só em mês sem cobranças e enquanto a pessoa não tocou em **Entendi** (a escolha
+   fica no aparelho: `localStorage` `notas-fiscais:como-funciona-visto`). **Não sei se preciso de nota** abre a mensagem para a
+   contabilidade.
+4. **Total do mês**: "Cobrado e pago em dezembro", valor, número de cobranças, barra de proporção e legenda (Falta nota / Com nota /
+   Não precisa, com contagem e valor).
+5. Abas **Todas · Falta nota · Com nota · Não precisa**, cada uma com a contagem.
+6. Listas por situação, **Falta nota primeiro**, cada grupo da cobrança mais **recente** para a mais antiga. Cabeçalho do grupo:
+   "Falta nota · 3 cobranças · R$ 1.500,00". Cada linha: cliente, serviço, "dd/MM · forma · profissional", valor e etiqueta.
+   - **Falta nota**: botões **Anotar nota** (principal) e **Não precisa**.
+   - **Com nota**: "Nota nº 1042 · emitida em 23/12" e **Editar**.
+   - **Não precisa**: "Motivo: …" e **Desfazer** (a cobrança volta para "Falta nota").
+7. Cartão **Planilha para a contabilidade** (botão "Baixar planilha de dezembro") e a nota de rodapé: "Só aparecem cobranças já
+   pagas. As N que estão em “A receber” entram aqui quando o pagamento for confirmado." Com um profissional escolhido, o rodapé
+   não conta as "A receber" (o servidor conta a clínica toda) e diz "Há R$ X em “A receber” na clínica toda.".
+8. **Mês sem cobranças pagas**: "Nenhuma cobrança paga em dezembro", três passos (marcar a sessão como Atendida na Agenda, responder
+   "Como foi a cobrança?", voltar e anotar o número), botões **Ir para a Agenda** e **Registrar uma venda**, e o cartão **Antes de
+   emitir: fale com a contabilidade** com a mensagem pronta e o botão **Copiar mensagem**.
+
+### Folhas
+
+- **Anotar nota emitida**: *Número da nota* (até 40 letras e números), *Data de emissão* (já vem a de hoje; não aceita depois de hoje
+  nem antes de 2000, nem dia que não existe), *Observação* (opcional, até 300 letras). Fala claro: "O app não emite nem confere a
+  nota: só guarda o número e a data que você digitar." Ao **Editar**, abre com o que já estava guardado e ganha **Remover esta
+  anotação** (confirmação em dois toques), que chama `nota_desfazer`.
+- **Esta cobrança não precisa de nota**: motivos **Já coberta por outra nota**, **Combinado com a contabilidade**, **Valor devolvido
+  ao cliente**, **Outro motivo**. Nenhum vem marcado ("Escolha o motivo."). "Quem decide se precisa de nota é você e a sua
+  contabilidade. O app só guarda o motivo e quem marcou."
+
+## A planilha (.xlsx)
+
+Janela de tela cheia **Planilha para a contabilidade**:
+
+- *Todas as cobranças pagas do mês · N* ou *Só as que faltam nota · N*;
+- **Incluir o CPF do cliente** — **desligado** de início, com a ajuda "O CPF é dado pessoal e sai do app dentro da planilha. Ligue só
+  se a contabilidade precisar. Onde o cliente não tem CPF cadastrado, a célula fica em branco.";
+- **Como fica**: prévia de 3 linhas ("Mostrando 3 de 8 linhas."), o nome do arquivo (`controle-de-notas-AAAA-MM.xlsx`) e o botão
+  **Baixar planilha · N cobranças** (desligado quando não há nada); "O app guarda quem baixou a planilha e quando."
+
+O arquivo tem duas abas:
+
+- **Cobranças** — título com o nome da clínica (quem atende sozinho, o próprio nome), subtítulo com o mês e o recorte ("Dezembro de 2026 · cobranças pagas · gerada em
+  27/12/2026"), cabeçalho na linha 4 (congelado, com filtro), uma linha por cobrança, linha **Total**. Colunas: *Data da venda · Venda nº · Cliente · CPF (só se ligado) · Serviço · Valor (R$) · Forma de pagamento ·
+  Profissional · Situação da nota · Nº da nota · Data da nota · Observação*. Cobrança sem nota que "não precisa" traz o **motivo** na
+  coluna Observação. A célula da situação é colorida (verde, âmbar, cinza).
+- **Resumo** — três tabelas (por situação, por forma de pagamento, por profissional), cada uma com o Total.
+
+Como é feito: o arquivo é escrito à mão no formato OOXML com o **JSZip que o app já tinha** (nenhuma biblioteca nova). Datas são
+datas de verdade do Excel (`dd/mm/aaaa`), valores têm duas casas, número da nota e CPF são **texto** (zeros à esquerda ficam) e
+**texto que começa com `=`, `+`, `-` ou `@` nunca vira fórmula**. Foi aberto no LibreOffice e lido pelo openpyxl para conferir.
+
+## Privacidade
+
+- O **CPF do cliente só sai do banco** pela função `notas_planilha()` e **somente quando a pessoa liga a opção**. A tela principal nunca
+  recebe CPF. Mesmo que o servidor mandasse, o front-end descarta o CPF quando a opção está desligada (`montarPlanilha`).
+- **Cada download fica registrado** em `notas_planilhas_baixadas` (quem baixou, quando, mês, profissional, "só faltando", "incluiu
+  CPF", quantas linhas). A pessoa lê só o próprio registro.
+- A planilha **sai do app** e vai para a contabilidade: a **política de privacidade deve citar a contabilidade como operadora** que
+  recebe os dados. Pendente para o Rafael e a revisão jurídica; **não publicar texto jurídico sem o OK do Rafael**.
+
+## Banco
+
+Migração `20261227190000_notas_fiscais_controle.sql` (teste de banco `50_notas_fiscais_controle.test.sql`, 117 verificações):
+
+- `vendas_nota` — uma linha por venda (`venda_id` é a chave; `on delete restrict`): `situacao` (`emitida` | `nao_precisa`),
+  `numero_nota`, `data_emissao`, `motivo`, `observacao`, `marcado_por`, `marcado_em`. Restrições garantem que cada situação tem
+  só os campos dela. Sem política e sem permissão direta: só as funções abaixo mexem.
+- `notas_planilhas_baixadas` — o registro de downloads (acima).
+- Funções (`security definer`, só `authenticated`): `notas_do_mes(p_mes)`, `nota_anotar(p_venda, p_numero, p_data_emissao,
+  p_observacao)`, `nota_nao_precisa(p_venda, p_motivo)`, `nota_desfazer(p_venda)`, `notas_das_vendas(p_ids)` (etiqueta em Minhas
+  vendas), `notas_pendentes_resumo()` (cartão da tela Hoje) e `notas_planilha(p_mes, p_profissional, p_somente_faltando,
+  p_incluir_cpf)` (registra o download; recusa lista vazia com `nada_para_baixar`).
+- Erros em português na tela (`mensagemDeErro` em `src/lib/clinica/agendaClinica.ts`): `so_o_administrador`, `venda_nao_encontrada`
+  (a mesma resposta para venda que não existe e para venda de outra pessoa), `venda_nao_paga`, `numero_nota_invalido`,
+  `data_nota_invalida`, `observacao_longa`, `motivo_invalido`, `mes_invalido`, `lista_grande_demais`, `nada_para_baixar`.
+
+## Código
+
+- Regras puras (testadas sem tela): `src/lib/notasFiscais/` — `tipos.ts`, `meses.ts` (mês como texto `AAAA-MM-01`, sem depender do fuso
+  do aparelho), `regras.ts` (totais em centavos, grupos, abas, formulário, lembrete), `contabilidade.ts` (mensagem à contabilidade),
+  `planilha.ts` (linhas, colunas, resumo), `xlsx.ts` (o arquivo).
+- Dados: `src/hooks/useNotasFiscais.ts` (React Query; só consulta para o administrador/solo), `src/hooks/useEhDonoFiscal.ts`.
+- Telas: `src/pages/NotasFiscais.tsx`, `src/components/notas/*`, `src/components/hoje/NotasFiscaisNaHoje.tsx`; a etiqueta fica em
+  `src/pages/MinhasVendas.tsx`.
+- Testes: `notasFiscaisRegras`, `notasFiscaisXlsx`, `notasFiscaisTela`, `notasFiscaisNaHoje`, `minhasVendasNotas`,
+  `barraDeBaixoProfissional` (item do menu só para quem controla as notas) em `src/test/`.
+
+## O que ficou de fora de propósito
+
+- **Emitir a nota** (integração com prefeitura/emissor): não existe. O botão antigo **Emitir nota** continua no **Caixa do dia**
+  (`CaixaDoDia.tsx`), fora do desenho; decidir depois se sai de lá também.
+- **Conferir se a nota existe** ou se o número está certo: o app só guarda o que foi digitado.
+- Aviso por WhatsApp ou e-mail de nota faltando: só o cartão na tela Hoje.

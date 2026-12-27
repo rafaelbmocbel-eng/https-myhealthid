@@ -148,6 +148,16 @@ export function mensagemDeErro(err: unknown): string {
   if (/profissional_invalido/.test(msg)) return 'Esse profissional não atende na clínica.';
   if (/periodo_invalido/.test(msg)) return 'Período inválido: vá até 31 dias depois do dia inicial.';
   if (/so_administrador_ou_recepcao/.test(msg)) return 'Só o administrador e a recepção usam a agenda da clínica.';
+  if (/venda_nao_encontrada/.test(msg)) return 'Não encontrei essa venda. Atualize a página e tente de novo.';
+  if (/venda_nao_paga/.test(msg)) return 'Só vendas pagas entram no controle de notas. Esta venda não está mais paga.';
+  if (/numero_nota_invalido/.test(msg)) return 'Digite o número da nota (até 40 letras e números).';
+  if (/data_nota_invalida/.test(msg)) return 'A data da nota precisa existir e não pode ser depois de hoje.';
+  if (/observacao_longa/.test(msg)) return 'A observação pode ter até 300 letras.';
+  if (/motivo_invalido/.test(msg)) return 'Escolha um dos motivos da lista.';
+  if (/mes_invalido/.test(msg)) return 'Esse mês não é válido.';
+  if (/lista_grande_demais/.test(msg)) return 'A lista ficou grande demais. Tente de novo em partes.';
+  if (/nada_para_baixar/.test(msg)) return 'Não há cobranças para baixar com essa escolha.';
+  if (/vendas_nota/.test(msg)) return 'Esta venda tem a situação da nota anotada. Desfaça isso em Notas fiscais antes de excluir a venda.';
   if (/row-level security|violates row-level|42501|so_administrador/i.test(msg)) {
     return 'Sem permissão para isso. Confira se o profissional atende na clínica e se o cliente é da clínica.';
   }

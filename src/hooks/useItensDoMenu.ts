@@ -1,8 +1,9 @@
 import {
   CalendarDays, Users, Settings, MessageCircle,
-  Sun, DollarSign, Store, ClipboardList, LayoutGrid, ShoppingCart, Building2, Award, Gift, type LucideIcon,
+  Sun, DollarSign, Store, ClipboardList, LayoutGrid, ShoppingCart, Building2, Award, Gift, Receipt, type LucideIcon,
 } from 'lucide-react';
 import { useClinicaContext } from '@/hooks/useClinicaContext';
+import { useEhDonoFiscal } from '@/hooks/useEhDonoFiscal';
 import { useIsSuperAdmin } from '@/hooks/useIsSuperAdmin';
 import { useServicosAtivos } from '@/hooks/useServicosAtivos';
 import { usePlanoAtivo, temAcessoModulo } from '@/hooks/usePlanoAtivo';
@@ -24,6 +25,8 @@ export interface ItemDoMenu {
   ocultoParaRecepcao?: boolean;
   /** A recepção não vê os cartões, então tem esta página só com as trocas de bônus para entregar. */
   soParaRecepcao?: boolean;
+  /** Notas fiscais são do administrador da clínica ou de quem atende sozinho; a equipe não vê. */
+  soParaDonoFiscal?: boolean;
   separatorAfter?: boolean;
   match?: string;
   queryFlag?: string;
@@ -45,6 +48,7 @@ export const ITENS_DO_MENU: ItemDoMenu[] = [
   { label: 'Zap', href: '/crm/inbox', icon: MessageCircle, separatorAfter: true, modulo: 'crm', match: '/crm' },
   { label: 'Financeiro', href: '/pacientes?tab=financeiro', icon: DollarSign, modulo: 'financeiro_avancado', match: '/pacientes', queryFlag: 'tab=financeiro' },
   { label: 'Minhas vendas', href: '/minhas-vendas', icon: ShoppingCart },
+  { label: 'Notas fiscais', href: '/notas-fiscais', icon: Receipt, soParaDonoFiscal: true },
   // Aparece para quem tem o plano Clínica e para quem já é da equipe de uma clínica (sem plano próprio).
   { label: 'Minha clínica', href: '/clinica', icon: Building2, modulo: 'multi_profissional' },
   { label: 'Controle CASSI', href: '/controle-cassi', icon: ClipboardList },
@@ -73,9 +77,11 @@ export function useItensDoMenu(): ItemDoMenu[] {
   const { data: plano } = usePlanoAtivo();
   const { contexto: contextoClinica } = useClinicaContext();
   const recepcao = contextoClinica?.papel === 'recepcao';
+  const donoFiscal = useEhDonoFiscal();
   return ITENS_DO_MENU.filter(item =>
     !(item.ocultoParaRecepcao && recepcao) &&
     !(item.soParaRecepcao && !recepcao) &&
+    !(item.soParaDonoFiscal && !donoFiscal) &&
     (!item.serviceKey || servicos[item.serviceKey]) &&
     (!item.modulo || isSuperAdmin || temAcessoModulo(plano, item.modulo) || (item.href === '/clinica' && !!contextoClinica)),
   );
