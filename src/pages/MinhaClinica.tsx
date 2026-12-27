@@ -10,9 +10,11 @@ import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PlanoGate } from '@/components/planos/PlanoGate';
 import { EnderecoDaClinica } from '@/components/clinica/EnderecoDaClinica';
+import { NomeDaClinica } from '@/components/clinica/NomeDaClinica';
 import { LocaisDaClinica } from '@/components/clinica/LocaisDaClinica';
 import { PassarClientes } from '@/components/clinica/PassarClientes';
 import { useMinhaClinica } from '@/hooks/useMinhaClinica';
+import { TAMANHO_MAXIMO_DO_NOME } from '@/hooks/useNomeDaClinica';
 import { useCargaDaEquipe } from '@/hooks/useCargaDaEquipe';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -155,7 +157,7 @@ export default function MinhaClinica() {
                 </label>
               </div>
               <div className="flex gap-2">
-                <Input placeholder="Nome da clínica" value={nomeNova} onChange={(e) => setNomeNova(e.target.value)} />
+                <Input placeholder="Nome da clínica" value={nomeNova} maxLength={TAMANHO_MAXIMO_DO_NOME} onChange={(e) => setNomeNova(e.target.value)} />
                 <Button onClick={() => criar.mutate()} disabled={criar.isPending || !nomeNova.trim()}>
                   {criar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Criar clínica'}
                 </Button>
@@ -176,6 +178,9 @@ export default function MinhaClinica() {
                 </div>
                 {equipe.clinica.sou_dono && <Badge className="gap-1"><Crown className="h-3 w-3" /> Administrador</Badge>}
               </Card>
+
+              {/* ── Nome da clínica (só o administrador muda) ── */}
+              <NomeDaClinica equipe={equipe} />
 
               {/* ── Atendimento do administrador (só o administrador) ── */}
               {equipe.clinica.sou_dono && (

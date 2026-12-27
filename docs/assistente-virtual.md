@@ -41,6 +41,18 @@ Na Agenda da clínica (administrador e recepção):
   sem trocar de setor. Marcação antiga sem setor, de profissional com mais de um setor, pede para escolher.
 - **Agenda do dia:** cada marcação mostra "Setor X"; com 2 ou mais setores ativos há abas "Todos os setores / cada setor".
 
+## Nome da clínica
+
+Pedido do Rafael (27/12): o administrador muda o nome da clínica em Minha Clínica (cartão "Nome da clínica", logo abaixo do
+topo). Só o administrador vê o campo e consegue gravar (política "Dono gerencia sua clinica"); a equipe lê o nome no topo da
+página. O banco exige de 1 a 80 letras (`clinicas_nome_tamanho`, migração `20261227130000`); a tela tira espaços das pontas,
+junta espaços repetidos e não deixa salvar em branco. Se o banco não alterar linha nenhuma (quem não é o administrador), a tela
+avisa "Só o administrador da clínica pode mudar o nome".
+
+O nome da clínica (`clinicas.nome`, mostrado a toda a equipe e no convite) **não é** o nome dos PDFs: esse é a "Razão social"
+de Configurações > Clínica (`config_clinica.razao_social`, de cada profissional). Os dois ficam separados porque a razão
+social é o nome legal da empresa.
+
 ## Etapas
 
 1. **Só leitura:** achar cliente, próximas consultas, horários livres por profissional e por setor.
