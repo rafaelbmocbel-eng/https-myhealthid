@@ -15,7 +15,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import BotaoEnviarCobranca from '@/components/clinica/BotaoEnviarCobranca';
-import ConfigNotaFiscal from '@/components/clinica/ConfigNotaFiscal';
 import EtiquetaDaNotaDaVenda from '@/components/notas/EtiquetaDaNotaDaVenda';
 import { useEhDonoFiscal } from '@/hooks/useEhDonoFiscal';
 import { useAnotacoesDasVendas } from '@/hooks/useNotasFiscais';
@@ -147,8 +146,6 @@ export default function MinhasVendas() {
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-
-        <ConfigNotaFiscal />
 
         <Button className="w-full gap-2" onClick={() => setEscolhendoCliente(true)}>
           <Plus className="h-4 w-4" />Nova venda

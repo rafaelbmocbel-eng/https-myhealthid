@@ -62,6 +62,6 @@ maio) tinham sido importados uma vez, e o passo causava dois problemas:
 
 **O que foi feito (decisão do Rafael, 27/12/2026):** o bloco `Import data (psql)` e o gatilho `supabase/data/**` saíram de
 `.github/workflows/supabase-deploy.yml`. O workflow agora só dispara com `supabase/migrations/**` ou `supabase/functions/**` (ou na mão) e
-faz: instalar o CLI, ligar o projeto, `db push` e publicar as funções. Os dois arquivos continuam em `supabase/data/`, mas **nada os
-aplica**. Se um dia for preciso importar de novo, rode à mão e numa transação só:
-`psql -1 -v ON_ERROR_STOP=1 "$SUPABASE_DB_URL" -f supabase/data/<arquivo>.sql`.
+faz: instalar o CLI, ligar o projeto, `db push` e publicar as funções. Os dois arquivos foram **apagados do repositório** no mesmo dia
+(também decisão do Rafael): os dados já estão no banco, não há o que importar. Uma cópia continua no histórico do Git (o último commit que
+os contém é `202594a1`) até o repositório ficar privado.

@@ -227,7 +227,7 @@ depois que o front novo está no ar (ele usa a coluna e a função): se for prec
 public.cassi_juntar_financeiro_clientes(uuid, uuid)` e `ALTER TABLE public.cassi_financeiro_clientes DROP CONSTRAINT cassi_financeiro_clientes_lancamentos_validos,
 DROP COLUMN lancamentos` (perde o que foi lançado).
 
-**Atenção (texto histórico: o passo foi removido do Action em 27/12/2026, por decisão do Rafael) — passo "Import data (psql)" do Action** (decisão do Rafael; ver `docs/ci-ajustes-deploy-supabase.md`, item 4): a cada push em `supabase/` ele
+**Atenção (texto histórico: o passo foi removido do Action e os arquivos `supabase/data/import_*.sql` foram apagados em 27/12/2026, por decisão do Rafael) — passo "Import data (psql)" do Action** (decisão do Rafael; ver `docs/ci-ajustes-deploy-supabase.md`, item 4): a cada push em `supabase/` ele
 reaplica `supabase/data/import_*.sql`, que desligam a segurança por linha (`DISABLE ROW LEVEL SECURITY`) de `pacientes`, `profiles` e `agendamentos` por
 cerca de 15 segundos por arquivo e reinserem (`ON CONFLICT DO NOTHING`) os registros importados em março a maio: o que foi **apagado** depois da
 importação pode voltar. Medido no deploy de 26/10/2026 (run #269): a segurança ficou desligada ~15 s em `agendamentos` e ~15 s em

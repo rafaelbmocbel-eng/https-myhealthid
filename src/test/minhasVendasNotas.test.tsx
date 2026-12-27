@@ -29,7 +29,6 @@ vi.mock('@/contexts/AuthContext', () => ({
 vi.mock('@/hooks/useClinicaContext', () => ({ useClinicaContext: () => ({ contexto: h.contexto, loading: false }) }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock('@/components/AppLayout', () => ({ default: ({ children }: { children: ReactNode }) => <>{children}</> }));
-vi.mock('@/components/clinica/ConfigNotaFiscal', () => ({ default: () => null }));
 vi.mock('@/components/clinica/BotaoEnviarCobranca', () => ({ default: () => <button type="button">Enviar cobrança</button> }));
 vi.mock('@/components/clinica/VendaRapidaDialog', () => ({ default: () => null }));
 
