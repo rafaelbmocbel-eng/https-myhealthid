@@ -1,6 +1,6 @@
 import type { OpcoesAnalise } from './analise';
 import { arquivadaDesde, lerMarcaDeArquivo, type MarcaDeArquivo } from './arquivada';
-import type { RefCompasso, OlharPara, UnidadePrumo } from './medidas';
+import { ehResultadoAposentado, type RefCompasso, type OlharPara, type UnidadePrumo } from './medidas';
 import {
   POSICOES_DA_NOTA, type MedidaSalva, type PosicaoDaNota, type PosicaoParaComparar, type SessaoParaComparar,
 } from './comparar';
@@ -181,7 +181,7 @@ const OLHA_PARA: readonly OlharPara[] = ['esquerda', 'direita'];
 function lerMedida(v: unknown): MedidaSalva | null {
   if (!ehObjeto(v)) return null;
   const graus = numero(v.graus);
-  if (typeof v.id !== 'string' || !v.id || graus === null) return null;
+  if (typeof v.id !== 'string' || !v.id || graus === null || ehResultadoAposentado(v.id)) return null;
   const m: MedidaSalva = { id: v.id, graus };
   if (typeof v.texto === 'string') m.texto = v.texto;
   if (v.unidade === 'cm' || v.unidade === '%') m.unidade = v.unidade;
@@ -314,8 +314,8 @@ export interface EntradaDescricao {
 }
 
 /** Medidas cujos pontos dos ombros (ou da cabeça) o modelo sugere num lugar diferente do ponto pedido (margem do ombro, lóbulo). */
-const MEDIDAS_COM_PONTO_DO_OMBRO = ['ombros', 'cabeca-ombros'];
-const MEDIDAS_COM_PONTO_DA_CABECA = ['cabeca', 'cabeca-ombros'];
+const MEDIDAS_COM_PONTO_DO_OMBRO = ['ombros'];
+const MEDIDAS_COM_PONTO_DA_CABECA = ['cabeca'];
 /** O modelo não marca a crista ilíaca: a pelve só entra na nota depois de o profissional levar os pontos até ela. */
 const MEDIDA_COM_PONTO_ESTIMADO = 'pelve';
 /** O modelo não marca a coluna: os cinco pontos das curvas saem do contorno das costas na foto. */

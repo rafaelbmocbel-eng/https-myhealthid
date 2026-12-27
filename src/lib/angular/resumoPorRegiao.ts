@@ -108,8 +108,6 @@ interface EspecDaLinha {
   ids?: string[];
   /** Direito e esquerdo do paciente na mesma linha, com o nome de cada um para os alertas. */
   par?: { ids: [string, string]; rotulos: [string, string] };
-  /** Outros resultados que a linha absorve e que não ganham linha própria. */
-  absorve?: string[];
   /** Sem texto aqui, a referência sai do ideal da medida e, sem ideal, vale "Sem faixa validada". */
   referencia?: string | ((o: OpcoesDoResumo) => string);
 }
@@ -117,11 +115,6 @@ interface EspecDaLinha {
 /** Nas linhas de cada região, na ordem do catálogo. Resultado que não está aqui ganha uma linha própria, com o nome do catálogo. */
 const ESPECS: readonly EspecDaLinha[] = [
   { chave: 'cabeca', nome: 'Inclinação da cabeça', ids: ['cabeca'], referencia: ALINHADO_ZERO },
-  {
-    chave: 'cabeca-ombros', nome: 'Cabeça × ombros (D / E)', absorve: ['cabeca-ombros'],
-    par: { ids: ['cabeca-ombros-angulo-dir', 'cabeca-ombros-angulo-esq'], rotulos: ['Cabeça × ombros, lado D', 'Cabeça × ombros, lado E'] },
-    referencia: `90° / 90° = cabeça centrada e paralela aos ombros. Até ${ERRO_DO_METODO_GRAUS}° é o erro do método.`,
-  },
   { chave: 'cabeca-anterior', nome: 'Cabeça à frente do ombro', ids: ['cabeca-anterior'], referencia: `Alinhado = 0° (orelha sobre o ombro). ${SEM_FAIXA}` },
   { chave: 'cva', nome: 'Ângulo craniovertebral', ids: ['cva'], referencia: referenciaDoCva },
   { chave: 'ombros', nome: 'Desnível dos ombros', ids: ['ombros'], referencia: ALINHADO_NIVEL },
@@ -207,10 +200,10 @@ function celulaDoPar(d: MedidaSalva | undefined, e: MedidaSalva | undefined): Ce
 
 // Cada palavra do lado vira um sinal para dois valores do mesmo lado do ideal poderem ser comparados (valgo e varo, por exemplo, não se subtraem sem sinal).
 const SENTIDO_POSITIVO = new Set([
-  'valgo', 'flexão', 'dorsiflexão', 'cabeça à frente do ombro', 'joelho à frente', 'cotovelo à frente', 'afastado do tronco', 'mão para fora', 'cabeça para o lado direito', 'anterior',
+  'valgo', 'flexão', 'dorsiflexão', 'cabeça à frente do ombro', 'joelho à frente', 'cotovelo à frente', 'afastado do tronco', 'mão para fora', 'anterior',
 ]);
 const SENTIDO_NEGATIVO = new Set([
-  'varo', 'extensão', 'hiperextensão', 'flexão plantar', 'cabeça atrás do ombro', 'joelho atrás', 'cotovelo atrás', 'junto do tronco', 'mão para dentro', 'cabeça para o lado esquerdo', 'posterior',
+  'varo', 'extensão', 'hiperextensão', 'flexão plantar', 'cabeça atrás do ombro', 'joelho atrás', 'cotovelo atrás', 'junto do tronco', 'mão para dentro', 'posterior',
 ]);
 
 function sinalDoSentido(m: MedidaSalva): 1 | -1 | null {
@@ -223,9 +216,6 @@ function sinalDoSentido(m: MedidaSalva): 1 | -1 | null {
   return null;
 }
 
-/** Estes dois ângulos já trazem o sinal no valor: 93,6° e 86,4° ficam em lados opostos de 90°. */
-const SINAL_NO_VALOR = new Set(['cabeca-ombros-angulo-dir', 'cabeca-ombros-angulo-esq']);
-
 /**
  * O quanto a medida está do ideal, com sinal (valgo +, varo −; direito mais alto +, esquerdo mais alto −), para comparar a mesma medida em duas fotos.
  * Sem ideal (cifose, ângulo craniovertebral), é o próprio valor. Null quando o lado não está claro: sem lado não há como saber se os dois desvios são do mesmo lado.
@@ -235,7 +225,6 @@ function desvioComSinal(m: MedidaSalva): number | null {
   const ideal = idealDaMedida(m.id);
   const sinal = sinalDoSentido(m);
   if (ideal === undefined) return sinal === null ? m.graus : sinal * m.graus;
-  if (SINAL_NO_VALOR.has(m.id)) return m.graus - ideal;
   const desvio = Math.abs(m.graus - ideal);
   if (desvio === 0) return 0;
   return sinal === null ? null : sinal * desvio;
@@ -259,7 +248,7 @@ interface ParDeVistas {
 }
 
 /**
- * Frente e costas medem o mesmo corpo: as linhas de nível, o joelho, o braço e os dois ângulos da cabeça devem coincidir. O alinhamento do tronco fica de fora
+ * Frente e costas medem o mesmo corpo: as linhas de nível, a cabeça, o joelho e o braço devem coincidir. O alinhamento do tronco fica de fora
  * (o lado dele é o da imagem, que se inverte de frente para as costas) e o punho também (a mão muda de posição).
  * Os dois perfis mostram lados opostos do corpo: só entram as medidas que valem para o corpo todo (cabeça, coluna, tronco) ou que se esperam parecidas
  * entre os lados; o braço fica de fora, porque cada foto mostra um braço diferente.
@@ -267,7 +256,7 @@ interface ParDeVistas {
 const PARES_DE_VISTAS: readonly ParDeVistas[] = [
   {
     a: 'frente', b: 'costas',
-    ids: ['cabeca', 'cabeca-ombros-angulo-dir', 'cabeca-ombros-angulo-esq', 'ombros', 'braco-d', 'braco-e', 'cotovelos', 'pelve', 'quadris', 'joelho-d', 'joelho-e', 'linha-joelhos', 'linha-tornozelos'],
+    ids: ['cabeca', 'ombros', 'braco-d', 'braco-e', 'cotovelos', 'pelve', 'quadris', 'joelho-d', 'joelho-e', 'linha-joelhos', 'linha-tornozelos'],
   },
   {
     a: 'perfil_d', b: 'perfil_e',
@@ -319,7 +308,7 @@ export function resumoPorRegiao(vistas: readonly VistaParaResumo[], opcoes: Opco
   const doEspec = (e: EspecDaLinha, n: number): LinhaEmMontagem | null => {
     const ids = e.par ? [...e.par.ids] : [...(e.ids ?? [])];
     if (!ids.some((id) => presentes.has(id))) return null;
-    for (const id of [...ids, ...(e.absorve ?? [])]) usados.add(id);
+    for (const id of ids) usados.add(id);
     const referencia = typeof e.referencia === 'function' ? e.referencia(opcoes) : e.referencia ?? referenciaPadrao(ids[0]);
     return { chave: e.chave, nome: e.nome, ids, par: e.par, referencia, ordem: ordemAnatomica(ids[0]), entrada: n };
   };

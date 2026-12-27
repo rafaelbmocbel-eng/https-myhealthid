@@ -104,8 +104,8 @@ export interface LinhaPareada {
   sentidoDepois: Sentido | null;
 }
 
-// Os resultados do fio de prumo e os extras têm id composto (prumo-perfil-orelha-cm, cabeca-ombros-topo): entram na ordem da medida de
-// origem, a de id mais longo que serve de prefixo ("cabeca-ombros-topo" é da "cabeca-ombros", não da "cabeca").
+// Os resultados do fio de prumo e os extras têm id composto (prumo-perfil-orelha-cm, cabeca-anterior-cm): entram na ordem da medida de
+// origem, a de id mais longo que serve de prefixo ("cabeca-anterior-cm" é da "cabeca-anterior", não da "cabeca").
 const ordemDaMedida = (id: string) => {
   let i = MEDIDAS.findIndex((m) => m.id === id);
   if (i < 0) {

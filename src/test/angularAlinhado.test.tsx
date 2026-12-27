@@ -16,7 +16,6 @@ function pontosDaMedida(m: Medida, graus: number, olha: OlharPara): Ponto[] {
     case 'segmento-vertical': return [P(200, 100), P(200 + 200 * Math.sin(a), 100 + 200 * Math.cos(a))];
     case 'angulo3':
     case 'angulo-q': return [P(200, 100), P(200, 300), P(200 + 200 * Math.sin(a), 300 + 200 * Math.cos(a))];
-    case 'eixo-cabeca': return [P(150, 100), P(250, 100 + 100 * Math.tan(a)), P(100, 200), P(300, 200)];
     case 'retas': {
       const frente = olha === 'direita' ? 1 : -1;
       return [P(200, 100), P(200, 300), P(150, 320), P(150 + frente * 200 * Math.cos(a), 320 - 200 * Math.sin(a))];
@@ -85,7 +84,6 @@ describe('"alinhado" nas frases da lista, rodando o cálculo de verdade', () => 
 
   it('o que já diz que está nivelado, paralelo ou estendido, e os avisos, ficam como estão', () => {
     expect(textoParaExibir({ id: 'ombros', graus: 0, texto: 'Linha dos ombros nivelada (0,0°).' })).toBe('Linha dos ombros nivelada (0,0°).');
-    expect(textoParaExibir({ id: 'cabeca-ombros', graus: 0, texto: 'Cabeça paralela aos ombros (0,0°).' })).toBe('Cabeça paralela aos ombros (0,0°).');
     expect(textoParaExibir({ id: 'cotovelo-perfil', graus: 0, texto: 'Cotovelo estendido (0,0° de flexão).' })).toBe('Cotovelo estendido (0,0° de flexão).');
     const aviso = 'Ângulo do tornozelo (perna × pé): 90,5° (0,5° de afastamento da posição neutra, que é 90°). A ponta do pé ficou do lado contrário ao que o paciente olha: confira a ordem dos pontos do pé (calcanhar primeiro).';
     expect(textoParaExibir({ id: 'tornozelo-perfil', graus: 90.5, texto: aviso })).toBe(aviso);
@@ -99,8 +97,6 @@ describe('"alinhado" nas frases da lista, rodando o cálculo de verdade', () => 
     const cm = 'Linha dos ombros: diferença de altura de 1,2 cm, lado direito mais alto (estimativa pela escala marcada; vale para pontos à mesma distância da câmera).';
     expect(textoParaExibir({ id: 'ombros', graus: 1.2, unidade: 'cm', texto: cm })).toBe(cm);
     expect(textoParaExibir({ id: 'ombros', graus: 1.2 })).toBeUndefined();
-    const dosAngulos = 'Cabeça × ombros: 92,0° entre a linha da cabeça e a reta dos ombros, do lado direito do paciente.';
-    expect(textoParaExibir({ id: 'cabeca-ombros-angulo-dir', graus: 92, texto: dosAngulos })).toBe(dosAngulos);
   });
 
   it('uma frase com lado que o teste não conhece fica como veio, em vez de contradizer o "alinhado"', () => {

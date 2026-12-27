@@ -75,14 +75,13 @@ describe('ombros pela margem superior (contorno do corpo na foto)', () => {
     expect(s.pelaSilhueta).toContain('ombros');
   });
 
-  it('a cabeça × ombros usa a mesma borda para os dois ombros e deixa a orelha onde o modelo a pôs', () => {
+  it('a cabeça deixa a orelha onde o modelo a pôs, e a medida retirada cabeça × ombros não é mais sugerida', () => {
     const s = comSilhueta(tronco(118, 118));
-    const pontos = s.sugeridos['cabeca-ombros'];
-    expect(pontos).toHaveLength(4);
-    expect(pontos.slice(0, 2)).toEqual([P(448, 128), P(576, 128)]);
-    expect(pontos.slice(2)).toEqual(s.sugeridos.ombros);
-    expect(s.pelaSilhueta).toContain('cabeca-ombros');
-    expect(s.origens['cabeca-ombros']).toMatch(/contorno do corpo na foto \(estimativa\); arraste cada ponto até o lóbulo e até a margem superior do ombro/);
+    expect(s.sugeridos.cabeca).toEqual([P(448, 128), P(576, 128)]);
+    expect(s.pelaSilhueta).toContain('ombros');
+    expect(s.pelaSilhueta).not.toContain('cabeca-ombros');
+    expect(Object.keys(s.sugeridos)).not.toContain('cabeca-ombros');
+    expect(Object.keys(s.origens)).not.toContain('cabeca-ombros');
   });
 
   it('sem silhueta, o ponto de partida é o centro do ombro do modelo, e nenhuma medida conta como vinda do contorno', () => {
@@ -90,7 +89,6 @@ describe('ombros pela margem superior (contorno do corpo na foto)', () => {
     expect(s.sugeridos.ombros).toEqual(CENTROS);
     expect(s.pelaSilhueta).toEqual([]);
     expect(s.origens.ombros).toBe('centro do ombro (modelo); arraste cada ponto até a margem superior do ombro');
-    expect(s.origens['cabeca-ombros']).toBe('orelha (modelo); arraste cada ponto até o lóbulo da orelha e centro do ombro (modelo); arraste cada ponto até o lóbulo e até a margem superior do ombro');
   });
 
   it('silhueta de outra proporção que a da foto não vale (foi feita de outra imagem): cai no centro do ombro', () => {
@@ -124,7 +122,6 @@ describe('ombros pela margem superior (contorno do corpo na foto)', () => {
     // Do lado esquerdo da imagem o corpo vai até o topo da foto: não há borda para achar.
     const s = comSilhueta(tronco(0, 118));
     expect(s.sugeridos.ombros).toEqual(CENTROS);
-    expect(s.sugeridos['cabeca-ombros']?.slice(2)).toEqual(CENTROS);
     expect(s.pelaSilhueta).toEqual([]);
   });
 

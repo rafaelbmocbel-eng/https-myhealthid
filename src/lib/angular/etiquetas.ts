@@ -1,7 +1,7 @@
 import type { ContextoDesenho, ItemDesenho, TextoDaEtiqueta } from './desenho';
 import { larguraDoTexto, rotuloValor } from './estilo';
-import { ETIQUETAS_DA_MEDIDA, estaAlinhada, palavraDoSentido, type AncoraDaEtiqueta } from './leituraDasMedidas';
-import { encontroCabecaOmbros, type Medida, type OlharPara, type Ponto, type UnidadeResultado, type Vista } from './medidas';
+import { ETIQUETAS_DA_MEDIDA, palavraDoSentido, type AncoraDaEtiqueta } from './leituraDasMedidas';
+import type { Medida, OlharPara, Ponto, UnidadeResultado, Vista } from './medidas';
 import type { LadoPerfil } from './tiposSessao';
 
 /*
@@ -63,7 +63,6 @@ const meio = (a: Ponto, b: Ponto): Ponto => ({ x: (a.x + b.x) / 2, y: (a.y + b.y
 
 function pontoDaAncora(ancora: AncoraDaEtiqueta, p: Ponto[]): Ponto | null {
   if (typeof ancora === 'number') return p[ancora] ?? null;
-  if (ancora === 'encontro') return encontroCabecaOmbros(p)?.encontro ?? (p.length >= 4 ? meio(p[2], p[3]) : null);
   if (ancora === 'media') return p.length ? { x: p.reduce((s, q) => s + q.x, 0) / p.length, y: p.reduce((s, q) => s + q.y, 0) / p.length } : null;
   if (!p.length) return null;
   return p.length >= 2 ? meio(p[0], p[1]) : p[0];
@@ -85,21 +84,14 @@ export function pedidosDaMedida(m: Medida, p: Ponto[], resultados: ResultadoDaEt
   for (const e of ETIQUETAS_DA_MEDIDA[m.id] ?? []) {
     const rs = (e.resultados ?? [m.id]).map((id) => resultados.find((r) => r.id === id));
     if (rs.some((r) => !r)) continue;
-    const [r0, r1] = rs as ResultadoDaEtiqueta[];
+    const [r0] = rs as ResultadoDaEtiqueta[];
     const ancora = pontoDaAncora(e.ancora, p);
     if (!ancora) continue;
-    let valor: string;
-    let sentido: string | undefined;
-    if (r1) {
-      valor = `D ${formatar(r0)} · E ${formatar(r1)}`;
-      if (estaAlinhada(r0.id, r0.valor, r0.unidade) && estaAlinhada(r1.id, r1.valor, r1.unidade)) sentido = 'alinhado';
-    } else {
-      valor = formatar(r0);
-      // Com escala marcada, a diferença em cm vai antes do ângulo, como no rótulo de antes.
-      const emCm = r0.id === m.id && r0.unidade !== 'cm' ? resultados.find((r) => r.medidaId === m.id && r.unidade === 'cm' && r.ponto === undefined) : undefined;
-      if (emCm) valor = `${formatar(emCm)} · ${valor}`;
-      sentido = palavraDoSentido(r0);
-    }
+    let valor = formatar(r0);
+    // Com escala marcada, a diferença em cm vai antes do ângulo, como no rótulo de antes.
+    const emCm = r0.id === m.id && r0.unidade !== 'cm' ? resultados.find((r) => r.medidaId === m.id && r.unidade === 'cm' && r.ponto === undefined) : undefined;
+    if (emCm) valor = `${formatar(emCm)} · ${valor}`;
+    const sentido = palavraDoSentido(r0);
     pedidos.push({
       grupo: m.id, nome: e.nome, valor, sentido, ancora,
       ...(e.ancora === 'extremo' && p.length >= 2 ? { pontas: [p[0], p[1]] as [Ponto, Ponto] } : {}),

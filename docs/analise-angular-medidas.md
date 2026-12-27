@@ -123,13 +123,11 @@ modelo não pode cruzar com outra detecção.
   foto na coluna; as bordas dos dois lados diferem em mais de 0,15 da distância entre os ombros; a silhueta tem outra proporção que a
   foto. Os limites vieram de quatro fotos reais de uma criança (a borda ficou de 0,11 a 0,20 da distância entre os ombros acima do ponto
   do modelo): são heurísticas, não valores clínicos.
-- **Onde vale:** `ombros` e os dois ombros de `cabeca-ombros`, de frente e de costas. A origem mostrada diz "margem superior do ombro pelo
+- **Onde vale:** `ombros`, de frente e de costas. A origem mostrada diz "margem superior do ombro pelo
   contorno do corpo na foto (estimativa)". O resultado fica com "(estimativa: confira os pontos)" na tela até o profissional mover um
   ponto; a nota do prontuário diz que os pontos dos ombros ficaram onde o contorno indicou, sem ajuste à mão.
-- **Ponto ligado a outra medida.** O ombro de `ombros` e a cópia dele em `cabeca-ombros` estão no mesmo lugar e andam juntos quando um
-  é arrastado (regra geral de pontos coincidentes, `edicaoDePontos.ts`). Por isso arrastar um ombro tira o aviso das quatro linhas
-  (a dos ombros e as três da cabeça × ombros), enquanto ajustar só um lóbulo da orelha tira o aviso só das linhas da cabeça. O aviso
-  vale pela medida inteira: mexer num dos dois ombros já o tira, mesmo que o outro não tenha sido conferido.
+- **Aviso por medida inteira.** Mexer num dos dois ombros já tira o aviso da linha dos ombros, mesmo que o outro não tenha sido
+  conferido. Ajustar um lóbulo da orelha não mexe nela: a inclinação da cabeça usa só os lóbulos.
 - **Não é medida óssea.** A borda de cima do corpo na foto é a pele e a roupa sobre o ombro, não o acrômio. O profissional confere e
   arrasta cada ponto com a lupa, como antes.
 
@@ -322,7 +320,6 @@ Cautelas desta região:
 | id | Nome | Vistas | Pontos (ordem) | Sugestão | O que o modelo marca | Devolve |
 |---|---|---|---|---|---|---|
 | `cabeca` | Inclinação da cabeça | frente, costas | orelha (ou olho) D, E | Auto (orelhas 7/8; olhos 2/5 se a orelha não aparecer) | orelha, não o tragus; olho como alternativa | ângulo com a horizontal e lado mais alto |
-| `cabeca-ombros` | Cabeça em relação aos ombros | frente, costas | lóbulo D, lóbulo E, margem superior do ombro D, do E | Auto (orelha; ombros pelo contorno do corpo, ou o centro do ombro sem ele; o profissional arrasta até o lóbulo e a margem) | orelha, não o lóbulo; ombros como em `ombros` | ângulo agudo entre a reta dos lóbulos e a dos ombros e o lado; mais os dois ângulos, para fora, entre a **linha da cabeça** e a reta dos ombros (`-angulo-dir` e `-angulo-esq`, somam 180°) |
 | `tronco` | Alinhamento do tronco | frente, costas | C7, ponto médio entre os pés ou da pelve | Auto, com troca: ponto médio dos ombros no lugar do C7 e ponto médio dos quadris | não marca o C7 | desvio da vertical e lado do pescoço (esquerda ou direita da imagem) |
 | `prumo-frente` | Fio de prumo (frente e costas) | frente, costas | apoio, cabeça, C7, pelve | por `pontosDoPrumo` (tornozelos, orelhas, ombros, quadris) | centros articulares | desvio de cada ponto até o fio (graus, cm ou % da altura) |
 | `cva` | Ângulo craniovertebral | perfil | **tragus**, C7 (ordem trocada: o tragus vem primeiro) | Auto: o tragus pela orelha (7/8) do lado do perfil e o C7 pelo contorno das costas (o primeiro dos cinco pontos de `colunaPeloContorno`, `sugerirCva`), como **estimativa a conferir**; sem contorno, só o tragus e o C7 é à mão. Arrastar o C7 move junto o primeiro ponto de `curvas-coluna` (mesma posição) | orelha no lugar do tragus; C7 pela silhueta, não pelo osso | ângulo da reta C7–tragus com a horizontal |
@@ -335,14 +332,14 @@ Cautelas desta região:
 | `pelve-perfil` | Inclinação pélvica (perfil) | perfil | EIPS, EIAS | À mão (o modelo não marca EIAS nem EIPS) | — | ângulo com a horizontal, `anterior` ou `posterior` |
 | `prumo-perfil` | Fio de prumo (perfil) | perfil | apoio, orelha, ombro, quadril, joelho | por `pontosDoPrumo` (lado informado) | centros articulares | desvio de cada ponto, positivo à frente do fio |
 
-**Cabeça em relação aos ombros.** A linha da cabeça é a vertical da cabeça: passa pelo centro dos dois lóbulos e é perpendicular à
-reta que os une. Ela desce até a reta da margem superior dos ombros (`encontroCabecaOmbros`, em `medidas.ts`) e, nesse encontro, o app
-escreve os dois ângulos que ficam **para fora**, entre a linha da cabeça e cada ombro (o espaço entre a cabeça e o ombro). Cabeça
-paralela aos ombros: 90° e 90°; a cabeça inclinada leva um lado a 90° menos o desvio e o outro a 90° mais o desvio, e o desvio é o
-mesmo valor do resultado principal (por isso um teste confere os dois). Sem encontro entre os ombros (cabeça fora deles, linhas
-paralelas, pontos iguais), sai só a inclinação e o desenho fica com as retas, sem inventar ângulos. O desenho antigo, o triângulo do
-pescoço (ângulos nos ombros e no topo), foi retirado em 16/12/2026 a pedido do Rafael: os ids `cabeca-ombros-ombro-dir`,
-`-ombro-esq` e `-topo` não existem mais (ver §8).
+**Cabeça em relação aos ombros (retirada em 27/12/2026).** A medida `cabeca-ombros` (reta dos lóbulos contra a reta dos ombros, mais os
+dois ângulos, para fora, entre a linha da cabeça e cada ombro, `-angulo-dir` e `-angulo-esq`) saiu da análise da foto, do laudo e do PDF
+da sessão a pedido do Rafael. Eram o mesmo número escrito de três jeitos (os dois ângulos são 90° menos e 90° mais o primeiro e somam
+180°), feito com os mesmos quatro pontos que já dão a inclinação da cabeça e a linha dos ombros; com os ombros nivelados repetia a
+inclinação da cabeça. Também não há faixa validada para ele, e a referência "cabeça centrada e paralela aos ombros" prometia mais do
+que o ângulo mede: ele não muda quando a cabeça desliza para o lado. A região da cabeça segue com a inclinação da cabeça, a cabeça à
+frente do ombro e o ângulo craniovertebral; a linha dos ombros é a de `ombros`. O desenho anterior, o triângulo do pescoço, tinha saído
+em 16/12/2026. Como as avaliações antigas continuam abrindo: ver §8.
 
 **Anteriorização da cabeça e curvas da coluna (perfil).** A anteriorização usa só a orelha e o ombro, que o modelo marca; ela mede
 o quanto a reta ombro–orelha se afasta da vertical, com o lado dito pela palavra de `SENTIDO` e, com escala, a distância em cm
@@ -500,10 +497,14 @@ nenhum estudo de ângulo de carregamento por foto de celular contra goniômetro;
   `ombros` em graus; o rótulo desenhado na foto continua sendo o dos graus.
 - A análise livre acrescenta só campos opcionais (`vista: 'livre'`, `nome_livre`, `sessao.previstas: ['livre']`): as notas sem eles, de
   qualquer época, continuam lidas do mesmo jeito e `lerDadosExtras` só devolve `nomeLivre` quando a vista é `livre`.
-- `cabeca-ombros`: os resultados a mais `-ombro-dir`, `-ombro-esq` e `-topo` (triângulo do pescoço, de 15 a 16/12/2026) foram
-  trocados por `-angulo-dir` e `-angulo-esq` (linha da cabeça × ombros). O id da medida e o resultado principal (inclinação da
-  cabeça sobre os ombros e o lado) não mudaram. Uma nota gravada com os ids do triângulo continua lida; o comparador só não sabe
-  o nome desses três valores e não os pareia com os novos.
+- `cabeca-ombros` foi **retirada** em 27/12/2026, com os resultados `-angulo-dir` e `-angulo-esq` (e, antes deles, `-ombro-dir`,
+  `-ombro-esq` e `-topo`, do triângulo do pescoço de 15 a 16/12/2026). As notas já gravadas **não foram mexidas**: continuam no banco com
+  esses resultados dentro de `dados_extras.medidas`. Quem lê é que não os mostra: `lerMedida`, em `sessao.ts`, descarta todo resultado
+  cujo id seja o de uma medida aposentada ou comece com ele (`ehResultadoAposentado`, em `medidas.ts`; a lista é
+  `MEDIDAS_APOSENTADAS`). Como todo o app lê as notas por `lerDadosExtras`, o resultado some de uma vez da lista da posição, da
+  comparação, da evolução, do resumo por região e dos PDFs. Uma avaliação em que esse era o único resultado (na prática, só análise
+  livre da cabeça) deixa de aparecer nas listas de avaliações; a nota segue no registro cronológico, com o texto de quando foi gravada.
+  O laudo já liberado ao cliente guarda os próprios itens e não muda. Para aposentar outra medida, é só acrescentar o id à lista.
 - `cifose` e `lordose` (4 pontos, ângulo agudo entre duas retas) continuam no catálogo e lidas como antes; `curvas-coluna`
   (5 pontos, ângulo de dobra em cada ápice) é uma medida nova ao lado delas, com ids próprios (`curvas-coluna`,
   `curvas-coluna-lordose`). Como o cálculo é outro, os valores das duas famílias **não são comparáveis entre si**: o comparador
@@ -568,7 +569,7 @@ descritos abaixo, com o que ficou de fora e por quê.
   quadril, Joelhos, Tornozelos e pés, Corpo todo (fio de prumo)), cada uma com os ids das suas medidas. Dentro da região, as de frente e
   costas vêm antes das de perfil. `MEDIDAS` é ordenado por ela quando o módulo carrega (`ordenarCabecaAosPes`), então a lista da tela, o
   comparador de fotos e o PDF seguem a mesma sequência; a medida que abre selecionada é a primeira da lista, agora a da cabeça.
-- Resultados com id composto (`ombros-cm`, `cabeca-ombros-angulo-dir`, `prumo-perfil-orelha-graus`) herdam a região e o lugar da medida de
+- Resultados com id composto (`ombros-cm`, `cabeca-anterior-cm`, `prumo-perfil-orelha-graus`) herdam a região e o lugar da medida de
   origem (vale o prefixo mais longo). Ferramentas livres e referências da foto (nível, escala, altura) não têm região e vêm depois, em
   "Outras medidas".
 - O que **não** mudou: o texto da medida, o `sentido` e o que vai para o prontuário. A posição na lista não é gravada em lugar nenhum,
@@ -642,13 +643,14 @@ a foto não separa normal de alterado nessa região:
 - **O erro da foto é grande.** Gadotti 2013 ([DOI](https://doi.org/10.1016/j.jmpt.2013.09.002), 39 mulheres): o erro padrão da medida
   entre avaliadores foi grande e clinicamente relevante para a lordose cervical por fotogrametria, e a concordância visual entre
   avaliadores nas fotos foi ruim (κ = 0,37).
-- O que existe da região continua: inclinação da cabeça, cabeça × ombros, cabeça à frente do ombro e ângulo craniovertebral. Duas ideias
+- O que existe da região continua: inclinação da cabeça, cabeça à frente do ombro e ângulo craniovertebral (a cabeça × ombros saiu em
+  27/12/2026, ver §5 e §8). Duas ideias
   foram oferecidas ao Rafael e ele não as escolheu, então **não foram feitas**: uma cervical opcional (só o número, sem referência) e
   mostrar só o desvio em vez de "179,9°".
 
 ### Conferência entre as vistas
 
-- `PARES_DE_VISTAS` compara a mesma medida em duas fotos. **Frente × costas:** cabeça, os dois ângulos cabeça × ombros, ombros, braços,
+- `PARES_DE_VISTAS` compara a mesma medida em duas fotos. **Frente × costas:** cabeça, ombros, braços,
   cotovelos, pelve, quadris, joelhos, linha dos joelhos e dos tornozelos. **Perfil D × perfil E:** cabeça à frente, ângulo craniovertebral,
   protração, cotovelo, tronco, curvas, pelve de perfil, quadril, joelho, perna e tornozelo. Ficam de fora o alinhamento do tronco de
   frente e de costas (o lado dele é o da imagem, que se inverte), o punho (a mão muda de posição) e o braço de perfil (cada foto mostra

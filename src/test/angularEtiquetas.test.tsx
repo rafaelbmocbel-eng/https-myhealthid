@@ -26,7 +26,6 @@ function frente(espelhar = false): AnaliseFotoJson {
     vista: espelhar ? 'costas' : 'frente', largura: LARGURA, altura: ALTURA, giro: null, cmPorPx: null, opcoes: { ...OPCOES_ANALISE_PADRAO },
     pontos: {
       cabeca: [q(174, 80), q(218, 75)],
-      'cabeca-ombros': [q(174, 80), q(218, 75), q(146, 119), q(244, 117)],
       ombros: [q(146, 119), q(244, 117)],
       'braco-d': [q(140, 127), q(128, 194)], 'braco-e': [q(250, 125), q(262, 190)],
       cotovelos: [q(128, 194), q(262, 190)],
@@ -68,7 +67,6 @@ describe('leitura das medidas: "alinhado" e a palavra do lado', () => {
     expect(estaAlinhada('joelho', 180)).toBe(true);
     expect(estaAlinhada('tornozelo-perfil', 93)).toBe(true);
     expect(estaAlinhada('tornozelo-perfil', 86.9)).toBe(false);
-    expect(estaAlinhada('cabeca-ombros-angulo-dir', 92.5)).toBe(true);
   });
 
   it('só as medidas com ideal geométrico ficam "alinhadas": craniovertebral, curvas, pelve de perfil, retropé e carregamento nunca', () => {
@@ -133,7 +131,7 @@ describe('etiquetas na foto de frente', () => {
   it('cada medida ganha uma etiqueta com o nome, o número e a palavra do lado, e o número sai de junto do ponto', () => {
     const itens = itensDaAnalise(frente(), ESTILO_PADRAO, { etiquetas: true });
     const nomes = caixas(itens).map((e) => e.textos[0].texto).sort();
-    expect(nomes).toEqual(['Braço D', 'Braço E', 'Cabeça', 'Cabeça × ombros', 'Cotovelos', 'Joelho D', 'Joelho E', 'Linha dos joelhos', 'Ombros', 'Quadris', 'Tornozelos', 'Tronco'].sort());
+    expect(nomes).toEqual(['Braço D', 'Braço E', 'Cabeça', 'Cotovelos', 'Joelho D', 'Joelho E', 'Linha dos joelhos', 'Ombros', 'Quadris', 'Tornozelos', 'Tronco'].sort());
     expect(itens.filter((i) => i.tipo === 'rotulo')).toHaveLength(0);
     const sem = itensDaAnalise(frente(), ESTILO_PADRAO);
     for (const tipo of ['reta', 'arco', 'ponto'] as const) expect(itens.filter((i) => i.tipo === tipo)).toEqual(sem.filter((i) => i.tipo === tipo));
@@ -146,16 +144,14 @@ describe('etiquetas na foto de frente', () => {
     expect(textos(doGrupo(itens, 'ombros')[0])).toEqual(['Ombros', '1,2°', 'alinhado']);
     expect(textos(doGrupo(itens, 'cabeca')[0])).toEqual(['Cabeça', '6,5°', 'para D']);
     expect(textos(doGrupo(itens, 'braco-d')[0])).toEqual(['Braço D', '10,2°', 'afastado']);
-    expect(textos(doGrupo(itens, 'cabeca-ombros')[0]).slice(0, 2)).toEqual(['Cabeça × ombros', 'D 84,7° · E 95,3°']);
   });
 
-  it('os dois ângulos do triângulo cabeça × ombros na etiqueta são os mesmos da lista de resultados e fecham 180°', () => {
+  it('pontos antigos da medida retirada (cabeça × ombros) não ganham etiqueta nem número na foto', () => {
     const a = frente();
-    const r = calcularResultados(a);
-    const dir = r.find((x) => x.id === 'cabeca-ombros-angulo-dir')!.valor, esq = r.find((x) => x.id === 'cabeca-ombros-angulo-esq')!.valor;
-    expect(dir + esq).toBeCloseTo(180, 6);
-    const virgula = (v: number) => v.toFixed(1).replace('.', ',');
-    expect(textos(doGrupo(itensDaAnalise(a, ESTILO_PADRAO, { etiquetas: true }), 'cabeca-ombros')[0])[1]).toBe(`D ${virgula(dir)}° · E ${virgula(esq)}°`);
+    const comAntigos: AnaliseFotoJson = { ...a, pontos: { ...a.pontos, 'cabeca-ombros': [P(174, 80), P(218, 75), P(146, 119), P(244, 117)] } };
+    expect(itensDaAnalise(comAntigos, ESTILO_PADRAO, { etiquetas: true })).toEqual(itensDaAnalise(a, ESTILO_PADRAO, { etiquetas: true }));
+    expect(itensDaAnalise(comAntigos, ESTILO_PADRAO)).toEqual(itensDaAnalise(a, ESTILO_PADRAO));
+    expect(calcularResultados(comAntigos).map((r) => r.id)).toEqual(calcularResultados(a).map((r) => r.id));
   });
 
   it('cada linha sai da borda de dentro da caixa e termina num ponto marcado da medida', () => {
@@ -166,7 +162,7 @@ describe('etiquetas na foto de frente', () => {
       const borda = e.x < LARGURA / 2 ? e.x + e.largura : e.x;
       expect(e.guia!.de.x).toBeCloseTo(borda, 6);
       expect(e.guia!.de.y).toBeCloseTo(e.y + e.altura / 2, 6);
-      if (e.grupo === 'cabeca-ombros' || e.grupo === 'tronco' || e.grupo?.startsWith('braco')) continue;
+      if (e.grupo === 'tronco' || e.grupo?.startsWith('braco')) continue;
       const pontos = a.pontos[e.grupo!];
       expect(pontos.some((p) => Math.abs(p.x - e.guia!.ate.x) < 1e-6 && Math.abs(p.y - e.guia!.ate.y) < 1e-6), e.grupo).toBe(true);
     }
@@ -331,7 +327,7 @@ describe('posição das caixas', () => {
     const longo = posicionarEtiquetas([pedido('Nome muito comprido de uma medida qualquer', 200, { lado: 'esq', sentido: 'palavra' })], contexto, { vista: 'frente', eixoX: 195 })[0] as Etiqueta;
     expect(longo.largura).toBeLessThanOrEqual(118 + 1e-6);
     expect(longo.textos[0].fonte).toBeLessThan(9);
-    const empilhada = posicionarEtiquetas([pedido('Cabeça × ombros', 200, { lado: 'esq', valor: 'D 96,0° · E 84,0°', sentido: 'alinhado' })], contexto, { vista: 'frente', eixoX: 195 })[0] as Etiqueta;
+    const empilhada = posicionarEtiquetas([pedido('Ombros', 200, { lado: 'esq', valor: '12,3 cm · 45,6°', sentido: 'D mais alto' })], contexto, { vista: 'frente', eixoX: 195 })[0] as Etiqueta;
     expect(empilhada.altura).toBeCloseTo(46, 6);
     expect(empilhada.textos[2].x).toBe(empilhada.textos[1].x);
   });

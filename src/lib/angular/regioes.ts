@@ -24,10 +24,10 @@ export const NOME_SEM_REGIAO = 'Outras medidas';
 
 /**
  * Ids das medidas de cada região, na ordem de leitura. Dentro da região, as de frente e costas vêm antes das de perfil.
- * Resultados com id composto (`ombros-cm`, `cabeca-ombros-angulo-dir`, `prumo-perfil-orelha-graus`) herdam a região e o lugar da medida de origem.
+ * Resultados com id composto (`ombros-cm`, `cabeca-anterior-cm`, `prumo-perfil-orelha-graus`) herdam a região e o lugar da medida de origem.
  */
 const MEDIDAS_DA_REGIAO: Record<RegiaoId, readonly string[]> = {
-  cabeca: ['cabeca', 'cabeca-ombros', 'cabeca-anterior', 'cva'],
+  cabeca: ['cabeca', 'cabeca-anterior', 'cva'],
   ombros: ['ombros', 'escapulas', 'protracao-ombro', 'braco-d', 'braco-e', 'cotovelos', 'cotovelo-perfil', 'carregamento-d', 'carregamento-e', 'punho-d', 'punho-e'],
   tronco: ['tronco', 'tronco-perfil', 'curvas-coluna', 'cifose', 'lordose'],
   pelve: ['pelve', 'quadris', 'pelve-perfil', 'quadril-perfil'],
@@ -46,7 +46,7 @@ for (const r of REGIOES) {
 /** Ids de medida que têm região, na ordem da cabeça aos pés (para conferir o catálogo em teste). */
 export const MEDIDAS_COM_REGIAO: readonly string[] = [...POSICAO_DA_MEDIDA.keys()];
 
-// Os ids mais longos primeiro: "cabeca-ombros-angulo-dir" é da "cabeca-ombros", não da "cabeca".
+// Os ids mais longos primeiro: "cabeca-anterior-cm" é da "cabeca-anterior", não da "cabeca".
 const PREFIXOS = [...POSICAO_DA_MEDIDA.keys()].sort((a, b) => b.length - a.length);
 
 function posicaoDe(id: string): Posicao | null {

@@ -1,4 +1,4 @@
-import { encontroCabecaOmbros, girar, segmentosDaMedida, REFS_COMPASSO, type Medida, type OlharPara, type Ponto, type RefCompasso, type TipoDesenho } from './medidas';
+import { girar, segmentosDaMedida, REFS_COMPASSO, type Medida, type OlharPara, type Ponto, type RefCompasso, type TipoDesenho } from './medidas';
 import { arcoDoAngulo, coresDoRotulo, escalaDoEstilo, larguraDoTexto, rotuloGraus, type EstiloMarcacao } from './estilo';
 
 /*
@@ -62,7 +62,7 @@ export function papeisDaMedida(tipo?: TipoDesenho): PapelPonto[] {
     case 'angulo3': case 'angulo-q': return ['a', 'v', 'b'];
     case 'compasso': return ['v', 'a', 'b'];
     case 'compasso-ref': case 'segmento-vertical': return ['v', 'a'];
-    case 'retas': case 'eixo-cabeca': return ['a', 'a', 'b', 'b'];
+    case 'retas': return ['a', 'a', 'b', 'b'];
     case 'curvas-coluna': return ['a', 'v', 'a', 'v', 'a'];
     case 'prumo': return ['v', 'a', 'a', 'a', 'a'];
     default: return ['a', 'b', 'b', 'b'];
@@ -324,25 +324,6 @@ function retasComAngulo(m: Medida, p: Ponto[], c: ContextoDesenho, texto: string
 }
 
 /**
- * Cabeça × ombros: a reta dos ombros (cheia), a reta dos lóbulos (tracejada) e a linha da cabeça, que sai do centro dos lóbulos, perpendicular a
- * elas, e desce até a reta dos ombros. No encontro, um arco e um número para cada lado: o ângulo para fora entre a linha da cabeça e o ombro
- * direito (`rot.porPonto[4]`) e o esquerdo (`rot.porPonto[5]`). Sem encontro (pontos iguais ou cabeça fora dos ombros), ficam só as retas.
- */
-function eixoDaCabeca(m: Medida, p: Ponto[], c: ContextoDesenho, rot: RotulosDaMedida, g: string): ItemDesenho[] {
-  const [lobuloD, lobuloE, ombroD, ombroE] = p;
-  const papeis = papeisDaMedida(m.desenho);
-  const itens: ItemDesenho[] = [itemReta(ombroD, ombroE, c, { grupo: g }), itemReta(lobuloD, lobuloE, c, { tracejada: true, grupo: g })];
-  const e = encontroCabecaOmbros(p);
-  if (e) {
-    itens.push(itemReta(e.topo, e.encontro, c, { grupo: g }));
-    itens.push(...arcoERotulo(e.encontro, ombroD, e.topo, c, rot.porPonto?.[4], g), ...arcoERotulo(e.encontro, ombroE, e.topo, c, rot.porPonto?.[5], g));
-    itens.push(itemPonto(e.encontro, 'v', c, { grupo: g, reduzir: 0.8 }));
-  }
-  p.forEach((q, i) => itens.push(itemPonto(q, papeis[i], c, { grupo: g })));
-  return itens;
-}
-
-/**
  * Curvas da coluna: a linha que passa pelos cinco pontos e, em cada ápice (cifose no 2º ponto, lordose no 4º), o quanto a curva dobra:
  * a reta que chega ao ápice é prolongada (tracejada) e o arco mede o ângulo entre esse prolongamento e a reta que sai. O número da
  * cifose é o resultado principal (`rot.principal`) e o da lordose vem em `rot.porPonto[3]`.
@@ -440,8 +421,6 @@ export function itensDaMedida(m: Medida, p: Ponto[], rot: RotulosDaMedida, c: Co
       return horizontalOuVertical(m, p, c, texto, g);
     case 'retas':
       return retasComAngulo(m, p, c, texto, g);
-    case 'eixo-cabeca':
-      return eixoDaCabeca(m, p, c, rot, g);
     case 'curvas-coluna':
       return curvasDaColuna(m, p, c, rot, g);
     case 'regua':

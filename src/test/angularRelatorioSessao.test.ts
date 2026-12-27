@@ -137,10 +137,9 @@ describe('textos puros', () => {
     const PONTOS_CABECA = 'Os pontos da cabeça ficaram onde o modelo os sugeriu, sem ajuste para o lóbulo da orelha.';
     expect(fraseDoMetodo('automatica_conferida', pontos(['cabeca', 'quadris'], [], []))).toContain(PONTOS_CABECA);
     expect(fraseDoMetodo('automatica_conferida', pontos(['cabeca', 'quadris'], [], []))).not.toContain(PONTOS_OMBROS);
-    expect(fraseDoMetodo('automatica_conferida', pontos(['cabeca-ombros'], [], []))).toContain(`${PONTOS_OMBROS} ${PONTOS_CABECA}`);
     expect(fraseDoMetodo('automatica_conferida', pontos(['ombros', 'cabeca'], [], []))).toContain(`${PONTOS_OMBROS} ${PONTOS_CABECA}`);
-    expect(fraseDoMetodo('automatica_conferida', pontos(['cabeca', 'cabeca-ombros'], ['cabeca', 'cabeca-ombros'], []))).not.toMatch(/ficaram onde o modelo/);
-    expect(fraseDoMetodo('automatica_conferida', pontos(['quadris'], [], ['cabeca', 'cabeca-ombros']))).not.toMatch(/ficaram onde o modelo/);
+    expect(fraseDoMetodo('automatica_conferida', pontos(['cabeca'], ['cabeca'], []))).not.toMatch(/ficaram onde o modelo/);
+    expect(fraseDoMetodo('automatica_conferida', pontos(['quadris'], [], ['cabeca']))).not.toMatch(/ficaram onde o modelo/);
     expect(fraseDoMetodo('automatica_conferida', pontos([], [], ['ombros']))).not.toMatch(/margem superior/);
     expect(fraseDoMetodo('automatica_conferida', pontos(['ombros'], ['ombros'], ['punho-d'])))
       .toContain('em 1 medida, 1 ajustada à mão; 1 medida marcada só à mão.');

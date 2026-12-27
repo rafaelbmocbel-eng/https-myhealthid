@@ -112,21 +112,6 @@ describe('resumo por região: o que cada célula diz', () => {
     expect(celula(r, 'ombros', 'costas')).toEqual({ texto: '—', tom: 'vazio' });
   });
 
-  it('cabeça × ombros: os dois ângulos numa linha só, e o resultado principal não repete a linha', () => {
-    const r = resumoPorRegiao([v('frente', [
-      m('cabeca-ombros', 3.6, { sentido: 'cabeça para o lado esquerdo', texto: 'Cabeça em relação aos ombros: x.' }),
-      m('cabeca-ombros-angulo-dir', 93.6), m('cabeca-ombros-angulo-esq', 86.4),
-    ])]);
-    expect(linhas(r).map((l) => l.chave)).toEqual(['cabeca-ombros']);
-    expect(celula(r, 'cabeca-ombros', 'frente')).toEqual({ texto: '93,6° / 86,4°', tom: 'normal' });
-  });
-
-  it('nota antiga sem os dois ângulos: o resultado principal aparece como linha própria', () => {
-    const r = resumoPorRegiao([v('frente', [m('cabeca-ombros', 2, { sentido: 'cabeça para o lado direito' })])]);
-    expect(linhas(r).map((l) => l.nome)).toEqual(['Cabeça em relação aos ombros']);
-    expect(linha(r, 'cabeca-ombros').referencia).toBe('Alinhado = 0°. Até 3° é o erro do método.');
-  });
-
   it('as medidas que pedem conferência vêm marcadas: ângulo craniovertebral, braço e quadris sim; ombros e joelho não', () => {
     const r = resumoPorRegiao([v('frente', [m('ombros', 1), m('quadris', 1), m('braco-d', 2), m('joelho-d', 175, { sentido: 'valgo' })]), v('perfil_d', [m('cva', 50)])]);
     expect(linhas(r).filter((l) => l.pedeConfirmar).map((l) => l.chave)).toEqual(['cva', 'braco', 'quadris']);
@@ -145,7 +130,7 @@ describe('resumo por região: coluna Referência', () => {
 
   it('o ideal de cada medida com o erro do método: 0° (nível ou vertical), 90° ou 180°', () => {
     const r = resumoPorRegiao([v('frente', [
-      m('ombros', 1), m('pelve', 1), m('linha-joelhos', 1), m('linha-tornozelos', 1), m('tronco', 1), m('joelho-d', 179, { sentido: 'valgo' }), m('cabeca-ombros-angulo-dir', 91), m('cabeca-ombros-angulo-esq', 89),
+      m('ombros', 1), m('pelve', 1), m('linha-joelhos', 1), m('linha-tornozelos', 1), m('tronco', 1), m('joelho-d', 179, { sentido: 'valgo' }),
     ]), v('perfil_d', [m('tornozelo-perfil', 91), m('quadril-perfil', 178, { sentido: 'flexão' }), m('joelho', 179, { sentido: 'flexão' }), m('tronco-perfil', 1)])]);
     expect(ref(r, 'ombros')).toBe('Alinhado = 0° (nível). Até 3° é o erro do método.');
     expect(ref(r, 'pelve')).toBe('Alinhado = 0° (nível). Até 3° é o erro do método.');
@@ -153,7 +138,6 @@ describe('resumo por região: coluna Referência', () => {
     expect(ref(r, 'linha-tornozelos')).toBe('Alinhado = 0° (nível). Até 3° é o erro do método.');
     expect(ref(r, 'tronco')).toBe('Alinhado = 0°. Até 3° é o erro do método.');
     expect(ref(r, 'tronco-perfil')).toBe('Alinhado = 0° (ombro sobre o quadril). Até 3° é o erro do método.');
-    expect(ref(r, 'cabeca-ombros')).toBe('90° / 90° = cabeça centrada e paralela aos ombros. Até 3° é o erro do método.');
     expect(ref(r, 'tornozelo-perfil')).toBe('Neutro = 90°. Até 3° é o erro do método.');
     expect(ref(r, 'quadril-perfil')).toBe('Alinhado = 180° (coxa no prolongamento do tronco). Até 3° é o erro do método.');
     expect(ref(r, 'joelho')).toBe('Alinhado = 180° (joelho estendido). Até 3° é o erro do método.');
@@ -288,18 +272,6 @@ describe('resumo por região: conferência entre as vistas', () => {
     // A diferença aparece como "3,0°" no texto: passar do limite com esse número na tela seria contraditório.
     expect(par(5, 8.04)).toBe(0);
     expect(par(5, 8.06)).toBe(1);
-  });
-
-  it('os dois ângulos da cabeça sobre os ombros já trazem o sinal: 93,6° contra 88,0° diferem 5,6°', () => {
-    const r = resumoPorRegiao([
-      v('frente', [m('cabeca-ombros-angulo-dir', 93.6), m('cabeca-ombros-angulo-esq', 86.4)]),
-      v('costas', [m('cabeca-ombros-angulo-dir', 88), m('cabeca-ombros-angulo-esq', 92)]),
-    ]);
-    expect(r.conferencia.comparadas).toBe(2);
-    expect(r.conferencia.alertas.map((a) => a.texto)).toEqual([
-      'Cabeça × ombros, lado D: frente 93,6° (3,6° de desvio) × costas 88,0° (alinhado). A diferença (5,6°) passa do erro do método (cerca de 3°).',
-      'Cabeça × ombros, lado E: frente 86,4° (3,6° de desvio) × costas 92,0° (alinhado). A diferença (5,6°) passa do erro do método (cerca de 3°).',
-    ]);
   });
 
   it('perfil direito contra perfil esquerdo: a cabeça à frente de um lado e atrás do outro soma os desvios', () => {

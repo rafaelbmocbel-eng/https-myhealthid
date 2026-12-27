@@ -32,7 +32,6 @@ diferente · ❌ sem corte encontrado
 | Região (vista) | O que medimos | Referência | Situação |
 |---|---|---|---|
 | Cabeça (anterior) | inclinação lateral pela linha dos lóbulos das orelhas (desde 15/12/2026; antes, orelha ou olho sugerido pelo modelo) | Ferreira 2011: assimetria pequena é normal; sem corte | ❌ critério da clínica |
-| Cabeça em relação aos ombros (anterior) | linha da cabeça (do centro dos lóbulos, perpendicular a eles) contra a reta dos ombros, dois ângulos para fora, e ângulo entre a linha dos lóbulos e a dos ombros (desde 16/12/2026; antes, triângulo do pescoço) | não achei estudo com corte para esse ângulo na foto | ❌ critério da clínica |
 | Ombros (anterior) | desnível da margem superior dos ombros (desde 15/12/2026; antes, centro do ombro sugerido pelo modelo) | Ferreira 2011 mediu os acrômios: 68% com ombro direito mais baixo; sem corte | ❌ critério da clínica |
 | Pelve (anterior) | desnível do ponto mais alto da crista ilíaca (desde 15/12/2026; antes, "crista ou espinha") | Ferreira 2011 mediu as EIAS: sem corte | ❌ critério da clínica |
 | Joelhos (anterior) | alinhamento frontal | Heath e Staheli 1993: dos 2 aos 11 anos, valgo de até 12° é normal (média de 8° aos 4 anos, < 6° aos 11). **Atenção:** é o ângulo tibiofemoral clínico, não o ângulo da foto | ⚠️ usar só como orientação |
@@ -183,7 +182,7 @@ Detalhes de código e do PDF em `docs/analise-angular-medidas.md`, seção 11. A
 - **Cervical: sem curva, de propósito.** O normal da cervical é muito largo e inclui cifose (Lee 2012: radiografia de 181 crianças sem
   queixa, lordose média de −4,8 ± 12,0° e 44,2% com cifose cervical; Virk 2020: três morfotipos normais, de cifótico a lordose grande), e na
   foto o erro entre avaliadores é grande para a lordose cervical (Gadotti 2013). Uma curva por foto não separaria normal de alterado.
-  Continuam as medidas da região que têm leitura própria: inclinação da cabeça, cabeça × ombros, cabeça à frente do ombro e ângulo
+  Continuam as medidas da região que têm leitura própria: inclinação da cabeça, cabeça à frente do ombro e ângulo
   craniovertebral. Cervical opcional (só o número) e mostrar só o desvio em vez de "179,9°" foram oferecidas ao Rafael e ele não as escolheu: **não foram feitas**.
 
 ## Decisões ainda pendentes do Rafael
@@ -250,15 +249,15 @@ Detalhes de código e do PDF em `docs/analise-angular-medidas.md`, seção 11. A
   estudo (ex.: 68% com ombro direito mais baixo) servem só de contexto, nunca de corte. O app não usa corte numérico.
 - **Cabeça (lóbulos):** a inclinação da cabeça passou a ser medida entre o **lóbulo** de cada orelha. O modelo sugere a
   orelha (ou o olho, se a orelha não aparecer), que fica acima do lóbulo; o app pede para arrastar cada ponto até o lóbulo.
-- **Cabeça em relação aos ombros (linha da cabeça × ombros):** medida com os quatro pontos (lóbulos e margem superior dos
-  ombros). Primeiro desenho (15/12), um triângulo do pescoço com os ângulos nos ombros e no topo; o Rafael pediu outra coisa
-  (16/12): o **espaço entre a cabeça e o ombro, para fora**, com o ângulo exato entre a linha da cabeça (vertical) e a linha
-  dos ombros (horizontal). Hoje a linha da cabeça sai do centro dos lóbulos, perpendicular à reta deles, desce até a reta dos
-  ombros, e o app escreve os dois ângulos do encontro, um para cada ombro (somam 180°; cabeça paralela aos ombros e centrada
-  dá 90° e 90°). Na lista de resultados vem também o ângulo entre a reta dos lóbulos e a reta dos ombros (0° = cabeça paralela
-  aos ombros, mesmo com os ombros inclinados), com o lado para onde a cabeça está inclinada, e é o desvio de 90° dos dois
-  ângulos. Os pontos coincidem com os da cabeça e dos ombros: arrastar um move o outro. O laudo por regiões não usa essa medida
-  (continua com a inclinação da cabeça pela horizontal). Não achei corte publicado para esses ângulos: só valor medido.
+- **Cabeça em relação aos ombros (retirada em 27/12/2026).** Tinha os quatro pontos (lóbulos e margem superior dos ombros) e três
+  números: o ângulo entre a reta dos lóbulos e a reta dos ombros e os dois ângulos, para fora, entre a linha da cabeça e cada ombro
+  (90° menos e 90° mais o primeiro; somavam 180°). O Rafael pediu para avaliar se valia ficar, e a resposta foi tirar: era o mesmo
+  número escrito de três jeitos, com os mesmos pontos que já dão a inclinação da cabeça e a linha dos ombros; com os ombros nivelados
+  repetia a inclinação da cabeça; e a referência "cabeça centrada e paralela aos ombros" prometia mais do que o ângulo mede (ele não
+  muda quando a cabeça desliza para o lado). Não achei corte publicado para esses ângulos, e Ferreira 2011
+  ([DOI](https://doi.org/10.1016/j.jmpt.2011.05.018)) viu alguma inclinação da cabeça em 88% de 115 adultos jovens: assimetria pequena
+  é o padrão. O laudo por regiões nunca usou essa medida (usa a inclinação da cabeça pela horizontal). As avaliações antigas seguem
+  guardadas, mas esses resultados não aparecem mais (detalhe em `analise-angular-medidas.md`, §8).
 - **Marcador de versão:** cada nota nova grava `versao_pontos: 3` em `dados_extras` (1 = notas sem o campo; 2 = ombros e
   pelve pela margem/crista; 3 = cabeça pelo lóbulo). Ao comparar sessões de versões diferentes, o app avisa, medida por
   medida, que a referência mudou e que a diferença pode não refletir mudança real. O aviso só aparece quando as duas

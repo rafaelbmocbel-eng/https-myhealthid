@@ -33,7 +33,7 @@ describe('região de cada medida e ordem da cabeça aos pés', () => {
   it('em cada vista, a lista segue a ordem combinada: cabeça, ombros e braços, tronco, pelve, joelhos, tornozelos', () => {
     const ids = (v: 'frente' | 'costas' | 'perfil') => medidasDaVista(v).filter((m) => m.grupo === 'postura').map((m) => m.id);
     expect(ids('frente')).toEqual([
-      'cabeca', 'cabeca-ombros',
+      'cabeca',
       'ombros', 'braco-d', 'braco-e', 'cotovelos', 'carregamento-d', 'carregamento-e', 'punho-d', 'punho-e',
       'tronco',
       'pelve', 'quadris',
@@ -42,7 +42,7 @@ describe('região de cada medida e ordem da cabeça aos pés', () => {
       'prumo-frente',
     ]);
     expect(ids('costas')).toEqual([
-      'cabeca', 'cabeca-ombros',
+      'cabeca',
       'ombros', 'escapulas', 'braco-d', 'braco-e', 'cotovelos', 'punho-d', 'punho-e',
       'tronco',
       'pelve', 'quadris',
@@ -63,10 +63,9 @@ describe('região de cada medida e ordem da cabeça aos pés', () => {
 
   it('resultado com id composto herda a região e o lugar da medida de origem (a de id mais longo)', () => {
     expect(regiaoDaMedida('ombros-cm')?.nome).toBe('Ombros e braços');
-    expect(regiaoDaMedida('cabeca-ombros-angulo-dir')?.nome).toBe('Cabeça e pescoço');
-    expect(ordemAnatomica('cabeca-ombros-angulo-dir')).toBe(ordemAnatomica('cabeca-ombros'));
-    expect(ordemAnatomica('cabeca-ombros-angulo-dir')).not.toBe(ordemAnatomica('cabeca'));
     expect(regiaoDaMedida('cabeca-anterior-cm')?.nome).toBe('Cabeça e pescoço');
+    expect(ordemAnatomica('cabeca-anterior-cm')).toBe(ordemAnatomica('cabeca-anterior'));
+    expect(ordemAnatomica('cabeca-anterior-cm')).not.toBe(ordemAnatomica('cabeca'));
     expect(regiaoDaMedida('curvas-coluna-lordose')?.nome).toBe('Tronco e coluna');
     expect(regiaoDaMedida('prumo-perfil-orelha-graus')?.id).toBe('corpo');
     expect(regiaoDaMedida('prumo-frente-c7-cm')?.id).toBe('corpo');

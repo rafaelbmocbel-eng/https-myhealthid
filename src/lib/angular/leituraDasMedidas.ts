@@ -17,10 +17,10 @@ const todos = (ids: string[], valor: number): [string, number][] => ids.map((id)
  * pélvica, retropé, protração, carregamento, punho e fio de prumo não têm um ideal geométrico com fonte.
  */
 const IDEAL_DA_MEDIDA: Record<string, number> = Object.fromEntries([
-  ...todos(['cabeca', 'cabeca-ombros', 'ombros', 'escapulas', 'cotovelos', 'pelve', 'quadris', 'linha-joelhos', 'linha-tornozelos', 'tronco', 'tronco-perfil',
+  ...todos(['cabeca', 'ombros', 'escapulas', 'cotovelos', 'pelve', 'quadris', 'linha-joelhos', 'linha-tornozelos', 'tronco', 'tronco-perfil',
     'cabeca-anterior', 'cotovelo-perfil', 'perna-vertical', ...dosDoisLados('braco')], 0),
   ...todos([...dosDoisLados('joelho'), 'joelho', 'quadril-perfil'], 180),
-  ...todos(['tornozelo-perfil', 'cabeca-ombros-angulo-dir', 'cabeca-ombros-angulo-esq'], 90),
+  ...todos(['tornozelo-perfil'], 90),
 ]);
 
 export const idealDaMedida = (id: string): number | undefined => IDEAL_DA_MEDIDA[id];
@@ -100,7 +100,6 @@ const COTOVELO_COM_LADO = / de (?:flexão|hiperextensão) (\(0° = braço estend
 const DIZ_UM_LADO = /valgo|varo|flexão|extensão|à frente|atrás|afastado|junto do|mais alto|mais baixo|desviad|inclinad/i;
 // Textos que já dizem que está alinhado (valor zero) ou que são um aviso, e não uma leitura.
 const NAO_MEXER = /nivelad|paralela|^Cotovelo estendido|confira/i;
-const SEM_FRASE_ALINHADO = new Set(['cabeca-ombros-angulo-dir', 'cabeca-ombros-angulo-esq']);
 
 /**
  * A frase da medida como aparece nas listas da tela: dentro do erro do método (3°), o trecho que dizia o lado do desvio ("em valgo",
@@ -109,7 +108,7 @@ const SEM_FRASE_ALINHADO = new Set(['cabeca-ombros-angulo-dir', 'cabeca-ombros-a
  */
 export function textoParaExibir(m: { id: string; graus: number; unidade?: string; texto?: string }): string | undefined {
   const texto = m.texto;
-  if (!texto || SEM_FRASE_ALINHADO.has(m.id) || !estaAlinhada(m.id, m.graus, m.unidade) || NAO_MEXER.test(texto)) return texto;
+  if (!texto || !estaAlinhada(m.id, m.graus, m.unidade) || NAO_MEXER.test(texto)) return texto;
   const fecho = `, ${FRASE_ALINHADO}.`;
   for (const fim of FIM_COM_LADO) if (fim.test(texto)) return texto.replace(fim, fecho);
   const cotovelo = texto.match(COTOVELO_COM_LADO);
@@ -126,16 +125,14 @@ export type AncoraDaEtiqueta =
   | 'meio'
   /** Ponta da reta mais perto da etiqueta (linhas de nível, que têm um ponto de cada lado do corpo). */
   | 'extremo'
-  /** Onde a linha da cabeça encontra a linha dos ombros. */
-  | 'encontro'
   /** Centro de todos os pontos marcados. */
   | 'media';
 
 export interface EspecDaEtiqueta {
   /** Nome curto, no alto da etiqueta. */
   nome: string;
-  /** Ids dos resultados mostrados: um só (padrão: o da medida) ou o direito e o esquerdo na mesma etiqueta. */
-  resultados?: [string] | [string, string];
+  /** Id do resultado mostrado, quando não é o da própria medida (padrão: o da medida). */
+  resultados?: [string];
   ancora: AncoraDaEtiqueta;
   /** Foto de perfil: o lado do corpo onde a etiqueta fica, as costas ou a frente de quem olha. Nas outras vistas vale o lado do ponto. */
   face?: 'costas' | 'frente';
@@ -144,7 +141,6 @@ export interface EspecDaEtiqueta {
 /** As etiquetas de cada medida (a chave é o id da medida). O fio de prumo não tem: o desvio de cada ponto continua escrito ao lado dele. */
 export const ETIQUETAS_DA_MEDIDA: Record<string, EspecDaEtiqueta[]> = {
   cabeca: [{ nome: 'Cabeça', ancora: 'extremo' }],
-  'cabeca-ombros': [{ nome: 'Cabeça × ombros', resultados: ['cabeca-ombros-angulo-dir', 'cabeca-ombros-angulo-esq'], ancora: 'encontro' }],
   ombros: [{ nome: 'Ombros', ancora: 'extremo' }],
   escapulas: [{ nome: 'Escápulas', ancora: 'extremo' }],
   'braco-d': [{ nome: 'Braço D', ancora: 'meio', face: 'frente' }],

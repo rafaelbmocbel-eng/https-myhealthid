@@ -229,9 +229,9 @@ const tocar = (x: number, y: number) => {
 const escolherFerramenta = (nome: string) =>
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Ferramentas de medida' })).getByRole('button', { name: nome }));
 
-// Arrasta o primeiro ponto sugerido (como o dedo do profissional): a posição deixa de estar salva.
+// Arrasta o primeiro ponto da cabeça, o lóbulo da orelha direita (como o dedo do profissional): a posição deixa de estar salva.
 function arrastarUmPonto() {
-  const ponto = svgDaFoto().querySelector('g[style*="cursor: move"]')!;
+  const ponto = svgDaFoto().querySelector('[data-ponto="cabeca:0"]')!;
   fireEvent.pointerDown(ponto, { clientX: 410, clientY: 460, pointerId: 1 });
   fireEvent.pointerMove(svgDaFoto(), { clientX: 450, clientY: 470, pointerId: 1 });
   fireEvent.pointerUp(svgDaFoto(), { clientX: 450, clientY: 470, pointerId: 1 });
@@ -709,7 +709,7 @@ describe('salvar no prontuário', () => {
     expect(nota.dados_extras.sessao).toMatchObject({ ordem: 1, previstas: ['frente', 'perfil_d', 'perfil_e', 'costas'] });
     expect(nota.dados_extras.sessao.id).toBe(nota.referencia_id);
     expect(nota.dados_extras.medidas.find((m: { id: string }) => m.id === 'ombros')).toMatchObject({ graus: 8.5 });
-    expect(nota.descricao).toContain('Pontos sugeridos por detecção automática (confirmar na foto) em 12 medidas, nenhuma ajustada à mão. Os pontos dos ombros ficaram onde o modelo os sugeriu, sem ajuste para a margem superior. Os pontos da cabeça ficaram onde o modelo os sugeriu, sem ajuste para o lóbulo da orelha.');
+    expect(nota.descricao).toContain('Pontos sugeridos por detecção automática (confirmar na foto) em 11 medidas, nenhuma ajustada à mão. Os pontos dos ombros ficaram onde o modelo os sugeriu, sem ajuste para a margem superior. Os pontos da cabeça ficaram onde o modelo os sugeriu, sem ajuste para o lóbulo da orelha.');
     expect(nota.descricao).not.toContain('só à mão');
     expect(nota.descricao).not.toMatch(/conferid/i);
     expect(JSON.stringify(nota)).not.toContain('blob:');
@@ -791,16 +791,16 @@ describe('salvar no prontuário', () => {
     prepararGestos();
     renderizar('p1');
     await carregarFoto();
-    const ponto = svgDaFoto().querySelector('g[style*="cursor: move"]')!;
+    const ponto = svgDaFoto().querySelector('[data-ponto="cabeca:0"]')!;
     fireEvent.pointerDown(ponto, { clientX: 410, clientY: 460, pointerId: 1 });
     fireEvent.pointerMove(svgDaFoto(), { clientX: 450, clientY: 470, pointerId: 1 });
     fireEvent.pointerUp(svgDaFoto(), { clientX: 450, clientY: 470, pointerId: 1 });
     fireEvent.click(screen.getByTestId('salvar-posicao'));
     await waitFor(() => expect(notasGravadas()).toHaveLength(1));
     const nota = notasGravadas()[0];
-    // O primeiro ponto da lista (o lóbulo da orelha) é o mesmo da linha da cabeça e do triângulo cabeça × ombros (o Automático os põe no mesmo lugar): andam juntos.
-    expect(nota.dados_extras.pontos_ajustados).toEqual(['cabeca', 'cabeca-ombros']);
-    expect(nota.descricao).toContain('Pontos sugeridos por detecção automática (confirmar na foto) em 12 medidas, 2 ajustadas à mão.');
+    // O primeiro ponto da lista é o lóbulo da orelha, da linha da cabeça.
+    expect(nota.dados_extras.pontos_ajustados).toEqual(['cabeca']);
+    expect(nota.descricao).toContain('Pontos sugeridos por detecção automática (confirmar na foto) em 11 medidas, 1 ajustada à mão.');
   });
 
   it('um ponto marcado à mão (sem sugestão) grava "marcados manualmente" e nenhum ponto ajustado', async () => {
@@ -835,13 +835,13 @@ describe('salvar no prontuário', () => {
     fireEvent.click(screen.getByTestId('salvar-posicao'));
     await waitFor(() => expect(notasGravadas()).toHaveLength(1));
     const nota = notasGravadas()[0];
-    expect(nota.descricao).toContain('Pontos sugeridos por detecção automática (confirmar na foto) em 11 medidas, nenhuma ajustada à mão; 1 medida marcada só à mão.');
+    expect(nota.descricao).toContain('Pontos sugeridos por detecção automática (confirmar na foto) em 10 medidas, nenhuma ajustada à mão; 1 medida marcada só à mão.');
     expect(nota.dados_extras.pontos_ajustados).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: /PDF desta posição/ }));
     await waitFor(() => expect(h.gerarPosicao).toHaveBeenCalledTimes(1));
     expect(h.gerarPosicao.mock.calls[0][0].pontos).toMatchObject({ ajustadas: [], soMao: ['ombros'] });
-    expect(h.gerarPosicao.mock.calls[0][0].pontos.sugeridas).toHaveLength(11);
+    expect(h.gerarPosicao.mock.calls[0][0].pontos.sugeridas).toHaveLength(10);
 
     fireEvent.click(screen.getByRole('button', { name: /Resumo da sessão/ }));
     fireEvent.click(await screen.findByRole('button', { name: /Gerar PDF da sessão/ }));
@@ -993,7 +993,7 @@ describe('salvar sem enganar: nota sumida, resposta perdida e edição durante a
     await waitFor(() => expect(estadoDaAba(/Frente/)).toBe('salva'));
     expect(operacoes('update')).toHaveLength(1);
     expect(operacoes('insert')).toHaveLength(1);
-    expect(notasGravadas()[0].dados_extras.pontos_ajustados).toEqual(['cabeca', 'cabeca-ombros']);
+    expect(notasGravadas()[0].dados_extras.pontos_ajustados).toEqual(['cabeca']);
     expect(fecharAPagina()).toBe(false);
   });
 
@@ -1826,26 +1826,26 @@ describe('pontos estimados: ombros pelo contorno do corpo e pelve por conferir',
     // O centro do ombro do modelo está em y = 450 (D) e 480 (E); a borda de cima, 50 px acima.
     expect(Math.abs(centro('ombros', 0).y - 400)).toBeLessThanOrEqual(3);
     expect(Math.abs(centro('ombros', 1).y - 430)).toBeLessThanOrEqual(3);
-    // As medidas da cabeça também usam a reta dos ombros pelo contorno: são a linha dos ombros e as 3 linhas de cabeça × ombros.
+    // Só a linha dos ombros vem do contorno; as medidas da cabeça usam os lóbulos das orelhas e não ficam por conferir.
     const antes = linhasEstimadas();
-    expect(antes).toHaveLength(4);
+    expect(antes).toHaveLength(1);
     expect(antes.filter((t) => t.startsWith('Linha dos ombros: 8,5° com a horizontal, lado direito mais alto.'))).toHaveLength(1);
-    expect(antes.filter((t) => t.startsWith('Cabeça'))).toHaveLength(3);
+    expect(antes.filter((t) => t.startsWith('Cabeça'))).toHaveLength(0);
 
     fireEvent.click(screen.getByTestId('salvar-posicao'));
     await waitFor(() => expect(notasGravadas()).toHaveLength(1));
     expect(notasGravadas()[0].descricao).toContain('Os pontos dos ombros ficaram onde o contorno do corpo na foto indicou a margem superior (estimativa), sem ajuste à mão.');
 
-    // O ombro arrastado leva junto a cópia dele na medida da cabeça (é o mesmo ponto do corpo): o aviso sai das quatro linhas.
+    // O ombro arrastado deixa de ser estimativa: o aviso da linha dos ombros sai.
     arrastarAlca('ombros', 0, 0, 6);
     expect(linhasEstimadas()).toHaveLength(0);
   });
 
-  it('ajustar um lóbulo da orelha tira o aviso só das linhas da cabeça; a linha dos ombros segue por conferir', async () => {
+  it('ajustar um lóbulo da orelha não mexe na linha dos ombros, que segue por conferir', async () => {
     h.silhueta = silhuetaDoTronco();
     renderizar('p1');
     await carregarFoto();
-    arrastarAlca('cabeca-ombros', 0, 0, 6);
+    arrastarAlca('cabeca', 0, 0, 6);
     const depois = linhasEstimadas();
     expect(depois).toHaveLength(1);
     expect(depois[0]).toContain('Linha dos ombros');

@@ -235,6 +235,24 @@ describe('lerDadosExtras (tolerante)', () => {
     });
   });
 
+  it('descarta os resultados das medidas aposentadas (cabeça × ombros e o triângulo do pescoço) e mantém o resto da nota', () => {
+    const d = lerDadosExtras({
+      vista: 'frente',
+      medidas: [
+        { id: 'cabeca', graus: 5.6 },
+        { id: 'cabeca-ombros', graus: 5.6, sentido: 'cabeça para o lado direito', texto: 'Cabeça em relação aos ombros: x.' },
+        { id: 'cabeca-ombros-angulo-dir', graus: 84.4 },
+        { id: 'cabeca-ombros-angulo-esq', graus: 95.6 },
+        { id: 'cabeca-ombros-topo', graus: 70 },
+        { id: 'cabeca-ombros-ombro-dir', graus: 55 },
+        { id: 'ombros', graus: 3, texto: OMBROS_D('3,0') },
+        { id: 'cabeca-anterior-cm', graus: 2, unidade: 'cm' },
+      ],
+    });
+    expect(d.medidas.map((x) => x.id)).toEqual(['cabeca', 'ombros', 'cabeca-anterior-cm']);
+    expect(d.posicao).toBe('frente');
+  });
+
   it('perfil sem lado vira "perfil_sem_lado", nunca perfil_d nem perfil_e', () => {
     expect(lerDadosExtras({ vista: 'perfil', medidas: [{ id: 'cva', graus: 48 }] }).posicao).toBe('perfil_sem_lado');
     expect(lerDadosExtras({ vista: 'perfil', lado_perfil: 'X' }).posicao).toBe('perfil_sem_lado');
@@ -605,6 +623,15 @@ describe('agruparPorSessao', () => {
     expect(ids).not.toContain('n-sem-vista');
     expect(ids).not.toContain('n-sem-medidas');
     expect(ids).not.toContain('n-medidas-ruins');
+  });
+
+  it('nota que só tinha medidas aposentadas não vira posição; a que tinha outras segue só com elas', () => {
+    const so = nota('n-so-aposentada', '2026-02-02T13:00:00.000Z', da({ vista: 'frente', medidas: [m('cabeca-ombros', 4), m('cabeca-ombros-angulo-dir', 94), m('cabeca-ombros-angulo-esq', 86)] }));
+    const mista = nota('n-mista', '2026-02-03T13:00:00.000Z', da({ vista: 'frente', medidas: [m('cabeca-ombros', 4), m('ombros', 1, { texto: OMBROS_D('1,0') })] }));
+    expect(agruparPorSessao([so])).toEqual([]);
+    const sessoes = agruparPorSessao([so, mista]);
+    expect(sessoes.map((s) => s.id)).toEqual(['n-mista']);
+    expect(posicoesDaSessao(sessoes[0])[0].medidas.map((x) => x.id)).toEqual(['ombros']);
   });
 
   it('se a mesma posição aparece duas vezes na sessão, vale a nota mais recente (não duplica)', () => {
