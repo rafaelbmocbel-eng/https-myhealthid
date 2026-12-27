@@ -60,6 +60,24 @@ function UmExame({ exame }: { exame: ExamePostural }) {
   );
 }
 
+/** O que se abre numa avaliação por foto: as posições e o laudo, mais comparar, arquivar e excluir. Também é usado no cartão "Exames e testes". */
+export function CorpoDaAvaliacao({ avaliacao, pacienteId, podeComparar }: { avaliacao: Avaliacao; pacienteId: string; podeComparar: boolean }) {
+  return (
+    <div className="space-y-3 border-t border-border/50 p-3">
+      <DetalheDaAvaliacao avaliacao={avaliacao} />
+      <div className="flex flex-wrap items-start gap-2 border-t border-border/50 pt-3">
+        {podeComparar && (
+          <Button asChild variant="outline" size="sm" className="h-9 gap-1.5">
+            <Link to={`/analise-angular?paciente=${pacienteId}&modo=estatistica&agora=${encodeURIComponent(avaliacao.id)}`}><BarChart3 className="h-3.5 w-3.5" /> Comparar com outra avaliação</Link>
+          </Button>
+        )}
+        <ArquivarAvaliacao avaliacao={avaliacao} pacienteId={pacienteId} />
+        <ExcluirAvaliacao avaliacao={avaliacao} pacienteId={pacienteId} motivoDaTrava={MOTIVO_DE_NAO_ARQUIVAR} />
+      </div>
+    </div>
+  );
+}
+
 function UmaAvaliacao({ avaliacao, pacienteId, podeComparar }: { avaliacao: Avaliacao; pacienteId: string; podeComparar: boolean }) {
   const [aberta, setAberta] = useState(false);
   const resumo = resumoDaAvaliacao(avaliacao);
@@ -75,20 +93,7 @@ function UmaAvaliacao({ avaliacao, pacienteId, podeComparar }: { avaliacao: Aval
         </span>
         <ChevronDown className={cn('h-4 w-4 shrink-0 transition-transform', aberta && 'rotate-180')} />
       </button>
-      {aberta && (
-        <div className="space-y-3 border-t border-border/50 p-3">
-          <DetalheDaAvaliacao avaliacao={avaliacao} />
-          <div className="flex flex-wrap items-start gap-2 border-t border-border/50 pt-3">
-            {podeComparar && (
-              <Button asChild variant="outline" size="sm" className="h-9 gap-1.5">
-                <Link to={`/analise-angular?paciente=${pacienteId}&modo=estatistica&agora=${encodeURIComponent(avaliacao.id)}`}><BarChart3 className="h-3.5 w-3.5" /> Comparar com outra avaliação</Link>
-              </Button>
-            )}
-            <ArquivarAvaliacao avaliacao={avaliacao} pacienteId={pacienteId} />
-            <ExcluirAvaliacao avaliacao={avaliacao} pacienteId={pacienteId} motivoDaTrava={MOTIVO_DE_NAO_ARQUIVAR} />
-          </div>
-        </div>
-      )}
+      {aberta && <CorpoDaAvaliacao avaliacao={avaliacao} pacienteId={pacienteId} podeComparar={podeComparar} />}
     </li>
   );
 }

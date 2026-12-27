@@ -81,7 +81,7 @@ export default function SalvarExame(p: Props) {
           <Label htmlFor="emg-visivel" className="text-sm font-medium">
             Mostrar ao cliente
           </Label>
-          <p className="text-xs text-muted-foreground">Desligado: só você vê este exame. Ligado: o cliente também pode ver.</p>
+          <p className="text-xs text-muted-foreground">Desligado: só você vê este exame; em “Exames e testes” você escolhe o que o cliente vê. Ligado: o cliente vê o exame inteiro.</p>
         </div>
         <Switch id="emg-visivel" checked={p.visivelAoCliente} onCheckedChange={p.onVisivelAoCliente} disabled={p.salvando} />
       </div>

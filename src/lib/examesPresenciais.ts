@@ -164,7 +164,7 @@ export const EXAMES_PRESENCIAIS: TipoExame[] = [
   {
     id: 'dinamometria',
     nome: 'Dinamometria',
-    descricao: 'Força muscular (preensão/segmentar). Para importar o Excel do dinamômetro, use "Análise de dinamometria" acima; ou cole abaixo o texto do resultado.',
+    descricao: 'Força muscular (preensão/segmentar). Para importar o Excel do dinamômetro, use "Dinamometria" em "Adicionar exame"; ou cole abaixo o texto do resultado.',
     campos: [
       { key: 'resultado', label: 'Resultado', tipo: 'textarea', placeholder: 'Cole aqui o texto do laudo da dinamometria…' },
       { key: 'observacoes', label: 'Observações', tipo: 'text', placeholder: 'Membro dominante, assimetrias…' },
@@ -175,7 +175,7 @@ export const EXAMES_PRESENCIAIS: TipoExame[] = [
   {
     id: 'eletromiografia',
     nome: 'Eletromiografia',
-    descricao: 'Atividade elétrica do músculo (EMG de superfície). Para medir com o módulo Bluetooth, use "Eletromiografia" em Aplicações; ou cole abaixo o texto do resultado.',
+    descricao: 'Atividade elétrica do músculo (EMG de superfície). Para medir com o módulo Bluetooth, use "Eletromiografia" em "Adicionar exame"; ou cole abaixo o texto do resultado.',
     campos: [
       { key: 'resultado', label: 'Resultado', tipo: 'textarea', placeholder: 'Cole aqui o texto do laudo da eletromiografia…' },
       { key: 'observacoes', label: 'Observações', tipo: 'text', placeholder: 'Músculo, lado, posição, tipo de tarefa…' },

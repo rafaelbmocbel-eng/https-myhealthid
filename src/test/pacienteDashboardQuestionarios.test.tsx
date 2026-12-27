@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   notificacoes: { diarioHoje: true, streak: 0, pendingQuestionarios: 0, pendingPagamentos: 0, proximaConsulta: false },
   navigate: vi.fn(),
   avisos: [] as string[],
+  rpc: vi.fn(),
 }));
 
 vi.mock('sonner', () => ({ toast: (msg: string) => { h.avisos.push(msg); } }));
@@ -38,6 +39,7 @@ vi.mock('react-router-dom', async (importar) => ({
 }));
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
+    rpc: (...a: unknown[]) => h.rpc(...a),
     from: (tabela: string) => {
       let head = false;
       const b: Record<string, unknown> = {};
@@ -72,6 +74,11 @@ const BASE = { D: 1, P: 1, I: 1, N: 1, R: 9, AF: 9, C: 9, ERG: 9, HID: 9, NUT: 9
 const SONO_BAIXO = { ...BASE, R: 4 };
 const HUMOR_ALTO = { ...BASE, P: 8 };
 
+// Só a função dos exames confirmados responde; as outras funções do banco seguem fora deste ensaio, como antes de ele ter `rpc`.
+const respostaDoRpc = (exames: Registro[]) => (nome: string) => Promise.resolve(
+  nome === 'exames_liberados_do_cliente' ? { data: exames, error: null } : { data: null, error: { message: 'fora deste ensaio' } },
+);
+
 const feito = (instrumento: string, classificacao: string, escore: number, created_at: string, respostas: unknown = {}): Registro => ({
   instrumento, classificacao, escore, created_at, respostas,
 });
@@ -97,6 +104,8 @@ beforeEach(() => {
   h.notificacoes = { diarioHoje: true, streak: 0, pendingQuestionarios: 0, pendingPagamentos: 0, proximaConsulta: false };
   h.navigate.mockReset();
   h.avisos = [];
+  h.rpc.mockReset();
+  h.rpc.mockImplementation(respostaDoRpc([]));
 });
 
 afterEach(() => {
@@ -243,6 +252,45 @@ describe('Início: questionário do mapa como próximo passo', () => {
     const item = (await screen.findByText('Questionários')).closest('button') as HTMLButtonElement;
     await waitFor(() => expect(item).toHaveTextContent('Próximo: ISI — Entenda melhor o seu sono'));
     expect(item.textContent).not.toMatch(/Gravidade/);
+  });
+});
+
+describe('Início: o passo "Exames presenciais"', () => {
+  const abrirOPasso = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: /Mais para fazer/ }));
+    return (await screen.findByText('Exames presenciais')).closest('button') as HTMLButtonElement;
+  };
+
+  it('sem nenhum exame confirmado, o passo continua para fazer', async () => {
+    montar(SONO_BAIXO, [PARQ, PSFS]);
+    h.paciente = { ...(h.paciente as Registro), historico_clinico: null };
+    renderizar();
+    const passo = await abrirOPasso();
+    await assentar();
+    expect(passo).toBeEnabled();
+  });
+
+  it('com um resultado confirmado pelo profissional, o passo fica feito', async () => {
+    montar(SONO_BAIXO, [PARQ, PSFS]);
+    h.paciente = { ...(h.paciente as Registro), historico_clinico: null };
+    h.rpc.mockImplementation(respostaDoRpc([
+      { origem: 'exame', id: 'e1', paciente_id: 'pac-1', tipo: 'dinamometria', data_exame: '2026-10-28', linhas: [{ titulo: 'Extensão', texto: 'D 28,4 / E 27,1 kgf' }] },
+    ]));
+    renderizar();
+    const passo = await abrirOPasso();
+    await waitFor(() => expect(passo).toBeDisabled());
+  });
+
+  it('o resultado confirmado de outro cadastro não conta para este cliente', async () => {
+    montar(SONO_BAIXO, [PARQ, PSFS]);
+    h.paciente = { ...(h.paciente as Registro), historico_clinico: null };
+    h.rpc.mockImplementation(respostaDoRpc([
+      { origem: 'exame', id: 'e9', paciente_id: 'pac-9', tipo: 'dinamometria', data_exame: '2026-10-28', linhas: [{ titulo: 'Extensão', texto: 'D 28,4' }] },
+    ]));
+    renderizar();
+    const passo = await abrirOPasso();
+    await assentar();
+    expect(passo).toBeEnabled();
   });
 });
 

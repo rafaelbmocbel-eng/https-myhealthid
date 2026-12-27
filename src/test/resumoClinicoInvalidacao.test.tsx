@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { fireEvent, render, renderHook, screen, waitFor, act } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, waitFor, act, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactElement } from 'react';
@@ -22,7 +22,7 @@ vi.mock('@/components/voice/VoiceAssessment', () => ({ default: () => <div>Voice
 
 import TestesFuncionaisCard from '@/components/educador/TestesFuncionaisCard';
 import DiagnosticosCID10Card from '@/components/medicina/DiagnosticosCID10Card';
-import ExamesPresenciaisCard from '@/components/presencial/ExamesPresenciaisCard';
+import ExamesETestesCard from '@/components/presencial/ExamesETestesCard';
 import ImportarExameCard from '@/components/medicina/ImportarExameCard';
 import EscalasPsicologiaCard from '@/components/psicologia/EscalasPsicologiaCard';
 import AvaliacoesVozHistorico from '@/components/voice/AvaliacoesVozHistorico';
@@ -168,39 +168,60 @@ describe('Diagnósticos: adicionar e remover invalidam a linha do tempo', () => 
   });
 });
 
-// ── Exames presenciais ─────────────────────────────────────────────────────────
-describe('Exames presenciais: registrar e remover invalidam a linha do tempo', () => {
-  const exame: Linha = { id: 'e1', paciente_id: 'pac-1', tipo: 'bioimpedancia', data_exame: '2026-08-01', dados: { peso_kg: 70 }, resumo: 'Peso 70 kg', created_at: '2026-08-01T12:00:00+00:00' };
+// ── Exames e testes ────────────────────────────────────────────────────────────
+describe('Exames e testes: registrar, revisar e excluir invalidam a linha do tempo', () => {
+  const exame: Linha = {
+    id: 'e1', paciente_id: 'pac-1', terapeuta_id: 'prof-1', tipo: 'bioimpedancia', data_exame: '2026-08-01', dados: { peso_kg: 70 },
+    resumo: 'Peso 70 kg', created_at: '2026-08-01T12:00:00+00:00', visivel_paciente: false, revisao: null,
+  };
+  const abrirOExame = async () => fireEvent.click(await screen.findByRole('button', { name: /Bioimpedância.*01\/08\/2026/ }));
+  const pedirExclusao = async () => {
+    await abrirOExame();
+    fireEvent.click(await screen.findByRole('button', { name: /Excluir exame/ }));
+    fireEvent.click(within(screen.getByTestId('confirmar-exclusao-exame')).getByRole('button', { name: /Excluir exame/ }));
+  };
+  const preencherPeso = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: /Adicionar exame/ }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Adicionar exame' })).getByRole('button', { name: /^Bioimpedância/ }));
+    const peso = await screen.findByText(/^Peso/);
+    fireEvent.change(peso.parentElement?.querySelector('input') as HTMLInputElement, { target: { value: '70' } });
+    fireEvent.click(screen.getByRole('button', { name: /Registrar exame/ }));
+  };
 
   it('remover um exame', async () => {
     preparar({ exames_presenciais: [exame] });
     const qc = novoCliente();
-    comPaciente(qc, <ExamesPresenciaisCard pacienteId="pac-1" />);
-    fireEvent.click(screen.getByRole('button', { name: /Exames presenciais/ }));
-    fireEvent.click(await screen.findByTitle('Remover'));
+    comPaciente(qc, <ExamesETestesCard pacienteId="pac-1" />);
+    await pedirExclusao();
     await esperarInvalidada(qc);
     expect(h.falso.tabelas.exames_presenciais).toHaveLength(0);
   });
 
   it('registrar um exame', async () => {
     const qc = novoCliente();
-    comPaciente(qc, <ExamesPresenciaisCard pacienteId="pac-1" />);
-    fireEvent.click(screen.getByRole('button', { name: /Exames presenciais/ }));
-    await escolherNoSelect('Escolha o exame', 'Bioimpedância');
-    const peso = await screen.findByText(/^Peso/);
-    fireEvent.change(peso.parentElement?.querySelector('input') as HTMLInputElement, { target: { value: '70' } });
-    fireEvent.click(screen.getByRole('button', { name: /Registrar exame/ }));
+    comPaciente(qc, <ExamesETestesCard pacienteId="pac-1" />);
+    await preencherPeso();
     await esperarInvalidada(qc);
     expect(h.falso.tabelas.exames_presenciais).toHaveLength(1);
+  });
+
+  it('confirmar a revisão de um exame (o que entra no histórico clínico muda a linha do tempo)', async () => {
+    preparar({ exames_presenciais: [exame] });
+    const qc = novoCliente();
+    comPaciente(qc, <ExamesETestesCard pacienteId="pac-1" />);
+    await abrirOExame();
+    fireEvent.click(await screen.findByRole('button', { name: /Revisar e levar/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar e levar' }));
+    await esperarInvalidada(qc);
+    expect((h.falso.tabelas.exames_presenciais[0] as Linha).revisao).toMatchObject({ v: 1, por: 'prof-1' });
   });
 
   it('se o banco recusa remover o exame, nada é invalidado', async () => {
     preparar({ exames_presenciais: [exame] });
     h.falso.falharEscritaQuando((op) => op.tabela === 'exames_presenciais', 'sem permissão');
     const qc = novoCliente();
-    comPaciente(qc, <ExamesPresenciaisCard pacienteId="pac-1" />);
-    fireEvent.click(screen.getByRole('button', { name: /Exames presenciais/ }));
-    fireEvent.click(await screen.findByTitle('Remover'));
+    comPaciente(qc, <ExamesETestesCard pacienteId="pac-1" />);
+    await pedirExclusao();
     await esperarSemInvalidar(qc);
     expect(h.falso.tabelas.exames_presenciais).toHaveLength(1);
   });
@@ -208,12 +229,8 @@ describe('Exames presenciais: registrar e remover invalidam a linha do tempo', (
   it('se o banco recusa registrar o exame, nada é invalidado', async () => {
     h.falso.falharEscritaQuando((op) => op.tabela === 'exames_presenciais', 'sem permissão');
     const qc = novoCliente();
-    comPaciente(qc, <ExamesPresenciaisCard pacienteId="pac-1" />);
-    fireEvent.click(screen.getByRole('button', { name: /Exames presenciais/ }));
-    await escolherNoSelect('Escolha o exame', 'Bioimpedância');
-    const peso = await screen.findByText(/^Peso/);
-    fireEvent.change(peso.parentElement?.querySelector('input') as HTMLInputElement, { target: { value: '70' } });
-    fireEvent.click(screen.getByRole('button', { name: /Registrar exame/ }));
+    comPaciente(qc, <ExamesETestesCard pacienteId="pac-1" />);
+    await preencherPeso();
     await esperarSemInvalidar(qc);
     expect(h.falso.tabelas.exames_presenciais).toHaveLength(0);
   });

@@ -45,6 +45,7 @@ import CartaoQuestionarioDoInicio from '@/components/paciente/CartaoQuestionario
 import PrimeirosPassosCard, { type PassoDoInicio } from '@/components/paciente/PrimeirosPassosCard';
 import { CAMINHO_MAPA, caminhoParaResponder } from '@/utils/myid/mapaCliente';
 import { toast } from 'sonner';
+import { useExamesLiberadosDoCliente } from '@/hooks/useExamesLiberadosDoCliente';
 
 interface PacienteInfo {
   id: string;
@@ -116,9 +117,9 @@ export default function PacienteDashboard() {
   const { isFree, isInTrial, trialDiasRestantes, emCarencia, bloqueadoClinico, diasRestantesCarencia } = useWellnessAccess();
   const [profissional, setProfissional] = useState<{ nome?: string; whatsapp?: string }>({});
 
-  // Nº de exames presenciais do cliente (bioimpedância, pisada, dinamometria) —
-  // para o passo "Exames presenciais" do checklist.
-  const { data: nExames = 0 } = useQuery({
+  // Nº de exames que o cliente enxerga (bioimpedância, pisada, dinamometria) — para o passo "Exames presenciais" do checklist.
+  // Soma os liberados inteiros antes da revisão por linha (o banco já esconde o resto) com os que têm resultado confirmado.
+  const { data: nExamesLiberadosInteiros = 0 } = useQuery({
     queryKey: ['exames-presenciais-count', paciente?.id],
     enabled: !!paciente?.id,
     queryFn: async () => {
@@ -127,6 +128,8 @@ export default function PacienteDashboard() {
       return count || 0;
     },
   });
+  const { data: examesConfirmados } = useExamesLiberadosDoCliente(paciente?.id);
+  const nExames = nExamesLiberadosInteiros + (examesConfirmados?.length ?? 0);
 
   // Check-in semanal: o Início só o oferece quando a consulta deu certo (sem a tabela, some).
   const checkin = useCheckinSerie(paciente?.id);

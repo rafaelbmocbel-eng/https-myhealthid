@@ -126,7 +126,7 @@ export function criarBancoFalso(inicial: Record<string, Linha[]>, opcoes: Opcoes
       });
     }
     neq(c: string, v: unknown) { return this.filtro('neq', [c, v], (r) => r[c] !== v); }
-    in(c: string, vs: unknown[]) { return this.filtro('in', [c, vs], (r) => vs.includes(r[c])); }
+    in(c: string, vs: unknown[]) { return this.filtro('in', [c, vs], (r) => vs.includes(valorDaColuna(r, c))); }
     is(c: string, v: unknown) { return this.filtro('is', [c, v], (r) => (r[c] ?? null) === v); }
     not(c: string, op: string, v: unknown) {
       return this.filtro('not', [c, op, v], (r) => (op === 'is' ? (valorDaColuna(r, c) ?? null) !== v : true));

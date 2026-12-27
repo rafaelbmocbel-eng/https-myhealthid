@@ -213,7 +213,7 @@ export default function Dinamometria() {
   const [picos, setPicos] = useState<Record<string, string[]>>({});
   const [suj, setSuj] = useState({ idade: '', sexo: 'M' as 'M' | 'F', peso: '', dominante: 'D' as Lado, acometido: 'N' as Lado | 'N', modalidade: '', sintomas: '' });
   const [obs, setObs] = useState('');
-  const [visivel, setVisivel] = useState(true);
+  const [visivel, setVisivel] = useState(false);
   const [slots, setSlots] = useState<Record<string, SlotRascunho>>({});
   const [lendo, setLendo] = useState<string | null>(null);
   const [capturaCk, setCapturaCk] = useState<string | null>(null);
@@ -1022,7 +1022,10 @@ export default function Dinamometria() {
 
             <Card className="p-4 space-y-3">
               <div className="space-y-1"><Label className="text-xs">Observações</Label><Textarea rows={3} value={obs} onChange={e => setObs(e.target.value)} placeholder="Posição, dor durante o teste, protocolo…" /></div>
-              <div className="flex items-center gap-2"><Switch id="din-visivel" checked={visivel} onCheckedChange={setVisivel} /><Label htmlFor="din-visivel" className="text-sm">Mostrar o laudo no portal do cliente</Label></div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2"><Switch id="din-visivel" checked={visivel} onCheckedChange={setVisivel} /><Label htmlFor="din-visivel" className="text-sm">Liberar o exame inteiro para o cliente agora</Label></div>
+                <p className="pl-[3.25rem] text-xs text-muted-foreground">Desligado, o exame fica aguardando a sua revisão em “Exames e testes” e o cliente só vê as linhas que você confirmar.</p>
+              </div>
               <Button disabled={!podeSalvar || temSimulado || salvar.isPending} onClick={() => salvar.mutate()} className="gap-1.5">
                 {salvar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Analisar e salvar
               </Button>

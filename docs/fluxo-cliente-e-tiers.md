@@ -608,3 +608,17 @@ Desenho aprovado pelo Rafael antes de construir. O fluxo de entrada (MyID, hist�
   consulta."; com menos de 2 campos, "Preencha pelo menos 2 campos para salvar." Quem tem profissional vê o mesmo de antes ("Enviar
   para meu profissional" e o aviso de notificação). É o mesmo critério que o Histórico Clínico já usava (`terapeuta_id` do cadastro,
   lido ao abrir a tela). O que é enviado e guardado não muda.
+
+### Exames e testes: o cliente só vê o que o profissional confirmou (decisão do Rafael, 27/12/2026)
+
+Desenho aprovado pelo Rafael antes de construir. O fluxo de entrada (MyID, histórico clínico, contar o caso) e as regras de free e
+premium não mudam.
+
+- **Regra nova do portal:** um exame ou teste registrado pelo profissional **não aparece mais sozinho** na página "Exames" do cliente.
+  O profissional revisa linha por linha, escolhe o que vai para o **laudo do cliente** e o que vai para o **histórico clínico**, e a
+  página mostra só as linhas confirmadas para o laudo. A trava mora no banco (função `exames_liberados_do_cliente`), não só na tela.
+- Os exames que o profissional **já tinha liberado inteiros** antes continuam visíveis como estavam, até ele revisar.
+- A página "Exames" sempre traz a frase "Os exames aparecem aqui depois que o seu profissional confirmar o resultado.".
+- O passo "Exames presenciais" do Início fica feito com exame liberado inteiro ou resultado confirmado.
+- Os planos de IA e a triagem de segurança continuam lendo o resultado inteiro.
+- Detalhes, telas e onde está no código: `docs/exames-e-testes.md`.

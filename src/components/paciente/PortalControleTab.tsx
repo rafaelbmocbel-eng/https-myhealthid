@@ -24,6 +24,7 @@ const RelatorioAvaliacaoCard = lazy(() => import('@/components/paciente/Relatori
 const QuestionariosClinicosCard = lazy(() => import('@/components/paciente/QuestionariosClinicosCard'));
 const ExamesPresenciaisCard = lazy(() => import('@/components/presencial/ExamesPresenciaisCard'));
 const ExamesPosturaisCard = lazy(() => import('@/components/presencial/ExamesPosturaisCard'));
+const ExamesConfirmadosEspelho = lazy(() => import('@/components/paciente/ExamesConfirmados').then((m) => ({ default: m.ExamesConfirmadosEspelho })));
 const TreinoDocumento = lazy(() => import('@/components/paciente/TreinoDocumento'));
 const JornadaPacienteCard = lazy(() => import('@/components/paciente/JornadaPacienteCard'));
 import AvatarClinicoCard from '../avatar/AvatarClinicoCard';
@@ -701,10 +702,11 @@ export default function PortalControleTab({ pacienteId, pacienteNome, portalToke
               <div className="flex items-center gap-2"><Activity className="icon-sm text-teal-600" /> Exames presenciais</div>
             </AccordionTrigger>
             <AccordionContent>
-              <div className="px-1 pb-2">
+              <div className="space-y-3 px-1 pb-2">
                 <Suspense fallback={null}>
+                  <ExamesConfirmadosEspelho pacienteId={pacienteId} />
                   <ExamesPosturaisCard pacienteId={pacienteId} doCliente />
-                  <ExamesPresenciaisCard pacienteId={pacienteId} soLeitura defaultAberto />
+                  <ExamesPresenciaisCard pacienteId={pacienteId} defaultAberto />
                 </Suspense>
               </div>
             </AccordionContent>
