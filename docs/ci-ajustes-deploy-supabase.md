@@ -70,12 +70,24 @@ os contém é `202594a1`) até o repositório ficar privado.
 
 `supabase functions deploy` só publica o que existe em `supabase/functions/`. Apagar a pasta de uma função **não** a tira do servidor: ela
 continua publicada até alguém apagá-la. Por isso o workflow tem, depois de "Deploy edge functions", o passo **Remove retired edge
-functions**, com a lista dos nomes aposentados. Hoje a lista só tem `emitir-nota-fiscal` (o emissor de nota fiscal antigo, apagado a pedido
-do Rafael em 27/12/2026; ver `docs/notas-fiscais-controle.md`).
+functions**, com a lista dos nomes aposentados. A lista de hoje foi apagada do servidor a pedido do Rafael em 27/12/2026:
 
-Para cada nome o passo roda `supabase functions delete NOME --remote=<ref> --yes`. Se o comando falha, confere a lista do servidor: sem o
-nome ali, a função já tinha saído e o passo segue (rodar de novo não faz mal); com o nome ali, o passo falha para você notar.
+- `emitir-nota-fiscal`: o emissor de nota fiscal antigo (ver `docs/notas-fiscais-controle.md`).
+- `auto-messages`, `evidence-precompute-resumos`, `myid-analysis` e `validar-myid-token`: código que a faxina de 16/07/2026 (commit
+  `8934e71c`) tirou do repositório e que ficou publicado no servidor. Antes de apagar foi conferido que nenhum código, agendamento ou
+  função do banco as chamava e que não houve chamada nas 24 horas anteriores. O código de cada uma continua no histórico do Git, no commit
+  anterior ao da faxina (por exemplo `git show 8934e71c^:supabase/functions/myid-analysis/index.ts`); para publicar de novo, restaure a pasta.
+
+Para cada nome o passo roda `supabase functions delete NOME --remote=<ref> --yes`. Se o comando falha, confere a lista do servidor (pelo
+nome inteiro, sem confundir com nomes parecidos): sem o nome ali, a função já tinha saído e o passo segue (rodar de novo não faz mal); com
+o nome ali, o passo falha para você notar.
+
+**Trava:** um nome da lista que ainda tem pasta em `supabase/functions/` nunca é apagado (o passo avisa e segue). Assim um erro de
+digitação na lista não derruba função em uso, e um nome antigo pode voltar a ser usado: basta recriar a pasta.
 
 Para aposentar outra função: apague a pasta em `supabase/functions/`, acrescente o nome na lista do `for` desse passo e envie junto. O
 `SUPABASE_ACCESS_TOKEN` já precisa poder escrever em funções para publicar, então serve também para apagar. Este passo usa `--remote`; os
-passos mais antigos ainda usam `--project-ref`, que o CLI avisa que sai na versão 4 (hoje só aparece como aviso no log).
+passos mais antigos ainda usam `--project-ref` e `--db-url`, que o CLI avisa que saem na versão 4 (hoje só aparece como aviso no log).
+
+Se só o arquivo do workflow mudar, o GitHub não dispara o deploy (o gatilho olha `supabase/migrations/**` e `supabase/functions/**`):
+rode o workflow na mão (Actions, Deploy Supabase, Run workflow).

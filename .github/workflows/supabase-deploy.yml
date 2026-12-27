@@ -44,16 +44,23 @@ jobs:
           SUPABASE_PROJECT_ID: zxulglbcxehqplxainmz
 
       # `functions deploy` só publica: a função que sai de supabase/functions continua no servidor até alguém apagá-la.
-      # Cada nome da lista é apagado se ainda existir; rodar de novo não faz mal (decisão do Rafael em 27/12/2026).
+      # Cada nome da lista é apagado se ainda existir; rodar de novo não faz mal. Nome que ainda tem pasta em
+      # supabase/functions nunca é apagado (um erro de digitação aqui não derruba função em uso).
+      # Lista aprovada pelo Rafael em 27/12/2026: o emissor de nota antigo e quatro funções que a faxina de 16/07/2026
+      # tirou do repositório e que ficaram no servidor (o código delas está no Git, no commit anterior a 8934e71c).
       - name: Remove retired edge functions
         run: |
-          for f in emitir-nota-fiscal; do
+          for f in emitir-nota-fiscal auto-messages evidence-precompute-resumos myid-analysis validar-myid-token; do
+            if [ -d "supabase/functions/$f" ]; then
+              echo "A função $f ainda tem pasta em supabase/functions; não apago"
+              continue
+            fi
             if saida="$(supabase functions delete "$f" --remote=zxulglbcxehqplxainmz --yes 2>&1)"; then
               echo "$saida"
               continue
             fi
             lista="$(supabase functions list --remote=zxulglbcxehqplxainmz 2>&1)" || { echo "$saida"; echo "$lista"; exit 1; }
-            if grep -qw -- "$f" <<<"$lista"; then
+            if grep -Eq -- "(^|[^A-Za-z0-9_-])${f}([^A-Za-z0-9_-]|\$)" <<<"$lista"; then
               echo "$saida"
               echo "Não consegui apagar a função $f do servidor"
               exit 1
