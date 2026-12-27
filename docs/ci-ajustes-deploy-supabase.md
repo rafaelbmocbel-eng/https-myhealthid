@@ -65,3 +65,17 @@ maio) tinham sido importados uma vez, e o passo causava dois problemas:
 faz: instalar o CLI, ligar o projeto, `db push` e publicar as funções. Os dois arquivos foram **apagados do repositório** no mesmo dia
 (também decisão do Rafael): os dados já estão no banco, não há o que importar. Uma cópia continua no histórico do Git (o último commit que
 os contém é `202594a1`) até o repositório ficar privado.
+
+## 5. Função que sai do repositório continua no servidor — passo "Remove retired edge functions" (27/12/2026)
+
+`supabase functions deploy` só publica o que existe em `supabase/functions/`. Apagar a pasta de uma função **não** a tira do servidor: ela
+continua publicada até alguém apagá-la. Por isso o workflow tem, depois de "Deploy edge functions", o passo **Remove retired edge
+functions**, com a lista dos nomes aposentados. Hoje a lista só tem `emitir-nota-fiscal` (o emissor de nota fiscal antigo, apagado a pedido
+do Rafael em 27/12/2026; ver `docs/notas-fiscais-controle.md`).
+
+Para cada nome o passo roda `supabase functions delete NOME --remote=<ref> --yes`. Se o comando falha, confere a lista do servidor: sem o
+nome ali, a função já tinha saído e o passo segue (rodar de novo não faz mal); com o nome ali, o passo falha para você notar.
+
+Para aposentar outra função: apague a pasta em `supabase/functions/`, acrescente o nome na lista do `for` desse passo e envie junto. O
+`SUPABASE_ACCESS_TOKEN` já precisa poder escrever em funções para publicar, então serve também para apagar. Este passo usa `--remote`; os
+passos mais antigos ainda usam `--project-ref`, que o CLI avisa que sai na versão 4 (hoje só aparece como aviso no log).
