@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   objetos: new Set<string>(),
   sucesso: vi.fn(),
   erro: vi.fn(),
+  aviso: vi.fn(),
   erroAoRemover: false,
 }));
 
@@ -55,7 +56,7 @@ vi.mock('@/lib/angular/detector', () => ({
   detectarPose: vi.fn(),
   detectarPoseComSilhueta: async () => ({ landmarks: null, silhueta: null }),
 }));
-vi.mock('sonner', () => ({ toast: { success: h.sucesso, error: h.erro, warning: vi.fn(), info: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: Object.assign(h.aviso, { success: h.sucesso, error: h.erro, warning: vi.fn(), info: vi.fn() }) }));
 vi.mock('@/hooks/useLaudoDaSessao', async (original) => ({
   ...(await original<typeof import('@/hooks/useLaudoDaSessao')>()),
   useFotosDoLaudo: (fotos?: Record<string, string>) => ({
@@ -124,7 +125,7 @@ const linhas = async () => screen.findAllByTestId('avaliacao-da-lista');
 const idsDaLista = async () => (await linhas()).map((l) => l.getAttribute('data-sessao'));
 const notasGuardadas = () => (h.banco.tabelas.notas_prontuario ?? []).map((n) => n.id).sort();
 
-beforeEach(() => { h.sucesso.mockClear(); h.erro.mockClear(); h.erroAoRemover = false; montarBanco(); });
+beforeEach(() => { h.sucesso.mockClear(); h.erro.mockClear(); h.aviso.mockClear(); h.erroAoRemover = false; montarBanco(); });
 afterEach(cleanup);
 
 describe('A aba "Análise estatística · modo POSTURAL"', () => {
@@ -376,9 +377,201 @@ describe('Excluir uma avaliação na aba', () => {
     expect(s4).toHaveTextContent('Feita por outro profissional da equipe');
     const botao = within(s4).getByRole('button', { name: 'Excluir avaliação' });
     expect(botao).toBeDisabled();
-    expect(s4).toHaveTextContent('Só quem fez a avaliação pode excluir. Esta foi feita por outro profissional da equipe.');
+    expect(s4).toHaveTextContent('Só quem fez a avaliação pode arquivar ou excluir. Esta foi feita por outro profissional da equipe.');
     fireEvent.click(botao);
     expect(within(s4).queryByRole('alert')).toBeNull();
     expect(h.banco.escritas()).toHaveLength(0);
+  });
+});
+
+describe('Arquivar uma avaliação na aba', () => {
+  const botao = (linha: HTMLElement, nome: string) => within(linha).getByRole('button', { name: nome });
+  const secaoArquivadas = () => screen.getByTestId('avaliacoes-arquivadas');
+  const abrirArquivadas = () => fireEvent.click(within(secaoArquivadas()).getByRole('button', { name: /Arquivadas \(\d+\)/ }));
+  const arquivadasDaLista = () => within(secaoArquivadas()).queryAllByTestId('avaliacao-da-lista').map((l) => l.getAttribute('data-sessao'));
+  const marcaDe = (id: string) => (h.banco.tabelas.notas_prontuario ?? []).find((n) => n.id === id)?.dados_extras?.arquivada;
+  const arquivar = async (sessao: string) => {
+    const linha = (await linhas()).find((l) => l.getAttribute('data-sessao') === sessao)!;
+    fireEvent.click(botao(linha, 'Arquivar'));
+    await waitFor(() => expect(h.aviso).toHaveBeenCalled());
+  };
+
+  it('cada avaliação em uso ganha o botão Arquivar entre o Ver e o Excluir, sem seção de arquivadas enquanto não há nenhuma', async () => {
+    abrir();
+    const [s3] = await linhas();
+    expect(within(s3).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Ver', 'Arquivar', 'Excluir avaliação']);
+    expect(screen.queryByTestId('avaliacoes-arquivadas')).toBeNull();
+  });
+
+  it('arquivar não pergunta nada: a avaliação sai da lista, da comparação e da evolução, e nada é apagado', async () => {
+    abrir();
+    await arquivar('s3');
+    await waitFor(async () => expect(await idsDaLista()).toEqual(['s2', 's1']));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('2 avaliações · de 12/10/2026 a 16/11/2026')).toBeInTheDocument();
+    expect(notasGuardadas()).toEqual(['a1', 'a2', 'b1', 'c1', 'l1']);
+    expect(h.objetos.size).toBe(2);
+    expect(h.banco.escritas().every((o) => o.tipo === 'update')).toBe(true);
+    const agora = (await screen.findByRole('combobox', { name: 'Agora' })) as HTMLSelectElement;
+    expect([...agora.options].map((o) => o.value)).toEqual(['s2', 's1']);
+    const medida = (await screen.findByRole('combobox', { name: /Medida/ })) as HTMLSelectElement;
+    expect([...medida.options].map((o) => o.value)).toEqual(['frente:ombros']);
+  });
+
+  it('o aviso diz o que aconteceu e oferece Desfazer; se o laudo estava liberado, diz que o cliente continua vendo', async () => {
+    abrir();
+    await arquivar('s3');
+    expect(h.aviso).toHaveBeenLastCalledWith('Avaliação de 21/12/2026 arquivada.', expect.objectContaining({ action: expect.objectContaining({ label: 'Desfazer' }) }));
+    expect(h.aviso.mock.calls[0][1]).not.toHaveProperty('description');
+    await waitFor(async () => expect(await idsDaLista()).toEqual(['s2', 's1']));
+    await arquivar('s1');
+    expect(h.aviso).toHaveBeenLastCalledWith('Avaliação de 12/10/2026 arquivada.', expect.objectContaining({ description: 'O cliente continua vendo o laudo que você liberou.' }));
+  });
+
+  it('a seção "Arquivadas" começa fechada, com a conta certa; aberta, mostra a avaliação com a data em que foi arquivada', async () => {
+    abrir();
+    await arquivar('s3');
+    await waitFor(() => expect(screen.getByTestId('avaliacoes-arquivadas')).toBeInTheDocument());
+    const cabecalho = within(secaoArquivadas()).getByRole('button', { name: /Arquivadas \(1\)/ });
+    expect(cabecalho).toHaveAttribute('aria-expanded', 'false');
+    expect(arquivadasDaLista()).toEqual([]);
+    abrirArquivadas();
+    expect(cabecalho).toHaveAttribute('aria-expanded', 'true');
+    expect(arquivadasDaLista()).toEqual(['s3']);
+    expect(secaoArquivadas()).toHaveTextContent('O cliente continua vendo o laudo que você liberou.');
+    const [arquivada] = within(secaoArquivadas()).getAllByTestId('avaliacao-da-lista');
+    expect(arquivada).toHaveTextContent(/Arquivada em \d{2}\/\d{2}\/\d{4}/);
+    expect(within(arquivada).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Restaurar', 'Ver', 'Excluir avaliação']);
+    expect(within(arquivada).queryByRole('button', { name: 'Arquivar' })).toBeNull();
+  });
+
+  it('a marca fica em todas as notas da avaliação (posições e laudo) e só nelas', async () => {
+    abrir();
+    await arquivar('s1');
+    await waitFor(() => expect(marcaDe('l1')).toBeDefined());
+    for (const id of ['a1', 'a2', 'l1']) expect(marcaDe(id)).toMatchObject({ por: EU });
+    for (const id of ['b1', 'c1']) expect(marcaDe(id)).toBeUndefined();
+  });
+
+  it('Restaurar devolve a avaliação à lista, no lugar da data, e a seção some', async () => {
+    abrir();
+    await arquivar('s2');
+    await waitFor(async () => expect(await idsDaLista()).toEqual(['s3', 's1']));
+    abrirArquivadas();
+    fireEvent.click(botao(within(secaoArquivadas()).getByTestId('avaliacao-da-lista'), 'Restaurar'));
+    await waitFor(async () => expect(await idsDaLista()).toEqual(['s3', 's2', 's1']));
+    expect(h.sucesso).toHaveBeenCalledWith('Avaliação de 16/11/2026 restaurada.');
+    expect(screen.queryByTestId('avaliacoes-arquivadas')).toBeNull();
+    expect(marcaDe('b1')).toBeUndefined();
+  });
+
+  it('"Desfazer" no aviso restaura a avaliação que acabou de ser arquivada', async () => {
+    abrir();
+    await arquivar('s3');
+    await waitFor(async () => expect(await idsDaLista()).toEqual(['s2', 's1']));
+    const { action } = h.aviso.mock.calls[0][1] as { action: { onClick: () => void } };
+    action.onClick();
+    await waitFor(async () => expect(await idsDaLista()).toEqual(['s3', 's2', 's1']));
+    expect(h.sucesso).toHaveBeenCalledWith('Avaliação de 21/12/2026 restaurada.');
+    expect(marcaDe('c1')).toBeUndefined();
+  });
+
+  it('a avaliação arquivada continua arquivada ao abrir a tela de novo (a marca está no banco)', async () => {
+    montarBanco();
+    (h.banco.tabelas.notas_prontuario ?? []).find((n) => n.id === 'c1')!.dados_extras.arquivada = { em: '2026-12-23T10:00:00.000Z', por: EU };
+    abrir();
+    expect(await idsDaLista()).toEqual(['s2', 's1']);
+    expect(within(secaoArquivadas()).getByRole('button', { name: /Arquivadas \(1\)/ })).toBeInTheDocument();
+    abrirArquivadas();
+    expect(within(secaoArquivadas()).getByTestId('avaliacao-da-lista')).toHaveTextContent('Arquivada em 23/12/2026');
+  });
+
+  it('só o laudo marcado já deixa a avaliação arquivada (uma posição salva depois não a desarquiva)', async () => {
+    montarBanco();
+    (h.banco.tabelas.notas_prontuario ?? []).find((n) => n.id === 'l1')!.dados_extras.arquivada = { em: '2026-12-23T10:00:00.000Z', por: EU };
+    abrir();
+    expect(await idsDaLista()).toEqual(['s3', 's2']);
+    abrirArquivadas();
+    expect(arquivadasDaLista()).toEqual(['s1']);
+  });
+
+  it('o banco recusou: avisa, e a avaliação continua na lista, sem marca', async () => {
+    abrir();
+    await linhas();
+    h.banco.falharEscritaQuando((op) => op.tipo === 'update');
+    const [s3] = await linhas();
+    fireEvent.click(botao(s3, 'Arquivar'));
+    await waitFor(() => expect(h.erro).toHaveBeenCalledWith('Não consegui arquivar a avaliação. Confira a conexão e tente de novo.'));
+    expect(h.aviso).not.toHaveBeenCalled();
+    expect(await idsDaLista()).toEqual(['s3', 's2', 's1']);
+    expect(marcaDe('c1')).toBeUndefined();
+    expect(screen.queryByTestId('avaliacoes-arquivadas')).toBeNull();
+  });
+
+  it('avaliação feita por outro profissional: Arquivar fica travado e nada é gravado', async () => {
+    montarBanco([posicao('d1', 's4', '2026-12-22T12:00:00.000Z', 'frente', [ombros(2, 'direito')], { autor: OUTRO })]);
+    abrir();
+    const [s4] = await linhas();
+    expect(s4.getAttribute('data-sessao')).toBe('s4');
+    const travado = botao(s4, 'Arquivar');
+    expect(travado).toBeDisabled();
+    expect(travado.getAttribute('aria-describedby')).toBe(botao(s4, 'Excluir avaliação').getAttribute('aria-describedby'));
+    fireEvent.click(travado);
+    expect(h.aviso).not.toHaveBeenCalled();
+    expect(h.banco.escritas()).toHaveLength(0);
+  });
+
+  it('avaliação arquivada de outro profissional: Restaurar travado, com a frase de restaurar ou excluir', async () => {
+    montarBanco([{ ...posicao('d1', 's4', '2026-12-22T12:00:00.000Z', 'frente', [ombros(2, 'direito')], { autor: OUTRO }), dados_extras: { ...posicao('d1', 's4', '2026-12-22T12:00:00.000Z', 'frente', [ombros(2, 'direito')]).dados_extras, arquivada: { em: '2026-12-23T10:00:00.000Z', por: OUTRO } } }]);
+    abrir();
+    await linhas();
+    abrirArquivadas();
+    const [d] = within(secaoArquivadas()).getAllByTestId('avaliacao-da-lista');
+    expect(botao(d, 'Restaurar')).toBeDisabled();
+    expect(d).toHaveTextContent('Só quem fez a avaliação pode restaurar ou excluir. Esta foi feita por outro profissional da equipe.');
+    expect(h.banco.escritas()).toHaveLength(0);
+  });
+
+  it('excluir uma avaliação arquivada apaga de verdade, e a seção some quando não sobra nenhuma', async () => {
+    abrir();
+    await arquivar('s1');
+    await waitFor(async () => expect(await idsDaLista()).toEqual(['s3', 's2']));
+    abrirArquivadas();
+    const [s1] = within(secaoArquivadas()).getAllByTestId('avaliacao-da-lista');
+    fireEvent.click(botao(s1, 'Excluir avaliação'));
+    fireEvent.click(within(within(s1).getByRole('alert')).getByRole('button', { name: 'Excluir avaliação' }));
+    await waitFor(() => expect(h.sucesso).toHaveBeenCalledWith('Avaliação excluída'));
+    await waitFor(() => expect(screen.queryByTestId('avaliacoes-arquivadas')).toBeNull());
+    expect(notasGuardadas()).toEqual(['b1', 'c1']);
+    expect([...h.objetos]).toEqual([FOTO_S3]);
+  });
+
+  it('com todas arquivadas, a lista diz isso e a comparação e a evolução não quebram', async () => {
+    abrir();
+    await arquivar('s3');
+    await waitFor(async () => expect(await idsDaLista()).toEqual(['s2', 's1']));
+    await arquivar('s2');
+    await waitFor(async () => expect(await idsDaLista()).toEqual(['s1']));
+    await arquivar('s1');
+    await waitFor(() => expect(screen.queryAllByTestId('avaliacao-da-lista')).toHaveLength(0));
+    expect(screen.getByText(/Todas as avaliações deste cliente estão arquivadas/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nenhuma avaliação postural por foto salva ainda/)).toBeNull();
+    expect(screen.getByText('0 avaliações')).toBeInTheDocument();
+    expect(within(secaoArquivadas()).getByRole('button', { name: /Arquivadas \(3\)/ })).toBeInTheDocument();
+    expect(await screen.findByText(/pelo menos duas avaliações com medidas/)).toBeInTheDocument();
+  });
+
+  it('com mais de oito arquivadas, mostra oito e oferece "Mostrar todas"', async () => {
+    const extras = Array.from({ length: 9 }, (_, i) => ({
+      ...posicao(`z${i}`, `z${i}`, `2026-0${(i % 9) + 1}-10T12:00:00.000Z`, 'frente', [ombros(2, 'direito')]),
+      dados_extras: { ...posicao(`z${i}`, `z${i}`, `2026-0${(i % 9) + 1}-10T12:00:00.000Z`, 'frente', [ombros(2, 'direito')]).dados_extras, arquivada: { em: '2026-12-23T10:00:00.000Z', por: EU } },
+    }));
+    montarBanco(extras);
+    abrir();
+    await linhas();
+    abrirArquivadas();
+    expect(arquivadasDaLista()).toHaveLength(8);
+    fireEvent.click(within(secaoArquivadas()).getByRole('button', { name: 'Mostrar todas (9)' }));
+    expect(arquivadasDaLista()).toHaveLength(9);
   });
 });

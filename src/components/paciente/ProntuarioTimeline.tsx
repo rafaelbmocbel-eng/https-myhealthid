@@ -16,9 +16,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   FileText, Activity, Stethoscope, Heart, ClipboardCheck,
   Dumbbell, Calendar, AlertTriangle, Brain, RefreshCw, Loader2,
-  Edit3, Save, X, Mic, Trash2, TrendingUp, Zap, Ruler, HeartPulse,
+  Edit3, Save, X, Mic, Trash2, TrendingUp, Zap, Ruler, HeartPulse, Archive,
 } from 'lucide-react';
 import type { NotaProntuario } from '@/hooks/useNotasProntuario';
+import { lerMarcaDeArquivo } from '@/lib/angular/arquivada';
 import { sessaoDaNota } from '@/lib/angular/excluirAvaliacao';
 import ExcluirAvaliacaoDoRegistro from '@/components/paciente/ExcluirAvaliacaoDoRegistro';
 
@@ -321,6 +322,11 @@ export default function ProntuarioTimeline({ notas, isLoading, pacienteNome }: P
                             </span>
                             {AUTORRELATO_TIPOS.includes(nota.tipo) && (
                               <Badge variant="outline" className="text-[10px] rounded-lg">Autorrelato do cliente</Badge>
+                            )}
+                            {sessaoDaNota(nota) && lerMarcaDeArquivo(nota.dados_extras) && (
+                              <Badge variant="outline" className="text-[10px] gap-1 rounded-lg" data-testid="selo-avaliacao-arquivada">
+                                <Archive className="h-2.5 w-2.5" /> Avaliação arquivada
+                              </Badge>
                             )}
                             {hasRedFlags && (
                               <Badge className="bg-red-100 dark:bg-red-900/25 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800/40 text-[10px] gap-1 rounded-lg">

@@ -1,4 +1,5 @@
 import type { OpcoesAnalise } from './analise';
+import { arquivadaDesde, lerMarcaDeArquivo, type MarcaDeArquivo } from './arquivada';
 import type { RefCompasso, OlharPara, UnidadePrumo } from './medidas';
 import {
   POSICOES_DA_NOTA, type MedidaSalva, type PosicaoDaNota, type PosicaoParaComparar, type SessaoParaComparar,
@@ -160,6 +161,8 @@ export interface DadosLidos {
   nomeLivre?: string;
   /** Caminho da foto marcada desta posição na pasta privada do cliente; só existe quando a nota traz um. */
   foto?: string;
+  /** Só existe quando a avaliação foi arquivada (a marca fica em todas as notas dela). */
+  arquivada?: MarcaDeArquivo;
 }
 
 const ehObjeto = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -221,6 +224,7 @@ export function lerDadosExtras(bruto: unknown): DadosLidos {
   const escala = numero(o.escala_cm_por_px);
   const versaoPontos = numero(o.versao_pontos);
   const nomeLivre = vista === 'livre' ? limparNomeLivre(o.nome_livre) : '';
+  const arquivada = lerMarcaDeArquivo(bruto);
   return {
     esquema: esquema !== null && esquema >= 1 ? Math.trunc(esquema) : 1,
     vista,
@@ -236,6 +240,7 @@ export function lerDadosExtras(bruto: unknown): DadosLidos {
     versaoDosPontos: versaoPontos !== null && versaoPontos >= 1 ? Math.trunc(versaoPontos) : 1,
     ...(nomeLivre ? { nomeLivre } : {}),
     ...(typeof o.foto === 'string' && o.foto.trim() ? { foto: o.foto } : {}),
+    ...(arquivada ? { arquivada } : {}),
   };
 }
 
@@ -385,6 +390,8 @@ export interface SessaoAgrupada extends SessaoParaComparar {
   iniciadaEm: string;
   previstas: VistaSessao[];
   posicoes: Partial<Record<PosicaoDaNota, PosicaoNaSessao>>;
+  /** Quando a avaliação foi arquivada (a marca mais antiga entre as das notas); ausente nas avaliações em uso. */
+  arquivadaEm?: string;
 }
 
 interface Item {
@@ -412,6 +419,7 @@ function montarSessao(id: string, itens: Item[]): SessaoAgrupada {
     if (bruto !== undefined && t !== null && (!inicio || t < inicio.t)) inicio = { iso: bruto, t };
   }
   const guia = cronologicos.find((i) => i.dados.sessao?.previstas.length);
+  const arquivadaEm = arquivadaDesde(itens.map((i) => i.dados.arquivada));
   return {
     id,
     legada: itens.every((i) => !i.dados.sessao),
@@ -419,6 +427,7 @@ function montarSessao(id: string, itens: Item[]): SessaoAgrupada {
     iniciadaEm: inicio?.iso ?? '',
     previstas: guia?.dados.sessao?.previstas ?? [],
     posicoes,
+    ...(arquivadaEm ? { arquivadaEm } : {}),
   };
 }
 

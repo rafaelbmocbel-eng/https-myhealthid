@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CORTE_CVA_ADULTO, ERRO_DO_METODO_GRAUS, chaveDoItem, classificar, idadeEmAnos, lerDadosDoLaudo, montarItens,
+  CORTE_CVA_ADULTO, ERRO_DO_METODO_GRAUS, agruparItensPorRegiao, chaveDoItem, classificar, idadeEmAnos, lerDadosDoLaudo, montarItens,
   montarLaudoLiberado, resumoDaRevisao,
 } from '@/lib/angular/laudoPostural';
 
@@ -57,6 +57,73 @@ describe('montarItens e liberação', () => {
     expect(lib.itens).toHaveLength(1);
     expect(lib.itens[0]).toMatchObject({ regiao: 'Cabeça', achado: 'Cabeça um pouco de lado.', valor: '3,4°', nivel: 'leve', vista: 'Frente' });
     expect(lib.itens[0].conduta).toBeTruthy();
+  });
+});
+
+describe('agruparItensPorRegiao: a ordem da tela, da cabeça aos pés', () => {
+  // A ordem de entrada é a de sempre do laudo: posição por posição. A tela reordena sem perder nem repetir nenhum achado.
+  const posicoes = [
+    { posicao: 'frente' as const, medidas: [{ id: 'joelho-d', graus: 176 }, { id: 'pelve', graus: 4 }, { id: 'ombros', graus: 5 }, { id: 'cabeca', graus: 4 }] },
+    { posicao: 'perfil_d' as const, medidas: [{ id: 'pelve-perfil', graus: 14 }, { id: 'cva', graus: 40 }] },
+    { posicao: 'costas' as const, medidas: [{ id: 'ombros', graus: 2 }, { id: 'pelve', graus: 3 }] },
+  ];
+  const itens = montarItens(posicoes, 30, {});
+  const grupos = agruparItensPorRegiao(itens);
+
+  it('cada região vira um grupo, da cabeça aos pés, com o nome da região', () => {
+    expect(grupos.map((g) => g.nome)).toEqual(['Cabeça e pescoço', 'Ombros e braços', 'Pelve e quadril', 'Joelhos']);
+    expect(grupos.map((g) => g.id)).toEqual(['cabeca', 'ombros', 'pelve', 'joelhos']);
+  });
+
+  it('dentro da região, a mesma medida vem na ordem das posições (frente, perfil direito, costas)', () => {
+    expect(grupos.map((g) => g.itens.map((i) => i.chave))).toEqual([
+      ['frente:cabeca', 'perfil_d:cva'],
+      ['frente:ombros', 'costas:ombros'],
+      ['frente:pelve', 'costas:pelve', 'perfil_d:pelve-perfil'],
+      ['frente:joelho-d'],
+    ]);
+  });
+
+  it('a ordem das posições vale mesmo quando a entrada chega embaralhada (frente, perfil direito, perfil esquerdo, costas)', () => {
+    const embaralhadas = [
+      { posicao: 'perfil_e' as const, medidas: [{ id: 'cva', graus: 41 }] },
+      { posicao: 'costas' as const, medidas: [{ id: 'ombros', graus: 2 }] },
+      { posicao: 'perfil_d' as const, medidas: [{ id: 'cva', graus: 40 }] },
+      { posicao: 'frente' as const, medidas: [{ id: 'ombros', graus: 5 }] },
+    ];
+    const g = agruparItensPorRegiao(montarItens(embaralhadas, 30, {}));
+    expect(g.map((x) => x.itens.map((i) => i.chave))).toEqual([
+      ['perfil_d:cva', 'perfil_e:cva'],
+      ['frente:ombros', 'costas:ombros'],
+    ]);
+  });
+
+  it('todos os achados aparecem uma vez só, com a mesma chave de revisão de antes', () => {
+    const chaves = grupos.flatMap((g) => g.itens.map((i) => i.chave));
+    expect([...chaves].sort()).toEqual(itens.map((i) => i.chave).sort());
+    expect(new Set(chaves).size).toBe(itens.length);
+    expect(grupos.flatMap((g) => g.itens)).toEqual(expect.arrayContaining(itens));
+  });
+
+  it('não muda a lista de entrada: o laudo liberado ao cliente segue a ordem das posições', () => {
+    const antes = itens.map((i) => i.chave);
+    agruparItensPorRegiao(itens);
+    expect(itens.map((i) => i.chave)).toEqual(antes);
+    expect(antes).toEqual(['frente:joelho-d', 'frente:pelve', 'frente:ombros', 'frente:cabeca', 'perfil_d:pelve-perfil', 'perfil_d:cva', 'costas:ombros', 'costas:pelve']);
+    const confirmados = montarItens(posicoes, 30, Object.fromEntries(antes.map((c) => [c, { estado: 'confirmado' as const, mostrarCliente: true }])));
+    expect(montarLaudoLiberado(confirmados).itens.map((i) => i.posicao)).toEqual(['frente', 'frente', 'frente', 'frente', 'perfil_d', 'perfil_d', 'costas', 'costas']);
+  });
+
+  it('medida sem região fica num grupo "Outras medidas" no fim, sem perder a ordem de quem tem região', () => {
+    const solto = { ...itens[0], medida: { ...itens[0].medida, id: 'livre-regua' }, chave: 'frente:livre-regua' };
+    const g = agruparItensPorRegiao([solto, ...itens]);
+    expect(g.map((x) => x.nome)).toEqual(['Cabeça e pescoço', 'Ombros e braços', 'Pelve e quadril', 'Joelhos', 'Outras medidas']);
+    expect(g[g.length - 1].itens.map((i) => i.chave)).toEqual(['frente:livre-regua']);
+  });
+
+  it('sem achados, sem grupos; um achado só, um grupo só', () => {
+    expect(agruparItensPorRegiao([])).toEqual([]);
+    expect(agruparItensPorRegiao([itens[0]]).map((g) => g.itens.length)).toEqual([1]);
   });
 });
 

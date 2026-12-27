@@ -651,6 +651,52 @@ describe('salvar no prontuário', () => {
     expect(h.sucesso).toHaveBeenCalledWith('Posição atualizada nos exames de Mateus.');
   });
 
+  it('atualizar uma posição de avaliação já arquivada mantém a marca (a regravação troca o conteúdo da nota inteiro)', async () => {
+    renderizar('p1');
+    await carregarFoto();
+    fireEvent.click(screen.getByTestId('salvar-posicao'));
+    await waitFor(() => expect(estadoDaAba(/Frente/)).toBe('salva'));
+    expect(notasGravadas()[0].dados_extras).not.toHaveProperty('arquivada');
+    // Outra tela arquivou a avaliação depois de a posição ser salva.
+    notasGravadas()[0].dados_extras = { ...notasGravadas()[0].dados_extras, arquivada: { em: '2026-12-23T10:00:00.000Z', por: 'prof-1' } };
+    fireEvent.click(screen.getByTestId('salvar-posicao'));
+    await waitFor(() => expect(operacoes('update')).toHaveLength(1));
+    expect(notasGravadas()).toHaveLength(1);
+    expect(notasGravadas()[0].dados_extras.arquivada).toEqual({ em: '2026-12-23T10:00:00.000Z', por: 'prof-1' });
+    expect((operacoes('update')[0].payload as { dados_extras: Record<string, unknown> }).dados_extras.arquivada).toEqual({ em: '2026-12-23T10:00:00.000Z', por: 'prof-1' });
+    expect(notasGravadas()[0].dados_extras.medidas).toBeDefined();
+  });
+
+  it('se a leitura da nota (que guarda a marca de arquivo) falhar, nada é regravado; ao tentar de novo, a marca continua lá', async () => {
+    const marca = { em: '2026-12-23T10:00:00.000Z', por: 'prof-1' };
+    renderizar('p1');
+    await carregarFoto();
+    fireEvent.click(screen.getByTestId('salvar-posicao'));
+    await waitFor(() => expect(estadoDaAba(/Frente/)).toBe('salva'));
+    notasGravadas()[0].dados_extras = { ...notasGravadas()[0].dados_extras, arquivada: marca };
+
+    h.banco.falharLeituraQuando((op) => op.tabela === 'notas_prontuario' && op.filtros.some((f) => f[0] === 'eq' && f[1] === 'id'), 'sem conexão');
+    fireEvent.click(screen.getByTestId('salvar-posicao'));
+    await waitFor(() => expect(h.erro).toHaveBeenCalledWith('sem conexão'));
+    expect(operacoes('update')).toHaveLength(0);
+    expect(notasGravadas()[0].dados_extras.arquivada).toEqual(marca);
+
+    h.banco.falharLeituraQuando(null);
+    fireEvent.click(screen.getByTestId('salvar-posicao'));
+    await waitFor(() => expect(operacoes('update')).toHaveLength(1));
+    expect(notasGravadas()[0].dados_extras.arquivada).toEqual(marca);
+  });
+
+  it('atualizar uma posição que nunca foi arquivada não inventa marca nenhuma', async () => {
+    renderizar('p1');
+    await carregarFoto();
+    fireEvent.click(screen.getByTestId('salvar-posicao'));
+    await waitFor(() => expect(estadoDaAba(/Frente/)).toBe('salva'));
+    fireEvent.click(screen.getByTestId('salvar-posicao'));
+    await waitFor(() => expect(operacoes('update')).toHaveLength(1));
+    expect(Object.keys((operacoes('update')[0].payload as { dados_extras: Record<string, unknown> }).dados_extras)).not.toContain('arquivada');
+  });
+
   it('a nota leva título com a posição, o esquema 2, a sessão, o id da sessão em referencia_id e só as medidas (nada da foto)', async () => {
     renderizar('p1');
     await carregarFoto();

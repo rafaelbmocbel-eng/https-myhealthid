@@ -63,7 +63,10 @@ export function useLaudoDaSessao(o: {
       const atual = consulta.data;
       const liberado = e.liberado === undefined ? (atual?.dados.liberado ?? null) : e.liberado;
       const fotos = fotosLocais ? await guardarFotos(pacienteId, sessaoId, fotosLocais, atual?.dados.fotos) : atual?.dados.fotos;
-      const dados: DadosDoLaudo = { esquema: 1, sessao_id: sessaoId, revisao: e.revisao, liberado, ...(fotos ? { fotos } : {}) };
+      // A marca de avaliação arquivada não vem da tela de revisão: sem levá-la junto, salvar a revisão tiraria a avaliação do arquivo.
+      const dados: DadosDoLaudo = {
+        esquema: 1, sessao_id: sessaoId, revisao: e.revisao, liberado, ...(fotos ? { fotos } : {}), ...(atual?.dados.arquivada ? { arquivada: atual.dados.arquivada } : {}),
+      };
       const campos = {
         titulo: liberado ? 'Laudo postural' : 'Laudo postural (em revisão)',
         // A coluna não aceita nulo; o rascunho fica sem texto até liberar.

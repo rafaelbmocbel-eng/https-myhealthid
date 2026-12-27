@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState, type MutableRefObject } from 'r
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { imagemParaPdf } from '@/lib/angular/analise';
+import { comMarcaDeArquivo, lerMarcaDeArquivo } from '@/lib/angular/arquivada';
 import type { EstiloMarcacao } from '@/lib/angular/estilo';
 import { gerarRelatorioAngular } from '@/lib/angular/relatorio';
 import { LARGURA_MAX_FOTO_PDF, gerarRelatorioSessao, type VistaDoRelatorioSessao } from '@/lib/angular/relatorioSessao';
@@ -99,10 +100,18 @@ const TEXTOS_DA_GRAVACAO = {
 
 interface ErroDoBanco { message?: string; code?: string }
 
-/** Atualiza a nota; false quando nenhuma linha casou (nota excluída ou fora do alcance deste profissional), que o banco não trata como erro. */
+/**
+ * Atualiza a nota; false quando nenhuma linha casou (nota excluída ou fora do alcance deste profissional), que o banco não trata como erro.
+ * A regravação troca o `dados_extras` inteiro, e a marca de avaliação arquivada não vem da tela: é lida antes e levada junto, senão salvar
+ * de novo uma posição tiraria a avaliação do arquivo sem ninguém pedir.
+ */
 async function atualizarNota(id: string, pacienteId: string, nota: NotaMontada): Promise<boolean> {
+  const { data: atual, error: erroAoLer } = await tabela('notas_prontuario').select('dados_extras').eq('id', id).eq('paciente_id', pacienteId).maybeSingle();
+  if (erroAoLer) throw erroAoLer;
+  const marca = lerMarcaDeArquivo(atual?.dados_extras);
+  const dadosExtras = marca ? comMarcaDeArquivo(nota.dados_extras, marca) : nota.dados_extras;
   const { data, error } = await tabela('notas_prontuario')
-    .update({ titulo: nota.titulo, descricao: nota.descricao, dados_extras: nota.dados_extras, referencia_id: nota.referencia_id })
+    .update({ titulo: nota.titulo, descricao: nota.descricao, dados_extras: dadosExtras, referencia_id: nota.referencia_id })
     .eq('id', id).eq('paciente_id', pacienteId).select('id');
   if (error) throw error;
   return Array.isArray(data) && data.length > 0;

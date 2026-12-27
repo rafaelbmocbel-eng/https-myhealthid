@@ -11,7 +11,11 @@ import { MOTIVO_DE_NAO_EXCLUIR, TEXTO_DO_ERRO_DA_EXCLUSAO, resumoParaExcluir, te
  * "Excluir avaliação" com a confirmação logo abaixo do botão. Apaga as medidas das posições, as fotos marcadas e o laudo da avaliação, sem
  * volta. Só quem fez a avaliação pode excluir (regra do banco): para as de outro profissional o botão fica travado e diz por quê.
  */
-export function ExcluirAvaliacao({ avaliacao, pacienteId }: { avaliacao: Avaliacao; pacienteId: string }) {
+export function ExcluirAvaliacao({ avaliacao, pacienteId, motivoDaTrava = MOTIVO_DE_NAO_EXCLUIR }: {
+  avaliacao: Avaliacao; pacienteId: string;
+  /** A frase da trava. Quando o "Arquivar" ou o "Restaurar" também está travado ao lado, a frase diz a regra dos dois. */
+  motivoDaTrava?: string;
+}) {
   const { user } = useAuth();
   const { excluir, excluindo } = useExcluirAvaliacaoPostural(pacienteId);
   const [confirmando, setConfirmando] = useState(false);
@@ -36,7 +40,7 @@ export function ExcluirAvaliacao({ avaliacao, pacienteId }: { avaliacao: Avaliac
         <Button type="button" variant="outline" size="sm" disabled className="h-9 gap-1.5" aria-describedby={`motivo-${avaliacao.id}`}>
           <Lock className="h-3.5 w-3.5" /> Excluir avaliação
         </Button>
-        <p id={`motivo-${avaliacao.id}`} className="text-[11px] text-muted-foreground">{MOTIVO_DE_NAO_EXCLUIR}</p>
+        <p id={`motivo-${avaliacao.id}`} className="text-[11px] text-muted-foreground">{motivoDaTrava}</p>
       </div>
     );
   }

@@ -47,16 +47,23 @@ export type ResultadoDaExclusao = { ok: true; notas: number; fotos: number } | {
 const CAMINHO_SEGURO = (caminho: string, prefixo: string) => caminho.startsWith(prefixo) && !caminho.includes('..');
 
 /**
- * Separa o que a exclusão apaga e confere se quem pede pode apagar. Uma nota de análise é da avaliação quando o agrupamento do histórico a
- * poria na mesma sessão (`dados_extras.sessao.id`, ou o id da própria nota nas notas antigas), mesmo que a lista a esconda por não ter
- * medida; o laudo é o que aponta para a sessão. Se qualquer nota for de outro profissional, nada é apagado.
+ * As notas que pertencem à avaliação: a nota de análise é da avaliação quando o agrupamento do histórico a poria na mesma sessão
+ * (`dados_extras.sessao.id`, ou o id da própria nota nas notas antigas), mesmo que a lista a esconda por não ter medida; o laudo é o que
+ * aponta para a sessão. Excluir e arquivar tratam exatamente o mesmo conjunto.
  */
+export function notasDaAvaliacao<T extends NotaParaExcluir>(sessaoId: string, analises: readonly T[], laudos: readonly T[]): { daSessao: T[]; doLaudo: T[] } {
+  return {
+    daSessao: analises.filter((n) => (lerDadosExtras(n.dados_extras).sessao?.id ?? n.id) === sessaoId),
+    doLaudo: laudos.filter((n) => n.referencia_id === sessaoId || lerDadosDoLaudo(n.dados_extras)?.sessao_id === sessaoId),
+  };
+}
+
+/** Separa o que a exclusão apaga (ver `notasDaAvaliacao`) e confere se quem pede pode apagar. Se qualquer nota for de outro profissional, nada é apagado. */
 export function planejarExclusao(e: {
   pacienteId: string; sessaoId: string; userId: string | undefined;
   analises: readonly NotaParaExcluir[]; laudos: readonly NotaParaExcluir[];
 }): { erro: ErroDaExclusao } | { plano: PlanoDaExclusao } {
-  const daSessao = e.analises.filter((n) => (lerDadosExtras(n.dados_extras).sessao?.id ?? n.id) === e.sessaoId);
-  const doLaudo = e.laudos.filter((n) => n.referencia_id === e.sessaoId || lerDadosDoLaudo(n.dados_extras)?.sessao_id === e.sessaoId);
+  const { daSessao, doLaudo } = notasDaAvaliacao(e.sessaoId, e.analises, e.laudos);
   if (daSessao.length + doLaudo.length === 0) return { erro: 'sem_avaliacao' };
   if (!e.userId || [...daSessao, ...doLaudo].some((n) => n.terapeuta_id !== e.userId)) return { erro: 'avaliacao_de_outro' };
 

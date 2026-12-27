@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, ChevronDown, PersonStanding, Plus } from 'lucide-react';
+import { Archive, BarChart3, ChevronDown, PersonStanding, Plus } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { FRASE_DO_LAUDO, nPosicoes, resumoDaAvaliacao, type Avaliacao, type ExamePostural } from '@/lib/angular/avaliacoes';
+import { MOTIVO_DE_NAO_ARQUIVAR } from '@/lib/angular/arquivarAvaliacao';
 import { dataDaSessao } from '@/lib/angular/sessao';
 import { ROTULO_VISTA_SESSAO, type PosicaoPostural } from '@/lib/angular/tiposSessao';
 import type { DadosDoLaudo } from '@/lib/angular/laudoPostural';
 import { useFotosDoLaudo } from '@/hooks/useLaudoDaSessao';
 import { useAvaliacoesPosturais } from '@/hooks/useAvaliacoesPosturais';
 import DetalheDaAvaliacao from '@/components/angular/DetalheDaAvaliacao';
+import { ArquivarAvaliacao } from '@/components/angular/ArquivarAvaliacaoPostural';
 import { ExcluirAvaliacao } from '@/components/angular/ExcluirAvaliacaoPostural';
 import LaudoPosturalCliente from '@/components/paciente/LaudoPosturalCliente';
 
@@ -82,7 +84,8 @@ function UmaAvaliacao({ avaliacao, pacienteId, podeComparar }: { avaliacao: Aval
                 <Link to={`/analise-angular?paciente=${pacienteId}&modo=estatistica&agora=${encodeURIComponent(avaliacao.id)}`}><BarChart3 className="h-3.5 w-3.5" /> Comparar com outra avaliação</Link>
               </Button>
             )}
-            <ExcluirAvaliacao avaliacao={avaliacao} pacienteId={pacienteId} />
+            <ArquivarAvaliacao avaliacao={avaliacao} pacienteId={pacienteId} />
+            <ExcluirAvaliacao avaliacao={avaliacao} pacienteId={pacienteId} motivoDaTrava={MOTIVO_DE_NAO_ARQUIVAR} />
           </div>
         </div>
       )}
@@ -98,11 +101,13 @@ function UmaAvaliacao({ avaliacao, pacienteId, podeComparar }: { avaliacao: Aval
  */
 export default function ExamesPosturaisCard({ pacienteId, doCliente = false }: { pacienteId: string; doCliente?: boolean }) {
   // Só o profissional lê as notas de análise: para o cliente a consulta delas fica desligada.
-  const { exames, avaliacoes, carregando, erro } = useAvaliacoesPosturais(pacienteId, doCliente);
+  const { exames, avaliacoes, arquivadas, carregando, erro } = useAvaliacoesPosturais(pacienteId, doCliente);
 
+  // O cliente vê todo laudo liberado, arquivado ou não: arquivar só organiza a lista do profissional.
   const lista = (exames.data ?? []).filter((e) => !doCliente || e.dados.liberado);
   if (doCliente && !exames.isLoading && !exames.isError && lista.length === 0) return null;
-  const vazio = !carregando && !erro && (doCliente ? lista.length === 0 : avaliacoes.length === 0);
+  const vazio = !carregando && !erro && (doCliente ? lista.length === 0 : avaliacoes.length === 0 && arquivadas.length === 0);
+  const todasArquivadas = !doCliente && !carregando && !erro && avaliacoes.length === 0 && arquivadas.length > 0;
   const comMedidas = avaliacoes.filter((a) => (a.sessao ? resumoDaAvaliacao(a).posicoes : 0) > 0).length;
 
   return (
@@ -115,7 +120,7 @@ export default function ExamesPosturaisCard({ pacienteId, doCliente = false }: {
           </div>
           {!doCliente && (
             <div className="flex flex-wrap items-center gap-2">
-              {avaliacoes.length > 0 && (
+              {avaliacoes.length + arquivadas.length > 0 && (
                 <Button asChild variant="outline" size="sm" className="h-9 gap-1.5">
                   <Link to={`/analise-angular?paciente=${pacienteId}&modo=estatistica`}><BarChart3 className="h-3.5 w-3.5" /> Evolução e comparação</Link>
                 </Button>
@@ -131,11 +136,20 @@ export default function ExamesPosturaisCard({ pacienteId, doCliente = false }: {
         {carregando && <p className="text-xs text-muted-foreground">Carregando…</p>}
         {erro && <p className="text-xs text-destructive">Não consegui carregar os exames posturais.</p>}
         {vazio && <p className="text-xs text-muted-foreground">{doCliente ? 'Nenhuma avaliação postural por foto com laudo ainda.' : 'Nenhuma avaliação postural por foto salva ainda. Em "Nova avaliação", escolha este paciente e salve cada posição.'}</p>}
+        {todasArquivadas && <p className="text-xs text-muted-foreground">Todas as avaliações deste cliente estão arquivadas.</p>}
         {doCliente && lista.length > 0 && <ul className="space-y-2">{lista.map((e) => <UmExame key={e.id} exame={e} />)}</ul>}
         {!doCliente && avaliacoes.length > 0 && (
           <ul className="space-y-2">
             {avaliacoes.map((a) => <UmaAvaliacao key={a.id} avaliacao={a} pacienteId={pacienteId} podeComparar={comMedidas >= 2 && !!a.sessao} />)}
           </ul>
+        )}
+        {!doCliente && !carregando && !erro && arquivadas.length > 0 && (
+          <Button asChild variant="ghost" size="sm" className="h-auto min-h-10 w-full justify-start gap-1.5 whitespace-normal px-2 py-2 text-left text-xs text-muted-foreground" data-testid="atalho-das-arquivadas">
+            <Link to={`/analise-angular?paciente=${pacienteId}&modo=estatistica`}>
+              <Archive className="h-3.5 w-3.5 shrink-0" />
+              {arquivadas.length === 1 ? '1 avaliação arquivada. Para ver, abra "Evolução e comparação".' : `${arquivadas.length} avaliações arquivadas. Para ver, abra "Evolução e comparação".`}
+            </Link>
+          </Button>
         )}
       </CardContent>
     </Card>

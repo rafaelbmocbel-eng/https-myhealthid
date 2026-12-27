@@ -8,7 +8,7 @@ import ListaDeAvaliacoes from '@/components/angular/ListaDeAvaliacoes';
  * evolução de uma medida. Fica na Análise angular, ao lado da "Postura em foto" que gera as avaliações.
  */
 export default function AnaliseEstatistica({ pacienteId, nomeDoPaciente, agoraInicial }: { pacienteId: string; nomeDoPaciente?: string; agoraInicial?: string }) {
-  const { avaliacoes, sessoes, carregando, erro } = useAvaliacoesPosturais(pacienteId);
+  const { avaliacoes, arquivadas, sessoes, carregando, erro } = useAvaliacoesPosturais(pacienteId);
 
   if (!pacienteId) {
     return (
@@ -19,7 +19,7 @@ export default function AnaliseEstatistica({ pacienteId, nomeDoPaciente, agoraIn
   }
   return (
     <div className="space-y-4" data-testid="analise-estatistica">
-      <ListaDeAvaliacoes avaliacoes={avaliacoes} pacienteId={pacienteId} nomeDoPaciente={nomeDoPaciente} carregando={carregando} erro={erro} />
+      <ListaDeAvaliacoes avaliacoes={avaliacoes} arquivadas={arquivadas} pacienteId={pacienteId} nomeDoPaciente={nomeDoPaciente} carregando={carregando} erro={erro} />
       {!carregando && !erro && (
         <>
           <ComparacaoDeAvaliacoes sessoes={sessoes} agoraInicial={agoraInicial} />

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ClipboardPlus, Loader2, Send, X } from 'lucide-react';
+import { Camera, Check, ClipboardPlus, Loader2, Send, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import type { MedidaSalva } from '@/lib/angular/comparar';
 import { ROTULO_VISTA_SESSAO, type PosicaoPostural } from '@/lib/angular/tiposSessao';
 import {
-  AVISO_AVALIACAO_TEXTO, AVISO_AVALIACAO_TITULO, ERRO_DO_METODO_GRAUS, ROTULO_CRITERIO, ROTULO_FONTES, ROTULO_NIVEL, ROTULO_PESQUISA, linhaParaAvaliacao, linhasDoBloco, montarItens, montarLaudoLiberado,
+  AVISO_AVALIACAO_TEXTO, AVISO_AVALIACAO_TITULO, ERRO_DO_METODO_GRAUS, ROTULO_CRITERIO, ROTULO_FONTES, ROTULO_NIVEL, ROTULO_PESQUISA, agruparItensPorRegiao, linhaParaAvaliacao, linhasDoBloco, montarItens, montarLaudoLiberado,
   resumoDaRevisao, type ItemDoLaudo, type NivelDoLaudo, type RevisaoDoItem, type RevisaoDoLaudo,
 } from '@/lib/angular/laudoPostural';
 import { FONTES, ROTULO_EVIDENCIA, linkDaFonte, type Evidencia } from '@/lib/angular/laudoMusculos';
@@ -120,8 +121,10 @@ function MusculosDaRegiao({ item }: { item: ItemDoLaudo }) {
   );
 }
 
-function CartaoDaRegiao({ item, ocupado, aoMudar, aoLevar }: {
+function CartaoDaRegiao({ item, ocupado, aoMudar, aoLevar, aoVerFoto }: {
   item: ItemDoLaudo; ocupado: boolean; aoMudar: (r: Partial<RevisaoDoItem>) => void; aoLevar?: () => Promise<void>;
+  /** Abre a foto de onde o achado veio; sem ela (foto fora da memória do aparelho), a posição aparece só como texto. */
+  aoVerFoto?: () => void;
 }) {
   const [levando, setLevando] = useState(false);
   const [editando, setEditando] = useState(false);
@@ -136,6 +139,15 @@ function CartaoDaRegiao({ item, ocupado, aoMudar, aoLevar }: {
           {valor && <strong className="text-lg tabular-nums">{valor}</strong>}
           <span className={cn('whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold', COR_NIVEL[c.nivel])}>{ROTULO_NIVEL[c.nivel]}</span>
         </span>
+      </div>
+      <div>
+        {aoVerFoto
+          ? (
+            <button type="button" onClick={aoVerFoto} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary" aria-label={`${ROTULO_VISTA_SESSAO[item.posicao]}: ver foto`}>
+              <Camera className="h-3 w-3" /> {ROTULO_VISTA_SESSAO[item.posicao]} · ver foto
+            </button>
+          )
+          : <span className="inline-block rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-foreground/80">{ROTULO_VISTA_SESSAO[item.posicao]}</span>}
       </div>
       <p className="text-[11px] text-muted-foreground">{c.explicacao}{c.criterio && ` (${ROTULO_CRITERIO[c.criterio]})`}</p>
 
@@ -206,9 +218,9 @@ function CartaoDaRegiao({ item, ocupado, aoMudar, aoLevar }: {
 }
 
 /**
- * Laudo por região da sessão: foto de cada posição com as marcações e, embaixo, a classificação, as hipóteses e os testes de
- * cada região. O profissional confirma ou descarta cada achado no exame físico e pode reescrever o texto; o cliente só vê o
- * que foi confirmado e marcado, depois de "Liberar".
+ * Laudo por região da sessão. As fotos com as marcações aparecem uma vez, no alto, e os achados vêm da cabeça aos pés, agrupados por
+ * região do corpo; cada achado diz de qual foto veio e abre essa foto. O profissional confirma ou descarta cada achado no exame
+ * físico e pode reescrever o texto; o cliente só vê o que foi confirmado e marcado, depois de "Liberar" (na ordem das posições).
  */
 export default function LaudoPorRegiao({ posicoes, idadeAnos, pacienteId, sessaoId, userId }: {
   posicoes: PosicaoDoLaudo[];
@@ -222,6 +234,7 @@ export default function LaudoPorRegiao({ posicoes, idadeAnos, pacienteId, sessao
   const { data: fotosGuardadas } = useFotosDoLaudo(nota?.dados.fotos);
   const [revisao, setRevisao] = useState<RevisaoDoLaudo>({});
   const [carregou, setCarregou] = useState(false);
+  const [fotoAberta, setFotoAberta] = useState<PosicaoPostural | null>(null);
 
   useEffect(() => {
     if (carregou || carregando) return;
@@ -230,6 +243,12 @@ export default function LaudoPorRegiao({ posicoes, idadeAnos, pacienteId, sessao
   }, [nota, carregando, carregou]);
 
   const itens = useMemo(() => montarItens(posicoes, idadeAnos, revisao), [posicoes, idadeAnos, revisao]);
+  const grupos = useMemo(() => agruparItensPorRegiao(itens), [itens]);
+  const fotosDaTela = useMemo(
+    () => posicoes.filter((p) => itens.some((i) => i.posicao === p.posicao)).map((p) => ({ posicao: p.posicao, url: p.foto ?? fotosGuardadas?.[p.posicao] ?? null })),
+    [posicoes, itens, fotosGuardadas],
+  );
+  const urlDaFoto = (posicao: PosicaoPostural) => fotosDaTela.find((f) => f.posicao === posicao)?.url ?? null;
   const resumo = resumoDaRevisao(itens);
   const liberadoEm = nota?.dados.liberado?.liberadoEm;
   const semPaciente = !pacienteId;
@@ -279,7 +298,7 @@ export default function LaudoPorRegiao({ posicoes, idadeAnos, pacienteId, sessao
       <section className="space-y-2 rounded-2xl border border-border/60 bg-card p-3">
         <div className="flex items-baseline justify-between">
           <p className="text-sm font-semibold">Sua revisão</p>
-          <span className="text-[13px] font-semibold text-primary">{resumo.revisados} de {resumo.total} regiões</span>
+          <span className="text-[13px] font-semibold text-primary">{resumo.revisados} de {resumo.total} achados</span>
         </div>
         <div className="h-2 overflow-hidden rounded bg-muted"><div className="h-full bg-primary" style={{ width: `${resumo.total ? (100 * resumo.revisados) / resumo.total : 0}%` }} /></div>
         <p className="text-[12px] text-muted-foreground">O cliente só vê o que você confirmar no exame físico e marcar para ele. Classificação: até {ERRO_DO_METODO_GRAUS}° é erro do método da foto; leve vai até o dobro; acima disso, acentuado (critério da clínica). Onde há corte publicado, ele é usado e aparece como referência.</p>
@@ -287,19 +306,50 @@ export default function LaudoPorRegiao({ posicoes, idadeAnos, pacienteId, sessao
         {erroAoCarregar && <p className="text-xs text-destructive">Não consegui carregar a revisão salva desta sessão.</p>}
       </section>
 
-      {posicoes.map((p) => {
-        const daPosicao = itens.filter((i) => i.posicao === p.posicao);
-        if (daPosicao.length === 0) return null;
-        return (
-          <section key={p.posicao} className="space-y-2">
-            <h3 className="pt-1 text-base font-semibold">{ROTULO_VISTA_SESSAO[p.posicao]}</h3>
-            {(p.foto ?? fotosGuardadas?.[p.posicao])
-              ? <img src={p.foto ?? fotosGuardadas?.[p.posicao]} alt={`Foto ${ROTULO_VISTA_SESSAO[p.posicao].toLowerCase()} com as marcações`} className="w-full rounded-2xl border border-border/60" />
-              : <p className="rounded-xl bg-muted/50 p-2 text-[11px] text-muted-foreground">A foto desta posição não está mais na memória do aparelho; os valores continuam aqui.</p>}
-            {daPosicao.map((i) => <CartaoDaRegiao key={i.chave} item={i} ocupado={salvar.isPending} aoMudar={(x) => mudar(i, x)} aoLevar={semPaciente ? undefined : () => levar(i)} />)}
-          </section>
-        );
-      })}
+      <section className="space-y-2 rounded-2xl border border-border/60 bg-card p-3" data-testid="fotos-do-laudo">
+        <p className="text-sm font-semibold">Fotos com as marcações</p>
+        <div className="grid grid-cols-2 gap-2">
+          {fotosDaTela.map((f) => (
+            <button key={f.posicao} type="button" disabled={!f.url} onClick={() => setFotoAberta(f.posicao)} className="space-y-1 text-left disabled:cursor-default" aria-label={f.url ? `Ampliar a foto ${ROTULO_VISTA_SESSAO[f.posicao].toLowerCase()}` : `Foto ${ROTULO_VISTA_SESSAO[f.posicao].toLowerCase()} fora da memória do aparelho`}>
+              {f.url
+                ? <img src={f.url} alt={`Foto ${ROTULO_VISTA_SESSAO[f.posicao].toLowerCase()} com as marcações`} className="aspect-[3/4] w-full rounded-xl border border-border/60 object-cover" />
+                : <div className="flex aspect-[3/4] w-full items-center justify-center rounded-xl bg-muted/50 p-2 text-center text-[11px] text-muted-foreground">Foto fora da memória do aparelho</div>}
+              <span className="block text-[12px] font-semibold">{ROTULO_VISTA_SESSAO[f.posicao]}</span>
+            </button>
+          ))}
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          Toque numa foto para ampliar. Cada achado abaixo diz de qual foto veio.
+          {fotosDaTela.some((f) => !f.url) && ' A foto que não está mais na memória do aparelho não abre; os valores continuam aqui.'}
+        </p>
+      </section>
+
+      {grupos.map((g) => (
+        <section key={g.id} className="space-y-2" aria-label={g.nome}>
+          <div className="flex items-baseline justify-between gap-2 border-b border-border/60 pb-1 pt-2">
+            <h3 className="text-base font-semibold">{g.nome}</h3>
+            <span className="text-[12px] text-muted-foreground">{g.itens.filter((i) => i.revisao.estado !== 'pendente').length} de {g.itens.length} revisados</span>
+          </div>
+          {g.itens.map((i) => (
+            <CartaoDaRegiao
+              key={i.chave} item={i} ocupado={salvar.isPending} aoMudar={(x) => mudar(i, x)} aoLevar={semPaciente ? undefined : () => levar(i)}
+              aoVerFoto={urlDaFoto(i.posicao) ? () => setFotoAberta(i.posicao) : undefined}
+            />
+          ))}
+        </section>
+      ))}
+
+      <Dialog open={fotoAberta !== null} onOpenChange={(aberto) => { if (!aberto) setFotoAberta(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{fotoAberta ? ROTULO_VISTA_SESSAO[fotoAberta] : ''}</DialogTitle>
+            <DialogDescription>Foto com as marcações da avaliação.</DialogDescription>
+          </DialogHeader>
+          {fotoAberta && urlDaFoto(fotoAberta) && (
+            <img src={urlDaFoto(fotoAberta) ?? ''} alt={`Foto ${ROTULO_VISTA_SESSAO[fotoAberta].toLowerCase()} ampliada, com as marcações`} className="max-h-[70vh] w-full rounded-xl object-contain" />
+          )}
+        </DialogContent>
+      </Dialog>
 
       <section className="space-y-2 rounded-2xl border border-border/60 bg-card p-3">
         <p className="text-sm font-semibold">Liberar para o cliente</p>

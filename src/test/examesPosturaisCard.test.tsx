@@ -226,7 +226,8 @@ describe('Exames posturais no histórico: evolução, comparação e exclusão (
     const [s3] = await avaliacoes();
     fireEvent.click(within(s3).getByRole('button', { name: /Biofotogrametria/ }));
     expect(within(s3).getByRole('button', { name: 'Excluir avaliação' })).toBeDisabled();
-    expect(within(s3).getByText('Só quem fez a avaliação pode excluir. Esta foi feita por outro profissional da equipe.')).toBeInTheDocument();
+    expect(within(s3).getByRole('button', { name: 'Arquivar' })).toBeDisabled();
+    expect(within(s3).getByText('Só quem fez a avaliação pode arquivar ou excluir. Esta foi feita por outro profissional da equipe.')).toBeInTheDocument();
   });
 
   it('a avaliação feita por você, quando as notas dizem quem fez, deixa excluir', async () => {
@@ -237,7 +238,18 @@ describe('Exames posturais no histórico: evolução, comparação e exclusão (
     expect(within(s3).getByRole('button', { name: 'Excluir avaliação' })).toBeEnabled();
   });
 
-  it('o cliente nunca vê evolução, comparação nem exclusão', async () => {
+  it('a avaliação aberta também oferece Arquivar, entre comparar e excluir; fechada, não aparece', async () => {
+    h.laudos = laudos; h.analises = analises;
+    montar(false);
+    const s1 = await avaliacaoDe('10/12/2026');
+    expect(within(s1).queryByRole('button', { name: 'Arquivar' })).toBeNull();
+    fireEvent.click(within(s1).getByRole('button', { name: /Biofotogrametria · 10\/12\/2026/ }));
+    expect(within(s1).getByRole('button', { name: 'Arquivar' })).toBeEnabled();
+    const ordem = [...s1.querySelectorAll('a, button')].map((e) => e.textContent?.trim()).filter((t) => t && /Comparar com outra avaliação|Arquivar|Excluir avaliação/.test(t));
+    expect(ordem).toEqual(['Comparar com outra avaliação', 'Arquivar', 'Excluir avaliação']);
+  });
+
+  it('o cliente nunca vê evolução, comparação, arquivar nem exclusão', async () => {
     h.laudos = laudos; h.analises = analises;
     montar(true);
     const [botao] = await screen.findAllByRole('button', { name: /Avaliação postural por foto/ });
@@ -245,6 +257,70 @@ describe('Exames posturais no histórico: evolução, comparação e exclusão (
     expect(screen.queryByRole('link', { name: /Evolução e comparação/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /Comparar com outra avaliação/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Excluir avaliação/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Arquivar/ })).toBeNull();
     expect(h.tiposConsultados).not.toContain('analise_angular');
+  });
+});
+
+describe('Exames posturais no histórico: avaliações arquivadas', () => {
+  const ARQUIVADA = { em: '2026-12-20T10:00:00.000Z', por: 'ter-1' };
+  const arquivadas = (ids: string[]) => analises.map((n) => (ids.includes(n.id) ? { ...n, dados_extras: { ...n.dados_extras, arquivada: ARQUIVADA } } : n));
+
+  it('a avaliação arquivada sai da lista do profissional, que diz quantas há e onde ver', async () => {
+    h.laudos = []; h.analises = arquivadas(['a3']);
+    montar(false);
+    const itens = await avaliacoes();
+    expect(itens.map((i) => i.querySelector('button')?.textContent)).toEqual(['Biofotogrametria · 10/12/20262 posições · sem laudo ainda']);
+    const atalho = screen.getByTestId('atalho-das-arquivadas');
+    expect(atalho).toHaveTextContent('1 avaliação arquivada. Para ver, abra "Evolução e comparação".');
+    expect(atalho).toHaveAttribute('href', '/analise-angular?paciente=p1&modo=estatistica');
+  });
+
+  it('com mais de uma, o atalho conta no plural', async () => {
+    h.laudos = []; h.analises = arquivadas(['a1', 'a2']);
+    montar(false);
+    await avaliacoes();
+    expect(screen.getByTestId('atalho-das-arquivadas')).toHaveTextContent('1 avaliação arquivada');
+    cleanup();
+    h.analises = arquivadas(['a1', 'a2', 'a3']);
+    montar(false);
+    await screen.findByText(/Todas as avaliações deste cliente estão arquivadas/);
+    expect(screen.getByTestId('atalho-das-arquivadas')).toHaveTextContent('2 avaliações arquivadas');
+  });
+
+  it('só o laudo marcado já arquiva a avaliação inteira', async () => {
+    h.laudos = [{ ...laudos[0], dados_extras: { ...laudos[0].dados_extras, arquivada: ARQUIVADA } }]; h.analises = analises;
+    montar(false);
+    const itens = await avaliacoes();
+    expect(itens.map((i) => i.querySelector('button')?.textContent)).toEqual(['Biofotogrametria · 14/12/20261 posição · sem laudo ainda']);
+    expect(screen.getByTestId('atalho-das-arquivadas')).toHaveTextContent('1 avaliação arquivada');
+  });
+
+  it('com todas arquivadas, não diz que não há avaliação e ainda leva à evolução, onde elas estão', async () => {
+    h.laudos = []; h.analises = arquivadas(['a1', 'a2', 'a3']);
+    montar(false);
+    expect(await screen.findByText(/Todas as avaliações deste cliente estão arquivadas/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nenhuma avaliação postural por foto salva ainda/)).toBeNull();
+    expect(screen.queryAllByTestId('avaliacao-postural')).toHaveLength(0);
+    expect(screen.getByRole('link', { name: /^Evolução e comparação$/ })).toHaveAttribute('href', '/analise-angular?paciente=p1&modo=estatistica');
+  });
+
+  it('sem nenhuma arquivada, não aparece atalho nenhum', async () => {
+    h.laudos = []; h.analises = analises;
+    montar(false);
+    await avaliacoes();
+    expect(screen.queryByTestId('atalho-das-arquivadas')).toBeNull();
+  });
+
+  it('o cliente continua vendo o laudo liberado de uma avaliação arquivada', async () => {
+    h.laudos = [{ ...laudos[0], dados_extras: { ...laudos[0].dados_extras, arquivada: ARQUIVADA } }]; h.analises = arquivadas(['a1', 'a2']);
+    montar(true);
+    const botoes = await screen.findAllByRole('button', { name: /Avaliação postural por foto/ });
+    expect(botoes).toHaveLength(1);
+    expect(botoes[0]).toHaveTextContent('1 achado confirmado(s) pelo seu profissional');
+    fireEvent.click(botoes[0]);
+    expect(screen.getByText('Pelve inclinada.')).toBeInTheDocument();
+    expect(screen.queryByText(/arquivad/i)).toBeNull();
+    expect(screen.queryByTestId('atalho-das-arquivadas')).toBeNull();
   });
 });

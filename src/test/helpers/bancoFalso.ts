@@ -28,6 +28,8 @@ export interface BancoFalso {
   // Faz toda escrita que casar com o filtro devolver este erro (para testar o caminho de falha). `codigo` é o código que o
   // banco numera (PGRST204 = coluna que não existe, 42501 = sem permissão).
   falharEscritaQuando: (quando: ((op: Operacao) => boolean) | null, mensagem?: string, codigo?: string) => void;
+  // O mesmo para leitura (select): a consulta que casar com o filtro devolve este erro, como a rede caindo antes de um salvamento.
+  falharLeituraQuando: (quando: ((op: Operacao) => boolean) | null, mensagem?: string) => void;
   // Segura cada escrita até a função devolver (para testar duas gravações em andamento ao mesmo tempo).
   antesDeEscrever: (gancho: ((op: Operacao) => Promise<void> | void) | null) => void;
 }
@@ -83,6 +85,8 @@ export function criarBancoFalso(inicial: Record<string, Linha[]>, opcoes: Opcoes
   for (const [nome, linhas] of Object.entries(inicial)) tabelas[nome] = linhas.map((l) => ({ ...(padroesDaTabela[nome]?.() ?? {}), ...l }));
   const operacoes: Operacao[] = [];
   let falhar: ((op: Operacao) => boolean) | null = null;
+  let falharLeitura: ((op: Operacao) => boolean) | null = null;
+  let mensagemLeitura = 'falha simulada';
   let ganchoEscrita: ((op: Operacao) => Promise<void> | void) | null = null;
   let mensagemFalha = 'falha simulada';
   let codigoFalha: string | undefined;
@@ -154,6 +158,7 @@ export function criarBancoFalso(inicial: Record<string, Linha[]>, opcoes: Opcoes
       operacoes.push(op);
       const linhas = (tabelas[this.tabela] ??= []);
       if (this.tipo !== 'select' && falhar && falhar(op)) return { data: null, error: { message: mensagemFalha, ...(codigoFalha ? { code: codigoFalha } : {}) } };
+      if (this.tipo === 'select' && falharLeitura && falharLeitura(op)) return { data: null, error: { message: mensagemLeitura } };
       const casa = (r: Linha) => this.testes.every((t) => t(r));
       if (this.tipo === 'select') {
         const cols = this.colunas;
@@ -256,6 +261,7 @@ export function criarBancoFalso(inicial: Record<string, Linha[]>, opcoes: Opcoes
     operacoes,
     escritas: () => operacoes.filter((o) => o.tipo !== 'select'),
     falharEscritaQuando: (quando, mensagem = 'falha simulada', codigo) => { falhar = quando; mensagemFalha = mensagem; codigoFalha = codigo; },
+    falharLeituraQuando: (quando, mensagem = 'falha simulada') => { falharLeitura = quando; mensagemLeitura = mensagem; },
     antesDeEscrever: (gancho) => { ganchoEscrita = gancho; },
   };
 }

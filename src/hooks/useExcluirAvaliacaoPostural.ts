@@ -4,13 +4,17 @@ import { useAuth } from '@/contexts/AuthContext';
 import { excluirAvaliacaoPostural, type ResultadoDaExclusao } from '@/lib/angular/excluirAvaliacao';
 import { chaveDoHistorico } from '@/hooks/useHistoricoDeSessoes';
 
-/** Atualiza tudo o que mostra a avaliação: o histórico, o cartão do perfil, o registro cronológico e o laudo aberto da sessão. */
-export function atualizarListasDaAvaliacao(qc: QueryClient, pacienteId: string, sessaoId: string) {
+/**
+ * Atualiza tudo o que mostra a avaliação: o histórico, o cartão do perfil, o registro cronológico e o laudo aberto da sessão. Excluir
+ * tira o laudo da memória (ele deixou de existir); arquivar e restaurar só pedem para ele ser lido de novo, porque a marca mudou.
+ */
+export function atualizarListasDaAvaliacao(qc: QueryClient, pacienteId: string, sessaoId: string, laudo: 'remover' | 'reler' = 'remover') {
   void qc.invalidateQueries({ queryKey: chaveDoHistorico(pacienteId) });
   void qc.invalidateQueries({ queryKey: ['exames-posturais', pacienteId] });
   void qc.invalidateQueries({ queryKey: ['notas-prontuario'] });
   void qc.invalidateQueries({ queryKey: ['timeline_completa', pacienteId] });
-  qc.removeQueries({ queryKey: ['laudo-postural', pacienteId, sessaoId] });
+  if (laudo === 'remover') qc.removeQueries({ queryKey: ['laudo-postural', pacienteId, sessaoId] });
+  else void qc.invalidateQueries({ queryKey: ['laudo-postural', pacienteId, sessaoId] });
 }
 
 /**

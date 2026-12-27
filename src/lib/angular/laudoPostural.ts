@@ -1,3 +1,4 @@
+import { lerMarcaDeArquivo, type MarcaDeArquivo } from './arquivada';
 import type { MedidaSalva } from './comparar';
 import { FONTES, MUSCULOS, ROTULO_EVIDENCIA, temHipotese, type HipoteseMuscular } from './laudoMusculos';
 import { NOME_SEM_REGIAO, ordemAnatomica, regiaoDaMedida } from './regioes';
@@ -414,6 +415,24 @@ function daCabecaAosPes<T>(itens: readonly Marcada<T>[]): Marcada<T>[] {
   return itens.map((x, i) => ({ x, i })).sort((a, b) => compararLugar(a.x, b.x) || a.i - b.i).map(({ x }) => x);
 }
 
+export interface GrupoDoLaudo { id: string; nome: string; itens: ItemDoLaudo[] }
+
+/**
+ * Os achados da revisão agrupados por região do corpo, da cabeça aos pés, como o PDF; dentro da região, a mesma medida vem na ordem das
+ * posições da sessão. É só a ordem da tela: o laudo liberado ao cliente e a chave de cada revisão seguem a ordem de `montarItens`.
+ */
+export function agruparItensPorRegiao(itens: readonly ItemDoLaudo[]): GrupoDoLaudo[] {
+  const grupos: GrupoDoLaudo[] = [];
+  for (const { valor: item } of daCabecaAosPes(itens.map((i) => ({ id: i.medida.id, posicao: i.posicao, valor: i })))) {
+    const regiao = regiaoDaMedida(item.medida.id);
+    const id = regiao?.id ?? 'sem-regiao';
+    const ultimo = grupos[grupos.length - 1];
+    if (ultimo && ultimo.id === id) ultimo.itens.push(item);
+    else grupos.push({ id, nome: regiao?.nome ?? NOME_SEM_REGIAO, itens: [item] });
+  }
+  return grupos;
+}
+
 interface BlocoEmMontagem { posicao: PosicaoPostural; vista: string; medidas: Marcada<string>[]; condicional: string | null; hipotese: HipoteseMuscular; nota: string }
 
 /**
@@ -560,6 +579,8 @@ export interface DadosDoLaudo {
   liberado: LaudoLiberado | null;
   /** Caminho no bucket `exames-clientes` da foto com marcações de cada posição. */
   fotos?: Partial<Record<PosicaoPostural, string>>;
+  /** Só existe quando a avaliação foi arquivada; arquivar não muda o que o cliente vê do laudo liberado. */
+  arquivada?: MarcaDeArquivo;
 }
 
 export const BUCKET_EXAMES = 'exames-clientes';
@@ -577,7 +598,8 @@ export function lerDadosDoLaudo(v: unknown): DadosDoLaudo | null {
   const lib = o.liberado;
   const liberado = lib && typeof lib === 'object' && Array.isArray(lib.itens) && typeof lib.liberadoEm === 'string' ? lib : null;
   const fotos = o.fotos && typeof o.fotos === 'object' ? o.fotos : undefined;
-  return { esquema: 1, sessao_id: o.sessao_id, revisao, liberado, ...(fotos ? { fotos } : {}) };
+  const arquivada = lerMarcaDeArquivo(v);
+  return { esquema: 1, sessao_id: o.sessao_id, revisao, liberado, ...(fotos ? { fotos } : {}), ...(arquivada ? { arquivada } : {}) };
 }
 
 /**

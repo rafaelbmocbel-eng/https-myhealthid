@@ -681,8 +681,8 @@ pés, com uma faixa por região (seção seguinte).
   fim da página), e o título da seção vai junto da primeira faixa. Se um grupo atravessa a página, a faixa não se repete: o nome da medida está
   no título de cada bloco.
 - Não mudou: o texto de cada bloco (grupos, incômodos, o que a pesquisa mostra, fontes), a frase de abertura e o aviso da avaliação. A tela
-  "Laudo por região" continua **por posição**, porque é a tela de revisão (o profissional confirma ou descarta cada item, e a chave gravada é
-  `posição:medida`); reordená-la é outra decisão.
+  "Laudo por região" ficou por posição nesta etapa, porque é a tela de revisão (o profissional confirma ou descarta cada item, e a chave
+  gravada é `posição:medida`); a ordem dela mudou depois, na seção 13.
 
 ### O que ainda falta
 
@@ -758,13 +758,12 @@ foi mostrado antes e aprovado ("Pode"). **Não mudou nada no banco:** tudo lê a
   toda. Os outros registros (vídeo, análise livre, resto do prontuário) continuam sendo apagados um a um, como antes.
 - Depois de qualquer tentativa (até a que falha) a tela atualiza as listas: histórico, cartão do perfil, registro cronológico e laudo aberto.
 - **Guarda do prontuário.** Excluir é decisão clínica e definitiva. Se o conselho profissional ou o contador/advogado da clínica pedirem prazo
-  de guarda, a alternativa é "arquivar" (esconder da lista, sem apagar). Ficou **fora** desta versão; é decisão do Rafael.
+  de guarda, a alternativa é "arquivar" (esconder da lista, sem apagar). Ficou fora da primeira versão e entrou logo depois: seção 13.
 
 ### O que ficou de fora de propósito
 
-- PDF só da comparação entre duas avaliações; excluir uma única posição; marcha em vídeo nesta aba; dono apagar avaliação de outro profissional;
-  "arquivar" no lugar de excluir; reordenar a tela "Laudo por região" da cabeça aos pés (hoje ela é por posição, porque a chave gravada é
-  `posição:medida`).
+- PDF só da comparação entre duas avaliações; excluir uma única posição; marcha em vídeo nesta aba; dono apagar avaliação de outro profissional.
+  ("Arquivar" e a ordem da cabeça aos pés no "Laudo por região" ficaram de fora só da primeira versão e foram feitos na seção 13.)
 
 ### Testes
 
@@ -773,3 +772,74 @@ foi mostrado antes e aprovado ("Pode"). **Não mudou nada no banco:** tudo lê a
 `analiseEstatisticaTela` (a aba inteira: lista, comparação, evolução e exclusão), `examesPosturaisCard` (cartão do perfil, com os botões só
 para a equipe), `prontuarioTimelineExcluirAvaliacao` (o lixinho do registro cronológico) e `laudoSalvaAtualizaLista` (salvar ou liberar o laudo
 refaz a lista de avaliações).
+
+## 13. Arquivar avaliação e "Laudo por região" da cabeça aos pés (27/12/2026)
+
+Pedido do Rafael ("Pode fazer os dois", depois de ver o desenho de cada tela): **(1)** um botão **Arquivar** que tira a avaliação da lista, da
+comparação e da evolução sem apagar nada, e **(2)** a tela "Laudo por região" começar pela cabeça e terminar nos pés. **Não mudou nada no
+banco** (nenhuma migração): a marca de arquivada fica dentro do `dados_extras` das notas que já existem.
+
+### Arquivar (`lib/angular/arquivada.ts`, `arquivarAvaliacao.ts`)
+
+- **Onde a marca fica.** `dados_extras.arquivada = { em: <ISO>, por: <id de quem arquivou> }` em **todas** as notas da avaliação (cada
+  posição e o laudo). A avaliação conta como arquivada se **qualquer** nota tiver a marca, e a data é a mais antiga válida. Assim uma nota que
+  ficou sem a marca (queda de rede no meio, versão antiga) não "desarquiva" a avaliação.
+- **Regras (`alterarArquivoDaAvaliacao`).** Só o autor (a regra do banco para `notas_prontuario` é "autor"): se qualquer nota for de outro
+  profissional, nada é alterado (`avaliacao_de_outro`). Arquivar só marca as notas que ainda não têm a marca (repetir não muda a data);
+  restaurar só tira a marca das notas marcadas. As gravações vão em paralelo, mexem **só** no `dados_extras`, e cada uma precisa devolver
+  exatamente 1 linha (a regra do banco recusa em silêncio, sem erro, quando o autor é outro). Se uma falhar, as que já tinham saído voltam
+  ao que eram e a tela diz que não conseguiu; a avaliação nunca fica arquivada pela metade.
+- **Quem reescreve o `dados_extras` por inteiro agora leva a marca junto**: salvar de novo uma posição (`atualizarNota` lê o `dados_extras`
+  atual antes de gravar) e salvar ou liberar o laudo (`useLaudoDaSessao.salvar`). Sem isso, mexer numa avaliação arquivada a traria de volta
+  para a lista.
+- **Na tela.** Botão **Arquivar** (entre "Ver" e "Excluir avaliação") na lista da aba e no cartão do perfil; **sem pergunta**, porque nada
+  é apagado: o aviso diz "Avaliação de dd/mm/aaaa arquivada." com **Desfazer**. Quando o laudo já tinha sido liberado, o aviso acrescenta
+  "O cliente continua vendo o laudo que você liberou." Avaliação de outro profissional: botão travado, com o motivo escrito ao lado ("Só
+  quem fez a avaliação pode arquivar ou excluir...").
+- **"Arquivadas (n)"** (`data-testid="avaliacoes-arquivadas"`): seção recolhida, abaixo da lista da aba, com a linha de cada avaliação
+  marcada "Arquivada em dd/mm/aaaa", **Restaurar**, **Ver** e **Excluir avaliação** (mostra as 8 mais recentes, com "Mostrar todas (n)").
+  Quando todas as avaliações estão arquivadas, a aba e o cartão dizem isso (e não "nenhuma avaliação") e apontam para as arquivadas.
+- **O que as arquivadas deixam de aparecer:** lista de avaliações em uso, escolha de "Agora" e "Antes" na comparação, evolução de uma
+  medida, resumo do cartão do perfil e o "anterior" da tela de cada posição. Os hooks entregam `sessoes`/`avaliacoes` só com as em uso,
+  `arquivadas` à parte e `todas`/`exames` sem filtro (o laudo precisa da lista inteira para casar cada sessão com o seu laudo).
+- **O cliente não é afetado.** O app dele lê `exames` (todos os laudos liberados), não as listas filtradas: um laudo já liberado continua
+  visível mesmo que o profissional arquive a avaliação. Se a ideia for esconder também do cliente, é outra decisão (e outro aviso).
+- **Registro cronológico:** as notas de uma avaliação arquivada continuam no prontuário, com o selo **"Avaliação arquivada"**
+  (`selo-avaliacao-arquivada`); o lixinho continua perguntando pela avaliação inteira.
+
+### "Laudo por região" da cabeça aos pés (`components/angular/LaudoPorRegiao.tsx`, `agruparItensPorRegiao`)
+
+- **Fotos uma vez só**, no alto ("Fotos com as marcações"), uma por posição que tem achados; tocar abre a foto ampliada (janela) e o botão de
+  fechar volta. Foto que já não está na memória do aparelho nem guardada no prontuário aparece como indisponível, com o aviso de que os
+  valores continuam na tela.
+- **Achados por região, da cabeça aos pés**: "Cabeça e pescoço", "Ombros e braços", "Tronco e coluna", "Pelve e quadril", "Joelhos",
+  "Tornozelos e pés" (e "Outras medidas" no fim, para o que não tem região). Cada título diz "n de m revisados". Dentro da região, a mesma
+  medida segue a ordem das posições (frente, perfil direito, perfil esquerdo, costas) e cada cartão tem o selo da posição ("Frente · ver
+  foto") que abre aquela foto. A ordem vem de `agruparItensPorRegiao`, que usa as mesmas funções da tabela-resumo e dos PDFs
+  (`daCabecaAosPes`, `regiaoDaMedida`), então as três telas concordam.
+- **O contador do alto** ("Sua revisão") passou a dizer "n de m **achados**" (antes dizia "regiões"): agora "região" é só o título do
+  grupo, e o contador conta cada medida de cada foto.
+- **O que NÃO mudou (de propósito):** a chave gravada da revisão continua `posição:medida`; o texto, a classificação, os botões
+  Confirmado / Não confirmado / editar / levar para a avaliação, o aviso de pendentes e o botão "Liberar para o cliente" são os mesmos; e o
+  **laudo liberado ao cliente continua na ordem das posições** (`montarLaudoLiberado` recebe a lista na ordem antiga). Colocar o laudo do
+  cliente também da cabeça aos pés é uma decisão separada do Rafael: não foi feita.
+
+### O que ficou de fora de propósito
+
+- Esconder do cliente o laudo de uma avaliação arquivada; arquivar uma posição só; arquivar avaliação de outro profissional (o banco só
+  deixa o autor); lixeira com prazo para excluir (excluir continua definitivo); "presentear sessão" e outros pedidos antigos continuam como
+  estavam.
+
+### Testes
+
+`angularArquivada` (marca e leitura), `angularArquivarAvaliacao` (planejar, gravar com banco falso, idempotência, marcas pela metade, outro
+autor, desfazer a falha), `useAvaliacoesArquivadas` (os dois hooks: em uso × arquivadas, `exames` sem filtro, cliente), `analiseEstatisticaTela`
+(arquivar, desfazer, restaurar, "Arquivadas" na aba), `examesPosturaisCard` e `examesPosturaisCardArquivar` (cartão do perfil, do botão ao
+aviso), `atualizarListasDaAvaliacao` (o que a memória do app relê ou esquece depois de arquivar, restaurar e excluir),
+`analiseAngularSessao` e `laudoSalvaAtualizaLista` (salvar de novo uma posição ou o laudo mantém a marca; se a leitura da nota falhar, nada é
+regravado), `prontuarioTimelineExcluirAvaliacao` (selo) e, para a tela nova do laudo, `laudoPostural` (`agruparItensPorRegiao`, inclusive com as
+posições chegando fora de ordem) e `laudoPorRegiaoTela` (regiões, fotos uma vez, janela da foto, ordem do laudo liberado).
+
+Mutação (68 mudanças pequenas e propositais no código, cada uma precisa derrubar pelo menos um teste): as 68 foram derrubadas. A primeira
+rodada deixou passar duas (a leitura que falha antes de regravar a nota e o que a memória faz com o laudo aberto ao arquivar), e a ordem das
+posições dentro da região também não tinha teste; as três ganharam teste e foram derrubadas.

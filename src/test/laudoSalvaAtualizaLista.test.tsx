@@ -39,6 +39,32 @@ describe('Salvar o laudo atualiza a lista de avaliações', () => {
     expect(h.banco.tabelas.notas_prontuario).toHaveLength(1);
   });
 
+  const ARQUIVADA = { em: '2026-12-23T10:00:00.000Z', por: 'prof-1' };
+  const laudoGuardado = (extra: Record<string, unknown> = {}) => ({
+    id: 'l1', paciente_id: 'p1', tipo: 'laudo_postural', terapeuta_id: 'prof-1', referencia_id: 's1', created_at: '2026-12-21T12:00:00.000Z',
+    dados_extras: { esquema: 1, sessao_id: 's1', revisao: {}, liberado: null, ...extra },
+  });
+
+  it('salvar a revisão de um laudo de avaliação arquivada mantém a marca, e liberar também', async () => {
+    const { hook } = montar({ notas_prontuario: [laudoGuardado({ arquivada: ARQUIVADA })] });
+    await waitFor(() => expect(hook.result.current.nota?.id).toBe('l1'));
+    expect(hook.result.current.nota?.dados.arquivada).toEqual(ARQUIVADA);
+    const revisao = { 'frente:ombros': { estado: 'confirmado' as const, mostrarCliente: true, revisadoEm: '2026-12-24T10:00:00.000Z' } };
+    await act(async () => { await hook.result.current.salvar.mutateAsync({ revisao }); });
+    expect(h.banco.tabelas.notas_prontuario[0].dados_extras).toMatchObject({ arquivada: ARQUIVADA, revisao });
+    await act(async () => { await hook.result.current.salvar.mutateAsync({ revisao, liberado: { liberadoEm: '2026-12-24T11:00:00.000Z', itens: [] } }); });
+    expect(h.banco.tabelas.notas_prontuario[0].dados_extras).toMatchObject({ arquivada: ARQUIVADA, liberado: { liberadoEm: '2026-12-24T11:00:00.000Z' } });
+    expect(hook.result.current.nota?.dados.arquivada).toEqual(ARQUIVADA);
+  });
+
+  it('salvar a revisão de um laudo em uso não cria marca de arquivada', async () => {
+    const { hook } = montar({ notas_prontuario: [laudoGuardado()] });
+    await waitFor(() => expect(hook.result.current.nota?.id).toBe('l1'));
+    await act(async () => { await hook.result.current.salvar.mutateAsync({ revisao: {} }); });
+    expect(Object.keys(h.banco.tabelas.notas_prontuario[0].dados_extras)).not.toContain('arquivada');
+    expect(hook.result.current.nota?.dados).not.toHaveProperty('arquivada');
+  });
+
   it('se o salvamento falhar, a lista não é refeita à toa', async () => {
     const { invalidar, hook } = montar();
     await waitFor(() => expect(hook.result.current.carregando).toBe(false));

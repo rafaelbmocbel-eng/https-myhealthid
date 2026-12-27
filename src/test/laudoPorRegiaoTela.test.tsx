@@ -1,19 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
-const h = vi.hoisted(() => ({ mutate: vi.fn(), nota: null as unknown, levar: vi.fn() }));
+const h = vi.hoisted(() => ({ mutate: vi.fn(), nota: null as unknown, levar: vi.fn(), fotosGuardadas: undefined as Record<string, string> | undefined }));
 vi.mock('@/hooks/useLaudoDaSessao', () => ({
   useLaudoDaSessao: () => ({ nota: h.nota, carregando: false, erroAoCarregar: false, salvar: { mutate: h.mutate, isPending: false } }),
-  useFotosDoLaudo: () => ({ data: undefined }),
+  useFotosDoLaudo: () => ({ data: h.fotosGuardadas }),
   levarParaAvaliacao: h.levar,
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import LaudoPorRegiao from '@/components/angular/LaudoPorRegiao';
+import LaudoPorRegiao, { type PosicaoDoLaudo } from '@/components/angular/LaudoPorRegiao';
 
 const posicoes = [{ posicao: 'frente' as const, foto: 'data:image/png;base64,AAAA', medidas: [{ id: 'cabeca', graus: 3.4, texto: 'Cabeça a 3,4° da horizontal, lado direito mais baixo.' }] }];
 
-afterEach(() => { cleanup(); h.mutate.mockReset(); h.levar.mockReset(); h.nota = null; });
+afterEach(() => { cleanup(); h.mutate.mockReset(); h.levar.mockReset(); h.nota = null; h.fotosGuardadas = undefined; });
 
 describe('Laudo por região (tela do profissional)', () => {
   it('mostra a foto, a classificação e as hipóteses; começa pendente e sem liberar', () => {
@@ -144,5 +144,112 @@ describe('Laudo por região: grupos musculares, incômodos e o aviso do fisioter
     fireEvent.click(screen.getByRole('button', { name: /Liberar laudo revisado/ }));
     const enviado = h.mutate.mock.calls[1][0];
     expect(JSON.stringify(enviado.liberado)).not.toMatch(/trapézio|incômodo|hipótese|Músculos/i);
+  });
+});
+
+describe('Laudo por região: achados da cabeça aos pés, fotos uma vez só', () => {
+  const foto = (nome: string) => `data:image/png;base64,${nome}`;
+  const medida = (id: string, graus: number, extra: Record<string, unknown> = {}) => ({ id, graus, texto: `Medida ${id}: ${graus}°.`, ...extra });
+  // Na ordem de sempre do laudo (posição por posição): a tela é que reordena por região.
+  const sessao = (fotoPerfil: string | null = foto('PERFIL')) => [
+    { posicao: 'frente' as const, foto: foto('FRENTE'), medidas: [medida('pelve', 6.5), medida('ombros', 5), medida('cabeca', 4)] },
+    { posicao: 'perfil_d' as const, foto: fotoPerfil, medidas: [medida('cva', 40), medida('pelve-perfil', 14, { sentido: 'anterior' })] },
+  ];
+  const montar = (posicoesDaSessao: PosicaoDoLaudo[] = sessao()) => render(<LaudoPorRegiao posicoes={posicoesDaSessao} idadeAnos={30} pacienteId="p1" sessaoId="s1" userId="u1" />);
+  const cartoes = () => screen.getAllByTestId(/^laudo-(frente|perfil_d|perfil_e|costas):/).map((c) => c.getAttribute('data-testid'));
+
+  it('as regiões vêm da cabeça aos pés, cada uma com seus achados, e as de mesmo nome das duas fotos ficam juntas', () => {
+    montar();
+    expect(screen.getAllByRole('heading', { level: 3 }).map((t) => t.textContent)).toEqual(['Cabeça e pescoço', 'Ombros e braços', 'Pelve e quadril']);
+    expect(cartoes()).toEqual(['laudo-frente:cabeca', 'laudo-perfil_d:cva', 'laudo-frente:ombros', 'laudo-frente:pelve', 'laudo-perfil_d:pelve-perfil']);
+    const cabeca = screen.getByRole('region', { name: 'Cabeça e pescoço' });
+    expect(within(cabeca).getAllByRole('article')).toHaveLength(2);
+  });
+
+  it('cada região mostra quantos achados já foram revisados, e a conta acompanha a revisão', () => {
+    montar();
+    const cabeca = () => screen.getByRole('region', { name: 'Cabeça e pescoço' });
+    expect(cabeca()).toHaveTextContent('0 de 2 revisados');
+    expect(screen.getByRole('region', { name: 'Ombros e braços' })).toHaveTextContent('0 de 1 revisados');
+    fireEvent.click(within(screen.getByTestId('laudo-frente:cabeca')).getByRole('button', { name: /^Confirmado$/ }));
+    expect(cabeca()).toHaveTextContent('1 de 2 revisados');
+    fireEvent.click(within(screen.getByTestId('laudo-perfil_d:cva')).getByRole('button', { name: /^Não confirmado$/ }));
+    expect(cabeca()).toHaveTextContent('2 de 2 revisados');
+    expect(screen.getByRole('region', { name: 'Pelve e quadril' })).toHaveTextContent('0 de 2 revisados');
+    expect(screen.getByText('2 de 5 achados')).toBeInTheDocument();
+  });
+
+  it('as fotos aparecem uma vez só, juntas no alto, e não se repetem dentro das regiões', () => {
+    montar();
+    const fotos = screen.getByTestId('fotos-do-laudo');
+    expect(within(fotos).getAllByRole('img').map((i) => i.getAttribute('alt'))).toEqual(['Foto frente com as marcações', 'Foto perfil direito com as marcações']);
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+    for (const regiao of screen.getAllByRole('region')) expect(within(regiao).queryByRole('img')).toBeNull();
+  });
+
+  it('cada achado diz de qual foto veio e o botão abre aquela foto ampliada', () => {
+    montar();
+    const doPerfil = within(screen.getByTestId('laudo-perfil_d:cva')).getByRole('button', { name: 'Perfil direito: ver foto' });
+    expect(doPerfil).toHaveTextContent('Perfil direito · ver foto');
+    expect(within(screen.getByTestId('laudo-frente:cabeca')).getByRole('button', { name: 'Frente: ver foto' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(doPerfil);
+    const janela = screen.getByRole('dialog');
+    expect(within(janela).getByText('Perfil direito')).toBeInTheDocument();
+    expect(within(janela).getByRole('img', { name: 'Foto perfil direito ampliada, com as marcações' })).toHaveAttribute('src', foto('PERFIL'));
+  });
+
+  it('tocar numa foto do alto também a amplia, e a janela fecha', () => {
+    montar();
+    fireEvent.click(within(screen.getByTestId('fotos-do-laudo')).getByRole('button', { name: 'Ampliar a foto frente' }));
+    const janela = screen.getByRole('dialog');
+    expect(within(janela).getByRole('img', { name: 'Foto frente ampliada, com as marcações' })).toHaveAttribute('src', foto('FRENTE'));
+    fireEvent.click(within(janela).getByRole('button', { name: /fechar|close/i }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a foto que já não está na memória do aparelho não abre, o achado só diz a posição e a tela avisa', () => {
+    montar(sessao(null));
+    const alto = screen.getByTestId('fotos-do-laudo');
+    expect(within(alto).getByRole('button', { name: 'Foto perfil direito fora da memória do aparelho' })).toBeDisabled();
+    expect(alto).toHaveTextContent('Foto fora da memória do aparelho');
+    expect(alto).toHaveTextContent('A foto que não está mais na memória do aparelho não abre; os valores continuam aqui.');
+    const cartao = screen.getByTestId('laudo-perfil_d:cva');
+    expect(within(cartao).queryByRole('button', { name: /ver foto/ })).toBeNull();
+    expect(cartao).toHaveTextContent('Perfil direito');
+    expect(within(screen.getByTestId('laudo-frente:cabeca')).getByRole('button', { name: 'Frente: ver foto' })).toBeInTheDocument();
+  });
+
+  it('com a foto guardada no prontuário (sem a da memória), usa a guardada nas miniaturas e na janela', () => {
+    h.fotosGuardadas = { perfil_d: 'https://assinada.exemplo/perfil_d.jpg' };
+    montar(sessao(null));
+    expect(within(screen.getByTestId('fotos-do-laudo')).getByRole('img', { name: 'Foto perfil direito com as marcações' })).toHaveAttribute('src', 'https://assinada.exemplo/perfil_d.jpg');
+    fireEvent.click(within(screen.getByTestId('laudo-perfil_d:cva')).getByRole('button', { name: 'Perfil direito: ver foto' }));
+    expect(within(screen.getByRole('dialog')).getByRole('img')).toHaveAttribute('src', 'https://assinada.exemplo/perfil_d.jpg');
+    expect(screen.getByTestId('fotos-do-laudo')).not.toHaveTextContent('não está mais na memória');
+  });
+
+  it('posição sem nenhum achado com texto de laudo não ganha foto no alto', () => {
+    montar([...sessao(), { posicao: 'costas' as const, foto: foto('COSTAS'), medidas: [medida('regua', 10, { unidade: 'cm' })] }]);
+    expect(within(screen.getByTestId('fotos-do-laudo')).getAllByRole('img')).toHaveLength(2);
+    expect(screen.queryByRole('img', { name: /costas/i })).toBeNull();
+  });
+
+  it('a revisão continua guardada por posição e medida, e o cliente recebe os achados na ordem das posições, não na da tela', () => {
+    const confirmado = { estado: 'confirmado' as const, mostrarCliente: true };
+    h.nota = { id: 'l1', dados: { esquema: 1, sessao_id: 's1', liberado: null, revisao: Object.fromEntries(['frente:pelve', 'frente:ombros', 'frente:cabeca', 'perfil_d:cva', 'perfil_d:pelve-perfil'].map((k) => [k, confirmado])) }, criadaEm: '2026-12-21T12:00:00.000Z' };
+    montar();
+    fireEvent.click(screen.getByRole('button', { name: /Liberar laudo revisado/ }));
+    const enviado = h.mutate.mock.calls[0][0];
+    expect(Object.keys(enviado.revisao).sort()).toEqual(['frente:cabeca', 'frente:ombros', 'frente:pelve', 'perfil_d:cva', 'perfil_d:pelve-perfil']);
+    expect(enviado.liberado.itens.map((i: { posicao: string }) => i.posicao)).toEqual(['frente', 'frente', 'frente', 'perfil_d', 'perfil_d']);
+    expect(enviado.liberado.itens.map((i: { regiao: string }) => i.regiao)).toEqual(['Pelve', 'Ombros', 'Cabeça', 'Cabeça para a frente', 'Inclinação da pelve']);
+  });
+
+  it('confirmar um achado do perfil grava na chave "posição:medida" de sempre', () => {
+    montar();
+    fireEvent.click(within(screen.getByTestId('laudo-perfil_d:pelve-perfil')).getByRole('button', { name: /^Confirmado$/ }));
+    expect(h.mutate.mock.calls[0][0].revisao['perfil_d:pelve-perfil']).toMatchObject({ estado: 'confirmado', mostrarCliente: true });
+    expect(Object.keys(h.mutate.mock.calls[0][0].revisao)).toEqual(['perfil_d:pelve-perfil']);
   });
 });

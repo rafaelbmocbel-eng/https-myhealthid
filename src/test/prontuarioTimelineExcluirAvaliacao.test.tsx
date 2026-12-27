@@ -166,3 +166,46 @@ describe('Registro clínico: os outros registros continuam sendo apagados um a u
     expect(h.objetos.size).toBe(2);
   });
 });
+
+describe('Registro clínico: o selo "Avaliação arquivada"', () => {
+  const MARCA = { em: '2026-12-23T10:00:00.000Z', por: EU };
+  const comMarca = (n: NotaProntuario): NotaProntuario => ({ ...n, dados_extras: { ...(n.dados_extras as Record<string, unknown>), arquivada: MARCA } });
+  const montarNotas = (notas: NotaProntuario[]) => {
+    h.banco = criarBancoFalso({ notas_prontuario: notas.map(linhaDoBanco) });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><ProntuarioTimeline notas={notas} pacienteNome="Mateus" /></QueryClientProvider>);
+  };
+  const seloNo = (titulo: string) => within(cartaoDe(titulo)).queryByTestId('selo-avaliacao-arquivada');
+
+  it('a posição e o laudo de uma avaliação arquivada ganham o selo; o resto do registro não', () => {
+    montarNotas(NOTAS.map((n) => (n.id === 'pos1' || n.id === 'laudo1' ? comMarca(n) : n)));
+    expect(seloNo('Análise angular — vista frente')).toHaveTextContent('Avaliação arquivada');
+    expect(seloNo('Laudo postural (em revisão)')).toHaveTextContent('Avaliação arquivada');
+    expect(seloNo('Análise angular — vista frente (outro)')).toBeNull();
+    expect(seloNo('Análise angular — análise livre: cobb')).toBeNull();
+    expect(seloNo('Nota SOAP do dia')).toBeNull();
+    expect(screen.getAllByTestId('selo-avaliacao-arquivada')).toHaveLength(2);
+  });
+
+  it('só uma nota marcada já mostra o selo naquela nota, sem inventar nas outras da avaliação', () => {
+    montarNotas(NOTAS.map((n) => (n.id === 'laudo1' ? comMarca(n) : n)));
+    expect(seloNo('Laudo postural (em revisão)')).not.toBeNull();
+    expect(seloNo('Análise angular — vista frente')).toBeNull();
+  });
+
+  it('sem nenhuma marca, ninguém ganha o selo', () => {
+    montarNotas(NOTAS);
+    expect(screen.queryByTestId('selo-avaliacao-arquivada')).toBeNull();
+  });
+
+  it('a análise livre e as notas comuns nunca ganham o selo, mesmo com um campo de mesmo nome', () => {
+    montarNotas(NOTAS.map((n) => (n.id === 'livre1' || n.id === 'soap1' ? comMarca(n) : n)));
+    expect(screen.queryByTestId('selo-avaliacao-arquivada')).toBeNull();
+  });
+
+  it('o lixinho de uma avaliação arquivada continua perguntando pela avaliação inteira', () => {
+    montarNotas(NOTAS.map((n) => (n.id === 'pos1' || n.id === 'laudo1' ? comMarca(n) : n)));
+    fireEvent.click(lixinhoDe('Análise angular — vista frente'));
+    expect(within(screen.getByRole('alertdialog')).getByText('Excluir a avaliação de 21/12/2026 (1 posição)?')).toBeInTheDocument();
+  });
+});

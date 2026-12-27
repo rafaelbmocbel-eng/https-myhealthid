@@ -1,3 +1,4 @@
+import { arquivadaDesde } from './arquivada';
 import { ROTULO_POSICAO_DA_NOTA, temReferenciaAntiga } from './comparar';
 import type { DadosDoLaudo } from './laudoPostural';
 import { dataDaSessao, posicoesDaSessao, type SessaoAgrupada } from './sessao';
@@ -5,7 +6,8 @@ import { VISTAS_DA_SESSAO, type PosicaoPostural } from './tiposSessao';
 
 /*
  * Uma "avaliação" é uma sessão de postura em foto (as posições salvas) mais o laudo da mesma sessão, quando existe. É a unidade que a lista
- * do histórico mostra, que a comparação escolhe e que o botão "Excluir avaliação" apaga inteira. Funções puras: sem React nem Supabase.
+ * do histórico mostra, que a comparação escolhe e que os botões "Arquivar" e "Excluir avaliação" tratam inteira. Funções puras: sem React
+ * nem Supabase.
  */
 
 /** Nota do laudo postural como o histórico a lê. `autorId` só vem quando a consulta pede a coluna. */
@@ -19,6 +21,8 @@ export interface Avaliacao {
   /** Null quando só o laudo sobrou (as notas das posições foram apagadas). */
   sessao: SessaoAgrupada | null;
   laudo: ExamePostural | null;
+  /** Quando foi arquivada (se qualquer nota da avaliação tem a marca); ausente nas avaliações em uso. */
+  arquivadaEm?: string;
 }
 
 export type SituacaoDoLaudo = 'sem' | 'em_revisao' | 'liberado';
@@ -33,17 +37,39 @@ export const ROTULO_DO_LAUDO: Record<SituacaoDoLaudo, string> = {
   sem: 'Sem laudo', em_revisao: 'Laudo em revisão', liberado: 'Laudo liberado ao cliente',
 };
 
+/**
+ * Quando a avaliação foi arquivada: a marca mais antiga entre as das posições e a do laudo. Basta uma nota marcada, assim uma posição ou
+ * um laudo salvo depois de arquivar não faz a avaliação voltar para a lista.
+ */
+function arquivadaEmDe(sessao: SessaoAgrupada | null, laudo: ExamePostural | null): string | undefined {
+  const em = arquivadaDesde([sessao?.arquivadaEm ? { em: sessao.arquivadaEm } : null, laudo?.dados.arquivada]);
+  return em ?? undefined;
+}
+
 /** Junta cada sessão ao laudo da mesma sessão. Laudo sem sessão (notas das posições apagadas) continua aparecendo. Mais recente primeiro. */
 export function juntarAvaliacoes(sessoes: readonly SessaoAgrupada[], laudos: readonly ExamePostural[]): Avaliacao[] {
   const usados = new Set<string>();
   const lista: Avaliacao[] = sessoes.map((s) => {
     const laudo = laudos.find((l) => l.dados.sessao_id === s.id) ?? null;
     if (laudo) usados.add(laudo.id);
-    return { id: s.id, quando: s.iniciadaEm || laudo?.criadaEm || '', sessao: s, laudo };
+    const arquivadaEm = arquivadaEmDe(s, laudo);
+    return { id: s.id, quando: s.iniciadaEm || laudo?.criadaEm || '', sessao: s, laudo, ...(arquivadaEm ? { arquivadaEm } : {}) };
   });
-  for (const l of laudos) if (!usados.has(l.id)) lista.push({ id: l.dados.sessao_id, quando: l.criadaEm, sessao: null, laudo: l });
+  for (const l of laudos) {
+    if (usados.has(l.id)) continue;
+    const arquivadaEm = arquivadaEmDe(null, l);
+    lista.push({ id: l.dados.sessao_id, quando: l.criadaEm, sessao: null, laudo: l, ...(arquivadaEm ? { arquivadaEm } : {}) });
+  }
   const instante = (a: Avaliacao) => Date.parse(a.quando) || 0;
   return lista.sort((x, y) => instante(y) - instante(x));
+}
+
+/** Separa as avaliações em uso das arquivadas, mantendo a ordem (mais recente primeiro) em cada grupo. */
+export function separarArquivadas(avaliacoes: readonly Avaliacao[]): { ativas: Avaliacao[]; arquivadas: Avaliacao[] } {
+  return {
+    ativas: avaliacoes.filter((a) => !a.arquivadaEm),
+    arquivadas: avaliacoes.filter((a) => !!a.arquivadaEm),
+  };
 }
 
 export function situacaoDoLaudo(laudo: ExamePostural | null): SituacaoDoLaudo {
