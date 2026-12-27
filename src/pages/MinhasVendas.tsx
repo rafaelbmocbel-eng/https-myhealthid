@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { addMonths, format, isSameMonth, subMonths } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -17,12 +16,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import BotaoEnviarCobranca from '@/components/clinica/BotaoEnviarCobranca';
 import ConfigNotaFiscal from '@/components/clinica/ConfigNotaFiscal';
-import EtiquetaDaNota from '@/components/notas/EtiquetaDaNota';
+import EtiquetaDaNotaDaVenda from '@/components/notas/EtiquetaDaNotaDaVenda';
 import { useEhDonoFiscal } from '@/hooks/useEhDonoFiscal';
 import { useAnotacoesDasVendas } from '@/hooks/useNotasFiscais';
-import { mesDaVenda } from '@/lib/notasFiscais/meses';
-import { ROTULO_DA_SITUACAO, enderecoDasNotas, situacaoDaVenda } from '@/lib/notasFiscais/regras';
-import type { SituacaoDaNota } from '@/lib/notasFiscais/tipos';
+import { precisaDeNota, situacaoDaVenda } from '@/lib/notasFiscais/regras';
 import VendaRapidaDialog, { type AlvoDaVenda } from '@/components/clinica/VendaRapidaDialog';
 import { FORMAS_PAGAMENTO, mensagemDeErro, reais } from '@/lib/clinica/agendaClinica';
 import {
@@ -39,23 +36,6 @@ function rotuloForma(id: string): string {
 }
 
 interface ClienteOpcao { id: string; nome: string; sobrenome: string | null }
-
-/** Só cobrança paga e com valor entra no controle de notas (mesma regra do servidor). */
-function precisaDeNota(v: VendaDoMes): boolean {
-  return v.status === 'confirmado' && Number(v.valor_total) > 0;
-}
-
-/** A situação da nota da venda; toca nela para abrir o mês dessa venda em Notas fiscais. */
-function EtiquetaDaNotaDaVenda({ venda, situacao }: { venda: VendaDoMes; situacao: SituacaoDaNota }) {
-  const mes = mesDaVenda(venda.data_venda);
-  const etiqueta = <EtiquetaDaNota situacao={situacao} />;
-  if (!mes) return etiqueta;
-  return (
-    <Link to={enderecoDasNotas(mes)} className="-m-1 rounded-full p-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" aria-label={`Nota fiscal: ${ROTULO_DA_SITUACAO[situacao]}. Abrir Notas fiscais do mês`}>
-      {etiqueta}
-    </Link>
-  );
-}
 
 /** Cada profissional acompanha o que vendeu no mês e registra uma venda nova. */
 export default function MinhasVendas() {
@@ -248,7 +228,7 @@ export default function MinhasVendas() {
                         {ROTULO_STATUS[v.status] ?? v.status}
                       </Badge>
                       {v.status === 'pendente' && <BotaoEnviarCobranca vendaId={v.id} />}
-                      {donoFiscal && notas && precisaDeNota(v) && <EtiquetaDaNotaDaVenda venda={v} situacao={situacaoDaVenda(notas.get(v.id))} />}
+                      {donoFiscal && notas && precisaDeNota(v) && <EtiquetaDaNotaDaVenda dataVenda={v.data_venda} situacao={situacaoDaVenda(notas.get(v.id))} />}
                       {v.status === 'pendente' && !daClinica && (
                         <Button variant="ghost" size="sm" className="h-6 px-2 text-[11px]" onClick={() => confirmarPagamento(v)}>
                           Confirmar pagamento

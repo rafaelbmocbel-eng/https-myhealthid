@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import BotaoEnviarCobranca from '@/components/clinica/BotaoEnviarCobranca';
-import BotaoNotaFiscal from '@/components/clinica/BotaoNotaFiscal';
-import { useNotasDasVendas } from '@/lib/notaFiscal';
+import EtiquetaDaNotaDaVenda from '@/components/notas/EtiquetaDaNotaDaVenda';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, startOfDay } from 'date-fns';
 import { Loader2, Wallet } from 'lucide-react';
@@ -13,8 +12,11 @@ import {
 } from '@/components/ui/dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { useEhDonoFiscal } from '@/hooks/useEhDonoFiscal';
+import { useAnotacoesDasVendas } from '@/hooks/useNotasFiscais';
 import { cn } from '@/lib/utils';
 import { FORMAS_PAGAMENTO, mensagemDeErro, reais } from '@/lib/clinica/agendaClinica';
+import { precisaDeNota, situacaoDaVenda } from '@/lib/notasFiscais/regras';
 
 interface VendaDoCaixa {
   id: string;
@@ -25,6 +27,7 @@ interface VendaDoCaixa {
   forma_pagamento: string;
   status: string;
   created_at: string;
+  data_venda: string;
   motivo_cancelamento: string | null;
 }
 
@@ -46,7 +49,7 @@ export default function CaixaDoDia() {
     queryFn: async () => {
       const { data, error: e } = await supabase
         .from('vendas')
-        .select('id, numero, cliente_nome, servico, valor_total, forma_pagamento, status, created_at, motivo_cancelamento')
+        .select('id, numero, cliente_nome, servico, valor_total, forma_pagamento, status, created_at, data_venda, motivo_cancelamento')
         .not('clinica_id', 'is', null)
         .gte('created_at', startOfDay(new Date()).toISOString())
         .order('created_at', { ascending: false });
@@ -58,7 +61,8 @@ export default function CaixaDoDia() {
   const validas = vendas.filter((v) => v.status !== 'cancelado');
   const recebido = validas.filter((v) => v.status === 'confirmado');
   const pendente = validas.filter((v) => v.status === 'pendente');
-  const { data: notas } = useNotasDasVendas(recebido.map((v) => v.id));
+  const donoFiscal = useEhDonoFiscal();
+  const { data: notas } = useAnotacoesDasVendas(recebido.filter(precisaDeNota).map((v) => v.id));
   const soma = (l: VendaDoCaixa[]) => l.reduce((t, v) => t + Number(v.valor_total || 0), 0);
   const porForma = FORMAS_PAGAMENTO
     .map((f) => ({ ...f, total: soma(recebido.filter((v) => v.forma_pagamento === f.id)) }))
@@ -133,7 +137,7 @@ export default function CaixaDoDia() {
                       </Button>
                     )}
                     {v.status === 'pendente' && <BotaoEnviarCobranca vendaId={v.id} />}
-                    {v.status === 'confirmado' && <BotaoNotaFiscal vendaId={v.id} nota={notas?.get(v.id)} clienteNome={v.cliente_nome} />}
+                    {donoFiscal && notas && precisaDeNota(v) && <EtiquetaDaNotaDaVenda dataVenda={v.data_venda} situacao={situacaoDaVenda(notas.get(v.id))} />}
                     <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-destructive" disabled={salvando}
                       onClick={() => { setMotivo(''); setCancelando(v); }}>
                       Cancelar

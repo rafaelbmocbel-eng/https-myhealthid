@@ -223,6 +223,11 @@ export function situacaoDaVenda(nota: Pick<NotaAnotada, 'situacao'> | null | und
   return nota?.situacao ?? 'falta';
 }
 
+/** Só cobrança paga e com valor entra no controle de notas (mesma regra do servidor). */
+export function precisaDeNota(venda: { status: string; valor_total: number | string }): boolean {
+  return venda.status === 'confirmado' && Number(venda.valor_total) > 0;
+}
+
 export interface LembreteDeNotas {
   /** O mês mais antigo com nota faltando: é para onde o cartão leva. */
   mes: string;

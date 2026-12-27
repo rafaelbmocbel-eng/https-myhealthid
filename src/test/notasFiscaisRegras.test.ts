@@ -6,7 +6,7 @@ import {
 import {
   ABAS_DAS_NOTAS, MOTIVOS_SEM_NOTA, agruparPorSituacao, contarPorAba, emCentavos, enderecoDasNotas, filtrarPorProfissional,
   formularioDaNota, itensDaAba, detalheDoGrupo, lembreteDeNotas, nomeDoCliente, ordenarCobrancas, ordenarDasMaisRecentes, pluralizar,
-  profissionaisDoMes, resumirNotas, rodapeDasCobrancasAReceber, rotuloDoMotivo, rotuloDoTotal, situacaoDaVenda,
+  precisaDeNota, profissionaisDoMes, resumirNotas, rodapeDasCobrancasAReceber, rotuloDoMotivo, rotuloDoTotal, situacaoDaVenda,
   validarFormularioDaNota, validarMotivo,
 } from '@/lib/notasFiscais/regras';
 import { mensagemDeErro } from '@/lib/clinica/agendaClinica';
@@ -272,6 +272,19 @@ describe('abas, profissional e grupos', () => {
     expect(situacaoDaVenda(null)).toBe('falta');
     expect(situacaoDaVenda({ situacao: 'emitida' })).toBe('emitida');
     expect(situacaoDaVenda({ situacao: 'nao_precisa' })).toBe('nao_precisa');
+  });
+
+  it('só cobrança paga e com valor precisa de nota (o valor pode vir como texto do banco)', () => {
+    expect(precisaDeNota({ status: 'confirmado', valor_total: 150 })).toBe(true);
+    expect(precisaDeNota({ status: 'confirmado', valor_total: '150.00' })).toBe(true);
+    expect(precisaDeNota({ status: 'confirmado', valor_total: 0.01 })).toBe(true);
+    expect(precisaDeNota({ status: 'confirmado', valor_total: 0 })).toBe(false);
+    expect(precisaDeNota({ status: 'confirmado', valor_total: '0.00' })).toBe(false);
+    expect(precisaDeNota({ status: 'confirmado', valor_total: -20 })).toBe(false);
+    expect(precisaDeNota({ status: 'confirmado', valor_total: 'abc' })).toBe(false);
+    expect(precisaDeNota({ status: 'pendente', valor_total: 150 })).toBe(false);
+    expect(precisaDeNota({ status: 'cancelado', valor_total: 150 })).toBe(false);
+    expect(precisaDeNota({ status: 'recusado', valor_total: 150 })).toBe(false);
   });
 });
 

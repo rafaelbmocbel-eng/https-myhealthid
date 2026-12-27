@@ -14,7 +14,10 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@/components/AppLayout', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-vi.mock('@/hooks/useClinicaContext', () => ({ useClinicaContext: () => ({ papel: h.papel, loading: false }) }));
+vi.mock('@/hooks/useClinicaContext', () => ({
+  useClinicaContext: () => ({ papel: h.papel, contexto: h.papel ? { papel: h.papel } : null, loading: false }),
+}));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 vi.mock('@/hooks/useMinhaClinica', () => ({
   useMinhaClinica: () => ({
     isLoading: false,

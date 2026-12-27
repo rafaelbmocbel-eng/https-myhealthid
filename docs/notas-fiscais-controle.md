@@ -32,7 +32,7 @@ Só o **administrador da clínica** ou quem **atende sozinho** (mesma regra do c
 |---|---|
 | Menu › **Notas fiscais** (logo depois de "Minhas vendas"), rota `/notas-fiscais` (`?mes=AAAA-MM`) | A tela principal. |
 | Tela **Hoje** | Cartão "Notas fiscais de dezembro · Faltam 3 notas · R$ 1.500,00" (ícone âmbar, toque abre o mês). |
-| **Minhas vendas** | Etiqueta **Falta nota / Com nota / Não precisa** em cada venda paga. Ela **tomou o lugar** do botão "Emitir nota" (`BotaoNotaFiscal`), que nunca funcionou (`integracao_pendente`). Tocar na etiqueta abre o mês da venda. |
+| **Minhas vendas** e **Caixa do dia** | Etiqueta **Falta nota / Com nota / Não precisa** em cada venda paga, só para quem controla as notas (administrador ou quem atende sozinho). Ela **tomou o lugar** do botão "Emitir nota" (`BotaoNotaFiscal`), que nunca funcionou (`integracao_pendente`): em Minhas vendas desde o primeiro envio e na Caixa do dia desde 27/12/2026. Tocar na etiqueta abre o mês da venda (pela `data_venda`, a mesma que o servidor usa). Na Caixa, a recepção continua sem ver nada de nota. Componente: `src/components/notas/EtiquetaDaNotaDaVenda.tsx`; regra de quem entra: `precisaDeNota` em `regras.ts`. |
 
 O cartão da tela Hoje (`lembreteDeNotas`):
 
@@ -135,7 +135,10 @@ Migração `20261227190000_notas_fiscais_controle.sql` (teste de banco `50_notas
 
 ## O que ficou de fora de propósito
 
-- **Emitir a nota** (integração com prefeitura/emissor): não existe. O botão antigo **Emitir nota** continua no **Caixa do dia**
-  (`CaixaDoDia.tsx`), fora do desenho; decidir depois se sai de lá também.
+- **Emitir a nota** (integração com prefeitura/emissor): não existe. O botão antigo **Emitir nota** saiu de Minhas vendas e, em 27/12/2026
+  (decisão do Rafael), também da **Caixa do dia**: nenhuma tela chama mais `BotaoNotaFiscal`. Sobraram sem uso, de propósito, até haver
+  decisão sobre emissor: `BotaoNotaFiscal.tsx`, `useNotasDasVendas` (lê a tabela `notas_fiscais`) e o teste `notaFiscal.test.tsx`.
+  O cartão **Nota fiscal** de Minhas vendas (`ConfigNotaFiscal.tsx`, com a chave "Liberar o botão Emitir nota nas vendas") ainda existe e
+  hoje não comanda botão nenhum; decidir depois se sai também.
 - **Conferir se a nota existe** ou se o número está certo: o app só guarda o que foi digitado.
 - Aviso por WhatsApp ou e-mail de nota faltando: só o cartão na tela Hoje.
