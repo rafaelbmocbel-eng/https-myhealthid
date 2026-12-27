@@ -220,7 +220,7 @@ function CartaoDaRegiao({ item, ocupado, aoMudar, aoLevar, aoVerFoto }: {
 /**
  * Laudo por região da sessão. As fotos com as marcações aparecem uma vez, no alto, e os achados vêm da cabeça aos pés, agrupados por
  * região do corpo; cada achado diz de qual foto veio e abre essa foto. O profissional confirma ou descarta cada achado no exame
- * físico e pode reescrever o texto; o cliente só vê o que foi confirmado e marcado, depois de "Liberar" (na ordem das posições).
+ * físico e pode reescrever o texto; o cliente só vê o que foi confirmado e marcado, depois de "Liberar" (também da cabeça aos pés).
  */
 export default function LaudoPorRegiao({ posicoes, idadeAnos, pacienteId, sessaoId, userId }: {
   posicoes: PosicaoDoLaudo[];

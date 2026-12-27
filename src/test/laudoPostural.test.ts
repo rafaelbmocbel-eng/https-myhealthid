@@ -105,13 +105,11 @@ describe('agruparItensPorRegiao: a ordem da tela, da cabeça aos pés', () => {
     expect(grupos.flatMap((g) => g.itens)).toEqual(expect.arrayContaining(itens));
   });
 
-  it('não muda a lista de entrada: o laudo liberado ao cliente segue a ordem das posições', () => {
+  it('não muda a lista de entrada: a chave de cada revisão segue a ordem de sempre, posição por posição', () => {
     const antes = itens.map((i) => i.chave);
     agruparItensPorRegiao(itens);
     expect(itens.map((i) => i.chave)).toEqual(antes);
     expect(antes).toEqual(['frente:joelho-d', 'frente:pelve', 'frente:ombros', 'frente:cabeca', 'perfil_d:pelve-perfil', 'perfil_d:cva', 'costas:ombros', 'costas:pelve']);
-    const confirmados = montarItens(posicoes, 30, Object.fromEntries(antes.map((c) => [c, { estado: 'confirmado' as const, mostrarCliente: true }])));
-    expect(montarLaudoLiberado(confirmados).itens.map((i) => i.posicao)).toEqual(['frente', 'frente', 'frente', 'frente', 'perfil_d', 'perfil_d', 'costas', 'costas']);
   });
 
   it('medida sem região fica num grupo "Outras medidas" no fim, sem perder a ordem de quem tem região', () => {
@@ -124,6 +122,91 @@ describe('agruparItensPorRegiao: a ordem da tela, da cabeça aos pés', () => {
   it('sem achados, sem grupos; um achado só, um grupo só', () => {
     expect(agruparItensPorRegiao([])).toEqual([]);
     expect(agruparItensPorRegiao([itens[0]]).map((g) => g.itens.length)).toEqual([1]);
+  });
+});
+
+describe('montarLaudoLiberado: o cliente recebe os achados da cabeça aos pés', () => {
+  const AGORA = new Date('2026-12-27T12:00:00Z');
+  const posicoes = [
+    { posicao: 'frente' as const, medidas: [{ id: 'joelho-d', graus: 176 }, { id: 'pelve', graus: 4 }, { id: 'ombros', graus: 5 }, { id: 'cabeca', graus: 4 }] },
+    { posicao: 'perfil_d' as const, medidas: [{ id: 'pelve-perfil', graus: 14 }, { id: 'cva', graus: 40 }] },
+    { posicao: 'costas' as const, medidas: [{ id: 'ombros', graus: 2 }, { id: 'pelve', graus: 3 }] },
+  ];
+  const confirmar = (chaves: string[]) => Object.fromEntries(chaves.map((c) => [c, { estado: 'confirmado' as const, mostrarCliente: true }]));
+  const todos = montarItens(posicoes, 30, {});
+  const confirmados = montarItens(posicoes, 30, confirmar(todos.map((i) => i.chave)));
+  const quemVai = (itens: ReturnType<typeof montarItens>) => montarLaudoLiberado(itens, AGORA).itens.map((i) => `${i.posicao}:${i.regiao}`);
+  const DA_CABECA_AOS_PES = [
+    'frente:Cabeça', 'perfil_d:Cabeça para a frente', 'frente:Ombros', 'costas:Ombros', 'frente:Pelve', 'costas:Pelve', 'perfil_d:Inclinação da pelve', 'frente:Joelho direito',
+  ];
+
+  it('sai da cabeça aos pés, e a mesma medida de duas fotos fica lado a lado, frente antes de costas', () => {
+    expect(confirmados.map((i) => i.chave)).toEqual(['frente:joelho-d', 'frente:pelve', 'frente:ombros', 'frente:cabeca', 'perfil_d:pelve-perfil', 'perfil_d:cva', 'costas:ombros', 'costas:pelve']);
+    expect(quemVai(confirmados)).toEqual(DA_CABECA_AOS_PES);
+  });
+
+  it('é a mesma ordem da tela de revisão, região por região', () => {
+    const daTela = agruparItensPorRegiao(confirmados).flatMap((g) => g.itens).map((i) => `${i.posicao}:${i.regiao}`);
+    expect(quemVai(confirmados)).toEqual(daTela);
+  });
+
+  it('a ordem de entrada não muda o resultado', () => {
+    const invertidos = [...confirmados].reverse();
+    const girados = [...confirmados.slice(3), ...confirmados.slice(0, 3)];
+    expect(montarLaudoLiberado(invertidos, AGORA)).toEqual(montarLaudoLiberado(confirmados, AGORA));
+    expect(montarLaudoLiberado(girados, AGORA)).toEqual(montarLaudoLiberado(confirmados, AGORA));
+  });
+
+  it('a mesma medida segue a ordem das posições (frente, perfil direito, perfil esquerdo, costas), mesmo com a entrada embaralhada', () => {
+    const embaralhadas = [
+      { posicao: 'perfil_e' as const, medidas: [{ id: 'cva', graus: 41 }] },
+      { posicao: 'costas' as const, medidas: [{ id: 'ombros', graus: 2 }] },
+      { posicao: 'perfil_d' as const, medidas: [{ id: 'cva', graus: 40 }] },
+      { posicao: 'frente' as const, medidas: [{ id: 'ombros', graus: 5 }] },
+    ];
+    const itens = montarItens(embaralhadas, 30, confirmar(['perfil_e:cva', 'costas:ombros', 'perfil_d:cva', 'frente:ombros']));
+    expect(montarLaudoLiberado(itens, AGORA).itens.map((i) => `${i.posicao}:${i.vista}`)).toEqual([
+      'perfil_d:Perfil direito', 'perfil_e:Perfil esquerdo', 'frente:Frente', 'costas:Costas',
+    ]);
+  });
+
+  it('só vai o confirmado e marcado para o cliente, e a ordem vale para o que sobra', () => {
+    const revisao = {
+      ...confirmar(['costas:pelve', 'frente:cabeca', 'perfil_d:cva']),
+      'frente:ombros': { estado: 'confirmado' as const, mostrarCliente: false },
+      'frente:pelve': { estado: 'descartado' as const, mostrarCliente: true },
+    };
+    expect(quemVai(montarItens(posicoes, 30, revisao))).toEqual(['frente:Cabeça', 'perfil_d:Cabeça para a frente', 'costas:Pelve']);
+  });
+
+  it('o texto do profissional, o valor e a classificação seguem cada achado para o novo lugar', () => {
+    const itens = montarItens(posicoes, 30, {
+      ...confirmar(todos.map((i) => i.chave)),
+      'costas:ombros': { estado: 'confirmado' as const, mostrarCliente: true, achado: 'Ombro de costas um pouco mais alto.', causa: 'Bolsa sempre no mesmo lado.', conduta: 'Trocar o lado da bolsa.' },
+    });
+    const ombrosDeCostas = montarLaudoLiberado(itens, AGORA).itens.find((i) => i.posicao === 'costas' && i.regiao === 'Ombros');
+    expect(ombrosDeCostas).toMatchObject({ vista: 'Costas', valor: '2,0°', achado: 'Ombro de costas um pouco mais alto.', causa: 'Bolsa sempre no mesmo lado.', conduta: 'Trocar o lado da bolsa.' });
+    expect(montarLaudoLiberado(itens, AGORA).liberadoEm).toBe(AGORA.toISOString());
+  });
+
+  it('medida sem região vai depois de todas, na ordem em que chegou, e quem tem região continua da cabeça aos pés', () => {
+    const solto = (regiao: string) => ({ ...confirmados[0], medida: { ...confirmados[0].medida, id: 'livre-regua' }, regiao, posicao: 'costas' as const });
+    const lista = [solto('Livre B'), ...confirmados, solto('Livre A')];
+    const ordem = montarLaudoLiberado(lista, AGORA).itens.map((i) => `${i.posicao}:${i.regiao}`);
+    expect(ordem.slice(0, 8)).toEqual(DA_CABECA_AOS_PES);
+    expect(ordem.slice(8)).toEqual(['costas:Livre B', 'costas:Livre A']);
+  });
+
+  it('não muda a lista de entrada e não perde nem repete achado', () => {
+    const antes = confirmados.map((i) => i.chave);
+    const itens = montarLaudoLiberado(confirmados, AGORA).itens;
+    expect(confirmados.map((i) => i.chave)).toEqual(antes);
+    expect(itens).toHaveLength(confirmados.length);
+    expect(new Set(itens.map((i) => `${i.posicao}:${i.regiao}`)).size).toBe(confirmados.length);
+  });
+
+  it('sem nenhum achado confirmado e marcado, o laudo sai vazio', () => {
+    expect(montarLaudoLiberado(todos, AGORA)).toEqual({ liberadoEm: AGORA.toISOString(), itens: [] });
   });
 });
 

@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({ banco: null as unknown as BancoFalso }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: (t: string) => h.banco.from(t), storage: { from: () => ({}) } } }));
 
 import { useLaudoDaSessao } from '@/hooks/useLaudoDaSessao';
+import { montarItens, montarLaudoLiberado } from '@/lib/angular/laudoPostural';
 
 afterEach(cleanup);
 
@@ -63,6 +64,21 @@ describe('Salvar o laudo atualiza a lista de avaliações', () => {
     await act(async () => { await hook.result.current.salvar.mutateAsync({ revisao: {} }); });
     expect(Object.keys(h.banco.tabelas.notas_prontuario[0].dados_extras)).not.toContain('arquivada');
     expect(hook.result.current.nota?.dados).not.toHaveProperty('arquivada');
+  });
+
+  it('ao liberar, o texto da nota lista os achados na ordem do laudo, da cabeça aos pés, e o laudo guardado tem a mesma ordem', async () => {
+    const { hook } = montar({ notas_prontuario: [laudoGuardado()] });
+    await waitFor(() => expect(hook.result.current.nota?.id).toBe('l1'));
+    const medida = (id: string, graus: number, texto: string) => ({ id, graus, texto });
+    const itens = montarItens([
+      { posicao: 'frente', medidas: [medida('pelve', 4, 'Pelve inclinada.'), medida('cabeca', 4, 'Cabeça de lado.')] },
+      { posicao: 'costas', medidas: [medida('ombros', 2, 'Ombro mais alto.')] },
+    ], 30, Object.fromEntries(['frente:pelve', 'frente:cabeca', 'costas:ombros'].map((c) => [c, { estado: 'confirmado' as const, mostrarCliente: true }])));
+    await act(async () => { await hook.result.current.salvar.mutateAsync({ revisao: {}, liberado: montarLaudoLiberado(itens, new Date('2026-12-27T12:00:00Z')) }); });
+    const nota = h.banco.tabelas.notas_prontuario[0];
+    expect(nota.titulo).toBe('Laudo postural');
+    expect(nota.descricao).toBe('Cabeça (4,0°): Cabeça de lado.\nOmbros (2,0°): Ombro mais alto.\nPelve (4,0°): Pelve inclinada.');
+    expect((nota.dados_extras as { liberado: { itens: { regiao: string }[] } }).liberado.itens.map((i) => i.regiao)).toEqual(['Cabeça', 'Ombros', 'Pelve']);
   });
 
   it('se o salvamento falhar, a lista não é refeita à toa', async () => {

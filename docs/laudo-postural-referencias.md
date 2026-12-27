@@ -92,8 +92,8 @@ Tornozelos e pés); cada achado diz de qual foto veio ("Frente · ver foto") e t
 classificação, as hipóteses, o teste físico para confirmar e a conduta "se
 confirmar". O profissional marca Confirmado / Não confirmado, pode reescrever o
 texto e escolhe o que vai para o cliente. (Até 27/12/2026 a tela era por posição;
-só a ordem na tela mudou. Os textos, as classificações e o que fica gravado são os
-mesmos, e o laudo liberado ao cliente continua na ordem das posições.) A revisão fica numa nota
+só a ordem mudou. Os textos, as classificações e o que fica gravado são os
+mesmos, e o laudo que o cliente lê também sai da cabeça aos pés, com a linha "Foto de …" em cada achado.) A revisão fica numa nota
 `laudo_postural` (uma por sessão, `referencia_id` = id da sessão). Ao liberar,
 a nota guarda só o que foi confirmado e marcado (`dados_extras.liberado`).
 

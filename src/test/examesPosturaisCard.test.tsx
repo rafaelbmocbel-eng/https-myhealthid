@@ -31,6 +31,7 @@ vi.mock('@/hooks/useLaudoDaSessao', () => ({
 }));
 
 import ExamesPosturaisCard from '@/components/presencial/ExamesPosturaisCard';
+import { montarItens, montarLaudoLiberado } from '@/lib/angular/laudoPostural';
 
 const liberado = { liberadoEm: '2026-12-10T10:00:00Z', itens: [{ posicao: 'frente', vista: 'Frente', regiao: 'Pelve', valor: '6,1°', nivel: 'acentuado', achado: 'Pelve inclinada.', conduta: 'Fortalecer glúteo médio.' }] };
 const laudos = [
@@ -77,9 +78,26 @@ describe('Exames posturais no histórico: o cliente', () => {
     expect(botoes[0]).toHaveTextContent('1 achado confirmado(s) pelo seu profissional');
     fireEvent.click(botoes[0]);
     expect(screen.getByText('Pelve inclinada.')).toBeInTheDocument();
+    expect(screen.getByText('Foto de frente')).toBeInTheDocument();
     expect(h.tiposConsultados).not.toContain('analise_angular');
     expect(screen.queryByText(/Biofotogrametria/)).toBeNull();
     expect(screen.queryByRole('link', { name: /Nova avaliação/ })).toBeNull();
+  });
+
+  it('o laudo liberado de várias fotos aparece da cabeça aos pés, cada achado com a foto de onde veio', async () => {
+    const medida = (id: string, graus: number) => ({ id, graus, texto: `Achado de ${id}.` });
+    const itens = montarItens([
+      { posicao: 'frente', medidas: [medida('pelve', 4), medida('ombros', 5), medida('cabeca', 4)] },
+      { posicao: 'perfil_d', medidas: [medida('cva', 40)] },
+      { posicao: 'costas', medidas: [medida('ombros', 2)] },
+    ], 30, Object.fromEntries(['frente:pelve', 'frente:ombros', 'frente:cabeca', 'perfil_d:cva', 'costas:ombros'].map((c) => [c, { estado: 'confirmado', mostrarCliente: true }])));
+    h.laudos = [{ id: 'n9', created_at: '2026-12-20T09:00:00Z', dados_extras: { sessao_id: 's9', revisao: {}, liberado: montarLaudoLiberado(itens, new Date('2026-12-20T10:00:00Z')) } }];
+    montar(true);
+    fireEvent.click(await screen.findByRole('button', { name: /Avaliação postural por foto/ }));
+    const lista = within(screen.getByTestId('laudo-postural-cliente')).getAllByRole('listitem');
+    expect(lista.map((li) => `${li.querySelector('p')?.textContent} · ${within(li).getByText(/^Foto de /).textContent}`)).toEqual([
+      'Cabeça · Foto de frente', 'Cabeça para a frente · Foto de perfil direito', 'Ombros · Foto de frente', 'Ombros · Foto de costas', 'Pelve · Foto de frente',
+    ]);
   });
 
   it('sem laudo liberado não vê o cartão', async () => {

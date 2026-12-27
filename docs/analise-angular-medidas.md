@@ -820,9 +820,9 @@ banco** (nenhuma migração): a marca de arquivada fica dentro do `dados_extras`
 - **O contador do alto** ("Sua revisão") passou a dizer "n de m **achados**" (antes dizia "regiões"): agora "região" é só o título do
   grupo, e o contador conta cada medida de cada foto.
 - **O que NÃO mudou (de propósito):** a chave gravada da revisão continua `posição:medida`; o texto, a classificação, os botões
-  Confirmado / Não confirmado / editar / levar para a avaliação, o aviso de pendentes e o botão "Liberar para o cliente" são os mesmos; e o
-  **laudo liberado ao cliente continua na ordem das posições** (`montarLaudoLiberado` recebe a lista na ordem antiga). Colocar o laudo do
-  cliente também da cabeça aos pés é uma decisão separada do Rafael: não foi feita.
+  Confirmado / Não confirmado / editar / levar para a avaliação, o aviso de pendentes e o botão "Liberar para o cliente" são os mesmos. O
+  **laudo liberado ao cliente** ficou, neste dia, na ordem das posições; o Rafael pediu depois que ele também saísse da cabeça aos pés, e isso
+  foi feito no mesmo dia (seção 14).
 
 ### O que ficou de fora de propósito
 
@@ -843,3 +843,49 @@ posições chegando fora de ordem) e `laudoPorRegiaoTela` (regiões, fotos uma v
 Mutação (68 mudanças pequenas e propositais no código, cada uma precisa derrubar pelo menos um teste): as 68 foram derrubadas. A primeira
 rodada deixou passar duas (a leitura que falha antes de regravar a nota e o que a memória faz com o laudo aberto ao arquivar), e a ordem das
 posições dentro da região também não tinha teste; as três ganharam teste e foram derrubadas.
+
+## 14. Laudo do cliente da cabeça aos pés (27/12/2026)
+
+Pedido do Rafael ("Pode fazer o laudo do cliente também da cabeça aos pés"), depois de o laudo do profissional ter passado a sair por região
+(seção 13). Agora o que o **cliente** lê segue a mesma ordem da tela de revisão e dos PDFs.
+
+### Como funciona
+
+- **Quem ordena:** `montarLaudoLiberado` (`lib/angular/laudoPostural.ts`), a função que monta o que é gravado ao liberar. Ela filtra só o que
+  foi confirmado e marcado para o cliente e então ordena com `daCabecaAosPes` (a mesma da tela, da tabela-resumo e dos PDFs: região da medida
+  e, dentro da mesma medida, frente, perfil direito, perfil esquerdo e costas; medida sem região vai no fim, na ordem em que chegou). A lista
+  **fica gravada nessa ordem**, qualquer que seja a ordem de entrada. Por isso a tela do cliente e o texto da nota (`descricaoLiberada`, em
+  `useLaudoDaSessao.ts`) só leem a lista como está, sem reordenar.
+- **Uma peça só, quatro telas:** o laudo liberado é desenhado sempre por `components/paciente/LaudoPosturalCliente.tsx`. Ela aparece em
+  Exames do cliente (`ExamesPosturaisCard doCliente`), na Evolução do cliente (nota do prontuário), na prévia do portal que o profissional vê
+  (`PortalControleTab`) e no detalhe da avaliação do profissional (`DetalheDaAvaliacao`). As quatro mudaram juntas.
+- **Linha "Foto de …" em cada achado** (por exemplo "Foto de frente", "Foto de perfil direito"): como agora achados de fotos diferentes ficam
+  um ao lado do outro, o mesmo nome de medida pode aparecer duas vezes seguidas (Ombros da frente e Ombros das costas). A linha pequena e
+  clara diz de qual foto veio cada um. Um achado gravado sem a posição (versão antiga do app) aparece sem essa linha.
+- **Sem títulos de região para o cliente** (de propósito): o cliente vê poucos achados, e "Cabeça e pescoço", "Ombros e braços" etc. só
+  poluiriam. O cartão e o desenho são os mesmos de antes. Se o Rafael quiser os títulos de região também para o cliente, é um pedido à parte.
+
+### O que não mudou
+
+- **Não existe PDF do laudo liberado para o cliente.** O que o cliente baixa ("Baixar meu histórico") não inclui o laudo postural, e os PDFs
+  da posição e da sessão são gerados pelo profissional a partir das medidas (e já saem da cabeça aos pés desde a seção 11). Nada a mudar em
+  PDF neste pedido.
+- **Banco e revisão:** nenhuma migração. A chave da revisão continua `posição:medida`, o texto de cada achado é o mesmo, e a regra de
+  quem vê o quê (só o confirmado e marcado para o cliente) é a mesma.
+- **Laudos liberados antes:** na produção não havia nenhum laudo liberado quando isto foi feito (consulta só de contagem), então não houve o
+  que converter. Se algum existir em outro ambiente, ele continua na ordem em que foi gravado até o profissional liberar de novo; não há
+  conversão automática de laudos antigos (o item gravado guarda o nome da região, não o código da medida).
+
+### Testes
+
+`laudoPostural` (grupo `montarLaudoLiberado`: da cabeça aos pés, mesma ordem da tela, entrada embaralhada, mesma medida em duas fotos, só o
+confirmado e marcado, texto e valor acompanham o achado, medida sem região no fim, lista de entrada intacta), `laudoPosturalCliente` (a peça
+que o cliente vê: ordem como foi gravada, linha "Foto de …", valor e classificação, aviso de "não é diagnóstico", laudo sem achado, laudo
+antigo sem posição), `examesPosturaisCard` (tela do cliente com achados de várias fotos), `laudoPorRegiaoTela` (o que a tela de revisão manda
+gravar ao liberar) e `laudoSalvaAtualizaLista` (o texto da nota segue a mesma ordem).
+
+Mutação (21 mudanças pequenas e propositais no código, cada uma precisa derrubar pelo menos um teste: sem ordenar, dos pés à cabeça, sem a ordem
+das posições na mesma medida, vai o que não foi marcado ou confirmado, comparador invertido, medida sem região primeiro, foto errada no achado,
+texto do profissional trocado pela sugestão, cliente lendo a lista ao contrário, sem a linha "Foto de …", texto da nota ao contrário): as 21 foram
+derrubadas. A primeira rodada deixou passar uma (a linha "Foto de …" aparecendo vazia quando o achado não tem posição: o teste procurava o texto com
+um espaço no fim, que o navegador apara); o teste foi corrigido e a mudança derrubada.

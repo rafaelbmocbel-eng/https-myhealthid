@@ -419,7 +419,8 @@ export interface GrupoDoLaudo { id: string; nome: string; itens: ItemDoLaudo[] }
 
 /**
  * Os achados da revisão agrupados por região do corpo, da cabeça aos pés, como o PDF; dentro da região, a mesma medida vem na ordem das
- * posições da sessão. É só a ordem da tela: o laudo liberado ao cliente e a chave de cada revisão seguem a ordem de `montarItens`.
+ * posições da sessão. É só a ordem da tela: a chave de cada revisão segue a de `montarItens` (`posição:medida`). O laudo liberado ao
+ * cliente sai na mesma ordem, mas quem a aplica é `montarLaudoLiberado`.
  */
 export function agruparItensPorRegiao(itens: readonly ItemDoLaudo[]): GrupoDoLaudo[] {
   const grupos: GrupoDoLaudo[] = [];
@@ -548,12 +549,17 @@ export interface LaudoLiberado {
   itens: ItemLiberado[];
 }
 
-/** O que o cliente vê: só os itens confirmados no exame físico e marcados para ele, com o texto final do profissional. */
+/**
+ * O que o cliente vê: só os itens confirmados no exame físico e marcados para ele, com o texto final do profissional, da cabeça
+ * aos pés (a ordem da tela do laudo e dos PDFs; na mesma medida, frente, perfil direito, perfil esquerdo e costas). Fica gravado
+ * nessa ordem, qualquer que seja a de entrada: o cartão do cliente e o texto da nota só leem a lista como está.
+ */
 export function montarLaudoLiberado(itens: readonly ItemDoLaudo[], agora: Date = new Date()): LaudoLiberado {
   const vao = itens.filter((i) => i.revisao.estado === 'confirmado' && i.revisao.mostrarCliente);
+  const ordenados = daCabecaAosPes(vao.map((i) => ({ id: i.medida.id, posicao: i.posicao, valor: i }))).map((x) => x.valor);
   return {
     liberadoEm: agora.toISOString(),
-    itens: vao.map((i) => {
+    itens: ordenados.map((i) => {
       const causa = i.revisao.causa?.trim();
       return {
         posicao: i.posicao,

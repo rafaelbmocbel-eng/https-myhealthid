@@ -1,6 +1,9 @@
 import { lerDadosDoLaudo, ROTULO_NIVEL } from '@/lib/angular/laudoPostural';
 
-/** Laudo postural liberado pelo profissional, como o cliente lê: só o que foi confirmado no exame físico. */
+/**
+ * Laudo postural liberado pelo profissional, como o cliente lê: só o que foi confirmado no exame físico, na ordem em que foi liberado
+ * (da cabeça aos pés). Cada achado diz de qual foto veio, porque achados de fotos diferentes ficam um ao lado do outro.
+ */
 export default function LaudoPosturalCliente({ dadosExtras }: { dadosExtras: unknown }) {
   const laudo = lerDadosDoLaudo(dadosExtras)?.liberado;
   if (!laudo) return null;
@@ -16,6 +19,7 @@ export default function LaudoPosturalCliente({ dadosExtras }: { dadosExtras: unk
                 <p className="text-sm font-semibold">{i.regiao}</p>
                 <span className="text-xs text-muted-foreground">{[i.valor, i.nivel !== 'sem_classificacao' ? ROTULO_NIVEL[i.nivel] : ''].filter(Boolean).join(' · ')}</span>
               </div>
+              {i.vista && <p className="text-[11px] text-muted-foreground">Foto de {i.vista.toLowerCase()}</p>}
               <p className="mt-1 text-[13px]">{i.achado}</p>
               {i.causa && <p className="mt-1 text-[13px]"><span className="font-semibold">O que o exame mostrou:</span> {i.causa}</p>}
               <p className="mt-1 text-[13px]"><span className="font-semibold">O que fazer:</span> {i.conduta}</p>

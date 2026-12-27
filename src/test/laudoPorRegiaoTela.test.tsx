@@ -150,7 +150,7 @@ describe('Laudo por região: grupos musculares, incômodos e o aviso do fisioter
 describe('Laudo por região: achados da cabeça aos pés, fotos uma vez só', () => {
   const foto = (nome: string) => `data:image/png;base64,${nome}`;
   const medida = (id: string, graus: number, extra: Record<string, unknown> = {}) => ({ id, graus, texto: `Medida ${id}: ${graus}°.`, ...extra });
-  // Na ordem de sempre do laudo (posição por posição): a tela é que reordena por região.
+  // Entra posição por posição (a ordem em que as notas são guardadas); a tela e o laudo do cliente reordenam da cabeça aos pés.
   const sessao = (fotoPerfil: string | null = foto('PERFIL')) => [
     { posicao: 'frente' as const, foto: foto('FRENTE'), medidas: [medida('pelve', 6.5), medida('ombros', 5), medida('cabeca', 4)] },
     { posicao: 'perfil_d' as const, foto: fotoPerfil, medidas: [medida('cva', 40), medida('pelve-perfil', 14, { sentido: 'anterior' })] },
@@ -235,15 +235,17 @@ describe('Laudo por região: achados da cabeça aos pés, fotos uma vez só', ()
     expect(screen.queryByRole('img', { name: /costas/i })).toBeNull();
   });
 
-  it('a revisão continua guardada por posição e medida, e o cliente recebe os achados na ordem das posições, não na da tela', () => {
+  it('a revisão continua guardada por posição e medida, e o cliente recebe os achados da cabeça aos pés, como na tela', () => {
     const confirmado = { estado: 'confirmado' as const, mostrarCliente: true };
     h.nota = { id: 'l1', dados: { esquema: 1, sessao_id: 's1', liberado: null, revisao: Object.fromEntries(['frente:pelve', 'frente:ombros', 'frente:cabeca', 'perfil_d:cva', 'perfil_d:pelve-perfil'].map((k) => [k, confirmado])) }, criadaEm: '2026-12-21T12:00:00.000Z' };
     montar();
     fireEvent.click(screen.getByRole('button', { name: /Liberar laudo revisado/ }));
     const enviado = h.mutate.mock.calls[0][0];
     expect(Object.keys(enviado.revisao).sort()).toEqual(['frente:cabeca', 'frente:ombros', 'frente:pelve', 'perfil_d:cva', 'perfil_d:pelve-perfil']);
-    expect(enviado.liberado.itens.map((i: { posicao: string }) => i.posicao)).toEqual(['frente', 'frente', 'frente', 'perfil_d', 'perfil_d']);
-    expect(enviado.liberado.itens.map((i: { regiao: string }) => i.regiao)).toEqual(['Pelve', 'Ombros', 'Cabeça', 'Cabeça para a frente', 'Inclinação da pelve']);
+    expect(enviado.liberado.itens.map((i: { posicao: string }) => i.posicao)).toEqual(['frente', 'perfil_d', 'frente', 'frente', 'perfil_d']);
+    expect(enviado.liberado.itens.map((i: { regiao: string }) => i.regiao)).toEqual(['Cabeça', 'Cabeça para a frente', 'Ombros', 'Pelve', 'Inclinação da pelve']);
+    const daTela = screen.getAllByTestId(/^laudo-(frente|perfil_d|perfil_e|costas):/).map((c) => c.getAttribute('data-testid'));
+    expect(daTela).toEqual(['laudo-frente:cabeca', 'laudo-perfil_d:cva', 'laudo-frente:ombros', 'laudo-frente:pelve', 'laudo-perfil_d:pelve-perfil']);
   });
 
   it('confirmar um achado do perfil grava na chave "posição:medida" de sempre', () => {
