@@ -1,7 +1,9 @@
-# Ajustes de CI do deploy do Supabase (para o Rafael aplicar à mão)
+# Ajustes de CI do deploy do Supabase
 
-O ambiente do Claude não consegue enviar alterações em `.github/workflows` (o envio é recusado), então estes ajustes ficam aqui
-para você aplicar pelo editor do GitHub (arquivo `.github/workflows/supabase-deploy.yml` → lápis → colar → Commit).
+Registro dos ajustes do workflow `.github/workflows/supabase-deploy.yml`. Os itens 1 a 3 são de outubro de 2026, quando o envio de
+alterações em `.github/workflows` era recusado e o Rafael aplicava à mão (editor do GitHub → lápis → colar → Commit): o item 1 já foi
+resolvido e os itens 2 e 3 seguem como sugestão, ainda não aplicada. Em 27/12/2026 o envio do workflow já funciona, e os itens 4 a 6 foram
+aplicados direto.
 
 ## 1. Token do Supabase inválido (acontece agora)
 
@@ -24,6 +26,8 @@ concurrency:
 
 Efeito: dois envios seguidos não rodam migrações ao mesmo tempo; o segundo espera o primeiro terminar (sem cancelar).
 
+Situação em 27/12/2026: ainda não aplicado.
+
 ## 3. Funções publicadas uma a uma
 
 Troque o passo "Deploy edge functions" por:
@@ -36,7 +40,7 @@ Troque o passo "Deploy edge functions" por:
             nome=$(basename "$dir")
             [ -f "$dir/index.ts" ] || continue
             echo "Publicando $nome..."
-            supabase functions deploy "$nome" --project-ref "zxulglbcxehqplxainmz" || { echo "FALHOU: $nome"; falhas=$((falhas+1)); }
+            supabase functions deploy "$nome" --remote=zxulglbcxehqplxainmz || { echo "FALHOU: $nome"; falhas=$((falhas+1)); }
           done
           echo "Funções com falha: $falhas"
           [ "$falhas" -eq 0 ]
@@ -47,6 +51,8 @@ Troque o passo "Deploy edge functions" por:
 
 Efeito: uma função com erro não impede as outras de serem publicadas, e o log diz qual falhou (o job ainda termina em falha se alguma
 falhou, para você notar).
+
+Situação em 27/12/2026: ainda não aplicado (o passo atual publica todas de uma vez, com `supabase functions deploy --remote=<ref> --yes`).
 
 ## 4. Importar dados a cada deploy — REMOVIDO em 27/12/2026
 
@@ -70,7 +76,8 @@ os contém é `202594a1`) até o repositório ficar privado.
 
 `supabase functions deploy` só publica o que existe em `supabase/functions/`. Apagar a pasta de uma função **não** a tira do servidor: ela
 continua publicada até alguém apagá-la. Por isso o workflow tem, depois de "Deploy edge functions", o passo **Remove retired edge
-functions**, com a lista dos nomes aposentados. A lista de hoje foi apagada do servidor a pedido do Rafael em 27/12/2026:
+functions**, que apaga os nomes da variável `aposentar` (hoje vazia: não há nada a aposentar). Já foram apagadas do servidor, a pedido do
+Rafael em 27/12/2026:
 
 - `emitir-nota-fiscal`: o emissor de nota fiscal antigo (ver `docs/notas-fiscais-controle.md`).
 - `auto-messages`, `evidence-precompute-resumos`, `myid-analysis` e `validar-myid-token`: código que a faxina de 16/07/2026 (commit
@@ -85,9 +92,23 @@ o nome ali, o passo falha para você notar.
 **Trava:** um nome da lista que ainda tem pasta em `supabase/functions/` nunca é apagado (o passo avisa e segue). Assim um erro de
 digitação na lista não derruba função em uso, e um nome antigo pode voltar a ser usado: basta recriar a pasta.
 
-Para aposentar outra função: apague a pasta em `supabase/functions/`, acrescente o nome na lista do `for` desse passo e envie junto. O
-`SUPABASE_ACCESS_TOKEN` já precisa poder escrever em funções para publicar, então serve também para apagar. Este passo usa `--remote`; os
-passos mais antigos ainda usam `--project-ref` e `--db-url`, que o CLI avisa que saem na versão 4 (hoje só aparece como aviso no log).
+Para aposentar uma função: apague a pasta em `supabase/functions/`, ponha o nome em `aposentar` (vários nomes separados por espaço) e envie
+junto; com o deploy verde, o nome pode sair da lista (o registro das já apagadas fica aqui). O `SUPABASE_ACCESS_TOKEN` já precisa poder
+escrever em funções para publicar, então serve também para apagar.
 
 Se só o arquivo do workflow mudar, o GitHub não dispara o deploy (o gatilho olha `supabase/migrations/**` e `supabase/functions/**`):
 rode o workflow na mão (Actions, Deploy Supabase, Run workflow).
+
+## 6. Opções do CLI trocadas por `--remote` (27/12/2026)
+
+O log do deploy avisava que `--db-url` e `--project-ref` saem na versão 4 do CLI. O workflow instala o CLI na versão `latest`, então a
+versão 4 quebraria o deploy sem aviso. A pedido do Rafael, em 27/12/2026:
+
+- `supabase db push --db-url "$SUPABASE_DB_URL"` virou `supabase db push --remote="$SUPABASE_DB_URL"` (a mesma URL do banco; `--remote`
+  aceita referência do projeto, ramo ou URL);
+- `supabase functions deploy --project-ref "<ref>"` virou `supabase functions deploy --remote=<ref>`;
+- `supabase link --project-ref` ficou como está (o CLI não avisa nada sobre ele, e o passo não é fatal).
+
+Antes de trocar, a opção nova foi ensaiada com o CLI 3.8.0 numa base local descartável: aplica só o que falta, responde "up to date" quando
+não há nada pendente e uma migração com erro para o deploy (saída 1) sem deixar a migração pela metade. Depois o workflow foi rodado na mão
+(Actions, Deploy Supabase, Run workflow) para confirmar no GitHub.
