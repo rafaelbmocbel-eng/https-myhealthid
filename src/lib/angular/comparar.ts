@@ -25,6 +25,9 @@ export interface LinhaComparacao {
 
 const nomeDa = (id: string) => (id === 'sensor' ? 'Inclinação pelo sensor do celular' : nomeDoResultado(id) ?? id);
 
+/** O mesmo nome que as tabelas de comparação usam para a medida de id `id`. */
+export const nomeDaMedidaSalva = nomeDa;
+
 // Só mostra a variação numérica, sem dizer "melhorou" ou "piorou": não há referência
 // publicada no app para classificar os ângulos, e o número não traz o lado (o lado vem no
 // texto e em `sentido` de cada avaliação). Se o lado mudou entre as duas, subtrair os números
@@ -286,6 +289,34 @@ const MEDIDAS_COM_REFERENCIA_NOVA: readonly { id: string; desde: number; oQue: s
 ];
 
 const temMedida = (p: PosicaoParaComparar, id: string) => p.medidas.some((m) => m.id === id || m.id === `${id}-cm`);
+
+const referenciaDaMedida = (medidaId: string) => MEDIDAS_COM_REFERENCIA_NOVA.find((m) => medidaId === m.id || medidaId === `${m.id}-cm`);
+
+/** A medida mudou de ponto de referência numa versão dos pontos posterior à desta avaliação (ela foi marcada "do jeito antigo"). */
+export function temReferenciaAntiga(medidaId: string, versao: number | null | undefined): boolean {
+  const ref = referenciaDaMedida(medidaId);
+  return !!ref && typeof versao === 'number' && versao < ref.desde;
+}
+
+export interface MudancaDeReferencia {
+  /** "o desnível dos ombros foi marcado": o que a frase de aviso descreve. */
+  oQue: string;
+  /** Como eram os pontos na avaliação de versão antiga e na de versão nova. */
+  antes: string;
+  agora: string;
+}
+
+/**
+ * A medida foi marcada com referências diferentes nas duas versões dos pontos? Só diz que sim quando as duas versões são conhecidas
+ * e a mudança dessa medida fica entre elas (a mesma regra do aviso da comparação entre sessões); não julga qual é melhor.
+ */
+export function mudancaDeReferencia(medidaId: string, versaoA: number | null | undefined, versaoB: number | null | undefined): MudancaDeReferencia | null {
+  const ref = referenciaDaMedida(medidaId);
+  if (!ref || typeof versaoA !== 'number' || typeof versaoB !== 'number' || versaoA === versaoB) return null;
+  const velha = Math.min(versaoA, versaoB), nova = Math.max(versaoA, versaoB);
+  if (!(velha < ref.desde && ref.desde <= nova)) return null;
+  return { oQue: ref.oQue, antes: ref.antes, agora: ref.agora };
+}
 
 /**
  * As duas posições foram gravadas com definições diferentes dos pontos. Só avisa quando a medida existe nas duas (é aí que há uma

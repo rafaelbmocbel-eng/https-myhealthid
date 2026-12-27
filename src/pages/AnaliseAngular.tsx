@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Camera, ClipboardCheck, Columns2, Copy, FileDown, Film, ImageDown, Instagram, Loader2, Ruler, SkipForward, Sparkles, X } from 'lucide-react';
+import { BarChart3, Camera, ClipboardCheck, Columns2, Copy, FileDown, Film, ImageDown, Instagram, Loader2, Ruler, SkipForward, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '@/components/AppLayout';
 import { PageHeader } from '@/components/ui/page-header';
@@ -16,6 +16,7 @@ import ComparadorFotos, { type ExtrasDaArte } from '@/components/angular/Compara
 import ExportarSocialDialog from '@/components/angular/ExportarSocialDialog';
 import { CartaoDasMedidas } from '@/components/angular/CartaoDasMedidas';
 import AnaliseLivre from '@/components/angular/AnaliseLivre';
+import AnaliseEstatistica from '@/components/angular/AnaliseEstatistica';
 import { EditorDaFoto } from '@/components/angular/EditorDaFoto';
 import LaudoPorRegiao, { type PosicaoDoLaudo } from '@/components/angular/LaudoPorRegiao';
 import ResumoSessao, { SeletorDeAnterior, TabelaComparacao, TextoDaMedida } from '@/components/angular/ResumoSessao';
@@ -50,11 +51,12 @@ import type { Landmark } from '@/lib/angular/pose';
 const nf = (n: number, d = 1) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
 const UNIDADES_PRUMO: { id: UnidadePrumo; nome: string }[] = [{ id: 'graus', nome: 'Graus' }, { id: 'cm', nome: 'cm' }, { id: 'pct', nome: '% da altura' }];
 
-type ModoDaPagina = 'foto' | 'livre' | 'marcha';
+type ModoDaPagina = 'foto' | 'livre' | 'marcha' | 'estatistica';
 const MODOS: { id: ModoDaPagina; rotulo: string; Icone: typeof Camera }[] = [
   { id: 'foto', rotulo: 'Postura em foto', Icone: Camera },
   { id: 'livre', rotulo: 'Análise livre', Icone: Ruler },
   { id: 'marcha', rotulo: 'Análise em vídeo', Icone: Film },
+  { id: 'estatistica', rotulo: 'Análise estatística · modo POSTURAL', Icone: BarChart3 },
 ];
 
 type ModoDeVideo = 'ponto' | 'auto' | 'corrida';
@@ -74,7 +76,7 @@ export default function AnaliseAngular() {
   const [sp, setSp] = useSearchParams();
   const pacienteId = sp.get('paciente') || '';
   const modoDaUrl = sp.get('modo');
-  const modoAnalise: ModoDaPagina = modoDaUrl === 'marcha' || modoDaUrl === 'livre' ? modoDaUrl : 'foto';
+  const modoAnalise: ModoDaPagina = modoDaUrl === 'marcha' || modoDaUrl === 'livre' || modoDaUrl === 'estatistica' ? modoDaUrl : 'foto';
   const { data: lista = [] } = usePacientesLista(user?.id);
   const { data: paciente } = usePacienteDosagem(pacienteId || null);
 
@@ -308,7 +310,7 @@ export default function AnaliseAngular() {
           )}
         </div>
 
-        <div role="tablist" aria-label="Tipo de análise" className="grid grid-cols-3 gap-1.5 rounded-2xl bg-muted/60 p-1.5">
+        <div role="tablist" aria-label="Tipo de análise" className="grid grid-cols-2 gap-1.5 rounded-2xl bg-muted/60 p-1.5 sm:grid-cols-4">
           {MODOS.map(({ id, rotulo, Icone }) => (
             <button key={id} type="button" role="tab" aria-selected={modoAnalise === id} onClick={() => mudarModo(id)}
               className={cn('flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2.5 text-center text-xs font-semibold leading-tight transition-all sm:flex-row sm:gap-2 sm:px-3 sm:text-sm', modoAnalise === id ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
@@ -329,6 +331,8 @@ export default function AnaliseAngular() {
           </div>
         ) : modoAnalise === 'livre' ? (
           <AnaliseLivre livre={livre} visao={visaoLivre} paciente={paciente} estilo={estilo} aoMudarEstilo={mudarEstilo} aoAbrirArte={abrirArteDaLivre} />
+        ) : modoAnalise === 'estatistica' ? (
+          <AnaliseEstatistica pacienteId={pacienteId} nomeDoPaciente={paciente?.nome} agoraInicial={sp.get('agora') || undefined} />
         ) : comparando ? (
           <div ref={comparadorRef} className="mx-auto w-full max-w-4xl scroll-mt-20">
             <ComparadorFotos

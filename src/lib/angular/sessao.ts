@@ -356,11 +356,15 @@ export interface NotaDeAnalise {
   id: string;
   created_at: string;
   dados_extras: unknown;
+  /** Quem fez a nota; só vem quando a consulta pede a coluna (a exclusão e os avisos de "feita por outro profissional" dependem disso). */
+  terapeuta_id?: string | null;
 }
 
 export interface PosicaoNaSessao extends PosicaoParaComparar {
   posicao: PosicaoDaNota;
   notaId: string;
+  /** Profissional que salvou a posição; ausente quando a consulta não trouxe a coluna. */
+  terapeutaId?: string;
   criadaEm: string;
   nivelGraus: number | null;
   metodo: MetodoAnalise | null;
@@ -398,6 +402,7 @@ function montarSessao(id: string, itens: Item[]): SessaoAgrupada {
       posicao, notaId: nota.id, criadaEm: nota.created_at, medidas: dados.medidas, nivelGraus: dados.nivelGraus,
       metodo: dados.metodo, pontosAjustados: dados.pontosAjustados, ordem: dados.sessao?.ordem ?? null, versaoDosPontos: dados.versaoDosPontos,
       ...(dados.foto ? { foto: dados.foto } : {}),
+      ...(nota.terapeuta_id ? { terapeutaId: nota.terapeuta_id } : {}),
     };
   }
   let inicio: { iso: string; t: number } | null = null;

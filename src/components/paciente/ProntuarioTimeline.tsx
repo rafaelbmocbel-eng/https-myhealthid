@@ -19,6 +19,8 @@ import {
   Edit3, Save, X, Mic, Trash2, TrendingUp, Zap, Ruler, HeartPulse,
 } from 'lucide-react';
 import type { NotaProntuario } from '@/hooks/useNotasProntuario';
+import { sessaoDaNota } from '@/lib/angular/excluirAvaliacao';
+import ExcluirAvaliacaoDoRegistro from '@/components/paciente/ExcluirAvaliacaoDoRegistro';
 
 const TIPO_CONFIG: Record<string, { icon: React.ReactNode; gradient: string; label: string; order: number }> = {
   myid_resposta: {
@@ -140,6 +142,7 @@ export default function ProntuarioTimeline({ notas, isLoading, pacienteNome }: P
   const [editText, setEditText] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [avaliacaoAlvo, setAvaliacaoAlvo] = useState<{ pacienteId: string; sessaoId: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -165,6 +168,13 @@ export default function ProntuarioTimeline({ notas, isLoading, pacienteNome }: P
     } finally {
       setSavingEdit(false);
     }
+  };
+
+  // Registro de avaliação postural por foto (posição ou laudo): o lixinho apaga a avaliação inteira, com as fotos. Os demais, um a um.
+  const pedirExclusao = (nota: NotaProntuario) => {
+    const sessaoId = sessaoDaNota(nota);
+    if (sessaoId) setAvaliacaoAlvo({ pacienteId: nota.paciente_id, sessaoId });
+    else setDeleteTarget(nota.id);
   };
 
   const handleDeleteNote = async () => {
@@ -336,7 +346,7 @@ export default function ProntuarioTimeline({ notas, isLoading, pacienteNome }: P
                                   size="sm"
                                   variant="ghost"
                                   className="h-7 w-7 p-0 rounded-lg opacity-40 hover:opacity-100 hover:text-destructive transition-all"
-                                  onClick={() => setDeleteTarget(nota.id)}
+                                  onClick={() => pedirExclusao(nota)}
                                   title="Excluir registro"
                                 >
                                   <Trash2 className="icon-sm" />
@@ -380,6 +390,10 @@ export default function ProntuarioTimeline({ notas, isLoading, pacienteNome }: P
             </div>
           ))}
       </div>
+
+      {avaliacaoAlvo && (
+        <ExcluirAvaliacaoDoRegistro pacienteId={avaliacaoAlvo.pacienteId} sessaoId={avaliacaoAlvo.sessaoId} notas={notas} aoFechar={() => setAvaliacaoAlvo(null)} />
+      )}
 
       {/* Delete confirmation dialog */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>

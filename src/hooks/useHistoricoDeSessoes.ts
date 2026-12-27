@@ -13,16 +13,16 @@ export const LIMITE_DO_HISTORICO = 300;
  * (e o descarte das notas de vídeo, que não têm vista) acontece aqui no navegador.
  */
 export function useHistoricoDeSessoes(pacienteId: string) {
-  const { data = [], isLoading } = useQuery({
+  const { data = [], isLoading, isError } = useQuery({
     queryKey: chaveDoHistorico(pacienteId),
     enabled: !!pacienteId,
     queryFn: async () => {
-      const { data: linhas, error } = await tabela('notas_prontuario').select('id, created_at, dados_extras')
+      const { data: linhas, error } = await tabela('notas_prontuario').select('id, created_at, dados_extras, terapeuta_id')
         .eq('paciente_id', pacienteId).eq('tipo', 'analise_angular').order('created_at', { ascending: false }).limit(LIMITE_DO_HISTORICO);
       if (error) throw error;
       return (linhas ?? []) as NotaDeAnalise[];
     },
   });
   const sessoes = useMemo(() => agruparPorSessao(data), [data]);
-  return { sessoes, carregando: isLoading };
+  return { sessoes, carregando: isLoading, erro: isError };
 }

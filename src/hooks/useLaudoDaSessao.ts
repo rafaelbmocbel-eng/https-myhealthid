@@ -82,7 +82,11 @@ export function useLaudoDaSessao(o: {
       if (error) throw error;
       return { id, dados };
     },
-    onSuccess: (nota) => { qc.setQueryData(chave(pacienteId, sessaoId), nota); },
+    onSuccess: (nota) => {
+      qc.setQueryData(chave(pacienteId, sessaoId), nota);
+      // A lista de avaliações (perfil e Análise estatística) mostra a situação do laudo: refaz para ela não ficar com o estado antigo.
+      if (pacienteId) void qc.invalidateQueries({ queryKey: ['exames-posturais', pacienteId] });
+    },
   });
 
   return { nota: consulta.data ?? null, carregando: consulta.isLoading, erroAoCarregar: consulta.isError, salvar };

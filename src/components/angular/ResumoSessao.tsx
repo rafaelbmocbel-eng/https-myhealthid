@@ -2,13 +2,14 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { FileDown, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { grau, variacaoTexto, type ComparacaoPosicao, type ComparacaoSessoes, type MedidaSalva } from '@/lib/angular/comparar';
+import { grau, variacaoTexto, type ComparacaoPosicao, type ComparacaoSessoes, type LinhaSessao, type MedidaSalva } from '@/lib/angular/comparar';
 import { textoParaExibir } from '@/lib/angular/leituraDasMedidas';
 import { nomeDoResultado } from '@/lib/angular/medidas';
-import { agruparPorRegiao } from '@/lib/angular/regioes';
+import { NOME_SEM_REGIAO, agruparPorRegiao, type GrupoDeRegiao } from '@/lib/angular/regioes';
 import { NOTA_MEMBROS_SUPERIORES, type GrupoMembroSuperior } from '@/lib/angular/relatorioSessao';
 import { dataDaSessao, rotuloDaSessao, type SessaoAgrupada } from '@/lib/angular/sessao';
 import { ROTULO_VISTA_SESSAO, type VistaSessao } from '@/lib/angular/tiposSessao';
+import { LEGENDA_DO_MARCADOR, ROTULO_DA_FAIXA, faixaDaVariacao } from '@/lib/angular/variacao';
 import type { EstadoDaAba } from '@/hooks/useSessaoPostural';
 import { DICA_COMPARAR, ROTULO_CONFIRMAR, ROTULO_PONTOS_ESTIMADOS, ehMedidaParaConfirmar } from '@/components/angular/textosSessao';
 
@@ -23,7 +24,30 @@ export function TextoDaMedida({ m, pontosEstimados = false }: { m: Pick<MedidaSa
   );
 }
 
-function LinhasDaPosicao({ c }: { c: ComparacaoPosicao }) {
+function LinhaDaComparacao({ l, marcador }: { l: LinhaSessao; marcador: boolean }) {
+  const faixa = marcador ? faixaDaVariacao(l.diferenca, l.unidade) : null;
+  return (
+    <tr className="border-t border-border/50 align-top">
+      <td className="py-1.5 pr-2">
+        {nomeDoResultado(l.id) ?? l.nome}
+        {l.explicacao && <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">{l.explicacao}</span>}
+      </td>
+      <td className="px-2">{grau(l.antes?.graus, l.antes?.unidade ?? l.depois?.unidade)}{l.sentidoAntes && <span className="block text-[10px] text-muted-foreground">{l.sentidoAntes.rotulo}</span>}</td>
+      <td className="px-2">{grau(l.depois?.graus, l.depois?.unidade ?? l.antes?.unidade)}{l.sentidoDepois && <span className="block text-[10px] text-muted-foreground">{l.sentidoDepois.rotulo}</span>}</td>
+      <td className="pl-2 font-medium">
+        {variacaoTexto(l.diferenca, l.unidade)}
+        {faixa && (
+          <span data-testid="faixa-da-variacao" data-faixa={faixa} className={cn('mt-0.5 block w-fit whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-medium', faixa === 'dentro_do_erro' ? 'bg-muted text-muted-foreground' : 'bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200')}>
+            {ROTULO_DA_FAIXA[faixa]}
+          </span>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+function LinhasDaPosicao({ c, agrupar, marcador }: { c: ComparacaoPosicao; agrupar: boolean; marcador: boolean }) {
+  const grupos: GrupoDeRegiao<LinhaSessao>[] = agrupar ? agruparPorRegiao(c.linhas) : [{ regiao: null, itens: c.linhas }];
   return (
     <div className="space-y-1.5" data-testid={`comparacao-${c.posicao}`}>
       <p className="text-xs font-semibold">{c.rotulo}</p>
@@ -32,16 +56,13 @@ function LinhasDaPosicao({ c }: { c: ComparacaoPosicao }) {
           <table className="w-full text-xs tabular-nums">
             <thead><tr className="text-left text-muted-foreground"><th className="py-1 pr-2 font-medium">Medida</th><th className="px-2 font-medium">Antes</th><th className="px-2 font-medium">Agora</th><th className="pl-2 font-medium">Variação</th></tr></thead>
             <tbody>
-              {c.linhas.map((l) => (
-                <tr key={l.id} className="border-t border-border/50 align-top">
-                  <td className="py-1.5 pr-2">
-                    {nomeDoResultado(l.id) ?? l.nome}
-                    {l.explicacao && <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">{l.explicacao}</span>}
-                  </td>
-                  <td className="px-2">{grau(l.antes?.graus, l.antes?.unidade ?? l.depois?.unidade)}{l.sentidoAntes && <span className="block text-[10px] text-muted-foreground">{l.sentidoAntes.rotulo}</span>}</td>
-                  <td className="px-2">{grau(l.depois?.graus, l.depois?.unidade ?? l.antes?.unidade)}{l.sentidoDepois && <span className="block text-[10px] text-muted-foreground">{l.sentidoDepois.rotulo}</span>}</td>
-                  <td className="pl-2 font-medium">{variacaoTexto(l.diferenca, l.unidade)}</td>
-                </tr>
+              {grupos.map((g) => (
+                <Fragment key={g.regiao?.id ?? 'sem-regiao'}>
+                  {agrupar && (
+                    <tr className="bg-muted/40"><th colSpan={4} scope="colgroup" className="px-1 py-1 text-left text-[11px] font-semibold text-muted-foreground">{g.regiao?.nome ?? NOME_SEM_REGIAO}</th></tr>
+                  )}
+                  {g.itens.map((l) => <LinhaDaComparacao key={l.id} l={l} marcador={marcador} />)}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -52,30 +73,38 @@ function LinhasDaPosicao({ c }: { c: ComparacaoPosicao }) {
   );
 }
 
-/** Comparação com a avaliação anterior, posição por posição. Mostra só números, lados e avisos neutros: nada de melhor ou pior. */
-export function TabelaComparacao({ comparacao }: { comparacao: ComparacaoSessoes }) {
+/**
+ * Comparação com a avaliação anterior, posição por posição. Mostra só números, lados e avisos neutros: nada de melhor ou pior.
+ * `agrupar`: as medidas por região, da cabeça aos pés. `marcador`: diz, em cada variação, se ela cabe no erro do método da foto (3°).
+ */
+export function TabelaComparacao({ comparacao, agrupar = false, marcador = false }: { comparacao: ComparacaoSessoes; agrupar?: boolean; marcador?: boolean }) {
   if (comparacao.posicoes.length === 0) return <p className="text-xs text-muted-foreground">Ainda não há medida para comparar.</p>;
   return (
     <div className="space-y-3">
-      {comparacao.posicoes.map((c) => <LinhasDaPosicao key={c.posicao} c={c} />)}
+      {comparacao.posicoes.map((c) => <LinhasDaPosicao key={c.posicao} c={c} agrupar={agrupar} marcador={marcador} />)}
       {comparacao.avisos.map((a) => <p key={a.texto} className="rounded-lg bg-muted/50 p-2 text-[11px] text-muted-foreground">{a.texto}</p>)}
+      {marcador && <p className="text-[11px] text-muted-foreground" data-testid="legenda-do-marcador">{LEGENDA_DO_MARCADOR}</p>}
       <p className="text-[11px] text-muted-foreground">O número não mostra o lado (direito ou esquerdo, anterior ou posterior, varo ou valgo, à frente ou atrás do fio): veja a leitura de cada avaliação. Se o lado mudou entre as avaliações, a variação não é calculada. {comparacao.textoNaoClassifica}</p>
     </div>
   );
 }
 
 /** Escolha da avaliação anterior: cada opção traz a data e quantas posições tem, para duas avaliações do mesmo dia não se confundirem. */
-export function SeletorDeAnterior({ sessoes, valor, aoMudar, rotulo = 'Avaliação anterior' }: {
+export function SeletorDeAnterior({ sessoes, valor, aoMudar, rotulo = 'Avaliação anterior', rotuloDe = rotuloDaSessao, marcarMaisRecente = true }: {
   sessoes: SessaoAgrupada[];
   /** Id escolhido; vazio = a mais recente da lista. */
   valor: string;
   aoMudar: (id: string) => void;
   rotulo?: string;
+  /** Texto de cada opção; o padrão é a data e a quantidade de posições. */
+  rotuloDe?: (s: SessaoAgrupada) => string;
+  /** Escreve "(mais recente)" na primeira opção; desligue quando a lista já tirou a mais recente. */
+  marcarMaisRecente?: boolean;
 }) {
   const efetivo = valor && sessoes.some((s) => s.id === valor) ? valor : (sessoes[0]?.id ?? '');
   return (
     <select value={efetivo} onChange={(e) => aoMudar(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm" aria-label={rotulo}>
-      {sessoes.map((s, i) => <option key={s.id} value={s.id}>{rotuloDaSessao(s)}{i === 0 ? ' (mais recente)' : ''}</option>)}
+      {sessoes.map((s, i) => <option key={s.id} value={s.id}>{rotuloDe(s)}{marcarMaisRecente && i === 0 ? ' (mais recente)' : ''}</option>)}
     </select>
   );
 }

@@ -21,6 +21,8 @@ vi.mock('@/lib/dosagem/db', () => ({
     return q;
   },
 }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { storage: { from: () => ({}) } } }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'ter-1' } }) }));
 vi.mock('@/hooks/useLaudoDaSessao', () => ({
   useFotosDoLaudo: (fotos?: Record<string, string>) => {
     h.fotosPedidas.push(fotos);
@@ -156,5 +158,93 @@ describe('Exames posturais no histórico: o profissional', () => {
     montar(false);
     expect(await screen.findByText(/Nenhuma avaliação postural por foto salva ainda/)).toBeInTheDocument();
     expect(screen.queryAllByTestId('avaliacao-postural')).toHaveLength(0);
+  });
+});
+
+describe('Exames posturais no histórico: evolução, comparação e exclusão (só para a equipe)', () => {
+  it('o cabeçalho leva à aba de evolução e comparação quando há avaliação', async () => {
+    h.laudos = []; h.analises = analises;
+    montar(false);
+    await avaliacoes();
+    expect(screen.getByRole('link', { name: /Evolução e comparação/ })).toHaveAttribute('href', '/analise-angular?paciente=p1&modo=estatistica');
+    expect(screen.getByRole('link', { name: /Nova avaliação/ })).toHaveAttribute('href', '/analise-angular?paciente=p1');
+  });
+
+  it('sem nenhuma avaliação não oferece a evolução', async () => {
+    montar(false);
+    await screen.findByText(/Nenhuma avaliação postural por foto salva ainda/);
+    expect(screen.queryByRole('link', { name: /Evolução e comparação/ })).toBeNull();
+  });
+
+  it('a avaliação aberta oferece comparar com outra (levando ela para "Agora") e excluir; fechada, nada disso aparece', async () => {
+    h.laudos = laudos; h.analises = analises;
+    montar(false);
+    const s1 = await avaliacaoDe('10/12/2026');
+    expect(within(s1).queryByRole('link', { name: /Comparar com outra avaliação/ })).toBeNull();
+    expect(within(s1).queryByRole('button', { name: 'Excluir avaliação' })).toBeNull();
+    fireEvent.click(within(s1).getByRole('button', { name: /Biofotogrametria · 10\/12\/2026/ }));
+    expect(within(s1).getByRole('link', { name: /Comparar com outra avaliação/ })).toHaveAttribute('href', '/analise-angular?paciente=p1&modo=estatistica&agora=s1');
+    expect(within(s1).getByRole('button', { name: 'Excluir avaliação' })).toBeEnabled();
+  });
+
+  it('com uma só avaliação com medidas não há com o que comparar, mas dá para excluir', async () => {
+    h.laudos = []; h.analises = [analises[0], analises[1]];
+    montar(false);
+    const [s1] = await avaliacoes();
+    fireEvent.click(within(s1).getByRole('button', { name: /Biofotogrametria/ }));
+    expect(within(s1).queryByRole('link', { name: /Comparar com outra avaliação/ })).toBeNull();
+    expect(within(s1).getByRole('button', { name: 'Excluir avaliação' })).toBeEnabled();
+  });
+
+  it('a avaliação em que só sobrou o laudo não tem comparação (não guarda medidas), mas pode ser excluída', async () => {
+    h.laudos = [laudos[1]]; h.analises = analises;
+    montar(false);
+    const s2 = await avaliacaoDe('12/12/2026');
+    fireEvent.click(within(s2).getByRole('button', { name: /Biofotogrametria · 12\/12\/2026/ }));
+    expect(within(s2).queryByRole('link', { name: /Comparar com outra avaliação/ })).toBeNull();
+    expect(within(s2).getByRole('button', { name: 'Excluir avaliação' })).toBeEnabled();
+  });
+
+  it('excluir pergunta antes, diz o que vai sumir e cancelar fecha sem apagar', async () => {
+    h.laudos = laudos; h.analises = analises;
+    montar(false);
+    const s1 = await avaliacaoDe('10/12/2026');
+    fireEvent.click(within(s1).getByRole('button', { name: /Biofotogrametria · 10\/12\/2026/ }));
+    fireEvent.click(within(s1).getByRole('button', { name: 'Excluir avaliação' }));
+    const alerta = within(s1).getByRole('alert');
+    expect(alerta).toHaveTextContent('Excluir a avaliação de 10/12/2026 (2 posições)?');
+    expect(alerta).toHaveTextContent('Vai apagar as medidas das 2 posições, a foto com as marcações e o laudo (já liberado ao cliente). Não dá para desfazer.');
+    expect(alerta).toHaveTextContent('O laudo já foi liberado: o cliente deixa de vê-lo no app.');
+    fireEvent.click(within(alerta).getByRole('button', { name: 'Cancelar' }));
+    expect(within(s1).queryByRole('alert')).toBeNull();
+    expect(within(s1).getByRole('button', { name: 'Excluir avaliação' })).toBeInTheDocument();
+  });
+
+  it('avaliação feita por outro profissional: o botão fica travado e diz o motivo', async () => {
+    h.laudos = []; h.analises = analises.map((n) => ({ ...n, terapeuta_id: 'ter-2' }));
+    montar(false);
+    const [s3] = await avaliacoes();
+    fireEvent.click(within(s3).getByRole('button', { name: /Biofotogrametria/ }));
+    expect(within(s3).getByRole('button', { name: 'Excluir avaliação' })).toBeDisabled();
+    expect(within(s3).getByText('Só quem fez a avaliação pode excluir. Esta foi feita por outro profissional da equipe.')).toBeInTheDocument();
+  });
+
+  it('a avaliação feita por você, quando as notas dizem quem fez, deixa excluir', async () => {
+    h.laudos = []; h.analises = analises.map((n) => ({ ...n, terapeuta_id: 'ter-1' }));
+    montar(false);
+    const [s3] = await avaliacoes();
+    fireEvent.click(within(s3).getByRole('button', { name: /Biofotogrametria/ }));
+    expect(within(s3).getByRole('button', { name: 'Excluir avaliação' })).toBeEnabled();
+  });
+
+  it('o cliente nunca vê evolução, comparação nem exclusão', async () => {
+    h.laudos = laudos; h.analises = analises;
+    montar(true);
+    const [botao] = await screen.findAllByRole('button', { name: /Avaliação postural por foto/ });
+    fireEvent.click(botao);
+    expect(screen.queryByRole('link', { name: /Evolução e comparação/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Comparar com outra avaliação/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Excluir avaliação/ })).toBeNull();
+    expect(h.tiposConsultados).not.toContain('analise_angular');
   });
 });

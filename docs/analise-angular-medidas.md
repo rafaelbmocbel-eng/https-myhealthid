@@ -690,3 +690,86 @@ pés, com uma faixa por região (seção seguinte).
   profissional em fotos reais (ver a seção 9).
 - Se a cifose e a lordose passarem a usar o método das tangentes (que tem faixas infantis publicadas), o número muda e as notas antigas
   deixam de ser comparáveis: só com decisão do Rafael.
+
+## 12. Análise estatística · modo POSTURAL: histórico, comparação, evolução e exclusão (27/12/2026)
+
+Pedido do Rafael: ver o histórico das avaliações por foto de cada cliente dentro da Análise angular, comparar uma avaliação com outra e poder
+excluir uma avaliação (três avaliações do mesmo cliente só apareciam em "exames complementares", sem comparação e sem como apagar). O desenho
+foi mostrado antes e aprovado ("Pode"). **Não mudou nada no banco:** tudo lê as notas `analise_angular` e `laudo_postural` que já existiam.
+
+### Onde fica
+
+- Quarta aba da Análise angular, **"Análise estatística · modo POSTURAL"** (`?modo=estatistica`; sem o resto da tela de foto). Usa o paciente
+  da barra de cima; sem paciente, só pede para escolher. `?agora=<id da sessão>` já deixa aquela avaliação em "Agora" na comparação (é o que
+  o botão "Comparar com outra avaliação" do cartão do perfil usa).
+- Três blocos, nesta ordem (`components/angular/AnaliseEstatistica.tsx`):
+  1. **Avaliações do cliente** (`ListaDeAvaliacoes`): da mais recente para a mais antiga, com miniatura da primeira foto guardada, as
+     posições feitas, "fotos guardadas / sem foto guardada", "pontos do método antigo", a situação do laudo e quem fez (você ou outro
+     profissional da equipe). "Ver" abre o mesmo detalhe do cartão do perfil (`DetalheDaAvaliacao`); "Excluir avaliação" está em cada linha.
+  2. **Comparar duas avaliações** (`ComparacaoDeAvaliacoes`): "Agora" (padrão: a mais recente) e "Antes" (padrão: a anterior à escolhida;
+     nunca a mesma). Uma posição por vez, medidas **da cabeça aos pés** (`agruparPorRegiao`), com o marcador de variação (abaixo).
+  3. **Evolução de uma medida** (`EvolucaoDaMedida` + `GraficoDeEvolucao`): gráfico e tabela de uma medida ao longo das avaliações.
+- O cartão "Avaliação postural (biofotogrametria)" do perfil continua com o mesmo texto e a mesma lista. Ganhou "Evolução e comparação"
+  (leva à aba), "Comparar com outra avaliação" (dentro da avaliação aberta, só com 2 ou mais avaliações com medidas) e "Excluir avaliação".
+  **Nada disso aparece para o cliente**: o app dele continua lendo só o laudo liberado e nunca pede as notas de análise.
+
+### Marcador da variação: "dentro de 3°" × "maior que 3°"
+
+- A comparação e a tabela da evolução marcam cada variação em graus com **"dentro de 3°"** (a diferença cabe no erro do método da foto) ou
+  **"maior que 3°"**. Em cm e % não há marcador (o erro de 3° é em graus). O limite é o mesmo `ERRO_DO_METODO_GRAUS` do laudo, inclusivo
+  (3,0° ainda é "dentro de 3°"; compara depois de arredondar a 1 casa, como o número aparece na tela).
+- **"Maior que 3°" não quer dizer que a postura mudou**, só que a diferença passou do erro do método. O texto da tela diz isso e pede para
+  conferir se as duas fotos foram feitas do mesmo jeito. O app continua **sem** dizer "melhorou" ou "piorou", sem cor de bom/ruim (cinza e
+  âmbar neutros) e sem prometer diagnóstico: a leitura clínica é do profissional.
+- Referência do 3°: segundo o PubMed, Heitz PH, Aubin-Fournier JF, Parent É, Fortin C. *Test-retest reliability of posture measurements in
+  adolescents with idiopathic scoliosis.* Spine J 2018;18(12):2247-2258, PMID 29746961, https://doi.org/10.1016/j.spinee.2018.05.006.
+
+### Regras da evolução (`lib/angular/evolucao.ts`)
+
+- Só entram medidas marcadas em **2 ou mais avaliações, na mesma posição** (uma medida de frente nunca se mistura com a de costas). O seletor
+  agrupa por região, da cabeça aos pés; a medida que aparece em mais avaliações vem escolhida.
+- `graus` guardado é só a grandeza; o **lado** vem de `sentido`/texto da medida. Medida que vale 0° quando alinhada (ombros, pelve, cabeça...) e
+  que tem lado em todas as avaliações vira um eixo com sinal: acima do 0° um lado, abaixo o outro, e a linha cruza o 0° quando o lado muda.
+  Com mais de dois lados diferentes, ou sem lado, o gráfico mostra só o tamanho do valor e o aviso diz que o lado está na tabela.
+- Medida cujo alinhado é 90° ou 180° (ângulos) plota o próprio valor com a faixa de ±3° em volta do ideal.
+- **Unidade diferente** da avaliação mais recente (graus × cm × %): o ponto fica fora do gráfico e aparece na tabela com o aviso. A tabela
+  deixa a "variação sobre a anterior" em branco quando o lado ou a unidade mudou, como a comparação já fazia.
+- **Referência diferente** (`mudancaDeReferencia`): ombros, pelve e cabeça tiveram a definição dos pontos trocada (`versao_pontos`). Entre duas
+  avaliações em lados opostos da troca, a tabela avisa "pontos com referência diferente" e que a diferença pode não refletir mudança real.
+  Ponto do método antigo aparece vazado no gráfico e com o selo "Pontos do método antigo".
+- O gráfico é SVG desenhado com a largura real da caixa (`ResizeObserver`, com padrão de 640 px onde ele não existe, como no jsdom): o texto
+  não encolhe no celular. Avaliações seguidas ficam à mesma distância, sem importar o intervalo de dias; os rótulos de data repetem a hora só
+  quando duas avaliações caem no mesmo dia, e o ano só quando a série passa de um ano.
+
+### Excluir avaliação (`lib/angular/excluirAvaliacao.ts`)
+
+- "Excluir avaliação" apaga **de uma vez** as notas de todas as posições, a nota do laudo e as **fotos com as marcações** guardadas na pasta
+  privada `exames-clientes/{paciente}/postural/{sessão}/`. É definitivo: não há lixeira. A confirmação diz o que vai sumir (posições, fotos,
+  laudo e, se já foi liberado, que o cliente deixa de vê-lo no app) e só então apaga.
+- **Só quem fez a avaliação pode apagar** (a regra do banco para `notas_prontuario` é "autor"): se qualquer nota da avaliação for de outro
+  profissional, o botão fica travado com a explicação e, no servidor, `planejarExclusao` recusa antes de mexer em qualquer coisa. Mudar isso
+  (o dono apagar a avaliação de qualquer um) exigiria mudar a regra do banco: não foi feito.
+- **Ordem, para não deixar foto solta** (`excluirAvaliacaoPostural`): lê as notas direto do banco → confere o autor → remove as fotos e **lista a
+  pasta de novo** (o `remove` do Storage não avisa quando a regra de acesso impede apagar um arquivo) → apaga todas as notas num comando só e
+  confere que o número de linhas apagadas é o esperado. Se algo falha no caminho, a avaliação continua na lista e dá para tentar de novo;
+  nenhuma nota é apagada antes de as fotos saírem.
+- **Lixinho do registro cronológico:** em registro de posição por foto (`analise_angular` com posição) ou de laudo postural, apaga a avaliação
+  **inteira** com as fotos (antes só apagava aquela nota e deixava as fotos soltas na pasta do cliente). A confirmação avisa que é a avaliação
+  toda. Os outros registros (vídeo, análise livre, resto do prontuário) continuam sendo apagados um a um, como antes.
+- Depois de qualquer tentativa (até a que falha) a tela atualiza as listas: histórico, cartão do perfil, registro cronológico e laudo aberto.
+- **Guarda do prontuário.** Excluir é decisão clínica e definitiva. Se o conselho profissional ou o contador/advogado da clínica pedirem prazo
+  de guarda, a alternativa é "arquivar" (esconder da lista, sem apagar). Ficou **fora** desta versão; é decisão do Rafael.
+
+### O que ficou de fora de propósito
+
+- PDF só da comparação entre duas avaliações; excluir uma única posição; marcha em vídeo nesta aba; dono apagar avaliação de outro profissional;
+  "arquivar" no lugar de excluir; reordenar a tela "Laudo por região" da cabeça aos pés (hoje ela é por posição, porque a chave gravada é
+  `posição:medida`).
+
+### Testes
+
+`angularAvaliacoes`, `angularVariacao`, `angularEvolucao`, `angularExcluirAvaliacao` (regras puras, a exclusão com Storage e banco falsos e
+`sessaoDaNota`), `angularResumoTabela` (opções `agrupar`/`marcador` da tabela de comparação e o seletor de avaliação),
+`analiseEstatisticaTela` (a aba inteira: lista, comparação, evolução e exclusão), `examesPosturaisCard` (cartão do perfil, com os botões só
+para a equipe), `prontuarioTimelineExcluirAvaliacao` (o lixinho do registro cronológico) e `laudoSalvaAtualizaLista` (salvar ou liberar o laudo
+refaz a lista de avaliações).
