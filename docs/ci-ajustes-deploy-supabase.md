@@ -48,29 +48,20 @@ Troque o passo "Deploy edge functions" por:
 Efeito: uma função com erro não impede as outras de serem publicadas, e o log diz qual falhou (o job ainda termina em falha se alguma
 falhou, para você notar).
 
-## 4. Importar dados a cada deploy (recomendo remover — decisão sua)
+## 4. Importar dados a cada deploy — REMOVIDO em 27/12/2026
 
-O passo "Import data (psql)" reaplica todo `supabase/data/*.sql` **a cada push** que toque `supabase/migrations`, `supabase/functions` ou
-`supabase/data`. Os dois arquivos (`import_pacientes.sql`, `import_agendamentos.sql`, ~200 registros de março a maio) começam com
-`ALTER TABLE ... DISABLE ROW LEVEL SECURITY` (em `pacientes`, `profiles` e `agendamentos`) e só reabilitam no fim, em autocommit. Dois efeitos:
+O passo "Import data (psql)" reaplicava todo `supabase/data/*.sql` **a cada push** que tocasse `supabase/migrations`,
+`supabase/functions` ou `supabase/data`. Os dois arquivos (`import_pacientes.sql`, `import_agendamentos.sql`, ~200 registros de março a
+maio) tinham sido importados uma vez, e o passo causava dois problemas:
 
-- por alguns segundos a segurança por linha dessas tabelas fica **desligada** para todos os usuários conectados (o usuário do `SUPABASE_DB_URL`
-  já ignora a RLS, então o `DISABLE` nem é necessário para o import funcionar). Medido no deploy de 26/10/2026 (run #269): ~15 s em
-  `agendamentos` e ~15 s em `pacientes` e `profiles`;
-- os `INSERT ... ON CONFLICT (id) DO NOTHING` **recriam** qualquer registro importado que tenha sido apagado depois (cliente excluído, consulta
-  removida): o que foi editado fica, o que foi apagado volta. (No run #269 todos os `INSERT` devolveram 0 linhas: nada foi recriado; houve erros de
-  chave estrangeira em agendamentos de clientes que já não existem.)
+- os `ALTER TABLE ... DISABLE ROW LEVEL SECURITY` (já retirados dos arquivos) deixavam a segurança por linha de `pacientes`, `profiles` e
+  `agendamentos` desligada por ~15 s a cada deploy (medido no deploy de 26/10/2026, run #269);
+- os `INSERT ... ON CONFLICT (id) DO NOTHING` **recriavam** qualquer registro importado que tivesse sido apagado depois (cliente excluído,
+  consulta removida): o que foi editado ficava, o que foi apagado voltava. Também davam erro de chave estrangeira em agendamentos de
+  clientes que já não existem (visto de novo no deploy de 27/12/2026).
 
-Como a migração do projeto antigo já terminou, o jeito seguro é **apagar o passo inteiro**: no editor do GitHub, em
-`.github/workflows/supabase-deploy.yml`, remova o bloco
-
-```yaml
-      - name: Import data (psql)
-        run: |
-          ...
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-```
-
-(e, se quiser, os arquivos de `supabase/data/`). Se preferir manter por enquanto, no mínimo troque o comando por
-`psql -1 -v ON_ERROR_STOP=1 "$SUPABASE_DB_URL" -f "$f"` (tudo numa transação: a RLS nunca fica desligada para os outros).
+**O que foi feito (decisão do Rafael, 27/12/2026):** o bloco `Import data (psql)` e o gatilho `supabase/data/**` saíram de
+`.github/workflows/supabase-deploy.yml`. O workflow agora só dispara com `supabase/migrations/**` ou `supabase/functions/**` (ou na mão) e
+faz: instalar o CLI, ligar o projeto, `db push` e publicar as funções. Os dois arquivos continuam em `supabase/data/`, mas **nada os
+aplica**. Se um dia for preciso importar de novo, rode à mão e numa transação só:
+`psql -1 -v ON_ERROR_STOP=1 "$SUPABASE_DB_URL" -f supabase/data/<arquivo>.sql`.

@@ -125,8 +125,9 @@ A revisão antes da publicação (um agente avulso e uma equipe de seis revisore
 **Passo "Import data (psql)" do deploy** (`.github/workflows/supabase-deploy.yml`): a cada push que toque migrações, funções ou
 `supabase/data`, ele reaplica `supabase/data/*.sql`. Esses arquivos desligavam a RLS de `pacientes`, `profiles` e `agendamentos`
 por ~15 s a cada deploy (e a deixariam desligada se a conexão caísse no meio). Eu tirei os `ALTER TABLE ... ROW LEVEL SECURITY` dos
-dois arquivos (o usuário do `SUPABASE_DB_URL` ignora a RLS). Ainda está pendente a decisão de **remover o passo** (ver
-`docs/ci-ajustes-deploy-supabase.md`, item 4), porque ele também recria cadastros importados que foram apagados depois.
+dois arquivos (o usuário do `SUPABASE_DB_URL` ignora a RLS). **Resolvido em 27/12/2026:** o Rafael decidiu **remover o passo** (ver
+`docs/ci-ajustes-deploy-supabase.md`, item 4), porque ele também recriava cadastros importados que tinham sido apagados depois. O deploy
+não aplica mais nada de `supabase/data`.
 
 **Corrigido em 03/11/2026** (migração `20261103120000_corrige_cadastro_paciente_autenticado.sql`, teste `08_cadastro_paciente_autenticado`):
 `salvar_cadastro_paciente_autenticado` (migração `20260525014333_*`) gravava colunas que não existem em produção

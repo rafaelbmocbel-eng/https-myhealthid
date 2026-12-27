@@ -186,7 +186,7 @@ medida:** não se sabe o volume nem o custo de nenhuma das três. Antes de reagi
 ## Ordem de publicação
 
 O workflow **Deploy Supabase** (`.github/workflows/supabase-deploy.yml`) dispara em push na `main` que mexa em
-`supabase/migrations/**`, `supabase/functions/**` ou `supabase/data/**` (e na mão, pelo botão "Run workflow"). Ele publica
+`supabase/migrations/**` ou `supabase/functions/**` (e na mão, pelo botão "Run workflow"). Ele publica
 **todas** as funções, sem teste no meio. Push que só mexe em `src/`, `docs/` e afins **não dispara** o workflow: só o site
 publica. O workflow não tem `concurrency` (ver `docs/ci-ajustes-deploy-supabase.md`): **espere cada execução terminar** (GitHub >
 Actions > Deploy Supabase, tudo verde) antes do próximo push, e **não deixe mais ninguém empurrar nada em paralelo**. **Não
