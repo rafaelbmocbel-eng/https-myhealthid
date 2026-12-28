@@ -82,7 +82,7 @@ export default function CaixaDoDia() {
     <section aria-label="Caixa do dia" className="space-y-3">
       {sessoesDoDia.isError && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-          <p className="min-w-0 flex-1">Não consegui carregar as sessões cobradas hoje. O “Recebido hoje” abaixo está sem elas e pode estar menor do que o real.</p>
+          <p className="min-w-0 flex-1">Não consegui carregar as sessões cobradas hoje. O “Recebido hoje” abaixo pode estar menor do que o real.</p>
           <Button size="sm" variant="outline" className="h-7 shrink-0 px-2 text-[11px]" disabled={sessoesDoDia.isFetching} onClick={() => sessoesDoDia.refetch()}>
             Tentar de novo
           </Button>

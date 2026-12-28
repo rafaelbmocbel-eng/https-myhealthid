@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { invalidarAsNotas } from '@/hooks/useNotasFiscais';
+import { CHAVE_DAS_MINHAS_VENDAS } from '@/hooks/useSessoesDasMinhasVendas';
 import { CHAVE_DO_CAIXA } from '@/hooks/useSessoesDoCaixa';
 import type {
   ArgumentosDaCobranca, CobrancaDaSessao, ListaDosAvisos, PacoteDoCliente,
@@ -68,6 +69,7 @@ export function useRegistrarCobranca() {
       queryClient.invalidateQueries({ queryKey: ['pacotes-sessoes'] });
       queryClient.invalidateQueries({ queryKey: ['patient-session-stats'] });
       queryClient.invalidateQueries({ queryKey: [CHAVE_DO_CAIXA] });
+      queryClient.invalidateQueries({ queryKey: [CHAVE_DAS_MINHAS_VENDAS] });
       queryClient.invalidateQueries({ queryKey: ['clinica-agenda'] });
       invalidarAsNotas(queryClient);
     },

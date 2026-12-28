@@ -51,7 +51,7 @@ O dinheiro do app mora em **dois lugares** e a lista lê os dois (ajuste de 28/1
 |---|---|
 | Menu › **Notas fiscais** (logo depois de "Minhas vendas"), rota `/notas-fiscais` (`?mes=AAAA-MM`) | A tela principal. |
 | Tela **Hoje** | Cartão "Notas fiscais de dezembro · Faltam 3 notas · R$ 1.500,00" (ícone âmbar, toque abre o mês). |
-| **Minhas vendas** e **Caixa do dia** | Etiqueta **Falta nota / Com nota / Não precisa** em cada cobrança paga, só para quem controla as notas (administrador ou quem atende sozinho). Ela **tomou o lugar** do botão "Emitir nota", que nunca funcionou (`integracao_pendente`) e foi apagado do código: em Minhas vendas desde o primeiro envio e na Caixa do dia desde 27/12/2026. **Minhas vendas** mostra só **vendas** (a sessão avulsa paga aparece em Notas fiscais, mas ainda não ali). A **Caixa do dia** mostra vendas **e** as sessões avulsas pagas hoje (desde 28/12/2026, ver `docs/cobranca-e-pacotes.md`), cada uma com a sua etiqueta. Tocar na etiqueta abre o mês da cobrança: da venda, pela `data_venda` (a mesma que o servidor usa); da sessão, pelo momento do recebimento. Na Caixa, a recepção continua sem ver nada de nota. Componente: `src/components/notas/EtiquetaDaNotaDaVenda.tsx`; regra de quem entra: `precisaDeNota` em `regras.ts`. |
+| **Minhas vendas** e **Caixa do dia** | Etiqueta **Falta nota / Com nota / Não precisa** em cada cobrança paga, só para quem controla as notas (administrador ou quem atende sozinho). Ela **tomou o lugar** do botão "Emitir nota", que nunca funcionou (`integracao_pendente`) e foi apagado do código: em Minhas vendas desde o primeiro envio e na Caixa do dia desde 27/12/2026. A **Caixa do dia** mostra vendas **e** as sessões avulsas pagas hoje (desde 28/12/2026, ver `docs/cobranca-e-pacotes.md`), cada uma com a sua etiqueta; **Minhas vendas** mostra vendas **e** as sessões avulsas pagas **do próprio profissional** no mês (também desde 28/12/2026), com a mesma etiqueta. Tocar na etiqueta abre o mês da cobrança: da venda, pela `data_venda` (a mesma que o servidor usa); da sessão, pelo momento do recebimento. Na Caixa, a recepção continua sem ver nada de nota. Componente: `src/components/notas/EtiquetaDaNotaDaVenda.tsx`; regra de quem entra: `precisaDeNota` em `regras.ts`. |
 
 O cartão da tela Hoje (`lembreteDeNotas`):
 
@@ -157,9 +157,10 @@ cobra a sessão pelo fluxo real `registrar_cobranca_sessao`):
 - Dados: `src/hooks/useNotasFiscais.ts` (React Query; só consulta para o administrador/solo), `src/hooks/useEhDonoFiscal.ts`.
   Quem mexe em dinheiro refaz a lista na hora (`invalidarAsNotas`): `useRegistrarCobranca`, **Financeiro › A receber** e o lote do convênio.
 - Telas: `src/pages/NotasFiscais.tsx`, `src/components/notas/*`, `src/components/hoje/NotasFiscaisNaHoje.tsx`; a etiqueta fica em
-  `src/pages/MinhasVendas.tsx`, `src/components/clinica/CaixaDoDia.tsx` e `src/components/clinica/LinhaDaSessaoNoCaixa.tsx`.
-- Testes: `notasFiscaisRegras`, `notasFiscaisXlsx`, `notasFiscaisTela`, `notasFiscaisNaHoje`, `minhasVendasNotas`, `caixaDoDiaNotas`,
-  `caixaDoDiaSessoes`,
+  `src/pages/MinhasVendas.tsx`, `src/components/clinica/LinhaDaSessaoEmMinhasVendas.tsx`, `src/components/clinica/CaixaDoDia.tsx` e
+  `src/components/clinica/LinhaDaSessaoNoCaixa.tsx`.
+- Testes: `notasFiscaisRegras`, `notasFiscaisXlsx`, `notasFiscaisTela`, `notasFiscaisNaHoje`, `minhasVendasNotas`, `minhasVendasSessoes`,
+  `caixaDoDiaNotas`, `caixaDoDiaSessoes`,
   `barraDeBaixoProfissional` (item do menu só para quem controla as notas) em `src/test/`.
 
 ## O que ficou de fora de propósito

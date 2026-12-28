@@ -15,15 +15,19 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import BotaoEnviarCobranca from '@/components/clinica/BotaoEnviarCobranca';
+import LinhaDaSessaoEmMinhasVendas from '@/components/clinica/LinhaDaSessaoEmMinhasVendas';
 import EtiquetaDaNotaDaVenda from '@/components/notas/EtiquetaDaNotaDaVenda';
 import { useEhDonoFiscal } from '@/hooks/useEhDonoFiscal';
 import { useAnotacoesDasVendas } from '@/hooks/useNotasFiscais';
+import { CHAVE_DAS_MINHAS_VENDAS, useSessoesDasMinhasVendas } from '@/hooks/useSessoesDasMinhasVendas';
 import { precisaDeNota, situacaoDaVenda } from '@/lib/notasFiscais/regras';
 import VendaRapidaDialog, { type AlvoDaVenda } from '@/components/clinica/VendaRapidaDialog';
 import { FORMAS_PAGAMENTO, mensagemDeErro, reais } from '@/lib/clinica/agendaClinica';
+import { resumoDeOndeVeio } from '@/lib/clinica/caixaDoDia';
 import {
   contaComoVenda, intervaloDoMes, resumirVendas, variacao, type VendaDoMes,
 } from '@/lib/vendas/resumoDoMes';
+import { ehSessao, juntarVendasESessoes } from '@/lib/vendas/sessoesNasVendas';
 import { cn } from '@/lib/utils';
 
 const ROTULO_STATUS: Record<string, string> = {
@@ -50,8 +54,8 @@ export default function MinhasVendas() {
   const inicioAnterior = subMonths(inicio, 1);
   const ehMesAtual = isSameMonth(mes, new Date());
 
-  const { data: vendas = [], isLoading } = useQuery({
-    queryKey: ['minhas-vendas', user?.id, inicio.toISOString()],
+  const { data: vendas = [], isLoading: carregandoVendas } = useQuery({
+    queryKey: [CHAVE_DAS_MINHAS_VENDAS, user?.id, inicio.toISOString()],
     enabled: !!user,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -65,6 +69,10 @@ export default function MinhasVendas() {
       return (data ?? []) as unknown as VendaDoMes[];
     },
   });
+
+  const sessoesCobradas = useSessoesDasMinhasVendas(inicioAnterior, fim);
+  const { data: sessoes = [] } = sessoesCobradas;
+  const isLoading = carregandoVendas || sessoesCobradas.isLoading;
 
   const { data: clientes = [] } = useQuery({
     queryKey: ['minhas-vendas-clientes', user?.id],
@@ -81,19 +89,25 @@ export default function MinhasVendas() {
     },
   });
 
-  const doMes = useMemo(() => vendas.filter((v) => new Date(v.data_venda) >= inicio), [vendas, inicio]);
+  // A sessão avulsa já paga entra como uma venda paga: o mês, o ticket médio, o "por serviço" e a comparação contam as duas.
+  const linhas = useMemo(() => juntarVendasESessoes(vendas, sessoes), [vendas, sessoes]);
+  const doMes = useMemo(() => linhas.filter((v) => new Date(v.data_venda) >= inicio), [linhas, inicio]);
   const resumo = useMemo(() => resumirVendas(doMes), [doMes]);
+  const ondeVeio = resumoDeOndeVeio(
+    doMes.filter((l) => !ehSessao(l) && contaComoVenda(l.status)).length,
+    doMes.filter(ehSessao).length,
+  );
   const donoFiscal = useEhDonoFiscal();
   const { data: notas } = useAnotacoesDasVendas(useMemo(() => doMes.filter(precisaDeNota).map((v) => v.id), [doMes]));
 
   // No mês corrente, compara com o mês anterior até o mesmo dia; nos meses fechados, mês inteiro contra mês inteiro.
   const resumoAnterior = useMemo(() => {
     const limite = ehMesAtual ? subMonths(new Date(), 1) : inicio;
-    return resumirVendas(vendas.filter((v) => {
+    return resumirVendas(linhas.filter((v) => {
       const d = new Date(v.data_venda);
       return d < inicio && d <= limite;
     }));
-  }, [vendas, inicio, ehMesAtual]);
+  }, [linhas, inicio, ehMesAtual]);
 
   const totalMes = resumo.recebido + resumo.aReceber;
   const totalAnterior = resumoAnterior.recebido + resumoAnterior.aReceber;
@@ -129,7 +143,7 @@ export default function MinhasVendas() {
       return;
     }
     toast({ title: 'Pagamento confirmado ✅' });
-    qc.invalidateQueries({ queryKey: ['minhas-vendas'] });
+    qc.invalidateQueries({ queryKey: [CHAVE_DAS_MINHAS_VENDAS] });
   };
 
   return (
@@ -155,11 +169,20 @@ export default function MinhasVendas() {
           <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
         ) : (
           <>
+            {sessoesCobradas.isError && (
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+                <p className="min-w-0 flex-1">Não consegui carregar as sessões cobradas deste mês. Os valores abaixo podem estar menores do que o real.</p>
+                <Button size="sm" variant="outline" className="h-7 shrink-0 px-2 text-[11px]" disabled={sessoesCobradas.isFetching} onClick={() => sessoesCobradas.refetch()}>
+                  Tentar de novo
+                </Button>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" aria-label="Resumo do mês">
               <Kpi rotulo="Vendido no mês" valor={reais(totalMes)} destaque />
               <Kpi rotulo="Recebido" valor={reais(resumo.recebido)} />
               <Kpi rotulo="A receber" valor={reais(resumo.aReceber)} />
-              <Kpi rotulo="Vendas · ticket médio" valor={`${resumo.quantidade} · ${reais(resumo.ticketMedio)}`} />
+              <Kpi rotulo="Vendas · ticket médio" valor={`${resumo.quantidade} · ${reais(resumo.ticketMedio)}`} nota={ondeVeio} />
             </div>
 
             <p className="text-xs text-muted-foreground flex items-center gap-1.5">
@@ -173,7 +196,7 @@ export default function MinhasVendas() {
                   <span className={cn('font-semibold', delta >= 0 ? 'text-emerald-700' : 'text-destructive')}>
                     {delta >= 0 ? '+' : ''}{delta}%
                   </span>
-                  {ehMesAtual ? 'em relação ao mês passado até o mesmo dia' : 'em relação ao mês anterior'}
+                  {ehMesAtual ? 'em relação ao mês passado até o mesmo dia' : 'em relação ao mês anterior'}{' '}
                   ({reais(totalAnterior)})
                 </>
               )}
@@ -200,13 +223,23 @@ export default function MinhasVendas() {
               <h2 className="text-sm font-semibold">Vendas do mês</h2>
               {doMes.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground border rounded-xl border-dashed text-sm">
-                  Nenhuma venda neste mês. Toque em “Nova venda” para registrar.
+                  Nenhuma venda ou sessão cobrada neste mês. Toque em “Nova venda” para registrar.
                 </div>
               ) : doMes.map((v) => {
+                if (ehSessao(v)) {
+                  return (
+                    <LinhaDaSessaoEmMinhasVendas
+                      key={`sessao-${v.id}`}
+                      linha={v}
+                      mostrarNota={donoFiscal && !!notas && precisaDeNota(v)}
+                      nota={notas?.get(v.id)}
+                    />
+                  );
+                }
                 const daClinica = !!v.clinica_id;
                 const pelaRecepcao = daClinica && !!v.registrado_por && v.registrado_por !== user?.id;
                 return (
-                  <div key={v.id} className={cn('flex items-start gap-3 p-3 rounded-lg border', !contaComoVenda(v.status) && 'opacity-60')}>
+                  <div key={`venda-${v.id}`} className={cn('flex items-start gap-3 p-3 rounded-lg border', !contaComoVenda(v.status) && 'opacity-60')}>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold truncate">{v.servico}</p>
                       <p className="text-[11px] text-muted-foreground">
@@ -276,17 +309,18 @@ export default function MinhasVendas() {
       <VendaRapidaDialog
         alvo={alvo}
         onClose={() => setAlvo(null)}
-        onSalvo={() => qc.invalidateQueries({ queryKey: ['minhas-vendas'] })}
+        onSalvo={() => qc.invalidateQueries({ queryKey: [CHAVE_DAS_MINHAS_VENDAS] })}
       />
     </AppLayout>
   );
 }
 
-function Kpi({ rotulo, valor, destaque }: { rotulo: string; valor: string; destaque?: boolean }) {
+function Kpi({ rotulo, valor, destaque, nota }: { rotulo: string; valor: string; destaque?: boolean; nota?: string | null }) {
   return (
     <div className={cn('rounded-xl border p-3', destaque && 'bg-primary/5 border-primary/30')}>
       <p className="text-[11px] text-muted-foreground">{rotulo}</p>
       <p className="text-base font-bold mt-0.5 break-words">{valor}</p>
+      {nota && <p className="text-[10px] text-muted-foreground">{nota}</p>}
     </div>
   );
 }

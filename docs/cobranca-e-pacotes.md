@@ -55,10 +55,11 @@ financeiro do perfil do cliente (`?abrir=financeiro`).
 `meu_pacote()` mostra nome, saldo, validade e quem vendeu. "Quero renovar" chama `pedir_renovacao_pacote()`, que **só avisa o
 profissional** (notificação) e não cobra nada.
 
-## Onde o dinheiro da sessão aparece (Caixa do dia e Agenda da clínica)
+## Onde o dinheiro da sessão aparece (Caixa do dia, Agenda da clínica e Minhas vendas)
 
-Migração `supabase/migrations/20261228130000_caixa_do_dia_com_as_sessoes_cobradas.sql` (o jeito de reverter está no cabeçalho).
-Antes dela, a sessão avulsa paga na hora ficava só na própria sessão: a **Caixa do dia** lia apenas as vendas e a **Agenda da clínica**
+Migrações `supabase/migrations/20261228130000_caixa_do_dia_com_as_sessoes_cobradas.sql` (Caixa e Agenda) e
+`supabase/migrations/20261228140000_minhas_vendas_com_as_sessoes_cobradas.sql` (Minhas vendas); o jeito de reverter está no cabeçalho de cada uma.
+Antes delas, a sessão avulsa paga na hora ficava só na própria sessão: a **Caixa do dia** lia apenas as vendas e a **Agenda da clínica**
 seguia dizendo "Sem venda" com o botão "Receber", o que convidava a cobrar o mesmo atendimento duas vezes.
 
 - **Caixa do dia** (administrador e recepção): a sessão avulsa cobrada na hora entra na lista, em **Recebido hoje** e nos valores por
@@ -87,7 +88,23 @@ seguia dizendo "Sem venda" com o botão "Receber", o que convidava a cobrar o me
   tocar na etiqueta é o do recebimento, o mesmo que o controle de notas usa.
 - **Se a lista das sessões falhar**, a tela mostra uma faixa âmbar ("Não consegui carregar as sessões cobradas hoje…", com **Tentar de
   novo**) e mantém as vendas, em vez de exibir um total menor como se estivesse certo.
-- **Minhas vendas** (profissional e quem atende sozinho) tem a mesma lacuna: ainda mostra só vendas. **Não foi mexido** nesta etapa.
+- **Minhas vendas** (cada profissional e quem atende sozinho) mostra, na lista do mês, as sessões avulsas já pagas **do próprio profissional**,
+  misturadas às vendas da mais nova para a mais antiga. Valem as mesmas escolhas do Caixa: convênio, "sem cobrança", sessão de pacote,
+  "a receber" e valor zero ficam de fora (a regra é a mesma `_sessao_no_caixa()`), a linha é só para ver (selo **Pago**, sem número, sem
+  "Confirmar", sem cancelar) e a etiqueta da nota aparece só para quem controla as notas.
+  - **`minhas_sessoes_cobradas(p_inicio, p_fim)`** (qualquer pessoa logada; só devolve as sessões de `terapeuta_id = auth.uid()`, então a
+    recepção e o cliente do portal recebem lista vazia) devolve até 1.000 linhas do período, da mais nova para a mais antiga. O período é de
+    até 70 dias (a tela pede o mês escolhido e o anterior, para comparar) e conta pelo momento do recebimento (`data_recebimento`, ou o dia
+    da sessão se faltar), o mesmo mês do controle de notas. Período vazio, invertido ou maior que 70 dias dá `periodo_invalido`; sem login, `sem_login`.
+  - Cada linha diz se a cobrança foi **registrada por outra pessoa** (`sessoes_cobranca_registro.registrado_por` diferente do profissional,
+    como a recepção ou o administrador). Nesse caso a tela escreve "Registrada por outra pessoa da equipe". Cobranças antigas, sem
+    registro, aparecem sem essa frase.
+  - **As contas do mês contam as sessões**: "Vendido no mês", "Recebido", "Vendas · ticket médio" (com a linha "2 vendas + 2 sessões", só quando
+    há sessão), "Por serviço" (as sessões ficam sob **Sessão avulsa**) e a comparação com o mês passado. **A receber** continua só de vendas.
+  - Cobrar de novo o mesmo atendimento já era recusado nos dois sentidos (`ja_registrada` e `atendimento_ja_cobrado`), então a lista não
+    tem como mostrar o mesmo dinheiro duas vezes.
+  - Se a lista das sessões falhar, a tela mostra a mesma faixa âmbar do Caixa ("Não consegui carregar as sessões cobradas deste mês…", com
+    **Tentar de novo**) e mantém as vendas. Quem cobra uma sessão (`useRegistrarCobranca`) faz a tela buscar de novo.
 
 ## Onde mudar o quê
 
@@ -98,12 +115,15 @@ seguia dizendo "Sem venda" com o botão "Receber", o que convidava a cobrar o me
 | O que entra no Caixa do dia, na Agenda e na trava de cobrança dupla | `_sessao_no_caixa()` numa nova migração (uma regra só para os três) |
 | Somas, ordem, formas de pagamento e texto da linha da sessão no caixa | `src/lib/clinica/caixaDoDia.ts` |
 | Leitura das sessões e a tela do caixa | `src/hooks/useSessoesDoCaixa.ts`, `src/components/clinica/CaixaDoDia.tsx`, `src/components/clinica/LinhaDaSessaoNoCaixa.tsx` |
+| A lista de sessões de Minhas vendas (período, quem vê, quem registrou) | `minhas_sessoes_cobradas()` numa nova migração |
+| Como a sessão entra na lista e nas contas de Minhas vendas, texto da linha | `src/lib/vendas/sessoesNasVendas.ts` |
+| Leitura das sessões e a tela de Minhas vendas | `src/hooks/useSessoesDasMinhasVendas.ts`, `src/pages/MinhasVendas.tsx`, `src/components/clinica/LinhaDaSessaoEmMinhasVendas.tsx` |
 | Telas | `src/components/cobranca/`, `src/components/hoje/PacotesECobrancas.tsx`, `src/components/paciente/MeuPacoteCard.tsx` |
 
 ## Pontos em aberto (decisão do Rafael)
 
 - Tabela de preços definida pelo administrador (hoje cada profissional guarda o seu).
-- Cancelar ou desfazer, com motivo, a cobrança de uma **sessão avulsa** (hoje o Caixa do dia só mostra) e mostrar essas sessões também em **Minhas vendas**.
+- Cancelar ou desfazer, com motivo, a cobrança de uma **sessão avulsa** (hoje o Caixa do dia e Minhas vendas só mostram).
 - Reembolso e "trocar de plano" não estão definidos para pacote vendido por aqui. O controle das notas fiscais das cobranças pagas
   (anotar número, "não precisa", planilha da contabilidade) está em `docs/notas-fiscais-controle.md`.
 
@@ -114,3 +134,8 @@ seguia dizendo "Sem venda" com o botão "Receber", o que convidava a cobrar o me
 - Caixa do dia com as sessões: banco `supabase/tests/database/53_caixa_do_dia_com_as_sessoes_cobradas.test.sql`; front
   `src/test/caixaDoDiaRegras.test.ts` (somas, ordem, formas, textos), `src/test/caixaDoDiaSessoes.test.tsx` (tela: administrador,
   recepção, etiqueta da nota, aviso quando a lista falha) e `src/test/caixaDoDiaNotas.test.tsx` (vendas e etiqueta da nota).
+- Minhas vendas com as sessões: banco `supabase/tests/database/54_minhas_vendas_com_as_sessoes_cobradas.test.sql` (quem vê o quê, limites do
+  período, ordem, teto, quem registrou, cobrança antiga sem a data de recebimento, cliente sem nome); front
+  `src/test/sessoesNasMinhasVendas.test.ts` (regras puras), `src/test/minhasVendasSessoes.test.tsx` (tela: lista, totais, comparação, período
+  pedido, buscar de novo ao confirmar ou criar uma venda, outra pessoa no mesmo aparelho, etiqueta da nota, aviso quando a lista falha),
+  `src/test/minhasVendasNotas.test.tsx` e `src/test/cobrancaAtualizaOCaixa.test.tsx` (a tela busca de novo depois de cobrar).

@@ -86,6 +86,7 @@ beforeEach(() => {
   ];
   h.rpc.mockReset();
   h.rpc.mockImplementation(async (nome: string, args: Args) => {
+    if (nome === 'minhas_sessoes_cobradas') return { data: [], error: null };
     if (nome !== 'notas_das_vendas') return { data: null, error: { message: `função inesperada: ${nome}` } };
     if (h.falhaNasNotas) return { data: null, error: { message: 'so_o_administrador' } };
     return { data: h.notas.filter((n) => (args.p_ids as string[]).includes(n.venda_id as string)), error: null };
@@ -141,14 +142,14 @@ describe('Minhas vendas: situação da nota de cada venda paga', () => {
     await screen.findByText('Ana Souza', { exact: false });
     expect(screen.queryByText('Falta nota')).toBeNull();
     expect(screen.queryByRole('button', { name: /Emitir nota/ })).toBeNull();
-    expect(h.rpc).not.toHaveBeenCalled();
+    expect(idsPedidos()).toEqual([]);
   });
 
   it('se o servidor falhar, a lista de vendas continua igual, só sem as etiquetas', async () => {
     h.falhaNasNotas = true;
     montar();
     await screen.findByText('Ana Souza', { exact: false });
-    await waitFor(() => expect(h.rpc).toHaveBeenCalled());
+    await waitFor(() => expect(idsPedidos().length).toBeGreaterThan(0));
     expect(screen.queryByText('Falta nota')).toBeNull();
     expect(within(linhaDe('Ana Souza')).getByText('Pago')).toBeInTheDocument();
   });
