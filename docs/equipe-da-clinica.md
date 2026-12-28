@@ -29,6 +29,7 @@ A busca global (`GlobalSearch`) **não** ganhou entrada para esta área, de prop
 | Toque num cartão da pessoa, rota `/equipe-da-clinica/:userId` (mantém o período escolhido) | Ficha da pessoa, com o **Combinado de pagamento**. |
 | Aviso "Pedir o aceite" ou botão **Pedir o aceite** na ficha, rota `/equipe-da-clinica/aceite-do-termo` (`?aba=`, `?filtro=`, `?prof=`) | Fila para pedir o aceite do termo pelo WhatsApp. |
 | Minha Clínica › **Acompanhar a equipe › Abrir a equipe** | Atalho para a visão geral. |
+| Minha Clínica, cartão logo abaixo do cabeçalho da clínica, **só para quem não é o administrador** | O **aviso ao profissional** sobre o que o administrador vê (seção "Aviso ao profissional", mais abaixo). |
 
 ## O que cada número quer dizer
 
@@ -157,6 +158,25 @@ quase todos os clientes ele ainda falta, e o administrador precisa ver **quem** 
 - "Pedido enviado" é **só um registro** (quem pediu, quando, canal) na tabela `clinica_pedidos_aceite`; some junto com o cliente.
   Navegadores só deixam abrir uma janela por toque, por isso a fila é um cliente por vez.
 
+## Aviso ao profissional (o que o administrador vê)
+
+O profissional (e a recepção) precisa saber o que a administração enxerga do trabalho de cada pessoa. O Rafael aprovou o texto em
+28/12/2026 ("Pode publicar o aviso") e ele é usado **sem mudar uma palavra**:
+
+> Quem administra a clínica vê, de cada profissional, só números do trabalho: consultas, clientes novos, avaliações e valores.
+> O conteúdo do prontuário não aparece.
+
+- **Onde aparece:** em Minha Clínica, num cartão logo abaixo do cabeçalho da clínica, **só para quem não é o administrador**
+  (`!equipe.clinica.sou_dono`). Quem entra por convite é levado para essa tela logo depois de aceitar. O administrador e quem
+  ainda não tem clínica não veem o cartão. Não há aviso extra na tela de convite: ela segue sozinha para Minha Clínica em menos
+  de 2 segundos, tempo curto demais para ler.
+- **Onde fica o texto:** `src/lib/equipeDaClinica/aviso.ts` (`AVISO_AO_PROFISSIONAL`); o cartão é
+  `src/components/clinica/AvisoAoProfissional.tsx`. É texto de privacidade: **só muda com o OK do Rafael**. O teste
+  `minhaClinicaAvisoAoProfissional.test.tsx` guarda o texto aprovado e quebra se alguém mexer nele.
+- **Não diz** que os dados são "para a clínica" (regra de LGPD do projeto; o teste também confere isso).
+- **O que o aviso cobre:** os números desta área (consultas, clientes novos, avaliações e valores) e nada do prontuário. Se a
+  área passar a mostrar outra coisa de cada pessoa, o aviso precisa ser revisto com o Rafael antes.
+
 ## Banco
 
 | Função / tabela | Quem | O que faz |
@@ -181,19 +201,21 @@ Migrações: `20261228150000_equipe_combinado_de_pagamento.sql`, `20261228160000
   interface `BancoDaEquipe`) e `src/hooks/useEhAdministradorDaClinica.ts`.
 - Telas: `EquipeDaClinica.tsx`, `EquipeDaPessoa.tsx`, `PedirAceiteDoTermo.tsx`; peças em `src/components/equipe/`.
 - Rotas em `src/App.tsx` (a de `aceite-do-termo` vem **antes** de `:userId`), item de menu em `useItensDoMenu.ts`
-  (`soParaAdministradorDaClinica`), atalho em `MinhaClinica.tsx`, mensagens de erro em `agendaClinica.ts`.
+  (`soParaAdministradorDaClinica`), atalho e aviso ao profissional em `MinhaClinica.tsx`, mensagens de erro em `agendaClinica.ts`.
 - Testes: `equipeDaClinica{Tipos,Periodos,Regras,Combinado,Aceite,Apresentacao}.test.ts` (regras), `equipeDaClinicaTela.test.tsx`
   (visão geral, atenção, período, erros, ficha, combinado, recepção), `equipeDaClinicaAceiteTela.test.tsx` (aceite do termo e
-  fila do WhatsApp), `minhaClinicaAtalhoDaEquipe.test.tsx` e os casos novos de `barraDeBaixoProfissional.test.tsx` (menu).
+  fila do WhatsApp), `minhaClinicaAtalhoDaEquipe.test.tsx`, `minhaClinicaAvisoAoProfissional.test.tsx` (aviso: texto exato, quem
+  vê e quem não vê) e os casos novos de `barraDeBaixoProfissional.test.tsx` (menu).
   Dados inventados em `src/test/helpers/equipeDaClinicaFixture.ts`. Mutação nas regras e telas: 104 alterações propositais, todas
   pegas por algum teste, exceto uma **equivalente** (`e.resto > 0` em `partesDoRecebido`: as sobras somam um número inteiro, então a
   condição nunca muda o resultado).
 
 ## Limites desta entrega (para o Rafael decidir)
 
-- **Aviso aos profissionais sobre o que o administrador vê** fica **de fora até o Rafael aprovar o texto** (texto jurídico não
-  se publica sem o OK dele). Rascunho: "Quem administra a clínica vê, de cada profissional, só números do trabalho: consultas,
-  clientes novos, avaliações e valores. O conteúdo do prontuário não aparece."
+- **Aviso aos profissionais sobre o que o administrador vê**: publicado em 28/12/2026 com o texto que o Rafael aprovou (seção
+  "Aviso ao profissional"). Ainda **não** aparece **antes** de a pessoa aceitar o convite: a tela de convite aceita sozinha e
+  leva a Minha Clínica. Se o Rafael quiser que a pessoa leia e confirme **antes de entrar**, é uma tela nova no fluxo do convite
+  e precisa de decisão do Rafael.
 - **Troca por indicações**: o app **não tem** um campo de "quem indicou" entre profissionais e clínica. Por isso a troca conta, por
   padrão, os **clientes novos** da pessoa no período contra uma meta mensal opcional, mais uma observação livre. Se o Rafael
   quiser outro jeito de registrar indicações, é preciso combinar antes.

@@ -102,6 +102,9 @@ atendimento, conforme a LGPD."
 - O administrador da clínica também pode **pedir o aceite em lote pelo WhatsApp** (tela "Pedir o aceite do termo", dentro de
   "Equipe da clínica"; ver `docs/equipe-da-clinica.md`). A mensagem é a mesma do pedido já existente e **não** diz que os dados
   são "para a clínica". O pedido só abre a conversa no aparelho de quem administra; o aceite continua sendo dado pelo cliente.
+- O profissional que não administra lê, em Minha Clínica, um **aviso** sobre o que quem administra vê do trabalho de cada
+  pessoa (só números; nada do prontuário). O texto foi aprovado pelo Rafael em 28/12/2026 e só muda com o OK do Rafael: ver
+  `docs/equipe-da-clinica.md` ("Aviso ao profissional").
 - Passar um cliente para outro profissional exige o termo atual (`clinica_passar_clientes`).
 - **Clientes novos** já entram aceitando o termo atual e vão direto para a equipe.
 - Mudar a versão do termo exige mudar também `termo_lgpd_atual_aceito` no banco (o teste `lgpdTermo` confere).

@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { PlanoGate } from '@/components/planos/PlanoGate';
 import { EnderecoDaClinica } from '@/components/clinica/EnderecoDaClinica';
 import { NomeDaClinica } from '@/components/clinica/NomeDaClinica';
+import { AvisoAoProfissional } from '@/components/clinica/AvisoAoProfissional';
 import { LocaisDaClinica } from '@/components/clinica/LocaisDaClinica';
 import { PassarClientes } from '@/components/clinica/PassarClientes';
 import { useMinhaClinica } from '@/hooks/useMinhaClinica';
@@ -178,6 +179,9 @@ export default function MinhaClinica() {
                 </div>
                 {equipe.clinica.sou_dono && <Badge className="gap-1"><Crown className="h-3 w-3" /> Administrador</Badge>}
               </Card>
+
+              {/* ── O que o administrador vê do trabalho de cada pessoa (texto aprovado pelo Rafael) ── */}
+              {!equipe.clinica.sou_dono && <AvisoAoProfissional />}
 
               {/* ── Nome da clínica (só o administrador muda) ── */}
               <NomeDaClinica equipe={equipe} />
