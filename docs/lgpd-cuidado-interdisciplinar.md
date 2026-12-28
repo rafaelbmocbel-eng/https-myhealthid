@@ -99,6 +99,9 @@ atendimento, conforme a LGPD."
   aceita o termo atualizado nesse momento. O aceite pode ser pelo portal (o perfil do cliente pede de novo quando o
   aceite é de versão antiga) ou registrado pelo profissional com o cliente ("Aceitou comigo agora", no perfil do
   cliente). O aceite grava em `termos_consentimento`, e o cliente entra na equipe sozinho.
+- O administrador da clínica também pode **pedir o aceite em lote pelo WhatsApp** (tela "Pedir o aceite do termo", dentro de
+  "Equipe da clínica"; ver `docs/equipe-da-clinica.md`). A mensagem é a mesma do pedido já existente e **não** diz que os dados
+  são "para a clínica". O pedido só abre a conversa no aparelho de quem administra; o aceite continua sendo dado pelo cliente.
 - Passar um cliente para outro profissional exige o termo atual (`clinica_passar_clientes`).
 - **Clientes novos** já entram aceitando o termo atual e vão direto para a equipe.
 - Mudar a versão do termo exige mudar também `termo_lgpd_atual_aceito` no banco (o teste `lgpdTermo` confere).

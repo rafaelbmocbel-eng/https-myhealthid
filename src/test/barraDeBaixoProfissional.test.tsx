@@ -105,6 +105,17 @@ describe('Barra de baixo do profissional (celular)', () => {
     expect(within(screen.getByRole('link', { name: /Agenda/ })).getByText('4')).toBeInTheDocument();
   });
 
+  it('"Mais" mostra a Equipe da clínica só para quem administra uma clínica', () => {
+    abrir('/hoje');
+    fireEvent.click(screen.getByRole('button', { name: /Mais/ }));
+    expect(within(screen.getByRole('dialog')).queryByRole('link', { name: /Equipe da clínica/ })).toBeNull();
+    cleanup();
+    h.papel = 'dono';
+    abrir('/hoje');
+    fireEvent.click(screen.getByRole('button', { name: /Mais/ }));
+    expect(within(screen.getByRole('dialog')).getByRole('link', { name: /Equipe da clínica/ })).toHaveAttribute('href', '/equipe-da-clinica');
+  });
+
   it('o que o plano não libera não aparece nem na barra nem no "Mais"', () => {
     h.modulos = false;
     abrir('/hoje');
@@ -198,6 +209,26 @@ describe('Menu completo (logo no topo)', () => {
     h.papel = 'recepcao';
     abrirMenu();
     expect(rotulosDoMenu()).not.toContain('Notas fiscais');
+  });
+
+  it('Equipe da clínica fica depois de Minha clínica e é só do administrador; quem atende sozinho não tem equipe', () => {
+    const link = () => within(screen.getByRole('navigation', { name: 'Menu completo' })).queryByRole('link', { name: 'Equipe da clínica' });
+    abrirMenu();
+    expect(link()).toBeNull();
+    cleanup();
+    h.papel = 'dono';
+    abrirMenu();
+    expect(link()).toHaveAttribute('href', '/equipe-da-clinica');
+    const rotulos = within(screen.getByRole('navigation', { name: 'Menu completo' })).getAllByRole('link').map(a => a.textContent);
+    expect(rotulos.indexOf('Equipe da clínica')).toBe(rotulos.indexOf('Minha clínica') + 1);
+    cleanup();
+    h.papel = 'profissional';
+    abrirMenu();
+    expect(link()).toBeNull();
+    cleanup();
+    h.papel = 'recepcao';
+    abrirMenu();
+    expect(link()).toBeNull();
   });
 
   it('o que o plano não libera não aparece', () => {

@@ -1,8 +1,9 @@
 import {
   CalendarDays, Users, Settings, MessageCircle,
-  Sun, DollarSign, Store, ClipboardList, LayoutGrid, ShoppingCart, Building2, Award, Gift, Receipt, type LucideIcon,
+  Sun, DollarSign, Store, ClipboardList, LayoutGrid, ShoppingCart, Building2, Award, Gift, Receipt, UsersRound, type LucideIcon,
 } from 'lucide-react';
 import { useClinicaContext } from '@/hooks/useClinicaContext';
+import { useEhAdministradorDaClinica } from '@/hooks/useEhAdministradorDaClinica';
 import { useEhDonoFiscal } from '@/hooks/useEhDonoFiscal';
 import { useIsSuperAdmin } from '@/hooks/useIsSuperAdmin';
 import { useServicosAtivos } from '@/hooks/useServicosAtivos';
@@ -27,6 +28,8 @@ export interface ItemDoMenu {
   soParaRecepcao?: boolean;
   /** Notas fiscais são do administrador da clínica ou de quem atende sozinho; a equipe não vê. */
   soParaDonoFiscal?: boolean;
+  /** A visão da equipe é só de quem administra uma clínica; quem atende sozinho não tem equipe. */
+  soParaAdministradorDaClinica?: boolean;
   separatorAfter?: boolean;
   match?: string;
   queryFlag?: string;
@@ -51,6 +54,7 @@ export const ITENS_DO_MENU: ItemDoMenu[] = [
   { label: 'Notas fiscais', href: '/notas-fiscais', icon: Receipt, soParaDonoFiscal: true },
   // Aparece para quem tem o plano Clínica e para quem já é da equipe de uma clínica (sem plano próprio).
   { label: 'Minha clínica', href: '/clinica', icon: Building2, modulo: 'multi_profissional' },
+  { label: 'Equipe da clínica', href: '/equipe-da-clinica', icon: UsersRound, soParaAdministradorDaClinica: true },
   { label: 'Controle CASSI', href: '/controle-cassi', icon: ClipboardList },
   { label: 'Vitrine', href: '/vitrine', icon: Store, vitrineBadge: true, separatorAfter: true, modulo: 'funil_vendas' },
   // Exercícios, Chancela e Admin ficam dentro de Configurações; o aviso de planos aguardando chancela fica neste item.
@@ -78,10 +82,12 @@ export function useItensDoMenu(): ItemDoMenu[] {
   const { contexto: contextoClinica } = useClinicaContext();
   const recepcao = contextoClinica?.papel === 'recepcao';
   const donoFiscal = useEhDonoFiscal();
+  const administradorDaClinica = useEhAdministradorDaClinica();
   return ITENS_DO_MENU.filter(item =>
     !(item.ocultoParaRecepcao && recepcao) &&
     !(item.soParaRecepcao && !recepcao) &&
     !(item.soParaDonoFiscal && !donoFiscal) &&
+    !(item.soParaAdministradorDaClinica && !administradorDaClinica) &&
     (!item.serviceKey || servicos[item.serviceKey]) &&
     (!item.modulo || isSuperAdmin || temAcessoModulo(plano, item.modulo) || (item.href === '/clinica' && !!contextoClinica)),
   );

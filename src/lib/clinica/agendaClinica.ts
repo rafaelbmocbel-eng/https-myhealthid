@@ -158,6 +158,14 @@ export function mensagemDeErro(err: unknown): string {
   if (/lista_grande_demais/.test(msg)) return 'A lista ficou grande demais. Tente de novo em partes.';
   if (/nada_para_baixar/.test(msg)) return 'Não há cobranças para baixar com essa escolha.';
   if (/vendas_nota/.test(msg)) return 'Esta venda tem a situação da nota anotada. Desfaça isso em Notas fiscais antes de excluir a venda.';
+  if (/pessoa_invalida/.test(msg)) return 'Essa pessoa não está mais na equipe da clínica. Atualize a página.';
+  if (/modelo_invalido/.test(msg)) return 'Escolha porcentagem, aluguel, troca por indicações ou sem combinado.';
+  if (/percentual_invalido/.test(msg)) return 'Digite uma porcentagem de 0 a 100.';
+  if (/aluguel_invalido/.test(msg)) return 'Digite um valor de aluguel maior que zero.';
+  if (/meta_invalida/.test(msg)) return 'A meta precisa ser um número inteiro de 1 a 1.000, ou ficar em branco.';
+  if (/periodo_da_equipe_invalido/.test(msg)) return 'Escolha um período de até 93 dias.';
+  if (/aba_invalida|filtro_invalido/.test(msg)) return 'Essa lista não existe mais. Atualize a página.';
+  if (/lista_invalida/.test(msg)) return 'Escolha de 1 a 100 clientes por vez.';
   if (/row-level security|violates row-level|42501|so_administrador/i.test(msg)) {
     return 'Sem permissão para isso. Confira se o profissional atende na clínica e se o cliente é da clínica.';
   }

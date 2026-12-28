@@ -102,7 +102,7 @@ select t, false from unnest(array[
   'cassi_financeiro_clientes', 'guias_cassi', 'tiss_guias', 'pacotes_sessoes', 'pagamentos_paciente',
   'pagamentos_paciente_auditoria', 'vendas', 'controle_sessoes', 'wellness_assinaturas', 'recompensas_resgates',
   'agendamentos', 'atencao_dispensadas', 'cartao_pausas', 'cartao_beneficios_entregues', 'clientes_alta', 'agenda_lista_espera', 'links_agenda_paciente', 'links_avaliacao', 'evento_inscricoes',
-  'paciente_servicos', 'checkin_pedidos', 'checkin_preferencias', 'clinica_pacientes_lixeira',
+  'paciente_servicos', 'checkin_pedidos', 'checkin_preferencias', 'clinica_pacientes_lixeira', 'clinica_pedidos_aceite',
   'bonus_lancamentos', 'bonus_trocas', 'bonus_piloto_clientes', 'bonus_convite_codigos', 'agente_disparos', 'mensagens_whatsapp', 'whatsapp_conversas', 'notificacao_envios', 'chat_mensagens',
   'nps_respostas', 'pesquisas_nps', 'xp_eventos', 'paciente_dicas', 'voice_assessment_jobs', 'wearable_sync_log']) t;
 

@@ -218,6 +218,21 @@ export default function MinhaClinica() {
                 </Card>
               )}
 
+              {/* ── Acompanhar a equipe (só o administrador) ── */}
+              {equipe.clinica.sou_dono && (
+                <Card className="p-4 flex flex-wrap items-center justify-between gap-3" data-testid="atalho-equipe-da-clinica">
+                  <div className="min-w-0">
+                    <div className="font-semibold">Acompanhar a equipe</div>
+                    <div className="text-xs text-muted-foreground">
+                      Consultas, clientes novos, avaliações, recebido e combinado de pagamento de cada pessoa.
+                    </div>
+                  </div>
+                  <Button asChild variant="outline" className="min-h-10 rounded-xl">
+                    <Link to="/equipe-da-clinica">Abrir a equipe</Link>
+                  </Button>
+                </Card>
+              )}
+
               {/* ── Equipe ── */}
               <Card className="p-4 space-y-2">
                 <h2 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">Equipe</h2>

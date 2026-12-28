@@ -57,6 +57,9 @@ const AgendaClinica = lazyWithRetry(() => import("./pages/AgendaClinica"));
 const AssistenteClinica = lazyWithRetry(() => import("./pages/AssistenteClinica"));
 const MinhasVendas = lazyWithRetry(() => import("./pages/MinhasVendas"));
 const NotasFiscais = lazyWithRetry(() => import("./pages/NotasFiscais"));
+const EquipeDaClinica = lazyWithRetry(() => import("./pages/EquipeDaClinica"));
+const EquipeDaPessoa = lazyWithRetry(() => import("./pages/EquipeDaPessoa"));
+const PedirAceiteDoTermo = lazyWithRetry(() => import("./pages/PedirAceiteDoTermo"));
 const AceitarConviteClinica = lazyWithRetry(() => import("./pages/AceitarConviteClinica"));
 const LayoutEditor = lazyWithRetry(() => import("./pages/LayoutEditor"));
 const EditarPaciente = lazyWithRetry(() => import("./pages/EditarPaciente"));
@@ -242,6 +245,9 @@ const App = () => (
                 <Route path="/configuracoes" element={<ProfessionalGuard><Configuracoes /></ProfessionalGuard>} />
                 <Route path="/clinica" element={<ProfessionalGuard><MinhaClinica /></ProfessionalGuard>} />
                 <Route path="/agenda-clinica" element={<ProfessionalGuard><AgendaClinica /></ProfessionalGuard>} />
+                <Route path="/equipe-da-clinica" element={<ProfessionalGuard><EquipeDaClinica /></ProfessionalGuard>} />
+                <Route path="/equipe-da-clinica/aceite-do-termo" element={<ProfessionalGuard><PedirAceiteDoTermo /></ProfessionalGuard>} />
+                <Route path="/equipe-da-clinica/:userId" element={<ProfessionalGuard><EquipeDaPessoa /></ProfessionalGuard>} />
                 <Route path="/assistente" element={<ProfessionalGuard><AssistenteClinica /></ProfessionalGuard>} />
                 <Route path="/assistente-clinica" element={<ProfessionalGuard><AssistenteClinica /></ProfessionalGuard>} />
                 <Route path="/minhas-vendas" element={<ProfessionalGuard><MinhasVendas /></ProfessionalGuard>} />
