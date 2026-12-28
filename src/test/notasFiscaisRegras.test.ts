@@ -221,6 +221,18 @@ describe('abas, profissional e grupos', () => {
     expect(embaralhado.map((c) => c.numero)).toEqual([5, 9, 7, 3]);
   });
 
+  it('a sessão avulsa não tem número: no mesmo dia vem depois das vendas e mantém a ordem do servidor', () => {
+    const embaralhado = [
+      cobranca({ venda_id: 's2', numero: undefined, origem: 'sessao', data: '2026-12-20' }),
+      cobranca({ venda_id: 'v7', numero: 7, data: '2026-12-20' }),
+      cobranca({ venda_id: 's1', numero: undefined, origem: 'sessao', data: '2026-12-20' }),
+      cobranca({ venda_id: 'v3', numero: 3, data: '2026-12-20' }),
+      cobranca({ venda_id: 's0', numero: undefined, origem: 'sessao', data: '2026-12-02' }),
+    ];
+    expect(ordenarCobrancas(embaralhado).map((c) => c.venda_id)).toEqual(['s0', 'v3', 'v7', 's2', 's1']);
+    expect(ordenarDasMaisRecentes(embaralhado).map((c) => c.venda_id)).toEqual(['s1', 's2', 'v7', 'v3', 's0']);
+  });
+
   it('nas listas da tela a mais recente vem primeiro e, no mesmo dia, a última registrada', () => {
     const embaralhado = [
       cobranca({ numero: 5, data: '2026-12-20' }),
@@ -456,9 +468,16 @@ describe('planilha para a contabilidade', () => {
     expect(rotuloDaForma('cheque')).toBe('cheque');
   });
 
+  it('as formas que só a sessão paga traz também têm nome (convênio, outro, não informada)', () => {
+    expect(rotuloDaForma('convenio')).toBe('Convênio');
+    expect(rotuloDaForma('outro')).toBe('Outro');
+    expect(rotuloDaForma('nao_informada')).toBe('Não informada');
+    expect(rotuloDaForma('transferencia')).toBe('Transferência');
+  });
+
   it('as colunas são as do desenho, na ordem, sem CPF por padrão', () => {
     expect(colunasDaPlanilha(false).map((c) => c.titulo)).toEqual([
-      'Data da venda', 'Venda nº', 'Cliente', 'Serviço', 'Valor (R$)', 'Forma de pagamento', 'Profissional',
+      'Data da cobrança', 'Venda nº', 'Cliente', 'Serviço', 'Valor (R$)', 'Forma de pagamento', 'Profissional',
       'Situação da nota', 'Nº da nota', 'Data da nota', 'Observação',
     ]);
   });
@@ -466,7 +485,7 @@ describe('planilha para a contabilidade', () => {
   it('ligando o CPF, a coluna entra logo depois do cliente', () => {
     const titulos = colunasDaPlanilha(true).map((c) => c.titulo);
     expect(titulos).toHaveLength(12);
-    expect(titulos.slice(0, 5)).toEqual(['Data da venda', 'Venda nº', 'Cliente', 'CPF', 'Serviço']);
+    expect(titulos.slice(0, 5)).toEqual(['Data da cobrança', 'Venda nº', 'Cliente', 'CPF', 'Serviço']);
   });
 
   it('cada linha traz a situação com o nome da planilha e as datas como texto de dia', () => {
@@ -477,6 +496,25 @@ describe('planilha para a contabilidade', () => {
     });
     expect(fabio).toMatchObject({ situacao: 'Não precisa', numeroDaNota: '', dataDaNota: '', observacao: 'Já coberta por outra nota' });
     expect(diego).toMatchObject({ situacao: 'Falta nota', numeroDaNota: '', dataDaNota: '', observacao: '', forma: 'Dinheiro' });
+  });
+
+  it('a sessão avulsa paga vai para a planilha com "Venda nº" em branco', () => {
+    const sessao = cobranca({ numero: undefined, origem: 'sessao', servico: 'Sessão avulsa', valor: 180, forma: 'pix' });
+    expect(linhaDaPlanilha(sessao)).toMatchObject({ venda: null, servico: 'Sessão avulsa', valor: 180, forma: 'Pix' });
+    expect(linhaDaPlanilha(cobranca({ numero: 231 })).venda).toBe(231);
+  });
+
+  it('a planilha mistura vendas e sessões: vendas primeiro no dia, e o total e o resumo contam as duas', () => {
+    const itens = [
+      cobranca({ venda_id: 's1', numero: undefined, origem: 'sessao', data: '2026-12-10', cliente: 'Sessão Um', valor: 180, forma: 'cartao' }),
+      cobranca({ venda_id: 'v1', numero: 12, data: '2026-12-10', cliente: 'Venda Um', valor: 1200, forma: 'pix' }),
+      cobranca({ venda_id: 's2', numero: undefined, origem: 'sessao', data: '2026-12-09', cliente: 'Sessão Dois', valor: 140, forma: 'convenio', servico: 'Sessão (convênio)' }),
+    ];
+    const modelo = montarPlanilha(dados(itens), opcoes);
+    expect(modelo.linhas.map((l) => [l.cliente, l.venda])).toEqual([['Sessão Dois', null], ['Venda Um', 12], ['Sessão Um', null]]);
+    expect(modelo.total).toBe(1520);
+    expect(modelo.resumo.formas.map((f) => [f.rotulo, f.qtd, f.valor])).toEqual([['Pix', 1, 1200], ['Cartão', 1, 180], ['Convênio', 1, 140]]);
+    expect(modelo.resumo.total).toEqual({ qtd: 3, valor: 1520 });
   });
 
   it('em "Não precisa" o motivo ocupa a observação; em "Nota emitida" vale a observação digitada', () => {
@@ -579,8 +617,8 @@ describe('planilha para a contabilidade', () => {
 describe('mensagens de erro das notas', () => {
   it.each([
     ['so_o_administrador', 'Só o administrador pode fazer isso.'],
-    ['venda_nao_encontrada', 'Não encontrei essa venda. Atualize a página e tente de novo.'],
-    ['venda_nao_paga', 'Só vendas pagas entram no controle de notas. Esta venda não está mais paga.'],
+    ['venda_nao_encontrada', 'Não encontrei essa cobrança. Atualize a página e tente de novo.'],
+    ['venda_nao_paga', 'Só cobranças pagas entram no controle de notas. Esta cobrança não está mais paga.'],
     ['numero_nota_invalido', 'Digite o número da nota (até 40 letras e números).'],
     ['data_nota_invalida', 'A data da nota precisa existir e não pode ser depois de hoje.'],
     ['observacao_longa', 'A observação pode ter até 300 letras.'],

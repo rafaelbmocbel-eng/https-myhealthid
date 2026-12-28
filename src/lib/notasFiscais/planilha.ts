@@ -12,8 +12,15 @@ export const ROTULO_NA_PLANILHA: Record<SituacaoDaNota, string> = {
 
 const ORDEM_NO_RESUMO: readonly SituacaoDaNota[] = ['emitida', 'falta', 'nao_precisa'];
 
+/** Formas que só a sessão paga traz (o recebimento de Financeiro → A receber e o lote do convênio); não são opções do cadastro de venda. */
+const FORMAS_DA_SESSAO: Readonly<Record<string, string>> = {
+  convenio: 'Convênio',
+  outro: 'Outro',
+  nao_informada: 'Não informada',
+};
+
 export function rotuloDaForma(id: string): string {
-  return FORMAS_PAGAMENTO.find((f) => f.id === id)?.rotulo ?? id;
+  return FORMAS_PAGAMENTO.find((f) => f.id === id)?.rotulo ?? FORMAS_DA_SESSAO[id] ?? id;
 }
 
 /** 11 números viram 000.000.000-00; qualquer outra coisa sai como está no cadastro. */
@@ -31,7 +38,8 @@ export function nomeDoArquivo(mes: string): string {
 export interface LinhaDaPlanilha {
   /** 'AAAA-MM-DD' */
   data: string;
-  venda: number;
+  /** Número da venda; vazio na sessão avulsa. */
+  venda: number | null;
   cliente: string;
   cpf: string;
   servico: string;
@@ -49,7 +57,7 @@ export interface LinhaDaPlanilha {
 export function linhaDaPlanilha(c: CobrancaDoMes): LinhaDaPlanilha {
   return {
     data: c.data,
-    venda: c.numero,
+    venda: c.numero ?? null,
     cliente: c.cliente?.trim() ?? '',
     cpf: formatarCpf(c.cpf),
     servico: c.servico,
@@ -73,7 +81,7 @@ export interface ColunaDaPlanilha {
 }
 
 const COLUNAS: ReadonlyArray<ColunaDaPlanilha> = [
-  { chave: 'data', titulo: 'Data da venda', largura: 17, tipo: 'data' },
+  { chave: 'data', titulo: 'Data da cobrança', largura: 17, tipo: 'data' },
   { chave: 'venda', titulo: 'Venda nº', largura: 10, tipo: 'inteiro' },
   { chave: 'cliente', titulo: 'Cliente', largura: 18, tipo: 'texto' },
   { chave: 'cpf', titulo: 'CPF', largura: 16, tipo: 'texto' },

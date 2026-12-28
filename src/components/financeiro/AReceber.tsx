@@ -3,6 +3,7 @@ import { formatBRL } from '@/lib/formatBRL';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { invalidarAsNotas } from '@/hooks/useNotasFiscais';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -108,6 +109,7 @@ export default function AReceber() {
       toast.success('Pagamento registrado');
       qc.invalidateQueries({ queryKey: ['a-receber'] });
       qc.invalidateQueries({ queryKey: ['financeiro-kpis-topo'] });
+      invalidarAsNotas(qc);
       setMarcarPagoId(null);
       setObservacao('');
       setFormaRecebimento('pix');

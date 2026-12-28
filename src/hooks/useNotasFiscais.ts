@@ -29,7 +29,8 @@ export const CHAVE_DAS_NOTAS = 'notas-controle';
 export const CHAVE_DAS_NOTAS_DAS_VENDAS = 'notas-controle-das-vendas';
 export const CHAVE_DAS_NOTAS_PENDENTES = 'notas-controle-pendentes';
 
-function invalidarTudo(queryClient: ReturnType<typeof useQueryClient>) {
+/** Chamada por quem mexe em dinheiro (cobrar sessão, receber, lote do convênio) e por quem anota a nota: a lista do mês e o lembrete refazem a conta. */
+export function invalidarAsNotas(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: [CHAVE_DAS_NOTAS] });
   queryClient.invalidateQueries({ queryKey: [CHAVE_DAS_NOTAS_DAS_VENDAS] });
   queryClient.invalidateQueries({ queryKey: [CHAVE_DAS_NOTAS_PENDENTES] });
@@ -68,7 +69,7 @@ export function useAnotarNota() {
       });
       if (error) throw new Error(error.message);
     },
-    onSuccess: () => invalidarTudo(queryClient),
+    onSuccess: () => invalidarAsNotas(queryClient),
   });
 }
 
@@ -79,7 +80,7 @@ export function useMarcarSemNota() {
       const { error } = await bancoDasNotas.rpc('nota_nao_precisa', { p_venda: dados.vendaId, p_motivo: dados.motivo });
       if (error) throw new Error(error.message);
     },
-    onSuccess: () => invalidarTudo(queryClient),
+    onSuccess: () => invalidarAsNotas(queryClient),
   });
 }
 
@@ -90,7 +91,7 @@ export function useDesfazerNota() {
       const { error } = await bancoDasNotas.rpc('nota_desfazer', { p_venda: vendaId });
       if (error) throw new Error(error.message);
     },
-    onSuccess: () => invalidarTudo(queryClient),
+    onSuccess: () => invalidarAsNotas(queryClient),
   });
 }
 

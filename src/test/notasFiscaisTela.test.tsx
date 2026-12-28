@@ -254,6 +254,39 @@ describe('Notas fiscais do mês: anotar a nota', () => {
     expect(screen.getByRole('tab', { name: /Com nota/ }).textContent).toBe('5Com nota');
   });
 
+  it('a sessão avulsa paga (sem número de venda) aparece na lista e recebe a nota pelo id da sessão', async () => {
+    itens = [
+      ...itens,
+      cobranca({ venda_id: 'sessao-1', numero: undefined, origem: 'sessao', data: '2026-12-27', cliente: 'Irene Campos', servico: 'Sessão avulsa', valor: 180, forma: 'dinheiro' }),
+      cobranca({ venda_id: 'sessao-2', numero: undefined, origem: 'sessao', data: '2026-12-27', cliente: 'Jair Neves', servico: 'Sessão (convênio)', valor: 140, forma: 'convenio' }),
+    ];
+    renderizar();
+    await esperarLista();
+    const irene = linhaDe('Irene Campos');
+    expect(within(irene).getByText('Sessão avulsa')).toBeInTheDocument();
+    expect(normal(irene.textContent)).toContain('27/12 · Dinheiro');
+    expect(normal(irene.textContent)).toContain('R$ 180,00');
+    const jair = linhaDe('Jair Neves');
+    expect(within(jair).getByText('Sessão (convênio)')).toBeInTheDocument();
+    expect(normal(jair.textContent)).toContain('27/12 · Convênio');
+    expect(screen.getByRole('tab', { name: /Falta nota/ }).textContent).toBe('5Falta nota');
+
+    fireEvent.click(within(irene).getByRole('button', { name: 'Anotar nota de Irene Campos' }));
+    const folha = await screen.findByRole('dialog', { name: 'Anotar nota emitida' });
+    fireEvent.change(within(folha).getByLabelText('Número da nota'), { target: { value: '2001' } });
+    fireEvent.click(within(folha).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(chamadas('nota_anotar')).toEqual([
+      { p_venda: 'sessao-1', p_numero: '2001', p_data_emissao: '2026-12-27', p_observacao: null },
+    ]));
+    await waitFor(() => expect(linhaDe('Irene Campos').textContent).toContain('Nota nº 2001'));
+
+    fireEvent.click(within(linhaDe('Jair Neves')).getByRole('button', { name: 'Marcar “Não precisa” para Jair Neves' }));
+    const motivos = await screen.findByRole('dialog', { name: 'Esta cobrança não precisa de nota' });
+    fireEvent.click(within(motivos).getByRole('radio', { name: 'Já coberta por outra nota' }));
+    fireEvent.click(within(motivos).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(chamadas('nota_nao_precisa')).toEqual([{ p_venda: 'sessao-2', p_motivo: 'ja_coberta' }]));
+  });
+
   it('não aceita data depois de hoje nem observação enorme, e não chama o servidor', async () => {
     renderizar();
     await esperarLista();
@@ -278,7 +311,7 @@ describe('Notas fiscais do mês: anotar a nota', () => {
     fireEvent.click(within(folha).getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(h.toast).toHaveBeenCalledWith({
       title: 'Não foi possível anotar a nota',
-      description: 'Só vendas pagas entram no controle de notas. Esta venda não está mais paga.',
+      description: 'Só cobranças pagas entram no controle de notas. Esta cobrança não está mais paga.',
       variant: 'destructive',
     }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();

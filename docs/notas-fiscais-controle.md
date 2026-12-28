@@ -3,7 +3,8 @@
 Pedido do Rafael (27/12/2026). O desenho (tela principal, as duas folhas, a janela da planilha, a planilha em si, o mês sem
 cobranças e os dois avisos) foi mostrado antes de construir e aprovado ("Pode construir").
 
-**A ideia:** o app **não emite** a nota fiscal e **não confere** se ela existe. Ele mostra, mês a mês, as cobranças **pagas**, deixa
+**A ideia:** o app **não emite** a nota fiscal e **não confere** se ela existe. Ele mostra, mês a mês, as cobranças **pagas** (vendas e
+sessões avulsas pagas, ver "O que entra na lista"), deixa
 a pessoa anotar **o número e a data da nota que ela mesma emitiu** (ou o motivo de a cobrança **não precisar** de nota) e entrega a
 **planilha do mês** para a contabilidade. Emitir a nota continua sendo feito pelo site da prefeitura ou pela contabilidade.
 
@@ -18,13 +19,31 @@ Só o **administrador da clínica** ou quem **atende sozinho** (mesma regra do c
 
 ## O que entra na lista
 
-- Só cobrança **paga** (`vendas.status = 'confirmado'`) e com **valor maior que zero**.
-- O **mês** é o da data da venda, no horário de Brasília (o banco só guarda `data_venda`; por isso a coluna se chama **Data da venda**
-  e não "Data do pagamento").
-- Venda **A receber** entra quando o pagamento for confirmado. O rodapé da tela avisa quantas ainda estão em "A receber".
-- Se uma venda com nota anotada depois for cancelada ou voltar para "A receber", ela **sai da lista** (a anotação continua guardada).
-- Excluir uma venda que tem anotação de nota é **bloqueado** pelo banco (`on delete restrict`); o app explica: "Esta venda tem a
-  situação da nota anotada. Desfaça isso em Notas fiscais antes de excluir a venda."
+O dinheiro do app mora em **dois lugares** e a lista lê os dois (ajuste de 28/12/2026; antes só lia as vendas):
+
+1. **Vendas** (`vendas`): venda rápida, venda de **pacote**, cobrança de pacote feita em "Como foi a cobrança?". Entra a venda
+   **paga** (`status = 'confirmado'`) com **valor maior que zero**. O **mês** é o da `data_venda`, no horário de Brasília.
+2. **Sessões pagas** (`controle_sessoes`): a **sessão avulsa** cobrada em "Como foi a cobrança?" (Pix, cartão ou dinheiro) grava o
+   valor **só na sessão**, não cria venda. Entra a sessão com `status_pagamento = 'pago'` e `valor_cobrado` maior que zero. Quem
+   marca a sessão como paga em **Financeiro › A receber** e o **lote do convênio** também gravam nesse mesmo lugar. O **mês** é o
+   do **recebimento** (`data_recebimento`; se faltar, o da sessão), no horário de Brasília. Aparece como **Sessão avulsa** (ou
+   **Sessão (convênio)** quando a forma é convênio), sem "Venda nº" (a planilha deixa a célula em branco).
+   - O pacote entra **uma vez só**, pela venda. A sessão do pacote tem valor zero e **não** entra.
+   - Sessão **sem cobrança** (isenta), a que ainda está **a receber** e a **falta** não entram.
+   - Convênio entra **sessão por sessão** (o app não sabe se a nota é do cliente ou do convênio). Se a nota for do convênio, a
+     pessoa marca **Não precisa › Já coberta por outra nota** (ou "Combinado com a contabilidade").
+   - Forma de pagamento da sessão: a de recebimento; se não houver, a de pagamento; se nenhuma, "Não informada".
+   - **Fora da lista:** o livro de pagamentos manuais (`pagamentos_paciente`, vazio hoje): contar ali de novo duplicaria o que já
+     está nas sessões e nas vendas.
+- Venda **A receber** entra quando o pagamento for confirmado. O rodapé da tela avisa quantas ainda estão em "A receber" (vendas e
+  sessões realizadas com valor a receber, no mês da venda e no da sessão).
+- Se uma cobrança com nota anotada depois for cancelada ou voltar para "A receber", ela **sai da lista** (a anotação continua guardada).
+- Excluir uma **venda** que tem anotação de nota é **bloqueado** pelo banco (`on delete restrict`); o app explica: "Esta venda tem a
+  situação da nota anotada. Desfaça isso em Notas fiscais antes de excluir a venda." Já a anotação de uma **sessão** vai embora junto
+  com a sessão (`on delete cascade`): desmarcar o atendimento ou excluir o cliente nunca fica travado por causa de nota.
+- A mesma cobrança não entra duas vezes: o servidor já recusa cobrar de novo a mesma sessão (`ja_registrada`). Se, mesmo assim,
+  alguém lançar uma venda à mão e a sessão paga para o mesmo atendimento, a segunda aparece na lista e pode ser dispensada com
+  **Já coberta por outra nota**.
 
 ## Onde aparece
 
@@ -32,7 +51,7 @@ Só o **administrador da clínica** ou quem **atende sozinho** (mesma regra do c
 |---|---|
 | Menu › **Notas fiscais** (logo depois de "Minhas vendas"), rota `/notas-fiscais` (`?mes=AAAA-MM`) | A tela principal. |
 | Tela **Hoje** | Cartão "Notas fiscais de dezembro · Faltam 3 notas · R$ 1.500,00" (ícone âmbar, toque abre o mês). |
-| **Minhas vendas** e **Caixa do dia** | Etiqueta **Falta nota / Com nota / Não precisa** em cada venda paga, só para quem controla as notas (administrador ou quem atende sozinho). Ela **tomou o lugar** do botão "Emitir nota", que nunca funcionou (`integracao_pendente`) e foi apagado do código: em Minhas vendas desde o primeiro envio e na Caixa do dia desde 27/12/2026. Tocar na etiqueta abre o mês da venda (pela `data_venda`, a mesma que o servidor usa). Na Caixa, a recepção continua sem ver nada de nota. Componente: `src/components/notas/EtiquetaDaNotaDaVenda.tsx`; regra de quem entra: `precisaDeNota` em `regras.ts`. |
+| **Minhas vendas** e **Caixa do dia** | (Só mostram **vendas**: a sessão avulsa paga aparece em Notas fiscais, mas não nessas duas telas.) Etiqueta **Falta nota / Com nota / Não precisa** em cada venda paga, só para quem controla as notas (administrador ou quem atende sozinho). Ela **tomou o lugar** do botão "Emitir nota", que nunca funcionou (`integracao_pendente`) e foi apagado do código: em Minhas vendas desde o primeiro envio e na Caixa do dia desde 27/12/2026. Tocar na etiqueta abre o mês da venda (pela `data_venda`, a mesma que o servidor usa). Na Caixa, a recepção continua sem ver nada de nota. Componente: `src/components/notas/EtiquetaDaNotaDaVenda.tsx`; regra de quem entra: `precisaDeNota` em `regras.ts`. |
 
 O cartão da tela Hoje (`lembreteDeNotas`):
 
@@ -88,8 +107,8 @@ Janela de tela cheia **Planilha para a contabilidade**:
 O arquivo tem duas abas:
 
 - **Cobranças** — título com o nome da clínica (quem atende sozinho, o próprio nome), subtítulo com o mês e o recorte ("Dezembro de 2026 · cobranças pagas · gerada em
-  27/12/2026"), cabeçalho na linha 4 (congelado, com filtro), uma linha por cobrança, linha **Total**. Colunas: *Data da venda · Venda nº · Cliente · CPF (só se ligado) · Serviço · Valor (R$) · Forma de pagamento ·
-  Profissional · Situação da nota · Nº da nota · Data da nota · Observação*. Cobrança sem nota que "não precisa" traz o **motivo** na
+  27/12/2026"), cabeçalho na linha 4 (congelado, com filtro), uma linha por cobrança, linha **Total**. Colunas: *Data da cobrança · Venda nº · Cliente · CPF (só se ligado) · Serviço · Valor (R$) · Forma de pagamento ·
+  Profissional · Situação da nota · Nº da nota · Data da nota · Observação*. *Venda nº* fica em branco na sessão avulsa. Cobrança sem nota que "não precisa" traz o **motivo** na
   coluna Observação. A célula da situação é colorida (verde, âmbar, cinza).
 - **Resumo** — três tabelas (por situação, por forma de pagamento, por profissional), cada uma com o Total.
 
@@ -108,18 +127,25 @@ datas de verdade do Excel (`dd/mm/aaaa`), valores têm duas casas, número da no
 
 ## Banco
 
-Migração `20261227190000_notas_fiscais_controle.sql` (teste de banco `50_notas_fiscais_controle.test.sql`, 117 verificações):
+Migração `20261227190000_notas_fiscais_controle.sql` (teste de banco `50_notas_fiscais_controle.test.sql`, 117 verificações) e, por cima
+dela, `20261228120000_notas_fiscais_das_sessoes_pagas.sql` (teste `52_notas_fiscais_das_sessoes_pagas.test.sql`, 120 verificações, que
+cobra a sessão pelo fluxo real `registrar_cobranca_sessao`):
 
-- `vendas_nota` — uma linha por venda (`venda_id` é a chave; `on delete restrict`): `situacao` (`emitida` | `nao_precisa`),
+- `vendas_nota` — uma linha por **cobrança**: ou `venda_id` (`on delete restrict`) ou `sessao_id` (`on delete cascade`), nunca os dois
+  nem nenhum (`vendas_nota_de_uma_cobranca`); cada um é único. Chave própria `id`. `situacao` (`emitida` | `nao_precisa`),
   `numero_nota`, `data_emissao`, `motivo`, `observacao`, `marcado_por`, `marcado_em`. Restrições garantem que cada situação tem
-  só os campos dela. Sem política e sem permissão direta: só as funções abaixo mexem.
+  só os campos dela. Sem política e sem permissão direta: só as funções abaixo mexem. O nome da tabela vem da primeira versão, que só
+  tinha vendas.
 - `notas_planilhas_baixadas` — o registro de downloads (acima).
 - Funções (`security definer`, só `authenticated`): `notas_do_mes(p_mes)`, `nota_anotar(p_venda, p_numero, p_data_emissao,
   p_observacao)`, `nota_nao_precisa(p_venda, p_motivo)`, `nota_desfazer(p_venda)`, `notas_das_vendas(p_ids)` (etiqueta em Minhas
   vendas), `notas_pendentes_resumo()` (cartão da tela Hoje) e `notas_planilha(p_mes, p_profissional, p_somente_faltando,
-  p_incluir_cpf)` (registra o download; recusa lista vazia com `nada_para_baixar`).
+  p_incluir_cpf)` (registra o download; recusa lista vazia com `nada_para_baixar`). O parâmetro `p_venda` e o campo `venda_id` do
+  retorno guardam **o id da cobrança** (da venda ou da sessão); a lista traz `origem` (`venda` | `sessao`) e a sessão não traz `numero`.
+  `notas_das_vendas` (etiqueta de Minhas vendas) só trata de vendas.
 - Erros em português na tela (`mensagemDeErro` em `src/lib/clinica/agendaClinica.ts`): `so_o_administrador`, `venda_nao_encontrada`
-  (a mesma resposta para venda que não existe e para venda de outra pessoa), `venda_nao_paga`, `numero_nota_invalido`,
+  ("Não encontrei essa cobrança…": a mesma resposta para cobrança que não existe e para cobrança de outra pessoa), `venda_nao_paga`
+  ("Só cobranças pagas entram no controle de notas…"), `numero_nota_invalido`,
   `data_nota_invalida`, `observacao_longa`, `motivo_invalido`, `mes_invalido`, `lista_grande_demais`, `nada_para_baixar`.
 
 ## Código
@@ -128,6 +154,7 @@ Migração `20261227190000_notas_fiscais_controle.sql` (teste de banco `50_notas
   do aparelho), `regras.ts` (totais em centavos, grupos, abas, formulário, lembrete), `contabilidade.ts` (mensagem à contabilidade),
   `planilha.ts` (linhas, colunas, resumo), `xlsx.ts` (o arquivo).
 - Dados: `src/hooks/useNotasFiscais.ts` (React Query; só consulta para o administrador/solo), `src/hooks/useEhDonoFiscal.ts`.
+  Quem mexe em dinheiro refaz a lista na hora (`invalidarAsNotas`): `useRegistrarCobranca`, **Financeiro › A receber** e o lote do convênio.
 - Telas: `src/pages/NotasFiscais.tsx`, `src/components/notas/*`, `src/components/hoje/NotasFiscaisNaHoje.tsx`; a etiqueta fica em
   `src/pages/MinhasVendas.tsx`.
 - Testes: `notasFiscaisRegras`, `notasFiscaisXlsx`, `notasFiscaisTela`, `notasFiscaisNaHoje`, `minhasVendasNotas`,
@@ -149,4 +176,6 @@ Migração `20261227190000_notas_fiscais_controle.sql` (teste de banco `50_notas
   **Ficam** `dono_do_cadastro_fiscal()` e `emissor_da_venda()`, da migração `20261214130000_nota_fiscal_preparacao.sql` (que continua no
   histórico): o controle novo usa as duas. Não apague.
 - **Conferir se a nota existe** ou se o número está certo: o app só guarda o que foi digitado.
+- **`pagamentos_paciente`** (livro de pagamentos manuais, vazio hoje) não entra na lista, para não contar duas vezes.
+- Decidir pelo cliente se a nota do **convênio** é do convênio: a sessão de convênio paga aparece na lista e a pessoa dispensa.
 - Aviso por WhatsApp ou e-mail de nota faltando: só o cartão na tela Hoje.

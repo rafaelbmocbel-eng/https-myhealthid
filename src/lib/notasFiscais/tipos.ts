@@ -2,11 +2,17 @@ export type SituacaoDaNota = 'falta' | 'emitida' | 'nao_precisa';
 
 export type MotivoSemNota = 'ja_coberta' | 'combinado_contabilidade' | 'valor_devolvido' | 'outro';
 
+/** De onde vem a cobrança: de uma venda ou de uma sessão avulsa paga (o valor dela fica na própria sessão). */
+export type OrigemDaCobranca = 'venda' | 'sessao';
+
 /** Uma cobrança paga do mês, como o servidor devolve (campos sem valor não vêm). */
 export interface CobrancaDoMes {
+  /** Id da cobrança: da venda ou, quando a origem é 'sessao', da sessão paga. O nome vem da primeira versão do controle, que só tinha vendas. */
   venda_id: string;
-  numero: number;
-  /** Dia da venda no horário de Brasília, 'AAAA-MM-DD'. */
+  origem?: OrigemDaCobranca;
+  /** Número da venda; a sessão avulsa não tem. */
+  numero?: number;
+  /** Dia do recebimento no horário de Brasília (a venda, o dia da venda), 'AAAA-MM-DD'. */
   data: string;
   cliente?: string;
   servico: string;

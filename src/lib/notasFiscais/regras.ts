@@ -52,9 +52,17 @@ export function nomeDoCliente(c: Pick<CobrancaDoMes, 'cliente'>): string {
   return c.cliente?.trim() || 'Sem nome do cliente';
 }
 
-/** Mais antiga primeiro (como na planilha); no mesmo dia, pela ordem em que a venda foi registrada. */
+/** Venda pelo número; a sessão avulsa não tem número: fica depois das vendas do dia e mantém a ordem que o servidor mandou. */
+function compararNumeros(a: number | undefined, b: number | undefined): number {
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  if (typeof a === 'number') return -1;
+  if (typeof b === 'number') return 1;
+  return 0;
+}
+
+/** Mais antiga primeiro (como na planilha); no mesmo dia, pela ordem em que a cobrança foi registrada. */
 export function ordenarCobrancas(itens: readonly CobrancaDoMes[]): CobrancaDoMes[] {
-  return [...itens].sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.numero - b.numero));
+  return [...itens].sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : compararNumeros(a.numero, b.numero)));
 }
 
 /** Mais recente primeiro (como nas listas da tela); no mesmo dia, a última registrada vem antes. */

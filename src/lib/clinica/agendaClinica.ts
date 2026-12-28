@@ -148,8 +148,8 @@ export function mensagemDeErro(err: unknown): string {
   if (/profissional_invalido/.test(msg)) return 'Esse profissional não atende na clínica.';
   if (/periodo_invalido/.test(msg)) return 'Período inválido: vá até 31 dias depois do dia inicial.';
   if (/so_administrador_ou_recepcao/.test(msg)) return 'Só o administrador e a recepção usam a agenda da clínica.';
-  if (/venda_nao_encontrada/.test(msg)) return 'Não encontrei essa venda. Atualize a página e tente de novo.';
-  if (/venda_nao_paga/.test(msg)) return 'Só vendas pagas entram no controle de notas. Esta venda não está mais paga.';
+  if (/venda_nao_encontrada/.test(msg)) return 'Não encontrei essa cobrança. Atualize a página e tente de novo.';
+  if (/venda_nao_paga/.test(msg)) return 'Só cobranças pagas entram no controle de notas. Esta cobrança não está mais paga.';
   if (/numero_nota_invalido/.test(msg)) return 'Digite o número da nota (até 40 letras e números).';
   if (/data_nota_invalida/.test(msg)) return 'A data da nota precisa existir e não pode ser depois de hoje.';
   if (/observacao_longa/.test(msg)) return 'A observação pode ter até 300 letras.';
