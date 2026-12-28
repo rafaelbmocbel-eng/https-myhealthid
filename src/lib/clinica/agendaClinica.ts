@@ -167,5 +167,6 @@ export function mensagemDeErro(err: unknown): string {
   if (/venda_cancelada_nao_muda/.test(msg)) return 'Venda cancelada não pode ser alterada.';
   if (/venda_da_clinica_so_cancela/.test(msg)) return 'Venda da clínica não se apaga: cancele com motivo.';
   if (/agendamento_de_outro_profissional/.test(msg)) return 'Esse atendimento é de outro profissional.';
+  if (/atendimento_ja_cobrado/.test(msg)) return 'Esse atendimento já foi pago na sessão. O valor aparece no Caixa do dia; não registre a venda de novo.';
   return msg || 'Tente de novo.';
 }

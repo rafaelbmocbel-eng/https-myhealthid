@@ -55,17 +55,55 @@ financeiro do perfil do cliente (`?abrir=financeiro`).
 `meu_pacote()` mostra nome, saldo, validade e quem vendeu. "Quero renovar" chama `pedir_renovacao_pacote()`, que **só avisa o
 profissional** (notificação) e não cobra nada.
 
+## Onde o dinheiro da sessão aparece (Caixa do dia e Agenda da clínica)
+
+Migração `supabase/migrations/20261228130000_caixa_do_dia_com_as_sessoes_cobradas.sql` (o jeito de reverter está no cabeçalho).
+Antes dela, a sessão avulsa paga na hora ficava só na própria sessão: a **Caixa do dia** lia apenas as vendas e a **Agenda da clínica**
+seguia dizendo "Sem venda" com o botão "Receber", o que convidava a cobrar o mesmo atendimento duas vezes.
+
+- **Caixa do dia** (administrador e recepção): a sessão avulsa cobrada na hora entra na lista, em **Recebido hoje** e nos valores por
+  forma de pagamento, junto com as vendas e da mais nova para a mais antiga. Uma linha pequena diz de onde veio ("1 venda + 3 sessões");
+  ela só aparece quando há sessão. **Ficam de fora**: convênio, "sem cobrança", sessão de pacote (o dinheiro está na venda do pacote),
+  valor ainda "a receber" e valor zero. **A receber** continua só de vendas.
+- **O dia é o de Brasília** e conta pelo momento em que o dinheiro entrou (`data_recebimento`), não pelo dia da sessão. Se a sessão era de
+  outro dia (cobrada depois, em **Financeiro › A receber**), a linha acrescenta "sessão de dd/MM".
+- A linha da sessão diz "Sessão avulsa · forma · hora · com <profissional>", tem o selo **Pago** e a etiqueta da nota (só o administrador).
+  **Não tem número de venda, nem "Confirmar", nem "Cancelar"**: cancelar a cobrança de uma sessão, com motivo, **não foi feito** (próxima etapa).
+- **Quem vê o quê**: o administrador vê todas as sessões cobradas hoje na clínica; a recepção vê **só as que ela mesma registrou**; o
+  profissional da clínica não usa o Caixa do dia. Por isso a tabela `sessoes_cobranca_registro` guarda quem registrou cada cobrança de
+  sessão avulsa: só `registrar_cobranca_sessao` grava, e ninguém lê ou escreve nela pela API (RLS ligada, sem política e sem permissão).
+  **Vale só daqui para frente**: as cobranças antigas não têm esse registro, então só o administrador as vê.
+- **`caixa_sessoes_do_dia()`** (administrador ou recepção; outros recebem `so_administrador_ou_recepcao`) devolve até 500 linhas. A regra
+  "esta sessão é dinheiro do caixa" é uma só, **`_sessao_no_caixa(controle_sessoes)`** (paga, valor maior que zero, não é convênio nem por
+  `tipo_cliente` nem pela forma), usada pela lista, pela Agenda e pela trava.
+- **Agenda da clínica**: `clinica_agenda` soma as sessões pagas do atendimento. O atendimento cobrado na hora passa a mostrar
+  **"Pago R$ 180,00"** (como já fazia com vendas) e deixa de oferecer "Receber". A tela da Agenda não mudou: ela já lia `venda_total`.
+- **Trava de cobrança dupla**: o banco recusa (`atendimento_ja_cobrado`, em `vendas_travas()`) criar uma venda ligada a um atendimento cuja
+  sessão já está paga com valor e não é convênio. Convênio, "sem cobrança", sessão a receber e atendimento sem cobrança **não** travam
+  (ainda não existe "desfazer a cobrança da sessão", então travar mais deixaria alguém sem saída). A mensagem em português está em
+  `mensagemDeErro` (`src/lib/clinica/agendaClinica.ts`). A venda do **pacote** feita por `registrar_cobranca_sessao` passa, porque a
+  sessão dela fica com valor zero.
+- **Etiqueta da nota**: `notas_das_vendas` aceita também o id de uma sessão paga (a primeira coluna devolve o id pedido). O mês aberto ao
+  tocar na etiqueta é o do recebimento, o mesmo que o controle de notas usa.
+- **Se a lista das sessões falhar**, a tela mostra uma faixa âmbar ("Não consegui carregar as sessões cobradas hoje…", com **Tentar de
+  novo**) e mantém as vendas, em vez de exibir um total menor como se estivesse certo.
+- **Minhas vendas** (profissional e quem atende sozinho) tem a mesma lacuna: ainda mostra só vendas. **Não foi mexido** nesta etapa.
+
 ## Onde mudar o quê
 
 | Quero mudar | Onde |
 |---|---|
 | Data de início das cobranças, validade padrão, "1 ou 2 sessões" | nova migração que recria as funções acima |
 | Textos e montagem da lista | `src/lib/cobranca.ts` |
+| O que entra no Caixa do dia, na Agenda e na trava de cobrança dupla | `_sessao_no_caixa()` numa nova migração (uma regra só para os três) |
+| Somas, ordem, formas de pagamento e texto da linha da sessão no caixa | `src/lib/clinica/caixaDoDia.ts` |
+| Leitura das sessões e a tela do caixa | `src/hooks/useSessoesDoCaixa.ts`, `src/components/clinica/CaixaDoDia.tsx`, `src/components/clinica/LinhaDaSessaoNoCaixa.tsx` |
 | Telas | `src/components/cobranca/`, `src/components/hoje/PacotesECobrancas.tsx`, `src/components/paciente/MeuPacoteCard.tsx` |
 
 ## Pontos em aberto (decisão do Rafael)
 
 - Tabela de preços definida pelo administrador (hoje cada profissional guarda o seu).
+- Cancelar ou desfazer, com motivo, a cobrança de uma **sessão avulsa** (hoje o Caixa do dia só mostra) e mostrar essas sessões também em **Minhas vendas**.
 - Reembolso e "trocar de plano" não estão definidos para pacote vendido por aqui. O controle das notas fiscais das cobranças pagas
   (anotar número, "não precisa", planilha da contabilidade) está em `docs/notas-fiscais-controle.md`.
 
@@ -73,3 +111,6 @@ profissional** (notificação) e não cobra nada.
 
 - Banco: `supabase/tests/database/41_cobranca_ao_concluir_e_avisos_de_pacote.test.sql` (fixa `_cobranca_desde()` dentro da transação).
 - Front: `src/test/cobrancaLib.test.ts` e `src/test/cobrancaTelas.test.tsx`.
+- Caixa do dia com as sessões: banco `supabase/tests/database/53_caixa_do_dia_com_as_sessoes_cobradas.test.sql`; front
+  `src/test/caixaDoDiaRegras.test.ts` (somas, ordem, formas, textos), `src/test/caixaDoDiaSessoes.test.tsx` (tela: administrador,
+  recepção, etiqueta da nota, aviso quando a lista falha) e `src/test/caixaDoDiaNotas.test.tsx` (vendas e etiqueta da nota).

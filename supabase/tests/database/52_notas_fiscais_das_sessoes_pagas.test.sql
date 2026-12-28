@@ -258,8 +258,8 @@ select lives_ok($$ select public.nota_anotar('a6d10000-0000-4000-8000-0000000000
 select public._pgtap_eu('a6a10000-0000-4000-8000-0000000000f1');
 select throws_ok($$ select public.nota_anotar('a6d10000-0000-4000-8000-000000000001', '1', public._pgtap_dia(1)) $$, 'P0001', 'venda_nao_encontrada', 'o administrador de outra clínica não anota nota na sessão desta');
 select public._pgtap_eu('a6a10000-0000-4000-8000-0000000000a1');
-select is((select count(*)::int from public.notas_das_vendas(array['a6d10000-0000-4000-8000-000000000001']::uuid[])), 0,
-  '"Minhas vendas" só trata de vendas: o id de uma sessão não devolve anotação');
+select is((select count(*)::int from public.notas_das_vendas(array['a6d10000-0000-4000-8000-000000000001']::uuid[])), 1,
+  'a etiqueta da nota (Caixa do dia, Minhas vendas): o id de uma sessão paga devolve a anotação dela');
 reset role;
 -- A anotação aguenta a sessão deixar de estar paga e ainda pode ser desfeita.
 insert into public.vendas_nota (sessao_id, situacao, motivo) values ('a6d10000-0000-4000-8000-000000000003', 'nao_precisa', 'outro');

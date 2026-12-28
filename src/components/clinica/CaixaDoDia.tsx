@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import BotaoEnviarCobranca from '@/components/clinica/BotaoEnviarCobranca';
+import LinhaDaSessaoNoCaixa from '@/components/clinica/LinhaDaSessaoNoCaixa';
 import EtiquetaDaNotaDaVenda from '@/components/notas/EtiquetaDaNotaDaVenda';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, startOfDay } from 'date-fns';
@@ -14,28 +15,19 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useEhDonoFiscal } from '@/hooks/useEhDonoFiscal';
 import { useAnotacoesDasVendas } from '@/hooks/useNotasFiscais';
+import { CHAVE_DO_CAIXA, useSessoesDoCaixa } from '@/hooks/useSessoesDoCaixa';
 import { cn } from '@/lib/utils';
-import { FORMAS_PAGAMENTO, mensagemDeErro, reais } from '@/lib/clinica/agendaClinica';
+import { mensagemDeErro, reais } from '@/lib/clinica/agendaClinica';
+import {
+  idsParaAsEtiquetas, juntarNoCaixa, resumoDeOndeVeio, rotuloDaForma, totaisDoCaixa, type VendaDoCaixa,
+} from '@/lib/clinica/caixaDoDia';
 import { precisaDeNota, situacaoDaVenda } from '@/lib/notasFiscais/regras';
 
-interface VendaDoCaixa {
-  id: string;
-  numero: number | null;
-  cliente_nome: string | null;
-  servico: string;
-  valor_total: number;
-  forma_pagamento: string;
-  status: string;
-  created_at: string;
-  data_venda: string;
-  motivo_cancelamento: string | null;
-}
-
-const rotuloForma = (f: string) => FORMAS_PAGAMENTO.find((x) => x.id === f)?.rotulo ?? f;
-
 /**
- * Caixa do dia. A Recepção só recebe do banco o que ela mesma registrou hoje; o administrador recebe as vendas da clínica
- * registradas hoje. Cancelar exige motivo (o banco recusa sem) e a venda nunca é apagada.
+ * Caixa do dia: o que entrou hoje, com as vendas da clínica e as sessões avulsas cobradas na hora numa lista só,
+ * da mais nova para a mais antiga. A Recepção só recebe do banco o que ela mesma registrou hoje; o administrador
+ * recebe o que a clínica toda registrou. Cancelar venda exige motivo (o banco recusa sem) e a venda nunca é apagada;
+ * a sessão cobrada na hora só aparece (não tem número de venda nem botão de cancelar).
  */
 export default function CaixaDoDia() {
   const { toast } = useToast();
@@ -45,7 +37,7 @@ export default function CaixaDoDia() {
   const [salvando, setSalvando] = useState(false);
 
   const { data: vendas = [], isLoading, error } = useQuery({
-    queryKey: ['caixa-do-dia'],
+    queryKey: [CHAVE_DO_CAIXA],
     queryFn: async () => {
       const { data, error: e } = await supabase
         .from('vendas')
@@ -57,16 +49,14 @@ export default function CaixaDoDia() {
       return (data ?? []) as unknown as VendaDoCaixa[];
     },
   });
+  const sessoesDoDia = useSessoesDoCaixa();
+  const sessoes = sessoesDoDia.data ?? [];
 
-  const validas = vendas.filter((v) => v.status !== 'cancelado');
-  const recebido = validas.filter((v) => v.status === 'confirmado');
-  const pendente = validas.filter((v) => v.status === 'pendente');
+  const totais = totaisDoCaixa(vendas, sessoes);
+  const linhas = juntarNoCaixa(vendas, sessoes);
+  const ondeVeio = resumoDeOndeVeio(totais.qtdVendasPagas, totais.qtdSessoesPagas);
   const donoFiscal = useEhDonoFiscal();
-  const { data: notas } = useAnotacoesDasVendas(recebido.filter(precisaDeNota).map((v) => v.id));
-  const soma = (l: VendaDoCaixa[]) => l.reduce((t, v) => t + Number(v.valor_total || 0), 0);
-  const porForma = FORMAS_PAGAMENTO
-    .map((f) => ({ ...f, total: soma(recebido.filter((v) => v.forma_pagamento === f.id)) }))
-    .filter((f) => f.total > 0);
+  const { data: notas } = useAnotacoesDasVendas(idsParaAsEtiquetas(vendas, sessoes));
 
   const atualizar = async (v: VendaDoCaixa, campos: Record<string, unknown>, ok: string) => {
     setSalvando(true);
@@ -74,7 +64,7 @@ export default function CaixaDoDia() {
       const { error: e } = await supabase.from('vendas').update(campos).eq('id', v.id);
       if (e) throw e;
       toast({ title: ok });
-      qc.invalidateQueries({ queryKey: ['caixa-do-dia'] });
+      qc.invalidateQueries({ queryKey: [CHAVE_DO_CAIXA] });
       qc.invalidateQueries({ queryKey: ['clinica-agenda'] });
       return true;
     } catch (err) {
@@ -85,44 +75,64 @@ export default function CaixaDoDia() {
     }
   };
 
-  if (isLoading) return <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
+  if (isLoading || sessoesDoDia.isLoading) return <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
   if (error) return <p className="text-sm text-destructive">{mensagemDeErro(error)}</p>;
 
   return (
     <section aria-label="Caixa do dia" className="space-y-3">
+      {sessoesDoDia.isError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+          <p className="min-w-0 flex-1">Não consegui carregar as sessões cobradas hoje. O “Recebido hoje” abaixo está sem elas e pode estar menor do que o real.</p>
+          <Button size="sm" variant="outline" className="h-7 shrink-0 px-2 text-[11px]" disabled={sessoesDoDia.isFetching} onClick={() => sessoesDoDia.refetch()}>
+            Tentar de novo
+          </Button>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-2xl border bg-card p-3">
           <p className="text-[11px] text-muted-foreground">Recebido hoje</p>
-          <p className="text-lg font-black">{reais(soma(recebido))}</p>
+          <p className="text-lg font-black">{reais(totais.recebido)}</p>
+          {ondeVeio && <p className="text-[10px] text-muted-foreground">{ondeVeio}</p>}
         </div>
         <div className="rounded-2xl border bg-card p-3">
           <p className="text-[11px] text-muted-foreground">A receber</p>
-          <p className="text-lg font-black">{reais(soma(pendente))}</p>
+          <p className="text-lg font-black">{reais(totais.aReceber)}</p>
         </div>
       </div>
-      {porForma.length > 0 && (
+      {totais.porForma.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {porForma.map((f) => <Badge key={f.id} variant="secondary">{f.rotulo}: {reais(f.total)}</Badge>)}
+          {totais.porForma.map((f) => <Badge key={f.id} variant="secondary">{f.rotulo}: {reais(f.total)}</Badge>)}
         </div>
       )}
 
-      {vendas.length === 0 ? (
+      {linhas.length === 0 ? (
         <div className="text-center py-8 text-sm text-muted-foreground">
           <Wallet className="h-8 w-8 mx-auto mb-2 opacity-40" />
-          Nenhuma venda registrada hoje.
+          Nenhuma venda ou sessão cobrada hoje.
         </div>
       ) : (
         <div className="space-y-2">
-          {vendas.map((v) => {
+          {linhas.map((linha) => {
+            if (linha.tipo === 'sessao') {
+              return (
+                <LinhaDaSessaoNoCaixa
+                  key={linha.chave}
+                  sessao={linha.sessao}
+                  mostrarNota={donoFiscal && !!notas}
+                  nota={notas?.get(linha.sessao.sessao_id)}
+                />
+              );
+            }
+            const v = linha.venda;
             const cancelada = v.status === 'cancelado';
             return (
-              <div key={v.id} className={cn('rounded-xl border bg-card p-3 text-xs space-y-1', cancelada && 'opacity-60')}>
+              <div key={linha.chave} className={cn('rounded-xl border bg-card p-3 text-xs space-y-1', cancelada && 'opacity-60')}>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold truncate">{v.numero ? `Nº ${v.numero} · ` : ''}{v.cliente_nome || 'Sem nome'}</span>
                   <span className={cn('font-bold', cancelada && 'line-through')}>{reais(Number(v.valor_total || 0))}</span>
                 </div>
                 <div className="flex items-center justify-between gap-2 text-muted-foreground">
-                  <span className="truncate">{v.servico} · {rotuloForma(v.forma_pagamento)} · {format(new Date(v.created_at), 'HH:mm')}</span>
+                  <span className="truncate">{v.servico} · {rotuloDaForma(v.forma_pagamento)} · {format(new Date(v.created_at), 'HH:mm')}</span>
                   <Badge variant={v.status === 'confirmado' ? 'default' : 'secondary'} className="text-[9px] h-4 shrink-0">
                     {cancelada ? 'Cancelada' : v.status === 'confirmado' ? 'Pago' : 'Pendente'}
                   </Badge>

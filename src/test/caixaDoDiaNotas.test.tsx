@@ -7,12 +7,14 @@ type Args = Record<string, unknown>;
 
 const h = vi.hoisted(() => ({
   vendas: [] as Array<Record<string, unknown>>,
+  sessoes: [] as Array<Record<string, unknown>>,
   notas: [] as Array<Record<string, unknown>>,
   contexto: { papel: 'dono' } as null | { papel: 'dono' | 'profissional' | 'recepcao' },
   rpc: vi.fn(),
   tabelas: [] as string[],
   colunas: [] as string[],
   falhaNasNotas: false,
+  falhaNasSessoes: false,
 }));
 
 vi.mock('@/integrations/supabase/client', () => {
@@ -66,6 +68,8 @@ const idsPedidos = () => h.rpc.mock.calls.filter((c) => c[0] === 'notas_das_vend
 beforeEach(() => {
   h.contexto = { papel: 'dono' };
   h.falhaNasNotas = false;
+  h.falhaNasSessoes = false;
+  h.sessoes = [];
   h.tabelas = [];
   h.colunas = [];
   h.vendas = [
@@ -82,6 +86,9 @@ beforeEach(() => {
   ];
   h.rpc.mockReset();
   h.rpc.mockImplementation(async (nome: string, args: Args) => {
+    if (nome === 'caixa_sessoes_do_dia') {
+      return h.falhaNasSessoes ? { data: null, error: { message: 'so_administrador_ou_recepcao' } } : { data: h.sessoes, error: null };
+    }
     if (nome !== 'notas_das_vendas') return { data: null, error: { message: `função inesperada: ${nome}` } };
     if (h.falhaNasNotas) return { data: null, error: { message: 'so_o_administrador' } };
     return { data: h.notas.filter((n) => (args.p_ids as string[]).includes(n.venda_id as string)), error: null };
@@ -155,7 +162,8 @@ describe('Caixa do dia: situação da nota de cada venda paga', () => {
     await screen.findByText('Ana Souza', { exact: false });
     expect(screen.queryByText(/Falta nota|Com nota|Não precisa/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Emitir nota/ })).toBeNull();
-    expect(h.rpc).not.toHaveBeenCalled();
+    await waitFor(() => expect(h.rpc).toHaveBeenCalledWith('caixa_sessoes_do_dia'));
+    expect(idsPedidos()).toEqual([]);
     expect(within(linhaDe('Ana Souza')).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
   });
 
@@ -163,7 +171,7 @@ describe('Caixa do dia: situação da nota de cada venda paga', () => {
     h.falhaNasNotas = true;
     montar();
     await screen.findByText('Ana Souza', { exact: false });
-    await waitFor(() => expect(h.rpc).toHaveBeenCalled());
+    await waitFor(() => expect(idsPedidos().length).toBeGreaterThan(0));
     expect(screen.queryByText('Falta nota')).toBeNull();
     expect(within(linhaDe('Ana Souza')).getByText('Pago')).toBeInTheDocument();
     expect(within(linhaDe('Ana Souza')).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
@@ -173,6 +181,6 @@ describe('Caixa do dia: situação da nota de cada venda paga', () => {
     h.vendas = [venda('v-pendente', { cliente_nome: 'Diego Rocha', numero: 304, status: 'pendente' })];
     montar();
     await screen.findByText('Diego Rocha', { exact: false });
-    expect(h.rpc).not.toHaveBeenCalled();
+    expect(idsPedidos()).toEqual([]);
   });
 });
