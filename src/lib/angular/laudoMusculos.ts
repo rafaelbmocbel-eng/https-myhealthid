@@ -85,6 +85,25 @@ const hip = (h: Partial<HipoteseMuscular>): HipoteseMuscular => ({ ...VAZIA, ...
 
 export const temHipotese = (h: HipoteseMuscular) => !h.semHipotese && h.tensos.length + h.fracos.length + h.incomodos.length > 0;
 
+export type LadoDoCorpo = 'direito' | 'esquerdo';
+
+// O catálogo não sabe o lado de quem foi medido e escreve "do lado mais alto"; o relatório da posição sabe e escreve o lado de verdade.
+// A frase mais comprida vem primeiro: "do lado mais alto da pelve" tem de ser trocada antes de "do lado mais alto".
+const FRASES_DE_LADO: readonly RegExp[] = [/do lado para onde a cabeça inclina/g, /do lado da inclinação/g, /do lado mais alto da pelve/g, /do lado mais alto/g];
+
+/** Troca as frases de lado do catálogo pelo lado de quem foi medido ("do lado esquerdo"); sem lado, devolve o texto como está. */
+export function escreverLado(texto: string, lado: LadoDoCorpo | null): string {
+  if (!lado) return texto;
+  return FRASES_DE_LADO.reduce((t, re) => t.replace(re, `do lado ${lado}`), texto);
+}
+
+/** A mesma hipótese com o lado escrito nas listas; o objeto do catálogo não é alterado. */
+export function hipoteseComLado(h: HipoteseMuscular, lado: LadoDoCorpo | null): HipoteseMuscular {
+  if (!lado) return h;
+  const trocar = (lista: string[]) => lista.map((t) => escreverLado(t, lado));
+  return { ...h, tensos: trocar(h.tensos), fracos: trocar(h.fracos), incomodos: trocar(h.incomodos), alongar: trocar(h.alongar), fortalecer: trocar(h.fortalecer) };
+}
+
 const PELVE = hip({
   tensos: ['Quadrado lombar do lado mais alto da pelve'],
   fracos: ['Glúteo médio e glúteo máximo (conferir nos testes de força)'],

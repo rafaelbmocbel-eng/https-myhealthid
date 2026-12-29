@@ -163,6 +163,24 @@ Limites que o Rafael precisa saber:
   "dentro do erro do método" e "sem hipótese" seguem a mesma ordem. Só a ordem e as faixas
   mudaram: o texto de cada hipótese e as fontes são os mesmos.
 
+## Músculos na primeira tabela do PDF de uma posição (pedido do Rafael, 29/12/2026)
+
+O PDF de uma posição passou a mostrar, **na primeira tabela**, o lado mais alto ou mais baixo e os grupos musculares que podem estar
+envolvidos (código e desenho em `docs/analise-angular-medidas.md`, seção 11). O que isso muda na parte de evidência:
+
+- **Nenhuma afirmação nova.** Os grupos são os de `MUSCULOS` (`laudoMusculos.ts`), com as mesmas fontes e o mesmo grau de apoio da pesquisa. A
+  tabela traz só "Tensos" e "Fracos" sob o título "Músculos que podem estar envolvidos (hipóteses, a conferir no exame físico)". Os incômodos,
+  as condutas, o que a pesquisa mostra e as fontes continuam na página dos detalhes.
+- **O lado é escrito a partir do que a medida já grava.** As frases genéricas do catálogo ("do lado mais alto", "do lado da inclinação", "do lado
+  para onde a cabeça inclina") viram "do lado direito" ou "do lado esquerdo". Na cabeça, o lado dos músculos é o da inclinação (orelha direita
+  mais alta = cabeça inclinada para a esquerda).
+- **Até 3° (erro do método): "Alinhado", sem lado e sem músculos.** Região sem estudo de apoio diz o motivo ("Sem hipótese com apoio em estudo
+  (joelho em varo)"); a que a foto não separa de normal leva "Só se o exame confirmar a alteração:". Medida sem hipótese no catálogo diz "Sem
+  hipótese definida", que **não** quer dizer "sem alteração".
+- **Tronco:** a medida só sabe o lado **da foto**, não o do cliente. O título diz "Inclinado para a direita da foto" e os músculos ficam como "do
+  lado da inclinação".
+- O texto do catálogo continua sendo decisão do Rafael (item 1 de "Decisões ainda pendentes"): esta mudança não altera nenhum texto de hipótese.
+
 ## "Alinhado" e coluna Referência do PDF da sessão (decisão do Rafael, 26/12/2026)
 
 Detalhes de código e do PDF em `docs/analise-angular-medidas.md`, seção 11. Aqui, o que tem fonte:
@@ -195,6 +213,8 @@ Detalhes de código e do PDF em `docs/analise-angular-medidas.md`, seção 11. A
 3. ~~Se o laudo entra também no PDF da sessão.~~ Feito em 15/12/2026, a pedido do
    Rafael: entram as hipóteses e o aviso; a revisão do profissional não filtra o PDF.
 4. Se o PDF deve deixar de fora as regiões que o profissional marcou "não confirmado".
+5. Se o PDF da sessão (4 posições) também ganha o lado mais alto ou mais baixo e os músculos no "Resumo por região" (desenho à parte, mantendo a
+   coluna Referência). O PDF de uma posição já tem.
 
 ## Fontes (via PubMed)
 

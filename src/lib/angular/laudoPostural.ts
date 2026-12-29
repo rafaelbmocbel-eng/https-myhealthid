@@ -1,6 +1,6 @@
 import { lerMarcaDeArquivo, type MarcaDeArquivo } from './arquivada';
 import type { MedidaSalva } from './comparar';
-import { FONTES, MUSCULOS, ROTULO_EVIDENCIA, temHipotese, type HipoteseMuscular } from './laudoMusculos';
+import { FONTES, MUSCULOS, ROTULO_EVIDENCIA, hipoteseComLado, temHipotese, type HipoteseMuscular, type LadoDoCorpo } from './laudoMusculos';
 import { NOME_SEM_REGIAO, ordemAnatomica, regiaoDaMedida } from './regioes';
 import { ROTULO_VISTA_SESSAO, VISTAS_DA_SESSAO, type PosicaoPostural } from './tiposSessao';
 
@@ -442,9 +442,18 @@ interface BlocoEmMontagem { posicao: PosicaoPostural; vista: string; medidas: Ma
  * abrir um grupo por região. As frases das regiões sem bloco seguem a mesma ordem. Não depende da revisão do profissional: é o
  * que a foto permite levantar.
  */
+export interface OpcoesDaSecaoDeMusculos {
+  /**
+   * O lado do corpo a escrever no lugar de "do lado mais alto" e parecidas ("do lado esquerdo"); null quando a medida não tem lado.
+   * Sem esta opção as hipóteses saem como estão no catálogo. Itens com lados diferentes não dividem o mesmo bloco.
+   */
+  ladoDoItem?: (item: ItemDoLaudo) => LadoDoCorpo | null;
+}
+
 export function secaoDeMusculos(
   posicoes: readonly { posicao: PosicaoPostural; medidas: readonly MedidaSalva[] }[],
   idadeAnos: number | null,
+  opcoes: OpcoesDaSecaoDeMusculos = {},
 ): SecaoDeMusculos {
   const emMontagem = new Map<string, BlocoEmMontagem>();
   const dentroDoErro: Marcada<SecaoDeMusculos['dentroDoErro'][number]>[] = [];
@@ -457,10 +466,11 @@ export function secaoDeMusculos(
     if (d.tipo === 'sem_hipotese') semHipotese.push({ ...lugar, valor: { regiao: i.regiao, vista, motivo: d.motivo } });
     if (d.tipo !== 'hipotese') continue;
     const medida = { ...lugar, valor: `${i.regiao}${valorDaMedida(i.medida)} (${ROTULO_NIVEL[i.classificacao.nivel].toLowerCase()})` };
-    const k = `${i.posicao}|${d.chave}`;
+    const lado = opcoes.ladoDoItem?.(i) ?? null;
+    const k = `${i.posicao}|${d.chave}|${lado ?? ''}`;
     const existente = emMontagem.get(k);
     if (existente) existente.medidas.push(medida);
-    else emMontagem.set(k, { posicao: i.posicao, vista, medidas: [medida], condicional: d.condicional, hipotese: d.hipotese, nota: d.nota });
+    else emMontagem.set(k, { posicao: i.posicao, vista, medidas: [medida], condicional: d.condicional, hipotese: hipoteseComLado(d.hipotese, lado), nota: d.nota });
   }
   const blocos = daCabecaAosPes([...emMontagem.values()].map((b) => {
     const medidas = daCabecaAosPes(b.medidas);
@@ -487,12 +497,15 @@ export function notasDaSecaoDeMusculos(s: SecaoDeMusculos, comVista: boolean): s
   return notas;
 }
 
-/** Linhas rotuladas de um bloco, na ordem em que o laudo mostra; listas vazias não geram linha. */
-export function linhasDoBloco(b: Pick<BlocoDeMusculos, 'hipotese' | 'nota'>): { rotulo: string; texto: string; apoio: boolean }[] {
+/**
+ * Linhas rotuladas de um bloco, na ordem em que o laudo mostra; listas vazias não geram linha. `semMusculos` tira as linhas de tensos
+ * e fracos, para o PDF que já mostrou esses grupos na tabela de resultados e usa o bloco só para incômodos, condutas e fontes.
+ */
+export function linhasDoBloco(b: Pick<BlocoDeMusculos, 'hipotese' | 'nota'>, opcoes: { semMusculos?: boolean } = {}): { rotulo: string; texto: string; apoio: boolean }[] {
   const h = b.hipotese;
   const linhas: { rotulo: string; texto: string; apoio: boolean }[] = [];
-  if (h.tensos.length) linhas.push({ rotulo: ROTULO_TENSOS, texto: h.tensos.join('; '), apoio: false });
-  if (h.fracos.length) linhas.push({ rotulo: ROTULO_FRACOS, texto: h.fracos.join('; '), apoio: false });
+  if (h.tensos.length && !opcoes.semMusculos) linhas.push({ rotulo: ROTULO_TENSOS, texto: h.tensos.join('; '), apoio: false });
+  if (h.fracos.length && !opcoes.semMusculos) linhas.push({ rotulo: ROTULO_FRACOS, texto: h.fracos.join('; '), apoio: false });
   if (h.incomodos.length) linhas.push({ rotulo: ROTULO_INCOMODOS, texto: h.incomodos.join('; '), apoio: false });
   const conduta = [h.alongar.length && `Alongar: ${h.alongar.join('; ')}.`, h.fortalecer.length && `Fortalecer: ${h.fortalecer.join('; ')}.`].filter(Boolean);
   if (conduta.length) linhas.push({ rotulo: ROTULO_SE_CONFIRMAR, texto: conduta.join(' '), apoio: false });

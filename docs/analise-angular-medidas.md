@@ -594,8 +594,9 @@ descritos abaixo, com o que ficou de fora e por quê.
   `leituraDasMedidas.ts`.
 - **Quem nunca é "alinhado":** ângulo craniovertebral, cifose e lordose, inclinação pélvica de perfil, retropé, protração do ombro,
   carregamento do cotovelo, punho, ângulo Q, fio de prumo e tudo em centímetros ou porcentagem: não há ideal geométrico com fonte.
-- **Onde aparece:** na caixa da foto, na lista de resultados e no PDF de uma posição (o trecho que dizia o lado vira "alinhado (até 3° é o
-  erro do método)", em `textoParaExibir`) e na célula da tabela-resumo da sessão.
+- **Onde aparece:** na caixa da foto e na lista de resultados (o trecho que dizia o lado vira "alinhado (até 3° é o erro do método)", em
+  `textoParaExibir`), na coluna Resultado da primeira tabela do PDF de uma posição (a palavra "Alinhado", ver "PDF de uma posição" mais abaixo)
+  e na célula da tabela-resumo da sessão.
 - **Onde não muda:** o texto gravado, o `sentido` (o comparador pareia as avaliações por essas palavras; ver seção 4) e o **laudo por
   região**, que continua com os critérios de `laudoPostural.ts` (até 3° dentro do erro; de 3° a 6° leve; acima de 6° acentuado, como
   critério da clínica).
@@ -669,7 +670,8 @@ a foto não separa normal de alterado nessa região:
 fontes. 3. **Um bloco por posição**: a foto **uma vez só** (encolhe de 95 até 70 mm para caber, e duas posições dividem a página quando
 cabem), a comparação com a avaliação anterior e o "Como foi medido". 4. Os membros superiores e as hipóteses musculares, estas da cabeça aos
 pés, com uma faixa por região (seção seguinte).
-5. Rodapé em **todas** as páginas (`FRASE_RODAPE_SESSAO`). O PDF de uma posição só (`relatorio.ts`) usa o "alinhado" nas frases.
+5. Rodapé em **todas** as páginas (`FRASE_RODAPE_SESSAO`). O PDF de uma posição só (`relatorio.ts`) tem outro desenho, descrito na seção
+"PDF de uma posição" mais abaixo.
 
 ### Hipóteses musculares da cabeça aos pés (pedido do Rafael, 26/12/2026)
 
@@ -685,6 +687,46 @@ pés, com uma faixa por região (seção seguinte).
 - Não mudou: o texto de cada bloco (grupos, incômodos, o que a pesquisa mostra, fontes), a frase de abertura e o aviso da avaliação. A tela
   "Laudo por região" ficou por posição nesta etapa, porque é a tela de revisão (o profissional confirma ou descarta cada item, e a chave
   gravada é `posição:medida`); a ordem dela mudou depois, na seção 13.
+
+### PDF de uma posição: resultado direto na primeira tabela (pedido do Rafael, 29/12/2026)
+
+Pedido: o PDF de uma posição (`gerarRelatorioAngular`, em `relatorio.ts`) abria com números e frases corridas. Agora a **primeira tabela já diz
+qual lado está mais alto e qual está mais baixo, o que o ângulo quer dizer e os grupos musculares que podem estar envolvidos**. Vale para
+frente, costas, perfil direito e perfil esquerdo. O PDF da sessão (4 posições, `relatorioSessao.ts`) **não mudou**.
+
+- **Página 1.** Cabeçalho, foto (de 62 a 118 mm: ocupa o que a tabela deixa) e a tabela **Resultados**, com as colunas **Medida | Valor | Resultado |
+  Músculos que podem estar envolvidos** ("hipóteses, a conferir no exame físico"). Sem a posição da foto (análise livre) a tabela se chama
+  **Medidas** e tem só Medida e Valor.
+  - *Valor:* o número em negrito, com `*` nas medidas que pedem conferência da marcação (`ehMedidaParaConfirmar`) e "Leve" ou "Acentuado" embaixo
+    (os mesmos cortes do laudo: até 3° dentro do erro, de 3° a 6° leve, acima de 6° acentuado).
+  - *Resultado:* um título em negrito e uma linha de apoio. Nas linhas de nível: "Ombro direito mais alto" e "esquerdo mais baixo", "Crista
+    ilíaca esquerda mais alta", "Inclinada para a esquerda" e "orelha direita mais alta" (cabeça). Nos ângulos, a palavra do `sentido` dita por
+    inteiro: "Joelho em valgo" e "joelho para dentro", "Quadril em flexão" e "coxa à frente do tronco", "Cabeça à frente do ombro". Dentro de 3°
+    do ideal: **"Alinhado"** (cinza, sem lado e sem músculos). Medida sem lado nem sentido (protração, tronco de perfil, curvas da coluna): "-".
+  - *Desenho do lado* (só frente e costas, nas linhas de nível acima de 3°): duas pontas com D e E, e a bolinha laranja marca a ponta mais alta.
+    **Em frente o D fica à esquerda de quem olha; em costas, o E.** O desenho não mostra o tamanho do desnível (a legenda diz).
+  - *Músculos:* "Tensos" e "Fracos" (e "Incômodo" só quando a região tem apenas incômodos), com o **lado já escrito** ("elevador da escápula, do
+    lado esquerdo"). As frases genéricas do catálogo ("do lado mais alto", "do lado da inclinação", "do lado para onde a cabeça inclina") são
+    trocadas pelo lado certo por `hipoteseComLado` (`laudoMusculos.ts`), sem mexer no catálogo. Medida que a foto não separa de normal leva
+    "Só se o exame confirmar a alteração:" antes dos grupos; região sem estudo de apoio diz o motivo em itálico ("Sem hipótese com apoio em estudo
+    (joelho em varo)"); região de postura sem hipótese diz "Sem hipótese definida".
+  - A tabela só se divide **entre uma linha e outra**, com o cabeçalho repetido e o título "Resultados (continuação)". A legenda sob a tabela explica
+    só o que aparece nela: "Alinhado", o desenho (D e E, bolinha laranja), o `*` e as medidas em cm.
+  - A caixa **"Observações das medidas"** ("Leitura" quando não há coluna de resultado) só aparece se alguma linha tem frase que a tabela não diz:
+    a ressalva do método (por exemplo "Não é o ângulo de Cobb"), o aviso da ordem dos pés e o texto das ferramentas livres.
+- **Página 2.** Com avaliação anterior, a **tabela de comparação** (Medida | Agora | Antes (data) | Variação) e as notas de comparabilidade. Depois,
+  "Detalhes das hipóteses: incômodos, condutas e fontes" (os blocos de sempre, com a faixa de cada região, **sem repetir** Tensos e Fracos, que já
+  estão na tabela, e com o lado resolvido), a caixa amarela **"A avaliação do fisioterapeuta é necessária"** e a nota de como foi medido.
+- **Código.** `resultadoDireto.ts` (sem jsPDF: `resultadoDaMedida`, `musculosDoItem`, `linhasDoResultado`) decide o que escrever; `relatorio.ts`
+  só desenha. `secaoDeMusculos(posicoes, idade, { ladoDoItem })` junta os blocos por posição, medida **e lado** (lados diferentes não se juntam) e
+  `linhasDoBloco(bloco, { semMusculos: true })` tira Tensos e Fracos dos detalhes. Nada disso é gravado: é só exibição.
+- **Limites (para dizer ao Rafael).** Os músculos são **hipóteses tiradas só da foto**, não diagnóstico, e só saem quando a posição da foto é
+  conhecida. Até 3° é "Alinhado", sem músculos. Braço, cotovelo, tornozelo e outras medidas sem hipótese no catálogo dizem "Sem hipótese definida".
+  A linha dos joelhos só tem incômodo. No **tronco** o lado é "da foto" (a medida não sabe de que lado do cliente é), então os músculos mantêm "do
+  lado da inclinação". Em perfil, protração, tronco, cifose e lordose não têm resultado direto ("-").
+- **Testes.** `src/test/angularResultadoDireto.test.ts` (as regras de texto, de lado e de músculos) e o bloco "PDF de uma posição: resultado
+  direto…" em `src/test/angularRelatorioSessao.test.ts` (frente, costas, os dois perfis, análise livre, tabela comprida, foto). O teste de costas
+  confere que o desenho inverte (E à esquerda de quem olha) e que a bolinha laranja segue o lado do cliente.
 
 ### O que ainda falta
 
