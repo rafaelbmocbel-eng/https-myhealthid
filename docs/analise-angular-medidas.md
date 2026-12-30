@@ -667,8 +667,9 @@ a foto não separa normal de alterado nessa região:
 
 ### Como o PDF da sessão ficou (`relatorioSessao.ts`)
 
-1. Título e a lista das posições. 2. **Resumo por região** (a tabela), a caixa da conferência e, sob elas, a legenda e as notas das
-fontes. 3. **Um bloco por posição**: a foto **uma vez só** (encolhe de 95 até 70 mm para caber, e duas posições dividem a página quando
+1. Título e a lista das posições. 2. **Resumo por região** (a tabela, com **um quadro sob cada medida que tem laudo**: lado mais alto ou mais
+baixo, nível e grupos musculares; ver "PDF da sessão: quadro sob cada medida do resumo"), a caixa da conferência e, sob elas, as legendas e as
+notas das fontes. 3. **Um bloco por posição**: a foto **uma vez só** (encolhe de 95 até 70 mm para caber, e duas posições dividem a página quando
 cabem), a comparação com a avaliação anterior e o "Como foi medido". 4. Os membros superiores e as hipóteses musculares, estas da cabeça aos
 pés, com uma faixa por região (seção seguinte).
 5. Rodapé em **todas** as páginas (`FRASE_RODAPE_SESSAO`). O PDF de uma posição só (`relatorio.ts`) tem outro desenho, descrito na seção
@@ -693,8 +694,9 @@ pés, com uma faixa por região (seção seguinte).
 
 Pedido: o PDF de uma posição (`gerarRelatorioAngular`, em `relatorio.ts`) abria com números e frases corridas. Agora a **primeira tabela já diz
 qual lado está mais alto e qual está mais baixo, o que o ângulo quer dizer e os grupos musculares que podem estar envolvidos**. Vale para
-frente, costas, perfil direito e perfil esquerdo. O desenho do PDF da sessão (4 posições, `relatorioSessao.ts`) **não mudou**; só a comparação
-passou a ser opcional nos dois PDFs (último item desta seção).
+frente, costas, perfil direito e perfil esquerdo. O PDF da sessão (4 posições, `relatorioSessao.ts`) ganhou o mesmo resultado direto, em outro
+desenho (a subseção "PDF da sessão: quadro sob cada medida do resumo", logo depois desta); a comparação passou a ser opcional nos dois PDFs
+(último item desta seção).
 
 - **Página 1.** Cabeçalho, foto (de 62 a 118 mm: ocupa o que a tabela deixa) e a tabela **Resultados**, com as colunas **Medida | Valor | Resultado |
   Músculos que podem estar envolvidos** ("hipóteses, a conferir no exame físico"). Sem a posição da foto (análise livre) a tabela se chama
@@ -730,7 +732,8 @@ passou a ser opcional nos dois PDFs (último item desta seção).
   (região só com incômodo, como a linha dos joelhos; `linhasDoBloco(bloco, { semMusculos: true })` cuida disso); e não há mais as notas "Dentro
   do erro do método (3°), sem hipótese: …" e "Sem hipótese de grupo muscular com apoio em estudo (…): …" nem a frase "Nenhuma região acima do erro
   do método tem hipótese…", porque a tabela já diz "Alinhado" e o motivo. A seção "Detalhes das hipóteses" só abre se há ao menos um bloco. O
-  PDF da sessão (4 posições) continua com as notas e a frase (`notasDaSecaoDeMusculos`, `TEXTO_SECAO_MUSCULOS_VAZIA`).
+  PDF da sessão (4 posições) continua com as notas e a frase (`notasDaSecaoDeMusculos`, `TEXTO_SECAO_MUSCULOS_VAZIA`); o que mudou nele está
+  na subseção seguinte.
 - **Código.** `resultadoDireto.ts` (sem jsPDF: `resultadoDaMedida`, `musculosDoItem`, `linhasDoResultado`) decide o que escrever; `relatorio.ts`
   só desenha. `secaoDeMusculos(posicoes, idade, { ladoDoItem })` junta os blocos por posição, medida **e lado** (lados diferentes não se juntam) e
   `linhasDoBloco(bloco, { semMusculos: true })` tira Tensos e Fracos dos detalhes. Nada disso é gravado: é só exibição.
@@ -761,6 +764,53 @@ passou a ser opcional nos dois PDFs (último item desta seção).
   "comparar com a avaliação anterior" de `src/test/analiseAngularSessao.test.tsx` (caixinha desligada de início, marcada e desmarcada, estado
   único entre as telas, reinício ao trocar de paciente e em nova sessão) e `src/test/angularComparacaoNoPdf.test.ts` (o texto da caixinha). O teste
   de costas confere que o desenho inverte (E à esquerda de quem olha) e que a bolinha laranja segue o lado do cliente.
+
+### PDF da sessão: quadro sob cada medida do resumo (pedido do Rafael, 30/12/2026)
+
+Pedido: o mesmo "resultado direto" do PDF de uma posição, agora no PDF da sessão de 4 posições (`gerarRelatorioSessao`). O desenho foi mostrado
+com dados inventados e aprovado antes de ser construído ("Pode"). A tabela **Resumo por região** não mudou (Medida | uma coluna por posição |
+Referência, os números, "alinhado" dentro de 3°, o lado, a marca "!" e a caixa da conferência entre as vistas). O que mudou:
+
+- **Um quadro sob cada medida que tem laudo e saiu do "alinhado"** (fundo azul-claríssimo, com uma barra à esquerda):
+  - *Barra:* vermelha no nível acentuado, amarela no leve e cinza quando a foto não classifica; vale o nível mais alto entre os itens do quadro.
+  - *Coluna da esquerda:* **de onde vem a leitura** (em letra pequena: "Frente e Costas", "Perfil D e Perfil E" ou, nos pares, "Joelho D · Frente"),
+    o **resultado em palavras** (negrito: "Ombro direito mais alto"), o **apoio** ("esquerdo mais baixo") e o **nível**. Se as posições juntas têm
+    níveis diferentes, cada uma tem a sua linha ("Frente: Acentuado", "Costas: Leve"); se têm o mesmo, vai a palavra só.
+  - *Coluna da direita:* "Tensos" e "Fracos" com o **lado já escrito** (as mesmas frases do PDF de uma posição, `hipoteseComLado`);
+    "Só se o exame confirmar a alteração:" antes dos grupos quando a foto não separa de normal; "Sem hipótese com apoio em estudo (…)." ou "Sem
+    hipótese definida" no lugar dos grupos.
+  - **Posições que leem a mesma coisa viram um item só** (mesmo resultado, mesmo apoio e mesmos grupos; o nível pode ser diferente: frente e
+    costas dos ombros, perfil D e perfil E do ângulo craniovertebral). Leituras **diferentes** (ombro direito mais alto de frente e esquerdo de
+    costas) ficam em itens separados no mesmo quadro, na ordem das colunas, com uma linha fina entre eles. Nas linhas de par (joelho D e E,
+    braço, carregamento, punho, ângulo Q, retropé) cada lado tem o seu item.
+  - **Sem quadro:** a medida alinhada (a célula já diz), a que não tem texto de laudo (braço, cotovelo, medidas em cm, fio de prumo), o perfil
+    de nota antiga (sem lado) e a análise livre.
+  - A linha da tabela passa a medir "a medida + o quadro" e **nunca é cortada entre duas páginas**; o título "Resumo por região" reserva também
+    o quadro das primeiras linhas, para não ficar sozinho no fim da página. O fundo amarelo da célula de alerta cobre só a linha da medida.
+  - A legenda ganhou uma frase (`LEGENDA_DO_QUADRO`: o que é o quadro, a cor da barra, "hipóteses tiradas só da foto… não são diagnóstico"),
+    logo depois da legenda do resumo e **só quando existe ao menos um quadro**.
+- **Detalhes das hipóteses** (a seção "Possíveis grupos musculares e incômodos (hipóteses)", com o mesmo título e a mesma frase de abertura):
+  sem "Podem estar tensos…" e "Podem estar fracos…" (já estão no quadro) e **sem repetir o que é igual**: blocos da mesma região, com a
+  mesma hipótese, a mesma nota e a mesma ressalva viram um só (`juntarBlocosIguais`, em `laudoPostural.ts`), com as medidas de cada posição no
+  título ("Frente: Ombros 7,2° (acentuado) - Costas: Ombros 5,6° (leve)"). Continuam: incômodos (quando a tabela não os mostra), "Se o exame
+  confirmar", "O que a pesquisa mostra", as fontes, a faixa por região, as notas "Dentro do erro do método…" e "Sem hipótese de grupo muscular…"
+  e o aviso da avaliação do fisioterapeuta. Medida diferente na mesma região continua em bloco próprio.
+- **Palavra de baixo da célula de alerta.** "hiperextensão" quebrava ao meio ("hiperextensã" e "o") porque a célula de alerta é mais estreita
+  (a marca "!" ocupa o canto do número). O texto de baixo agora usa a **coluna inteira** (`larguraSub`), passando por baixo da marca.
+- **Código.** `quadroDoResumo.ts` (sem jsPDF) decide o que cada quadro diz: `leiturasPorPosicao` lê cada posição com os mesmos
+  `linhasDoResultado` do PDF de uma posição, `itensDoQuadro` escolhe a medida de cada linha do resumo (a primeira da lista `ids` que a posição
+  tem; nas linhas de par, uma por lado) e junta as posições que dizem o mesmo, e `nivelDoQuadro` dá a cor da barra. `LinhaDoResumo`
+  (`resumoPorRegiao.ts`) ganhou `ids` e `par`. `relatorioSessao.ts` só mede (`medirItemDoQuadro`) e desenha (`desenharQuadro`). Nada disso é gravado:
+  é só exibição. `NOME_DA_COLUNA` passou de `relatorioSessao.ts` para `quadroDoResumo.ts`.
+- **Limites (para dizer ao Rafael).** Os grupos são **hipóteses tiradas só da foto**, para o fisioterapeuta conferir no exame físico, não diagnóstico.
+  Duas posições com o mesmo resultado aparecem juntas mesmo com nível diferente (o nível de cada uma fica escrito). O PDF de uma posição não mudou
+  com esta etapa. Nenhum texto do catálogo (`CATALOGO`, `MUSCULOS`) foi alterado.
+- **Testes.** `src/test/angularQuadroDoResumo.test.ts` (as leituras por posição, os itens e a junção, a cor da barra, a legenda e
+  `juntarBlocosIguais`), `src/test/angularResumoPorRegiao.test.ts` (`ids` e `par` de cada linha) e o bloco "PDF da sessão: quadro com o resultado e
+  os grupos musculares sob cada medida do resumo" de `src/test/angularRelatorioSessao.test.ts` (o texto e a ordem de cada quadro, a cor da barra, o
+  par de joelhos, lados diferentes, o que fica sem quadro, a legenda, o quadro logo abaixo da medida, o fundo do alerta, a tabela sem corte entre
+  páginas em várias alturas de início, o título do resumo junto da primeira linha, os detalhes sem repetição e "hiperextensão" inteira). O simulador do
+  jsPDF desse arquivo passou a guardar também os retângulos cheios e a cor de cada um (o jsPDF devolve a cor com até 1 de diferença por canal).
 
 ### O que ainda falta
 

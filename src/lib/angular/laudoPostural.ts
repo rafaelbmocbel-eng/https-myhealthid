@@ -483,6 +483,28 @@ export function secaoDeMusculos(
   return { blocos: blocos.map((x) => x.valor), dentroDoErro: daCabecaAosPes(dentroDoErro).map((x) => x.valor), semHipotese: daCabecaAosPes(semHipotese).map((x) => x.valor) };
 }
 
+/**
+ * Junta os blocos de posições diferentes que dizem o mesmo (mesma região, ressalva, nota e hipótese: a cabeça inclinada na frente e nas costas,
+ * por exemplo), para o PDF da sessão não repetir o texto. O bloco novo não tem vista própria (`vista` vazia): cada entrada de `medidas` traz as
+ * medidas de uma posição com o nome dela ("Frente: Cabeça 8,2° (acentuado)"). A ordem é a da primeira aparição, então cada região continua junta.
+ */
+export function juntarBlocosIguais(blocos: readonly BlocoDeMusculos[]): BlocoDeMusculos[] {
+  const grupos: { modelo: BlocoDeMusculos; medidasPorVista: Map<string, string[]> }[] = [];
+  for (const b of blocos) {
+    let grupo = grupos.find(({ modelo: m }) => m.regiao === b.regiao && m.condicional === b.condicional && m.nota === b.nota && JSON.stringify(m.hipotese) === JSON.stringify(b.hipotese));
+    if (!grupo) {
+      grupo = { modelo: b, medidasPorVista: new Map() };
+      grupos.push(grupo);
+    }
+    grupo.medidasPorVista.set(b.vista, [...(grupo.medidasPorVista.get(b.vista) ?? []), ...b.medidas]);
+  }
+  return grupos.map(({ modelo, medidasPorVista }) => ({
+    ...modelo,
+    vista: '',
+    medidas: [...medidasPorVista].map(([vista, medidas]) => `${vista}: ${medidas.join(' · ')}`),
+  }));
+}
+
 export const TEXTO_SECAO_MUSCULOS = 'Hipóteses tiradas só da foto, para o fisioterapeuta conferir no exame físico. Não são diagnóstico.';
 export const TEXTO_SECAO_MUSCULOS_VAZIA = 'Nenhuma região acima do erro do método tem hipótese de grupo muscular a levantar.';
 

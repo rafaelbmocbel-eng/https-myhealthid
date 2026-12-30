@@ -182,7 +182,8 @@ envolvidos (código e desenho em `docs/analise-angular-medidas.md`, seção 11).
   "Leve" ou "Acentuado": só o valor e o lado que a medida já sabe. Nenhum texto de hipótese foi criado por isso.
 - **A página dos detalhes não repete a tabela.** Saíram as notas "Dentro do erro do método (3°), sem hipótese: …" e "Sem hipótese de grupo
   muscular com apoio em estudo (…): …" (a tabela já diz "Alinhado" e o motivo) e o incômodo de uma região que só tem incômodo (a tabela já o
-  mostra no lugar dos músculos). O PDF da sessão de 4 posições continua com as notas.
+  mostra no lugar dos músculos). O PDF da sessão de 4 posições continua com as notas (e ganhou o quadro sob cada medida do resumo, em 30/12/2026;
+  ver `docs/analise-angular-medidas.md`, seção 11).
 - **Tronco:** a medida só sabe o lado **da foto**, não o do cliente. O título diz "Inclinado para a direita da foto" e os músculos ficam como "do
   lado da inclinação".
 - O texto do catálogo continua sendo decisão do Rafael (item 1 de "Decisões ainda pendentes"): esta mudança não altera nenhum texto de hipótese.
@@ -219,8 +220,9 @@ Detalhes de código e do PDF em `docs/analise-angular-medidas.md`, seção 11. A
 3. ~~Se o laudo entra também no PDF da sessão.~~ Feito em 15/12/2026, a pedido do
    Rafael: entram as hipóteses e o aviso; a revisão do profissional não filtra o PDF.
 4. Se o PDF deve deixar de fora as regiões que o profissional marcou "não confirmado".
-5. Se o PDF da sessão (4 posições) também ganha o lado mais alto ou mais baixo e os músculos no "Resumo por região" (desenho à parte, mantendo a
-   coluna Referência). O PDF de uma posição já tem.
+5. ~~Se o PDF da sessão (4 posições) também ganha o lado mais alto ou mais baixo e os músculos no "Resumo por região".~~ Feito em 30/12/2026, a
+   pedido do Rafael: um quadro sob cada medida do resumo (resultado em palavras, nível e grupos), mantendo a coluna Referência; os detalhes das
+   hipóteses não repetem o quadro nem os blocos iguais.
 
 ## Fontes (via PubMed)
 

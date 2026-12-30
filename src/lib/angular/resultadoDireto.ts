@@ -137,6 +137,10 @@ export const ROTULO_TENSOS_CURTO = 'Tensos';
 export const ROTULO_FRACOS_CURTO = 'Fracos';
 export const ROTULO_INCOMODO_CURTO = 'Incômodo';
 export const TEXTO_SEM_HIPOTESE_DEFINIDA = 'Sem hipótese definida';
+/** Abre os grupos musculares quando a foto não separa normal de alterado: eles só entram em questão se o exame físico confirmar. */
+export const ROTULO_SO_SE_O_EXAME_CONFIRMAR = 'Só se o exame confirmar a alteração:';
+/** A região que o laudo não consegue ler com apoio em estudo; `motivo` vem do laudo ("joelho em varo"). */
+export const textoSemHipotese = (motivo: string) => `Sem hipótese com apoio em estudo (${motivo}).`;
 
 export interface MusculosDaLinha {
   /** A foto não separa normal de alterado nesta medida: os grupos só entram em questão se o exame físico confirmar a alteração. */

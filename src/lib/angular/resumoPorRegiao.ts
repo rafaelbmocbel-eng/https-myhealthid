@@ -29,6 +29,10 @@ export interface CelulaDoResumo {
 export interface LinhaDoResumo {
   chave: string;
   nome: string;
+  /** As medidas que a linha reúne, na ordem em que valem (a primeira que a posição tem é a que vira o número da célula). */
+  ids: string[];
+  /** Linha de pares direito/esquerdo: os dois ids e o nome de cada lado ("Joelho D"). */
+  par?: { ids: [string, string]; rotulos: [string, string] };
   /** Uma célula por coluna do resumo, na ordem de `colunas`. */
   celulas: CelulaDoResumo[];
   referencia: string;
@@ -326,6 +330,8 @@ export function resumoPorRegiao(vistas: readonly VistaParaResumo[], opcoes: Opco
   const linhas: LinhaDoResumo[] = emMontagem.map((l) => ({
     chave: l.chave,
     nome: l.nome,
+    ids: l.ids,
+    ...(l.par ? { par: l.par } : {}),
     referencia: l.referencia,
     pedeConfirmar: ehMedidaParaConfirmar(l.ids[0]),
     celulas: colunas.map((p) => (l.par

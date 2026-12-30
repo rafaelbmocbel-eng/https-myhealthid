@@ -123,6 +123,24 @@ describe('resumo por região: o que cada célula diz', () => {
     const antigo = resumoPorRegiao([v('perfil_d', [m('cifose', 31), m('lordose', 27)])]);
     expect(linhas(antigo).map((l) => [l.chave, l.celulas[0].texto])).toEqual([['cifose', '31,0°'], ['lordose', '27,0°']]);
   });
+
+  it('cada linha diz quais medidas ela resume: a lista de ids (na ordem de preferência) e, nas linhas de par, o id e o nome de cada lado', () => {
+    const r = resumoPorRegiao([
+      v('frente', [m('ombros', 2), m('joelho-d', 175, { sentido: 'valgo' }), m('joelho-e', 176, { sentido: 'varo' }), m('braco-d', 3)]),
+      v('perfil_d', [m('curvas-coluna', 31), m('curvas-coluna-lordose', 27), m('cva', 50)]),
+    ]);
+    expect(linha(r, 'ombros').ids).toEqual(['ombros']);
+    expect(linha(r, 'ombros').par).toBeUndefined();
+    expect(linha(r, 'cifose').ids).toEqual(['curvas-coluna', 'cifose']);
+    expect(linha(r, 'lordose').ids).toEqual(['curvas-coluna-lordose', 'lordose']);
+    expect(linha(r, 'joelho-frente').ids).toEqual(['joelho-d', 'joelho-e']);
+    expect(linha(r, 'joelho-frente').par).toEqual({ ids: ['joelho-d', 'joelho-e'], rotulos: ['Joelho D', 'Joelho E'] });
+    expect(linha(r, 'braco').par).toEqual({ ids: ['braco-d', 'braco-e'], rotulos: ['Braço D', 'Braço E'] });
+    for (const l of linhas(r)) {
+      expect(l.ids.length, l.chave).toBeGreaterThan(0);
+      if (l.par) expect(l.ids, l.chave).toEqual(l.par.ids);
+    }
+  });
 });
 
 describe('resumo por região: coluna Referência', () => {

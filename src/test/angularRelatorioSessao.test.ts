@@ -6,14 +6,18 @@ interface Escrita { pagina: number; texto: string; x: number; y: number; tam: nu
 interface Caixa { pagina: number; x: number; y: number; w: number; h: number; estilo: string }
 interface Figura { pagina: number; x: number; y: number; w: number; h: number; dados: string }
 interface Circulo { pagina: number; x: number; y: number; r: number; cor: string }
+/** Retângulo sem canto arredondado, com a cor de preenchimento da hora: o jsPDF devolve a cor em hexadecimal arredondada. */
+interface Retangulo { pagina: number; x: number; y: number; w: number; h: number; cor: string }
 const escritas: Escrita[] = [];
 const caixas: Caixa[] = [];
 const figuras: Figura[] = [];
 const circulos: Circulo[] = [];
+const retangulos: Retangulo[] = [];
 
 interface DocPdf {
   text: (txt: string | string[], x: number, y: number, op?: { align?: string }) => unknown;
   roundedRect: (x: number, y: number, w: number, h: number, rx: number, ry: number, estilo?: string) => unknown;
+  rect: (x: number, y: number, w: number, h: number, estilo?: string) => unknown;
   addImage: (dados: string, formato: string, x: number, y: number, w: number, h: number, ...resto: unknown[]) => unknown;
   circle: (x: number, y: number, r: number, estilo?: string) => unknown;
   getFillColor: () => string;
@@ -41,6 +45,11 @@ vi.mock('jspdf', async (importarOriginal) => {
       caixas.push({ pagina: pagina(), x, y, w, h, estilo: estilo ?? '' });
       return roundedRect(x, y, w, h, rx, ry, estilo);
     };
+    const rect = doc.rect.bind(doc);
+    doc.rect = (x, y, w, h, estilo) => {
+      retangulos.push({ pagina: pagina(), x, y, w, h, cor: doc.getFillColor() });
+      return rect(x, y, w, h, estilo);
+    };
     const addImage = doc.addImage.bind(doc);
     doc.addImage = (dados, formato, x, y, w, h, ...resto) => {
       figuras.push({ pagina: pagina(), x, y, w, h, dados });
@@ -66,6 +75,7 @@ import {
   type DadosRelatorioSessao, type VistaDoRelatorioSessao,
 } from '../lib/angular/relatorioSessao';
 import { LEGENDA_DO_RESUMO, TEXTO_DA_CONFERENCIA, TEXTO_DA_CONFERENCIA_SEM_ALERTA, TITULO_DA_CONFERENCIA } from '../lib/angular/resumoPorRegiao';
+import { LEGENDA_DO_QUADRO } from '../lib/angular/quadroDoResumo';
 import type { MedidaSalva } from '../lib/angular/comparar';
 
 // JPEG 1x1 válido; o teste troca a altura e a largura declaradas no cabeçalho para dar proporção à foto (o jsPDF só lê o cabeçalho).
@@ -92,11 +102,11 @@ const vista = (posicao: VistaDoRelatorioSessao['posicao'], vistaNome: string, me
 const base = { paciente: 'Maria da Conceição', profissional: 'Dr. Rafael', data: '05/10/2026' };
 
 async function gerar(vistas: VistaDoRelatorioSessao[], extra: Partial<DadosRelatorioSessao> = {}) {
-  escritas.length = 0; caixas.length = 0; figuras.length = 0;
+  escritas.length = 0; caixas.length = 0; figuras.length = 0; retangulos.length = 0;
   const r = await gerarRelatorioSessao({ ...base, vistas, ...extra });
   const bruto = await lerPdf(r.blob);
   const texto = escritas.map((e) => e.texto).join(' ');
-  return { ...r, bruto, texto, paginas: paginasDoPdf(bruto), escritas: [...escritas], caixas: [...caixas], figuras: [...figuras] };
+  return { ...r, bruto, texto, paginas: paginasDoPdf(bruto), escritas: [...escritas], caixas: [...caixas], figuras: [...figuras], retangulos: [...retangulos] };
 }
 
 // Os títulos de seção e de posição são os únicos textos em 10,5 pt.
@@ -121,7 +131,7 @@ const quatroPosicoes = (largura = 600, altura = 800): VistaDoRelatorioSessao[] =
   vista('costas', 'Costas', COSTAS, { imagem: foto(largura, altura) }),
 ];
 
-beforeEach(() => { escritas.length = 0; caixas.length = 0; figuras.length = 0; circulos.length = 0; });
+beforeEach(() => { escritas.length = 0; caixas.length = 0; figuras.length = 0; circulos.length = 0; retangulos.length = 0; });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 // ---------------------------------------------------------------------------
@@ -567,7 +577,7 @@ describe('PDF da sessão: comparação com a avaliação anterior', () => {
     expect(cabecalho.x + cabecalho.larg).toBeLessThan(variacao.x);
     const aviso = sem.escritas.find((e) => e.texto === 'Data da avaliação anterior não informada.')!;
     expect(aviso).toBeDefined();
-    expect(aviso.y).toBeGreaterThan(cabecalho.y);
+    expect(aviso.pagina > cabecalho.pagina || (aviso.pagina === cabecalho.pagina && aviso.y > cabecalho.y)).toBe(true);
     expect(sem.texto).not.toContain('data não informada)');
 
     const com = await gerar(dados('01/09/2026'));
@@ -793,6 +803,220 @@ describe('PDF da sessão: resumo por região e conferência entre as vistas', ()
     }
     expect(FRASE_RODAPE_SESSAO).toContain('a coluna Referência traz o ideal geométrico e, só quando há fonte publicada, a faixa do estudo');
     expect(FRASE_RODAPE_SESSAO).not.toMatch(/valores? de refer[êe]ncia|miniatura/i);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('PDF da sessão: quadro com o resultado e os grupos musculares sob cada medida do resumo', () => {
+  const junto = (t: string) => t.replace(/\s+/g, ' ');
+  // O jsPDF devolve a cor com até 1 de diferença por canal (248,250,253 volta como #f7f9fc): a comparação tem folga de 2.
+  const quaseIgual = (hex: string, [r, g, b]: [number, number, number]) => {
+    const n = Number.parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255].every((v, i) => Math.abs(v - [r, g, b][i]) <= 2);
+  };
+  const FUNDO_DO_QUADRO: [number, number, number] = [248, 250, 253];
+  const FUNDO_DE_ALERTA: [number, number, number] = [255, 241, 200];
+  const BARRAS: [string, [number, number, number]][] = [['acentuado', [186, 52, 36]], ['leve', [176, 112, 0]], ['sem nível', [150, 165, 185]]];
+  const nomeDaBarra = (hex: string) => BARRAS.find(([, cor]) => quaseIgual(hex, cor))?.[0] ?? hex;
+  const TENSOS_DO_OMBRO_DIREITO = 'Trapézio superior e elevador da escápula do lado direito';
+  const FRACOS_DO_OMBRO_DIREITO = 'Trapézio inferior e serrátil anterior do lado direito';
+
+  // Frente e costas leem os ombros e a cabeça do mesmo lado (um nível em cada posição); de frente, os joelhos são um valgo e um varo; os perfis trazem o ângulo craniovertebral e a cifose.
+  const comQuadros = (): VistaDoRelatorioSessao[] => [
+    vista('frente', 'Frente', [m('ombros', 7.2, { texto: alto(7.2, 'direito') }), m('cabeca', 8.2, { texto: alto(8.2, 'esquerdo') }), m('joelho-d', 168, { sentido: 'valgo' }), m('joelho-e', 191, { sentido: 'varo' })]),
+    vista('perfil_d', 'Perfil direito', [m('cva', 40), m('curvas-coluna', 52, { texto: 'Cifose torácica (estimativa de superfície): 52,0°.' })]),
+    vista('perfil_e', 'Perfil esquerdo', [m('cva', 41)]),
+    vista('costas', 'Costas', [m('ombros', 5.6, { texto: alto(5.6, 'direito') }), m('cabeca', 3.8, { texto: alto(3.8, 'esquerdo') })]),
+  ];
+
+  /** Cada quadro tem um fundo e uma barra na ponta; o que foi escrito entre o topo e o fim do fundo, na ordem em que foi desenhado, é o conteúdo dele. */
+  const quadros = (r: { retangulos: Retangulo[]; escritas: Escrita[] }) => r.retangulos
+    .filter((q) => quaseIgual(q.cor, FUNDO_DO_QUADRO) && Math.abs(q.x - 14.3) < 0.01 && q.w > 100)
+    .map((fundo) => ({
+      ...fundo,
+      barra: nomeDaBarra(r.retangulos.find((q) => q.pagina === fundo.pagina && Math.abs(q.x - 14.3) < 0.01 && q.w === 1.3 && q.y === fundo.y)?.cor ?? '#000000'),
+      textos: r.escritas.filter((e) => e.pagina === fundo.pagina && e.y > fundo.y && e.y <= fundo.y + fundo.h).map((e) => e.texto),
+    }));
+  const comTitulo = (lista: ReturnType<typeof quadros>, titulo: string) => lista.find((q) => q.textos.includes(titulo))!;
+
+  it('sob a medida vem um quadro: de onde vem a leitura, o resultado em palavras, o nível de cada posição e os grupos musculares', async () => {
+    const r = await gerar(comQuadros(), { idadeAnos: 34 });
+    const lista = quadros(r);
+    expect(comTitulo(lista, 'Ombro direito mais alto').textos).toEqual([
+      'Frente e Costas', 'Ombro direito mais alto', 'esquerdo mais baixo', 'Frente: Acentuado', 'Costas: Leve',
+      'Tensos', TENSOS_DO_OMBRO_DIREITO, 'Fracos', FRACOS_DO_OMBRO_DIREITO,
+    ]);
+    // O ângulo craniovertebral dos dois perfis diz a mesma coisa nos dois: um item só, com um nível só.
+    const cabecaDePerfil = comTitulo(lista, 'Cabeça para a frente');
+    expect(cabecaDePerfil.textos.slice(0, 3)).toEqual(['Perfil D e Perfil E', 'Cabeça para a frente', 'Acentuado']);
+    expect(cabecaDePerfil.textos.filter((t) => t === 'Tensos' || t === 'Fracos')).toEqual(['Tensos', 'Fracos']);
+    expect(lista).toHaveLength(5);
+  });
+
+  it('a barra do quadro tem a cor do nível mais alto: vermelha no acentuado, amarela no leve, cinza quando a foto não classifica', async () => {
+    const r = await gerar(comQuadros(), { idadeAnos: 34 });
+    const lista = quadros(r);
+    expect(comTitulo(lista, 'Ombro direito mais alto').barra).toBe('acentuado');
+    expect(comTitulo(lista, 'Cabeça para a frente').barra).toBe('acentuado');
+    expect(comTitulo(lista, 'Joelho em valgo').barra).toBe('acentuado');
+    // A cifose só tem hipótese se o exame confirmar e a foto não separa o normal do alterado: sem nível.
+    const cifose = lista.find((q) => q.textos.includes('Só se o exame confirmar a alteração:'))!;
+    expect(cifose.barra).toBe('sem nível');
+    expect(cifose.textos[0]).toBe('Perfil D');
+
+    const leve = await gerar([vista('costas', 'Costas', [m('ombros', 5.6, { texto: alto(5.6, 'direito') })])], { idadeAnos: 34 });
+    expect(quadros(leve).map((q) => q.barra)).toEqual(['leve']);
+  });
+
+  it('o item sem grupos com apoio em estudo diz isso no lugar dos grupos, e o par de joelhos ganha um item para cada lado', async () => {
+    const r = await gerar(comQuadros(), { idadeAnos: 34 });
+    const joelhos = comTitulo(quadros(r), 'Joelho em valgo');
+    expect(joelhos.textos).toEqual([
+      'Joelho D · Frente'.replace(' · ', ' - '), 'Joelho em valgo', 'joelho para dentro', 'Acentuado',
+      'Tensos', 'Adutores, tensor da fáscia lata e banda iliotibial', 'Fracos', 'Glúteo médio, glúteo máximo e rotadores externos do quadril',
+      'Joelho E - Frente', 'Joelho em varo', 'joelho para fora', 'Acentuado',
+      'Sem hipótese com apoio em estudo (joelho em varo).',
+    ]);
+    expect(r.escritas.filter((e) => e.texto === 'Sem hipótese com apoio em estudo (joelho em varo).')).toHaveLength(1);
+  });
+
+  it('lados diferentes entre as posições ficam em itens separados no mesmo quadro, e cada um traz os músculos do seu lado', async () => {
+    const r = await gerar([
+      vista('frente', 'Frente', [m('ombros', 7.2, { texto: alto(7.2, 'direito') })]),
+      vista('costas', 'Costas', [m('ombros', 5.6, { texto: alto(5.6, 'esquerdo') })]),
+    ], { idadeAnos: 34 });
+    const lista = quadros(r);
+    expect(lista).toHaveLength(1);
+    const t = lista[0].textos;
+    expect(t.filter((x) => x === 'Frente' || x === 'Costas')).toEqual(['Frente', 'Costas']);
+    expect(t.filter((x) => /^Ombro .* mais alto$/.test(x))).toEqual(['Ombro direito mais alto', 'Ombro esquerdo mais alto']);
+    expect(t).toContain('Trapézio superior e elevador da escápula do lado direito');
+    expect(t).toContain('Trapézio superior e elevador da escápula do lado esquerdo');
+    expect(t).not.toContain('Frente e Costas');
+    expect(lista[0].barra).toBe('acentuado');
+  });
+
+  it('medida alinhada, medida sem laudo (braço, cotovelo) e posição sem medida do laudo não ganham quadro, e a legenda do quadro não sai', async () => {
+    const r = await gerar([
+      vista('frente', 'Frente', [m('ombros', 2, { texto: alto(2, 'direito') }), m('braco-d', 6.2, { sentido: 'cotovelo afastado do tronco' }), m('cotovelos', 5, { texto: alto(5, 'direito') })]),
+      vista('costas', 'Costas', [m('ombros', 1, { texto: alto(1, 'esquerdo') })]),
+    ], { idadeAnos: 34 });
+    expect(quadros(r)).toEqual([]);
+    expect(junto(r.texto)).not.toContain('Quadro sob uma medida');
+    expect(junto(r.texto)).toContain(seguro(LEGENDA_DO_RESUMO));
+  });
+
+  it('a legenda do quadro vem logo depois da legenda do resumo e explica a barra e que são hipóteses da foto', async () => {
+    const r = await gerar(comQuadros(), { idadeAnos: 34 });
+    const t = junto(r.texto);
+    expect(t).toContain(seguro(LEGENDA_DO_QUADRO));
+    expect(t.indexOf(seguro(LEGENDA_DO_RESUMO))).toBeLessThan(t.indexOf(seguro(LEGENDA_DO_QUADRO)));
+    expect(t.indexOf(seguro(LEGENDA_DO_QUADRO))).toBeLessThan(r.escritas.find((e) => e.tam === 10.5 && e.texto === 'Frente')!.texto.length + t.indexOf('Frente', t.indexOf(seguro(LEGENDA_DO_QUADRO))));
+    expect(t.match(/Quadro sob uma medida/g)).toHaveLength(1);
+  });
+
+  it('o quadro fica logo abaixo da medida de que fala, na mesma página, e o fundo da célula de alerta termina onde o quadro começa', async () => {
+    const r = await gerar([
+      vista('frente', 'Frente', [m('ombros', 7.2, { texto: alto(7.2, 'direito') })]),
+      vista('costas', 'Costas', [m('ombros', 1, { texto: alto(1, 'esquerdo') })]),
+    ], { idadeAnos: 34 });
+    const [q] = quadros(r);
+    const nome = r.escritas.filter((e) => e.pagina === q.pagina && e.tam === 8.5 && e.x < 20 && e.y < q.y).sort((a, b) => b.y - a.y)[0];
+    expect(nome.texto).toBe('Desnível dos ombros');
+    expect(q.y - nome.y).toBeGreaterThan(0);
+    expect(q.y - nome.y).toBeLessThan(12);
+    const alertas = r.retangulos.filter((a) => quaseIgual(a.cor, FUNDO_DE_ALERTA) && a.pagina === q.pagina);
+    expect(alertas).toHaveLength(2);
+    for (const a of alertas) {
+      expect(a.y + a.h, 'o fundo do alerta não cobre o quadro').toBeLessThanOrEqual(q.y + 0.01);
+      expect(q.y - (a.y + a.h), 'e vai até a base da linha da medida').toBeLessThan(1);
+    }
+  });
+
+  // Todas as linhas do resumo com laudo, nas quatro posições: a tabela passa de uma página, e os avisos antes dela mudam a altura em que ela começa.
+  const nivelDe = (id: string, graus: number, lado: 'direito' | 'esquerdo') => m(id, graus, { texto: alto(graus, lado) });
+  const inteira = (): VistaDoRelatorioSessao[] => [
+    vista('frente', 'Frente', [
+      nivelDe('cabeca', 8.2, 'esquerdo'), nivelDe('ombros', 7.2, 'direito'), nivelDe('cotovelos', 5.2, 'direito'), nivelDe('quadris', 6.8, 'direito'),
+      m('joelho-d', 168, { sentido: 'valgo' }), m('joelho-e', 191, { sentido: 'varo' }), nivelDe('linha-joelhos', 4.1, 'direito'), nivelDe('linha-tornozelos', 5.5, 'esquerdo'),
+      m('tronco', 5, { texto: 'Tronco a 5,0° da vertical, pescoço desviado para a esquerda da imagem.' }),
+    ]),
+    vista('perfil_d', 'Perfil direito', [
+      m('cva', 40), m('protracao-ombro', 52), m('tronco-perfil', 4.2), m('curvas-coluna', 52, { texto: 'Cifose torácica (estimativa de superfície): 52,0°.' }),
+      m('curvas-coluna-lordose', 34, { texto: 'Lordose lombar (estimativa de superfície): 34,0°.' }), m('pelve-perfil', 14, { sentido: 'anterior' }),
+      m('quadril-perfil', 168, { sentido: 'flexão' }), m('joelho', 172, { sentido: 'flexão' }), m('tornozelo-perfil', 98, { sentido: 'flexão plantar' }),
+    ]),
+    vista('perfil_e', 'Perfil esquerdo', [m('cva', 41), m('protracao-ombro', 51), m('tronco-perfil', 4.4), m('pelve-perfil', 13, { sentido: 'posterior' }), m('joelho', 174, { sentido: 'hiperextensão' })]),
+    vista('costas', 'Costas', [
+      nivelDe('cabeca', 3.8, 'esquerdo'), nivelDe('ombros', 5.6, 'direito'), nivelDe('escapulas', 6.1, 'direito'), nivelDe('pelve', 5, 'esquerdo'), nivelDe('quadris', 4.4, 'esquerdo'),
+      m('joelho-d', 174, { sentido: 'varo' }), m('joelho-e', 176.8, { sentido: 'valgo' }), nivelDe('linha-joelhos', 4.6, 'esquerdo'), nivelDe('linha-tornozelos', 2.1, 'direito'),
+      m('retrope-d', 6.2, { sentido: 'valgo' }), m('retrope-e', 4.4, { sentido: 'varo' }),
+    ]),
+  ];
+  const comAvisos = (n: number) => ({ idadeAnos: 34, avisosGerais: Array.from({ length: n }, (_, i) => `Aviso geral ${i + 1} do relatório.`) });
+
+  it('com o quadro, a linha da tabela não é cortada entre duas páginas e nada passa do limite da página, em várias alturas de início', async () => {
+    let comVariasPaginas = 0;
+    const paginasVistas = new Set<number>();
+    for (let n = 0; n <= 40; n += 2) {
+      const r = await gerar(inteira(), comAvisos(n));
+      const lista = quadros(r);
+      expect(lista.length, `n=${n}`).toBeGreaterThan(8);
+      for (const q of lista) {
+        expect(q.y, `n=${n}: o quadro começa abaixo do topo da página`).toBeGreaterThanOrEqual(18);
+        expect(q.y + q.h, `n=${n}: o quadro passou do limite da página`).toBeLessThanOrEqual(268.01);
+        paginasVistas.add(q.pagina);
+      }
+      // Todo texto de quadro (a origem da leitura abre cada item) está dentro de um fundo de quadro da mesma página.
+      const origens = r.escritas.filter((e) => e.tam === 6.4 && e.x === 19);
+      expect(origens.length, `n=${n}: cada quadro abre com a origem da leitura`).toBeGreaterThanOrEqual(lista.length);
+      for (const o of origens) {
+        expect(lista.filter((q) => q.pagina === o.pagina && o.y > q.y && o.y <= q.y + q.h), `n=${n}: "${o.texto}" fora de um quadro`).toHaveLength(1);
+      }
+      if (new Set(lista.map((q) => q.pagina)).size > 1) comVariasPaginas++;
+    }
+    expect(comVariasPaginas, 'os quadros atravessaram páginas em alguns casos').toBeGreaterThan(0);
+    expect(paginasVistas.size).toBeGreaterThan(1);
+  });
+
+  it('o resumo vem inteiro mesmo com os quadros: o título, a primeira faixa e a primeira medida ficam na mesma página, qualquer que seja a altura em que ele começa', async () => {
+    const paginasDoTitulo = new Set<number>();
+    for (let n = 0; n <= 40; n++) {
+      const r = await gerar(inteira(), comAvisos(n));
+      const titulo = r.escritas.find((e) => e.tam === 10.5 && e.texto === TITULO_RESUMO_POR_REGIAO)!;
+      const faixa = r.escritas.find((e) => e.tam === 8 && e.texto === 'Cabeça e pescoço' && (e.pagina > titulo.pagina || (e.pagina === titulo.pagina && e.y > titulo.y)))!;
+      const primeiraMedida = r.escritas.find((e) => e.tam === 8.5 && e.texto === 'Ângulo craniovertebral' && (e.pagina > titulo.pagina || (e.pagina === titulo.pagina && e.y > titulo.y)))!;
+      expect(faixa.pagina, `n=${n}: a faixa foi para outra página`).toBe(titulo.pagina);
+      expect(primeiraMedida.pagina, `n=${n}: a primeira medida foi para outra página`).toBe(titulo.pagina);
+      paginasDoTitulo.add(titulo.pagina);
+    }
+    expect(paginasDoTitulo.size, 'o título do resumo caiu em páginas diferentes').toBeGreaterThan(1);
+  });
+
+  it('o detalhe das hipóteses não repete o que o quadro diz: sem "Podem estar tensos" nem "fracos", e o que só o detalhe traz continua', async () => {
+    const r = await gerar(comQuadros(), { idadeAnos: 34 });
+    const iDetalhes = r.escritas.findIndex((e) => e.tam === 10.5 && e.texto === 'Possíveis grupos musculares e incômodos (hipóteses)');
+    expect(iDetalhes).toBeGreaterThan(0);
+    const detalhes = junto(r.escritas.slice(iDetalhes).map((e) => e.texto).join(' '));
+    expect(detalhes).not.toContain('Podem estar tensos ou encurtados');
+    expect(detalhes).not.toContain('Podem estar fracos ou inibidos');
+    expect(detalhes).toContain('Possíveis incômodos');
+    expect(detalhes).toContain('O que a pesquisa mostra');
+    expect(detalhes).toContain('Fontes');
+    // Ombros de frente e de costas dizem o mesmo: o título do detalhe junta as duas posições e o texto sai uma vez.
+    expect(detalhes).toContain('Frente: Ombros 7,2° (acentuado) - Costas: Ombros 5,6° (leve)');
+    expect(detalhes.match(/Frente: Ombros/g)).toHaveLength(1);
+    expect(detalhes).not.toMatch(/Costas: Ombros 5,6° \(leve\)\s+Frente/);
+  });
+
+  it('a palavra de baixo da célula de alerta usa a coluna inteira e não quebra no meio ("hiperextensão")', async () => {
+    const r = await gerar([
+      vista('perfil_d', 'Perfil direito', [m('joelho', 172, { sentido: 'flexão', texto: 'Joelho: 172,0° em flexão.' })]),
+      vista('perfil_e', 'Perfil esquerdo', [m('joelho', 192, { sentido: 'hiperextensão', texto: 'Joelho: 192,0° em hiperextensão.' })]),
+    ], { idadeAnos: 34 });
+    expect(r.escritas.filter((e) => e.texto === '!' && e.tam === 6)).toHaveLength(2);
+    expect(r.escritas.some((e) => e.tam === 7 && e.texto === 'hiperextensão')).toBe(true);
+    expect(r.escritas.some((e) => e.tam === 7 && /^hiperextens/.test(e.texto) && e.texto !== 'hiperextensão')).toBe(false);
   });
 });
 
@@ -1435,7 +1659,8 @@ describe('PDFs: hipóteses musculares da cabeça aos pés, uma faixa por região
   const ehBloco = (e: Escrita) => e.tam === 8.8 && e.x === 20 && /^(Frente|Costas|Perfil direito|Perfil esquerdo): /.test(e.texto);
   const roteiro = (lista: Escrita[]) => daSecao(lista).filter((e) => ehFaixa(e) || ehBloco(e)).map((e) => (ehFaixa(e) ? `# ${e.texto}` : e.texto));
   // Menor de 18 anos não tem nível para o ângulo craniovertebral: a ordem e os nomes são os mesmos, só o parêntese final muda.
-  const semNivel = (linhas: string[]) => linhas.map((t) => t.replace(/ \((leve|acentuado|sem classificação)\)$/, ''));
+  // O título de duas posições juntas pode passar a largura da linha: o PDF quebra depois de "(sem" e o resto vem numa linha à parte, que o roteiro não lê.
+  const semNivel = (linhas: string[]) => linhas.map((t) => t.replace(/ \((leve|acentuado|sem classificação)\)/g, '').replace(/ \(sem$/, ''));
 
   const COMPLETA = [
     vista('costas', 'Costas', [m('pelve', 6, { texto: 'Pelve 6°.' }), m('ombros', 5, { texto: 'Ombros 5°.' })]),
@@ -1443,14 +1668,13 @@ describe('PDFs: hipóteses musculares da cabeça aos pés, uma faixa por região
     vista('frente', 'Frente', [m('joelho-d', 168, { sentido: 'valgo', texto: 'Joelho D.' }), m('ombros', 4.5, { texto: 'Ombros 4,5°.' }), m('cabeca', 6, { texto: 'Cabeça 6°.' })]),
     vista('perfil_d', 'Perfil direito', [m('joelho', 172, { sentido: 'hiperextensão', texto: 'Joelho de lado.' }), m('cva', 40, { texto: 'CVA 40°.' })]),
   ];
+  // Os dois perfis da cabeça e a frente e as costas dos ombros dizem o mesmo (mesma hipótese e mesmo texto): o detalhe sai uma vez só, com as medidas de cada posição no título.
   const ESPERADO = [
     '# Cabeça e pescoço',
     'Frente: Cabeça 6,0° (leve)',
-    'Perfil direito: Cabeça para a frente 40,0° (acentuado)',
-    'Perfil esquerdo: Cabeça para a frente 41,0° (acentuado)',
+    'Perfil direito: Cabeça para a frente 40,0° (acentuado) - Perfil esquerdo: Cabeça para a frente 41,0° (acentuado)',
     '# Ombros e braços',
-    'Frente: Ombros 4,5° (leve)',
-    'Costas: Ombros 5,0° (leve)',
+    'Frente: Ombros 4,5° (leve) - Costas: Ombros 5,0° (leve)',
     '# Pelve e quadril',
     'Costas: Pelve 6,0° (leve)',
     '# Joelhos',

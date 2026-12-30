@@ -7,7 +7,7 @@ import { compararMedidas, grau, variacaoTexto, type MedidaSalva } from './compar
 import type { LadoDoCorpo } from './laudoMusculos';
 import { ROTULO_CONFIRMAR, fraseDosPontos, type PontosDaPosicao } from './sessao';
 import { AVISO_AVALIACAO_TEXTO, AVISO_AVALIACAO_TITULO, ERRO_DO_METODO_GRAUS, ROTULO_NIVEL, TEXTO_SECAO_MUSCULOS, linhasDoBloco, secaoDeMusculos, type BlocoDeMusculos } from './laudoPostural';
-import { TEXTO_SEM_HIPOTESE_DEFINIDA, linhasDoResultado, resultadoDaMedida, type LinhaDoResultado } from './resultadoDireto';
+import { ROTULO_SO_SE_O_EXAME_CONFIRMAR, TEXTO_SEM_HIPOTESE_DEFINIDA, linhasDoResultado, resultadoDaMedida, textoSemHipotese, type LinhaDoResultado } from './resultadoDireto';
 import type { PosicaoPostural } from './tiposSessao';
 
 export const AZUL: [number, number, number] = [30, 58, 95];
@@ -217,12 +217,12 @@ export interface DadosRelatorioAngular {
 
 const dataArquivo = (br: string) => br.split('/').reverse().join('-');
 
-type Cor = [number, number, number];
+export type Cor = [number, number, number];
 
 const LARANJA: Cor = [240, 138, 36];
-const COR_LEVE: Cor = [176, 112, 0];
-const COR_ACENTUADO: Cor = [186, 52, 36];
-const COR_CONDICIONAL: Cor = [150, 90, 0];
+export const COR_LEVE: Cor = [176, 112, 0];
+export const COR_ACENTUADO: Cor = [186, 52, 36];
+export const COR_CONDICIONAL: Cor = [150, 90, 0];
 const FAIXA_ACENTUADO: Cor = [200, 70, 45];
 
 const PAG_W = 210, PAG_M = 14, PAG_LARG = PAG_W - 2 * PAG_M;
@@ -286,12 +286,12 @@ function celulaDeMusculos(doc: jsPDF, l: LinhaDoResultado, faixa: Faixa): Celula
     doc.setFontSize(6.9);
     const recuo = Math.max(...mus.partes.map((p) => doc.getTextWidth(seguro(p.rotulo)))) + RECUO_DOS_ROTULOS;
     const trechos: Trecho[] = [
-      ...(mus.condicional ? [{ txt: 'Só se o exame confirmar a alteração:', estilo: 'italic' as const, tam: 6.8, cor: COR_CONDICIONAL, semRecuo: true }] : []),
+      ...(mus.condicional ? [{ txt: ROTULO_SO_SE_O_EXAME_CONFIRMAR, estilo: 'italic' as const, tam: 6.8, cor: COR_CONDICIONAL, semRecuo: true }] : []),
       ...mus.partes.map((p) => ({ txt: p.texto, estilo: 'normal' as const, tam: 7.3, cor: 30, rotulo: p.rotulo })),
     ];
     return montarCelula(doc, trechos, faixa.x, faixa.w, recuo);
   }
-  if (mus?.semHipotese) return montarCelula(doc, [{ txt: `Sem hipótese com apoio em estudo (${mus.semHipotese}).`, estilo: 'italic', tam: 7, cor: 110 }], faixa.x, faixa.w);
+  if (mus?.semHipotese) return montarCelula(doc, [{ txt: textoSemHipotese(mus.semHipotese), estilo: 'italic', tam: 7, cor: 110 }], faixa.x, faixa.w);
   if (l.semHipoteseDefinida) return montarCelula(doc, [{ txt: TEXTO_SEM_HIPOTESE_DEFINIDA, estilo: 'italic', tam: 7, cor: 135 }], faixa.x, faixa.w);
   if (l.semLaudo && !l.alinhado) return montarCelula(doc, [{ txt: '-', estilo: 'normal', tam: 8.4, cor: 150 }], faixa.x, faixa.w);
   return montarCelula(doc, [], faixa.x, faixa.w);

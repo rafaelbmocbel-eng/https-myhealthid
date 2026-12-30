@@ -5,14 +5,16 @@ import { nomeDocumento } from '@/lib/pdf/entrega';
 import { POSICOES_DA_NOTA, ROTULO_POSICAO_DA_NOTA, grau, parearMedidas, sentidoDe, variacaoTexto, type LinhaPareada, type MedidaSalva, type PosicaoDaNota, type UnidadeMedida } from './comparar';
 import { nomeDoResultado } from './medidas';
 import {
-  LEGENDA_DO_RESUMO, TEXTO_DA_CONFERENCIA, TEXTO_DA_CONFERENCIA_SEM_ALERTA, TITULO_DA_CONFERENCIA, resumoPorRegiao, type CelulaDoResumo, type PosicaoDeFoto, type TomDaCelula,
+  LEGENDA_DO_RESUMO, TEXTO_DA_CONFERENCIA, TEXTO_DA_CONFERENCIA_SEM_ALERTA, TITULO_DA_CONFERENCIA, resumoPorRegiao, type CelulaDoResumo, type LinhaDoResumo, type PosicaoDeFoto, type TomDaCelula,
 } from './resumoPorRegiao';
+import { LEGENDA_DO_QUADRO, NOME_DA_COLUNA, itensDoQuadro, leiturasPorPosicao, nivelDoQuadro, type ItemDoQuadro } from './quadroDoResumo';
+import { ROTULO_SO_SE_O_EXAME_CONFIRMAR, type NivelDaLinha } from './resultadoDireto';
 import { ROTULO_CONFIRMAR, ehMedidaParaConfirmar, fraseDosPontos, type PontosDaPosicao } from './sessao';
 import { VISTAS_DA_SESSAO, paresDireitoEsquerdo, type ParDireitoEsquerdo, type PosicaoPostural } from './tiposSessao';
-import { TEXTO_SECAO_MUSCULOS, TEXTO_SECAO_MUSCULOS_VAZIA, notasDaSecaoDeMusculos, secaoDeMusculos } from './laudoPostural';
+import { TEXTO_SECAO_MUSCULOS, TEXTO_SECAO_MUSCULOS_VAZIA, juntarBlocosIguais, notasDaSecaoDeMusculos, secaoDeMusculos } from './laudoPostural';
 import {
-  ALTURA_FAIXA_DE_REGIAO, AZUL, BORDA, CAB, TITULO_SECAO_MUSCULOS, ajustarLinha, cabecalhoDoRelatorio, desenharAvisoDaAvaliacao, desenharBlocoMusculos, desenharFaixaDeRegiao, prepararAvisoDaAvaliacao, prepararBlocoMusculos,
-  seguro, tituloDeSecao,
+  ALTURA_FAIXA_DE_REGIAO, AZUL, BORDA, CAB, COR_ACENTUADO, COR_CONDICIONAL, COR_LEVE, TITULO_SECAO_MUSCULOS, ajustarLinha, cabecalhoDoRelatorio, desenharAvisoDaAvaliacao, desenharBlocoMusculos, desenharFaixaDeRegiao, prepararAvisoDaAvaliacao, prepararBlocoMusculos,
+  seguro, tituloDeSecao, type Cor,
 } from './relatorio';
 
 /** As quatro posições da sessão mais o perfil de nota antiga, que nunca teve o lado gravado. */
@@ -208,7 +210,6 @@ const ALT_MIN = 6.4;
 const LH = 3.9;
 const LH_SUB = 3.1;
 const CINZA = 110;
-const NOME_DA_COLUNA: Record<PosicaoDeFoto, string> = { frente: 'Frente', perfil_d: 'Perfil D', perfil_e: 'Perfil E', costas: 'Costas', perfil_sem_lado: 'Perfil' };
 /** Largura (mm) de cada coluna de posição na tabela-resumo: dá para "178,3° / 179,7°" (direito / esquerdo) em frente e costas. */
 const LARGURA_DA_COLUNA: Record<PosicaoDeFoto, number> = { frente: 26, perfil_d: 21, perfil_e: 21, costas: 26, perfil_sem_lado: 21 };
 const LARGURA_MIN_MEDIDA = 35;
@@ -222,7 +223,12 @@ const LH_RESUMO = 3.7;
 const TAM_REFERENCIA = 7;
 const LH_REFERENCIA = 3;
 
-interface OpcoesDaCelula { sub?: string; negrito?: boolean; tam?: number; lh?: number; cinza?: number; alerta?: boolean }
+interface OpcoesDaCelula {
+  sub?: string;
+  /** Largura em que a linha de baixo quebra; sem ela vale a do número. */
+  larguraSub?: number;
+  negrito?: boolean; tam?: number; lh?: number; cinza?: number; alerta?: boolean;
+}
 
 /** `x` e `w` são onde o texto começa e a largura em que ele quebra; `x0` e `w0`, a coluna inteira, para pintar o fundo de uma célula em destaque. */
 interface Coluna { titulo: string; x: number; w: number; x0?: number; w0?: number }
@@ -238,13 +244,43 @@ interface Celula {
   /** Fundo amarelo e a marca "!" no canto: a medida que difere entre duas vistas. */
   alerta?: boolean;
 }
-type LinhaTabela = { faixa: string } | { celulas: Celula[] };
 
-const alturaDaLinha = (l: LinhaTabela) => {
-  if ('faixa' in l) return 6;
+/** Um resultado do quadro sob a medida, já quebrado em linhas e com a altura que ocupa. */
+interface ItemMedido {
+  origem: string;
+  titulo: string[];
+  apoio: string[];
+  niveis: ItemDoQuadro['niveis'];
+  condicional: boolean;
+  musculos: { rotulo: string; linhas: string[] }[];
+  /** Frase sem grupos ("Sem hipótese definida"). */
+  semGrupos: string[];
+  altura: number;
+}
+/** O quadro que fica sob a medida na tabela-resumo: um item por leitura diferente. */
+interface Quadro { itens: ItemMedido[]; altura: number; nivel: NivelDaLinha | null }
+
+type LinhaTabela = { faixa: string } | { celulas: Celula[]; quadro?: Quadro };
+
+/** A linha sem o quadro: é a altura das células e a do fundo amarelo das medidas que diferem entre as vistas. */
+const alturaDasCelulas = (l: { celulas: Celula[] }) => {
   const miolo = Math.max(...l.celulas.map((c) => 4.4 + (c.linhas.length - 1) * (c.lh ?? LH) + (c.sub?.length ? 3 + (c.sub.length - 1) * LH_SUB : 0)));
   return Math.max(ALT_MIN, miolo + 2);
 };
+const alturaDaLinha = (l: LinhaTabela) => {
+  if ('faixa' in l) return 6;
+  return alturaDasCelulas(l) + (l.quadro?.altura ?? 0);
+};
+
+const FUNDO_DO_QUADRO: Cor = [248, 250, 253];
+const COR_SEM_NIVEL: Cor = [150, 165, 185];
+const COR_DO_NIVEL: Record<NivelDaLinha, Cor> = { acentuado: COR_ACENTUADO, leve: COR_LEVE };
+/** Colunas do quadro: o resultado à esquerda e os grupos musculares à direita, ambos dentro da largura do texto. */
+const X_RESULTADO = M + 5, L_RESULTADO = 54, X_MUSCULOS = M + 62, L_MUSCULOS = LARG - 62 - 3;
+/** O texto dos grupos começa depois do rótulo mais largo ("Incômodo"). */
+const RECUO_DO_ROTULO = 14;
+/** Altura de uma linha de texto de `tam` pt no quadro, em mm. */
+const alturaDaLinhaDoQuadro = (tam: number) => tam * 0.3528 * 1.22;
 
 /** Um parágrafo da caixa de texto: só linhas, ou um rótulo em negrito seguido da primeira linha (as demais começam na margem). */
 type Paragrafo = string[] | { rotulo: string; linhas: string[] };
@@ -363,6 +399,58 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
     doc.text('!', cx, cy + 0.8, { align: 'center' });
   };
 
+  /** Quebra em linhas o que um item do quadro diz e mede a altura que ele ocupa (a maior das duas colunas, mais a folga de cima e de baixo). */
+  const medirItemDoQuadro = (it: ItemDoQuadro): ItemMedido => {
+    const titulo = it.titulo ? quebrar(it.titulo, L_RESULTADO, 7.8, true) : [];
+    const apoio = it.apoio ? quebrar(it.apoio, L_RESULTADO, 7) : [];
+    const musculos = it.musculos.map((p) => ({ rotulo: p.rotulo, linhas: quebrar(p.texto, L_MUSCULOS - RECUO_DO_ROTULO, 7.3) }));
+    doc.setFont('helvetica', 'italic'); doc.setFontSize(7);
+    const semGrupos = it.semGrupos ? (doc.splitTextToSize(seguro(it.semGrupos), L_MUSCULOS) as string[]) : [];
+    const resultado = alturaDaLinhaDoQuadro(6.4) + 0.3 + titulo.length * alturaDaLinhaDoQuadro(7.8) + (apoio.length + it.niveis.length) * alturaDaLinhaDoQuadro(7);
+    const grupos = (it.condicional ? alturaDaLinhaDoQuadro(6.8) : 0) + musculos.reduce((n, p) => n + p.linhas.length * alturaDaLinhaDoQuadro(7.3), 0) + semGrupos.length * alturaDaLinhaDoQuadro(7);
+    return { origem: it.origem, titulo, apoio, niveis: it.niveis, condicional: it.condicional, musculos, semGrupos, altura: Math.max(resultado, grupos) + 3.2 };
+  };
+
+  /** O quadro sob a medida: barra do nível à esquerda, de onde vem a leitura, o resultado em palavras e, à direita, os grupos musculares. */
+  const desenharQuadro = (q: Quadro, y0: number) => {
+    doc.setFillColor(...FUNDO_DO_QUADRO); doc.rect(M + 0.3, y0, LARG - 0.6, q.altura - 0.3, 'F');
+    doc.setFillColor(...(q.nivel ? COR_DO_NIVEL[q.nivel] : COR_SEM_NIVEL)); doc.rect(M + 0.3, y0, 1.3, q.altura - 0.3, 'F');
+    let yi = y0 + 0.4;
+    q.itens.forEach((it, n) => {
+      if (n > 0) { doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.15); doc.line(M + 5, yi, W - M - 3, yi); }
+      let ye = yi + 1.2;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(6.4); doc.setTextColor(95, 110, 135);
+      t(it.origem, X_RESULTADO, ye + 1.6);
+      ye += alturaDaLinhaDoQuadro(6.4) + 0.3;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.8); doc.setTextColor(20);
+      for (const ln of it.titulo) { t(ln, X_RESULTADO, ye + 2.2); ye += alturaDaLinhaDoQuadro(7.8); }
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(100);
+      for (const ln of it.apoio) { t(ln, X_RESULTADO, ye + 2); ye += alturaDaLinhaDoQuadro(7); }
+      for (const nv of it.niveis) {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...COR_DO_NIVEL[nv.nivel]);
+        t(nv.texto, X_RESULTADO, ye + 2); ye += alturaDaLinhaDoQuadro(7);
+      }
+      let yd = yi + 1.2;
+      if (it.condicional) {
+        doc.setFont('helvetica', 'italic'); doc.setFontSize(6.8); doc.setTextColor(...COR_CONDICIONAL);
+        t(ROTULO_SO_SE_O_EXAME_CONFIRMAR, X_MUSCULOS, yd + 2); yd += alturaDaLinhaDoQuadro(6.8);
+      }
+      for (const parte of it.musculos) {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(6.9); doc.setTextColor(...AZUL);
+        t(parte.rotulo, X_MUSCULOS, yd + 2);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(7.3); doc.setTextColor(30);
+        parte.linhas.forEach((ln, q2) => t(ln, X_MUSCULOS + RECUO_DO_ROTULO, yd + 2 + q2 * alturaDaLinhaDoQuadro(7.3)));
+        yd += parte.linhas.length * alturaDaLinhaDoQuadro(7.3);
+      }
+      if (it.semGrupos.length) {
+        doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(110);
+        for (const ln of it.semGrupos) { t(ln, X_MUSCULOS, yd + 2); yd += alturaDaLinhaDoQuadro(7); }
+      }
+      yi += it.altura;
+    });
+    doc.setTextColor(20);
+  };
+
   const tabela = (colunas: Coluna[], linhas: LinhaTabela[]) => {
     const alturas = linhas.map(alturaDaLinha);
     let i = 0;
@@ -389,11 +477,12 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
           doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...AZUL);
           t(l.faixa, M + 4, yy + 4.1);
         } else {
+          const alturaCelulas = alturaDasCelulas(l);
           l.celulas.forEach((c, n) => {
             const { x, x0, w0 } = colunas[n];
             const lh = c.lh ?? LH;
             if (c.alerta && x0 !== undefined && w0 !== undefined) {
-              doc.setFillColor(...FUNDO_ALERTA); doc.rect(x0 + 0.2, yy + 0.2, w0 - 0.4, alturas[k] - 0.4, 'F');
+              doc.setFillColor(...FUNDO_ALERTA); doc.rect(x0 + 0.2, yy + 0.2, w0 - 0.4, alturaCelulas - 0.4, 'F');
               marcaDeAlerta(x0 + w0 - 2.2, yy + 2.6);
             }
             doc.setFont('helvetica', c.negrito ? 'bold' : 'normal'); doc.setFontSize(c.tam ?? 9); doc.setTextColor(c.cinza ?? 20);
@@ -404,6 +493,7 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
               c.sub.forEach((ln, q) => doc.text(ln, x, base + q * LH_SUB));
             }
           });
+          if (l.quadro) desenharQuadro(l.quadro, yy + alturaCelulas);
         }
         yy += alturas[k];
       }
@@ -417,7 +507,7 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
 
   const celula = (txt: string, largura: number, o: OpcoesDaCelula = {}): Celula => ({
     linhas: quebrar(txt, largura, o.tam ?? 9, o.negrito),
-    ...(o.sub ? { sub: quebrar(o.sub, largura, 7) } : {}),
+    ...(o.sub ? { sub: quebrar(o.sub, o.larguraSub ?? largura, 7) } : {}),
     ...(o.negrito ? { negrito: true } : {}),
     ...(o.tam ? { tam: o.tam } : {}),
     ...(o.lh ? { lh: o.lh } : {}),
@@ -475,9 +565,17 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
       colunas.push({ titulo, x: x + 1.6, w: largura - 2.6, x0: x, w0: largura });
       x += largura;
     }
+    // A marca "!" ocupa o canto do número; a palavra de baixo ("hiperextensão") passa por baixo dela e usa a coluna inteira.
     const celulaDoResumo = (c: CelulaDoResumo, largura: number) => {
       const alerta = c.tom === 'alerta';
-      return celula(c.texto, alerta ? largura - 3.2 : largura, { tam: TAM_RESUMO, lh: LH_RESUMO, sub: c.sub, cinza: CINZA_DO_TOM[c.tom], alerta });
+      return celula(c.texto, alerta ? largura - 3.2 : largura, { tam: TAM_RESUMO, lh: LH_RESUMO, sub: c.sub, larguraSub: largura, cinza: CINZA_DO_TOM[c.tom], alerta });
+    };
+    const leituras = leiturasPorPosicao(vistas.map((v) => ({ posicao: v.posicao, medidas: v.medidas })), d.idadeAnos ?? null);
+    const quadroDaLinha = (l: LinhaDoResumo): Quadro | undefined => {
+      const itens = itensDoQuadro(l, resumo.colunas, leituras);
+      if (!itens.length) return undefined;
+      const medidos = itens.map(medirItemDoQuadro);
+      return { itens: medidos, altura: medidos.reduce((n, i) => n + i.altura, 0) + 0.8, nivel: nivelDoQuadro(itens) };
     };
     const linhas = resumo.grupos.flatMap((g): LinhaTabela[] => [
       { faixa: g.titulo },
@@ -487,6 +585,7 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
           ...l.celulas.map((c, i) => celulaDoResumo(c, colunas[i + 1].w)),
           celula(l.referencia, colunas[colunas.length - 1].w - 1.2, { tam: TAM_REFERENCIA, lh: LH_REFERENCIA, cinza: 70 }),
         ],
+        quadro: quadroDaLinha(l),
       })),
     ]);
     const inicio = linhas.slice(0, 3).reduce((n, l) => n + alturaDaLinha(l), 0);
@@ -502,6 +601,7 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
       caixaDeTexto(paragrafos, 8.2, 3.7, alertas.length ? CORES_DE_ALERTA : CORES_NORMAIS);
     }
     nota(LEGENDA_DO_RESUMO);
+    if (linhas.some((l) => 'quadro' in l && l.quadro)) nota(LEGENDA_DO_QUADRO);
     for (const f of resumo.fontes) nota(`[${f.numero}] ${f.texto}`);
   }
 
@@ -594,15 +694,17 @@ export async function gerarRelatorioSessao(d: DadosRelatorioSessao): Promise<{ b
   // --- Hipóteses de grupos musculares e incômodos ----------------------------
   const posturais = vistas.flatMap((v) => (VISTAS_DA_SESSAO as readonly string[]).includes(v.posicao) ? [{ posicao: v.posicao as PosicaoPostural, medidas: v.medidas }] : []);
   const muscular = secaoDeMusculos(posturais, d.idadeAnos ?? null);
+  // Os grupos (tensos e fracos) já estão no quadro do resumo; aqui ficam incômodos, condutas e fontes, uma vez só para as posições que dizem o mesmo.
+  const blocosMusculares = juntarBlocosIguais(muscular.blocos);
   const notasMusculares = notasDaSecaoDeMusculos(muscular, true);
-  if (muscular.blocos.length || notasMusculares.length) {
-    const prontos = muscular.blocos.map((b) => prepararBlocoMusculos(doc, b, LARG - 12, true));
+  if (blocosMusculares.length || notasMusculares.length) {
+    const prontos = blocosMusculares.map((b) => prepararBlocoMusculos(doc, b, LARG - 12, false, { semMusculos: true }));
     // Frase de abertura (5,4), faixa, primeiro bloco e o respiro de baixo têm de caber junto do título.
     secao(TITULO_SECAO_MUSCULOS, prontos[0] ? 5.4 + Math.min(ALTURA_FAIXA_DE_REGIAO + prontos[0].altura + 3, ALTURA_MAX_CAIXA) : 8 + 6);
     nota(prontos.length ? TEXTO_SECAO_MUSCULOS : TEXTO_SECAO_MUSCULOS_VAZIA);
     let regiaoAtual = '';
     for (const [n, p] of prontos.entries()) {
-      const regiao = muscular.blocos[n].regiao;
+      const regiao = blocosMusculares[n].regiao;
       const abreRegiao = regiao !== regiaoAtual;
       // A faixa da região nunca fica sozinha no fim da página: ela e o primeiro bloco do grupo vão juntos.
       garantir((abreRegiao ? ALTURA_FAIXA_DE_REGIAO : 0) + p.altura + 3);
