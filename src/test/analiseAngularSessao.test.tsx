@@ -1370,6 +1370,7 @@ describe('resumo da sessão', () => {
     await carregarFoto(corpoPerfil('D'));
     fireEvent.click(screen.getByRole('button', { name: /Resumo da sessão/ }));
     await screen.findByTestId('resumo-sessao');
+    expect(screen.getByLabelText('Incluir a comparação com a avaliação anterior (ainda não há)'), 'sem avaliação anterior a comparação fica desligada').toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: /Gerar PDF da sessão/ }));
     await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(1));
@@ -1567,6 +1568,17 @@ describe('comparar com a avaliação anterior', () => {
   const extras = (vista: string, medidas: unknown[], mais: Record<string, unknown> = {}) => ({ vista, medidas, metodo: 'marcacao_manual', nivel_graus: null, escala_cm_por_px: null, opcoes: {}, ...mais });
   const nota = (id: string, created_at: string, dados_extras: unknown) => ({ id, created_at, paciente_id: 'p1', terapeuta_id: 'prof-1', tipo: 'analise_angular', titulo: 'x', descricao: 'x', dados_extras });
   const sessao = (id: string, iniciadaEm: string) => ({ id, ordem: 1, previstas: ['frente', 'perfil_d'], iniciadaEm });
+  // A caixinha diz com qual avaliação a comparação do PDF é feita.
+  const COMPARAR_COM_ABRIL = 'Incluir a comparação com a avaliação de 01/04/2026';
+  const AVISO_DE_NIVEL = 'Frente: na avaliação anterior a foto foi nivelada (correção de 1,8°); nesta não consta correção de nível. Os ângulos podem não ser comparáveis.';
+  const AVISO_DO_PERFIL = 'Perfil direito: estava na avaliação anterior e ainda não foi feita nesta.';
+  // Anterior que, comparada, gera os dois tipos de aviso: o da posição (nível) e o geral (posição que só estava nela).
+  const ANTERIOR_COM_AVISOS = [
+    nota('a1', '2026-04-01T12:00:00Z', extras('frente', meds(6, 'Linha dos ombros: 6,0° com a horizontal, lado direito mais alto.'), { esquema: 2, versao_pontos: 2, nivel_graus: 1.8, sessao: sessao('s-9', '2026-04-01T12:00:00.000Z') })),
+    nota('a2', '2026-04-01T12:05:00Z', extras('perfil', meds(3, 'Inclinação do tronco: 3,0°.', 'tronco-perfil'), { esquema: 2, lado_perfil: 'D', sessao: sessao('s-9', '2026-04-01T12:00:00.000Z') })),
+  ];
+  const botaoDaPosicaoPdf = () => screen.getByRole('button', { name: /PDF desta posição/ });
+  const botaoDaSessaoPdf = () => screen.getByRole('button', { name: /PDF da sessão \(4 posições\)/ });
   const NOTAS = [
     nota('n1', '2026-02-01T12:00:00Z', extras('frente', meds(5, 'Linha dos ombros: 5,0° com a horizontal, lado direito mais alto.'))),
     nota('n2', '2026-03-01T12:00:00Z', extras('frente', meds(6, 'Linha dos ombros: 6,0° com a horizontal, lado direito mais alto.'), { esquema: 2, sessao: sessao('s-1', '2026-03-01T12:00:00.000Z') })),
@@ -1603,6 +1615,7 @@ describe('comparar com a avaliação anterior', () => {
     fireEvent.click(screen.getByRole('button', { name: /Resumo da sessão/ }));
     const bloco = within(await screen.findByTestId('comparacao-sessao'));
     await bloco.findByText(/Comparando com a avaliação de 01\/04\/2026/);
+    fireEvent.click(screen.getByLabelText(COMPARAR_COM_ABRIL));
     fireEvent.click(screen.getByRole('button', { name: /Gerar PDF da sessão/ }));
     await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(1));
     const dados = h.gerarSessao.mock.calls[0][0];
@@ -1624,6 +1637,7 @@ describe('comparar com a avaliação anterior', () => {
     renderizar('p1', ANTERIOR);
     await carregarFoto(corpoFrente());
     await within(await screen.findByTestId('comparar-anterior')).findByText(/Frente: na avaliação anterior a foto foi nivelada/);
+    fireEvent.click(screen.getByLabelText(COMPARAR_COM_ABRIL));
     fireEvent.click(screen.getByRole('button', { name: /PDF da sessão \(4 posições\)/ }));
     await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(1));
     const dados = h.gerarSessao.mock.calls[0][0];
@@ -1647,6 +1661,8 @@ describe('comparar com a avaliação anterior', () => {
     fireEvent.click(aba(/Frente/));
     await screen.findByTestId('comparar-anterior');
     // Sozinha, a frente se compararia com a avaliação de março (a única que tem a frente); o PDF da sessão usa a de abril, como o resumo.
+    // A caixinha diz as duas, para a pessoa não achar que o PDF da sessão compara com a de março.
+    fireEvent.click(screen.getByLabelText('Incluir a comparação com a avaliação de 01/03/2026 (o PDF da sessão usa a avaliação de 01/04/2026)'));
     fireEvent.click(screen.getByRole('button', { name: /PDF da sessão \(4 posições\)/ }));
     await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(1));
     const dados = h.gerarSessao.mock.calls[0][0];
@@ -1666,6 +1682,7 @@ describe('comparar com a avaliação anterior', () => {
     await carregarFoto(corpoFrente());
     const cartao = within(await screen.findByTestId('comparar-anterior'));
     expect(await cartao.findByText(aviso)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(COMPARAR_COM_ABRIL));
     fireEvent.click(screen.getByRole('button', { name: /PDF desta posição/ }));
     await waitFor(() => expect(h.gerarPosicao).toHaveBeenCalledTimes(1));
     expect(h.gerarPosicao.mock.calls[0][0].avisos).toEqual([aviso]);
@@ -1678,18 +1695,145 @@ describe('comparar com a avaliação anterior', () => {
     await carregarFoto(corpoFrente());
     const cartao = within(await screen.findByTestId('comparar-anterior'));
     expect(await cartao.findByText(aviso)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(COMPARAR_COM_ABRIL));
     fireEvent.click(screen.getByRole('button', { name: /PDF desta posição/ }));
     await waitFor(() => expect(h.gerarPosicao).toHaveBeenCalledTimes(1));
     expect(h.gerarPosicao.mock.calls[0][0].avisos).toEqual([aviso]);
   });
 
-  it('o PDF desta posição, sem aviso a dar, não leva a lista de avisos', async () => {
+  it('o PDF desta posição, sem aviso a dar, leva a comparação e não leva a lista de avisos', async () => {
     renderizar('p1', [nota('a1', '2026-04-01T12:00:00Z', extras('frente', meds(6, 'Linha dos ombros: 6,0° com a horizontal, lado direito mais alto.'), { esquema: 2, versao_pontos: 2, sessao: sessao('s-9', '2026-04-01T12:00:00.000Z') }))]);
     await carregarFoto(corpoFrente());
     await within(await screen.findByTestId('comparar-anterior')).findByLabelText('Avaliação anterior');
+    fireEvent.click(screen.getByLabelText(COMPARAR_COM_ABRIL));
     fireEvent.click(screen.getByRole('button', { name: /PDF desta posição/ }));
     await waitFor(() => expect(h.gerarPosicao).toHaveBeenCalledTimes(1));
+    expect(h.gerarPosicao.mock.calls[0][0].anterior).toMatchObject({ data: '01/04/2026' });
     expect(h.gerarPosicao.mock.calls[0][0].avisos).toBeUndefined();
+  });
+
+  it('a comparação nos PDFs começa desligada: com avaliação anterior, os dois saem sem ela e sem os avisos dela, e a comparação da tela continua igual', async () => {
+    renderizar('p1', ANTERIOR_COM_AVISOS);
+    await carregarFoto(corpoFrente());
+    await within(await screen.findByTestId('comparar-anterior')).findByText(AVISO_DE_NIVEL);
+    const caixinha = screen.getByLabelText(COMPARAR_COM_ABRIL);
+    expect(caixinha).not.toBeChecked();
+    expect(caixinha).toBeEnabled();
+
+    fireEvent.click(botaoDaPosicaoPdf());
+    await waitFor(() => expect(h.gerarPosicao).toHaveBeenCalledTimes(1));
+    expect(h.gerarPosicao.mock.calls[0][0].anterior).toBeNull();
+    expect(h.gerarPosicao.mock.calls[0][0].avisos).toBeUndefined();
+    await waitFor(() => expect(botaoDaSessaoPdf()).toBeEnabled());
+
+    fireEvent.click(botaoDaSessaoPdf());
+    await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(1));
+    const dados = h.gerarSessao.mock.calls[0][0];
+    for (const v of dados.vistas) {
+      expect(v.anterior, v.posicao).toBeNull();
+      expect(v.avisos, v.posicao).toBeUndefined();
+    }
+    expect(dados.avisosGerais).toBeUndefined();
+    await waitFor(() => expect(botaoDaSessaoPdf()).toBeEnabled());
+
+    fireEvent.click(screen.getByRole('button', { name: /Resumo da sessão/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Gerar PDF da sessão/ }));
+    await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(2));
+    expect(h.gerarSessao.mock.calls[1][0], 'o botão do resumo gera o mesmo PDF').toEqual(dados);
+    const bloco = within(screen.getByTestId('comparacao-sessao'));
+    expect(bloco.getByText(/Comparando com a avaliação de 01\/04\/2026/), 'a comparação do resumo na tela não depende da caixinha').toBeInTheDocument();
+    expect(bloco.getByText(AVISO_DO_PERFIL)).toBeInTheDocument();
+  });
+
+  it('marcando a caixinha, o PDF da posição leva a comparação e os avisos; desmarcando, volta a sair sem', async () => {
+    renderizar('p1', ANTERIOR_COM_AVISOS);
+    await carregarFoto(corpoFrente());
+    await within(await screen.findByTestId('comparar-anterior')).findByText(AVISO_DE_NIVEL);
+
+    fireEvent.click(screen.getByLabelText(COMPARAR_COM_ABRIL));
+    expect(screen.getByLabelText(COMPARAR_COM_ABRIL)).toBeChecked();
+    fireEvent.click(botaoDaPosicaoPdf());
+    await waitFor(() => expect(h.gerarPosicao).toHaveBeenCalledTimes(1));
+    expect(h.gerarPosicao.mock.calls[0][0]).toMatchObject({ anterior: { data: '01/04/2026' }, avisos: [AVISO_DE_NIVEL] });
+    await waitFor(() => expect(botaoDaPosicaoPdf()).toBeEnabled());
+
+    fireEvent.click(screen.getByLabelText(COMPARAR_COM_ABRIL));
+    expect(screen.getByLabelText(COMPARAR_COM_ABRIL)).not.toBeChecked();
+    fireEvent.click(botaoDaPosicaoPdf());
+    await waitFor(() => expect(h.gerarPosicao).toHaveBeenCalledTimes(2));
+    expect(h.gerarPosicao.mock.calls[1][0].anterior).toBeNull();
+    expect(h.gerarPosicao.mock.calls[1][0].avisos).toBeUndefined();
+  });
+
+  it('a caixinha é uma só: marcada na tela da posição, aparece marcada no resumo, e o PDF da sessão leva a comparação (desmarcada lá, sai sem)', async () => {
+    renderizar('p1', ANTERIOR_COM_AVISOS);
+    await carregarFoto(corpoFrente());
+    await within(await screen.findByTestId('comparar-anterior')).findByText(AVISO_DE_NIVEL);
+    fireEvent.click(screen.getByLabelText(COMPARAR_COM_ABRIL));
+
+    fireEvent.click(screen.getByRole('button', { name: /Resumo da sessão/ }));
+    await screen.findByTestId('resumo-sessao');
+    expect(screen.getByLabelText(COMPARAR_COM_ABRIL)).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: /Gerar PDF da sessão/ }));
+    await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(1));
+    expect(h.gerarSessao.mock.calls[0][0].vistas[0].anterior.data).toBe('01/04/2026');
+    expect(h.gerarSessao.mock.calls[0][0].avisosGerais).toEqual([AVISO_DO_PERFIL]);
+    await waitFor(() => expect(screen.getByRole('button', { name: /Gerar PDF da sessão/ })).toBeEnabled());
+
+    fireEvent.click(screen.getByLabelText(COMPARAR_COM_ABRIL));
+    fireEvent.click(screen.getByRole('button', { name: /Gerar PDF da sessão/ }));
+    await waitFor(() => expect(h.gerarSessao).toHaveBeenCalledTimes(2));
+    expect(h.gerarSessao.mock.calls[1][0].vistas[0].anterior).toBeNull();
+    expect(h.gerarSessao.mock.calls[1][0].avisosGerais).toBeUndefined();
+  });
+
+  it('sem paciente não há avaliação anterior para escolher e a caixinha nem aparece', async () => {
+    renderizar();
+    await carregarFoto(corpoFrente());
+    expect(screen.queryByLabelText(/Incluir a comparação/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Resumo da sessão/ }));
+    await screen.findByTestId('resumo-sessao');
+    expect(screen.queryByLabelText(/Incluir a comparação/)).toBeNull();
+  });
+
+  it('paciente sem avaliação anterior: a caixinha fica desligada e diz que ainda não há', async () => {
+    renderizar('p1');
+    await carregarFoto(corpoFrente());
+    const caixinha = await screen.findByLabelText('Incluir a comparação com a avaliação anterior (ainda não há)');
+    expect(caixinha).toBeDisabled();
+    expect(caixinha).not.toBeChecked();
+  });
+
+  it('trocar de paciente desliga a caixinha: a comparação de um paciente não vai marcada para o outro', async () => {
+    renderizar('p1', ANTERIOR_COM_AVISOS);
+    await carregarFoto(corpoFrente());
+    await within(await screen.findByTestId('comparar-anterior')).findByText(AVISO_DE_NIVEL);
+    fireEvent.click(screen.getByLabelText(COMPARAR_COM_ABRIL));
+    expect(screen.getByLabelText(COMPARAR_COM_ABRIL)).toBeChecked();
+
+    fireEvent.change(screen.getByLabelText('Paciente'), { target: { value: 'p2' } });
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Trocar e reiniciar' }));
+    await waitFor(() => expect(screen.getByLabelText('Paciente')).toHaveValue('p2'));
+    fireEvent.change(screen.getByLabelText('Paciente'), { target: { value: 'p1' } });
+    await waitFor(() => expect(screen.getByLabelText('Paciente')).toHaveValue('p1'));
+    await carregarFoto(corpoFrente());
+    await within(await screen.findByTestId('comparar-anterior')).findByText(AVISO_DE_NIVEL);
+    expect(screen.getByLabelText(COMPARAR_COM_ABRIL)).not.toBeChecked();
+  });
+
+  it('"Começar uma nova sessão" desliga a caixinha', async () => {
+    renderizar('p1', ANTERIOR_COM_AVISOS);
+    await carregarFoto(corpoFrente());
+    await within(await screen.findByTestId('comparar-anterior')).findByText(AVISO_DE_NIVEL);
+    fireEvent.click(screen.getByLabelText(COMPARAR_COM_ABRIL));
+
+    fireEvent.click(screen.getByRole('button', { name: /Resumo da sessão/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Começar uma nova sessão' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Começar nova sessão' }));
+    await waitFor(() => expect(estadoDaAba(/Frente/)).toBe('sem_foto'));
+    await carregarFoto(corpoFrente());
+    await within(await screen.findByTestId('comparar-anterior')).findByText(AVISO_DE_NIVEL);
+    expect(screen.getByLabelText(COMPARAR_COM_ABRIL)).not.toBeChecked();
   });
 
   it('o PDF desta posição leva a posição da foto e a idade do paciente, para as hipóteses de músculos', async () => {

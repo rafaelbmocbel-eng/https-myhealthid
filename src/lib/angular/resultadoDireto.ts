@@ -175,8 +175,13 @@ export interface LinhaDoResultado {
   estimativa: boolean;
   emCm: boolean;
   musculos: MusculosDaLinha | null;
-  /** Região de postura que poderia ter hipótese e não tem: o PDF diz "Sem hipótese definida" (só com a posição da foto). */
+  /** Medida com texto de laudo, em região de postura, que poderia ter hipótese e não tem: o PDF diz "Sem hipótese definida" (só com a posição da foto). */
   semHipoteseDefinida: boolean;
+  /**
+   * Medida sem texto de laudo (braços, cotovelos...): não tem nível nem hipótese de músculos, e o PDF não a destaca como achado
+   * (resultado em texto normal, traço nos músculos). Só com a posição da foto: na análise livre nenhuma medida tem laudo.
+   */
+  semLaudo: boolean;
   /** Frase da medida que a tabela não diz sozinha (ressalva do método, ferramenta livre); null quando o valor e o resultado bastam. */
   observacao: string | null;
 }
@@ -207,7 +212,7 @@ export function linhasDoResultado(medidas: MedidaSalva[], o: { posicao?: Posicao
     const nivel = item?.classificacao.nivel;
     const musculos = musculosDoItem(item, resultado?.ladoDosMusculos ?? null);
     const regiao = regiaoDaMedida(l.id);
-    const poderiaTerHipotese = !!o.posicao && !alinhado && emGraus(m.unidade) && !!regiao && regiao.id !== 'corpo' && item?.musculos.tipo !== 'dentro_do_erro';
+    const poderiaTerHipotese = !!item && !alinhado && emGraus(m.unidade) && !!regiao && regiao.id !== 'corpo' && item.musculos.tipo !== 'dentro_do_erro';
     return [{
       id: l.id,
       nome: partes?.[1] ? partes[1] : l.nome,
@@ -219,6 +224,7 @@ export function linhasDoResultado(medidas: MedidaSalva[], o: { posicao?: Posicao
       emCm: m.unidade === 'cm',
       musculos,
       semHipoteseDefinida: poderiaTerHipotese && !musculos,
+      semLaudo: !!o.posicao && !item,
       observacao: observacaoDaLinha(m, resultado),
     }];
   });

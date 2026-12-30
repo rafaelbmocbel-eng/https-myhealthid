@@ -175,8 +175,14 @@ envolvidos (código e desenho em `docs/analise-angular-medidas.md`, seção 11).
   para onde a cabeça inclina") viram "do lado direito" ou "do lado esquerdo". Na cabeça, o lado dos músculos é o da inclinação (orelha direita
   mais alta = cabeça inclinada para a esquerda).
 - **Até 3° (erro do método): "Alinhado", sem lado e sem músculos.** Região sem estudo de apoio diz o motivo ("Sem hipótese com apoio em estudo
-  (joelho em varo)"); a que a foto não separa de normal leva "Só se o exame confirmar a alteração:". Medida sem hipótese no catálogo diz "Sem
-  hipótese definida", que **não** quer dizer "sem alteração".
+  (joelho em varo)"); a que a foto não separa de normal leva "Só se o exame confirmar a alteração:". Medida que tem texto de laudo mas nenhuma
+  hipótese diz "Sem hipótese definida", que **não** quer dizer "sem alteração".
+- **Medida sem texto de laudo (braço, cotovelo e outras que o catálogo não cobre): "-" nos músculos e título em letra normal** (30/12/2026). O
+  catálogo não tem hipótese nem nível para elas, então o PDF não escreve "Sem hipótese definida" (que sugere um laudo que concluiu nada) nem
+  "Leve" ou "Acentuado": só o valor e o lado que a medida já sabe. Nenhum texto de hipótese foi criado por isso.
+- **A página dos detalhes não repete a tabela.** Saíram as notas "Dentro do erro do método (3°), sem hipótese: …" e "Sem hipótese de grupo
+  muscular com apoio em estudo (…): …" (a tabela já diz "Alinhado" e o motivo) e o incômodo de uma região que só tem incômodo (a tabela já o
+  mostra no lugar dos músculos). O PDF da sessão de 4 posições continua com as notas.
 - **Tronco:** a medida só sabe o lado **da foto**, não o do cliente. O título diz "Inclinado para a direita da foto" e os músculos ficam como "do
   lado da inclinação".
 - O texto do catálogo continua sendo decisão do Rafael (item 1 de "Decisões ainda pendentes"): esta mudança não altera nenhum texto de hipótese.
@@ -201,7 +207,7 @@ Detalhes de código e do PDF em `docs/analise-angular-medidas.md`, seção 11. A
   queixa, lordose média de −4,8 ± 12,0° e 44,2% com cifose cervical; Virk 2020: três morfotipos normais, de cifótico a lordose grande), e na
   foto o erro entre avaliadores é grande para a lordose cervical (Gadotti 2013). Uma curva por foto não separaria normal de alterado.
   Continuam as medidas da região que têm leitura própria: inclinação da cabeça, cabeça à frente do ombro e ângulo
-  craniovertebral. Cervical opcional (só o número) e mostrar só o desvio em vez de "179,9°" foram oferecidas ao Rafael e ele não as escolheu: **não foram feitas**.
+  craniovertebral. Cervical opcional (só o número) e mostrar só o desvio em vez de "179,9°" foram oferecidas ao Rafael, que não as escolheu: **não foram feitas**.
 
 ## Decisões ainda pendentes do Rafael
 

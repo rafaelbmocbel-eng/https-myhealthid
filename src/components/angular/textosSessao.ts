@@ -1,3 +1,4 @@
+import { dataDaSessao, type SessaoAgrupada } from '@/lib/angular/sessao';
 import type { VistaSessao } from '@/lib/angular/tiposSessao';
 
 /** O que pedir ao paciente em cada posição (vale para a tela e para a câmera do app). */
@@ -13,6 +14,24 @@ export const INSTRUCAO_DA_POSICAO: Record<VistaSessao, string> = {
 export const AVISO_FOTO_DA_GALERIA = 'Foto da galeria não traz a inclinação do celular. Se a câmera estava torta, marque a referência de nível depois.';
 
 export const DICA_COMPARAR = 'Estimativa por foto: para comparar entre avaliações, repita na mesma distância, altura da câmera e roupa.';
+
+type AvaliacaoDoPdf = Pick<SessaoAgrupada, 'id' | 'iniciadaEm'>;
+
+function avaliacaoDe(s: AvaliacaoDoPdf, agora: Date): string {
+  const data = dataDaSessao(s.iniciadaEm);
+  if (!data) return 'a avaliação anterior (data não informada)';
+  return `a avaliação de ${data}${data === dataDaSessao(agora.toISOString()) ? ' (de hoje)' : ''}`;
+}
+
+/**
+ * Texto da caixinha que liga a comparação nos PDFs: diz com qual avaliação ela é feita (e se é de hoje), para não comparar com a errada sem ver.
+ * Na tela de uma posição há dois PDFs: o da posição compara com `anterior` e o da sessão (4 posições) com `daSessao`, que pode ser outra avaliação.
+ */
+export function rotuloDaComparacaoNoPdf(anterior: AvaliacaoDoPdf | null, daSessao: AvaliacaoDoPdf | null = anterior, agora: Date = new Date()): string {
+  if (!anterior) return daSessao ? `Incluir a comparação no PDF da sessão, com ${avaliacaoDe(daSessao, agora)}` : 'Incluir a comparação com a avaliação anterior (ainda não há)';
+  const texto = `Incluir a comparação com ${avaliacaoDe(anterior, agora)}`;
+  return daSessao && daSessao.id !== anterior.id ? `${texto} (o PDF da sessão usa ${avaliacaoDe(daSessao, agora)})` : texto;
+}
 
 /** Onde o profissional leva os pontos de uma medida provisória (só a pelve por enquanto), para a frase de orientação. */
 export const ONDE_ARRASTAR: Record<string, string> = { pelve: 'a crista ilíaca' };

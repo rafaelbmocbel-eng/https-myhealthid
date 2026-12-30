@@ -11,7 +11,7 @@ import { dataDaSessao, rotuloDaSessao, type SessaoAgrupada } from '@/lib/angular
 import { ROTULO_VISTA_SESSAO, type VistaSessao } from '@/lib/angular/tiposSessao';
 import { LEGENDA_DO_MARCADOR, ROTULO_DA_FAIXA, faixaDaVariacao } from '@/lib/angular/variacao';
 import type { EstadoDaAba } from '@/hooks/useSessaoPostural';
-import { DICA_COMPARAR, ROTULO_CONFIRMAR, ROTULO_PONTOS_ESTIMADOS, ehMedidaParaConfirmar } from '@/components/angular/textosSessao';
+import { DICA_COMPARAR, ROTULO_CONFIRMAR, ROTULO_PONTOS_ESTIMADOS, ehMedidaParaConfirmar, rotuloDaComparacaoNoPdf } from '@/components/angular/textosSessao';
 
 /** `pontosEstimados`: os pontos ainda são o que o contorno do corpo indicou, sem ajuste do profissional (só na tela da sessão, nunca no que é gravado). */
 export function TextoDaMedida({ m, pontosEstimados = false }: { m: Pick<MedidaSalva, 'id' | 'texto' | 'graus' | 'unidade'>; pontosEstimados?: boolean }) {
@@ -109,6 +109,19 @@ export function SeletorDeAnterior({ sessoes, valor, aoMudar, rotulo = 'Avaliaç�
   );
 }
 
+/**
+ * Caixinha dos PDFs: a comparação só entra quando marcada, e o texto diz com qual avaliação ela é feita. Sem avaliação anterior fica desligada.
+ * `daSessao` é a avaliação do PDF da sessão quando ela pode ser outra que a da posição (na tela de uma posição); sem ela, é a mesma.
+ */
+export function CaixinhaDaComparacao({ anterior, daSessao = anterior, marcada, aoMudar }: { anterior: SessaoAgrupada | null; daSessao?: SessaoAgrupada | null; marcada: boolean; aoMudar: (v: boolean) => void }) {
+  const temAnterior = !!(anterior ?? daSessao);
+  return (
+    <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <input type="checkbox" checked={temAnterior && marcada} disabled={!temAnterior} onChange={(e) => aoMudar(e.target.checked)} /> {rotuloDaComparacaoNoPdf(anterior, daSessao)}
+    </label>
+  );
+}
+
 export interface PosicaoDoResumo {
   posicao: VistaSessao;
   estado: EstadoDaAba;
@@ -120,7 +133,7 @@ export interface PosicaoDoResumo {
  * com a avaliação anterior e o PDF. Também serve para uma sessão de uma posição só.
  */
 export default function ResumoSessao({
-  posicoes, membros, anteriores, anteriorId, anterior, comparacao, comFoto, aoMudarComFoto, aoEscolherAnterior, aoIr, aoGerarPdf, gerando, temPaciente, aoNovaSessao, laudo,
+  posicoes, membros, anteriores, anteriorId, anterior, comparacao, comFoto, aoMudarComFoto, comComparacao, aoMudarComComparacao, aoEscolherAnterior, aoIr, aoGerarPdf, gerando, temPaciente, aoNovaSessao, laudo,
 }: {
   posicoes: PosicaoDoResumo[];
   membros: GrupoMembroSuperior[];
@@ -130,6 +143,9 @@ export default function ResumoSessao({
   comparacao: ComparacaoSessoes | null;
   comFoto: boolean;
   aoMudarComFoto: (v: boolean) => void;
+  /** Liga a comparação com `anterior` no PDF da sessão; começa desligada. */
+  comComparacao: boolean;
+  aoMudarComComparacao: (v: boolean) => void;
   aoEscolherAnterior: (id: string) => void;
   aoIr: (p: VistaSessao) => void;
   aoGerarPdf: () => void;
@@ -235,6 +251,7 @@ export default function ResumoSessao({
             {gerando ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />} Gerar PDF da sessão
           </Button>
           <label className="flex items-center gap-1.5 text-xs text-muted-foreground"><input type="checkbox" checked={comFoto} onChange={(e) => aoMudarComFoto(e.target.checked)} /> Incluir as fotos</label>
+          {temPaciente && <CaixinhaDaComparacao anterior={anterior} marcada={comComparacao} aoMudar={aoMudarComComparacao} />}
         </div>
         <p className="text-[11px] text-muted-foreground">{DICA_COMPARAR} Serve para acompanhar a evolução; não define diagnóstico.</p>
       </div>

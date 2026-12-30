@@ -6,7 +6,7 @@ import { addLogoToDoc } from '@/utils/pdfLogoHelper';
 import { compararMedidas, grau, variacaoTexto, type MedidaSalva } from './comparar';
 import type { LadoDoCorpo } from './laudoMusculos';
 import { ROTULO_CONFIRMAR, fraseDosPontos, type PontosDaPosicao } from './sessao';
-import { AVISO_AVALIACAO_TEXTO, AVISO_AVALIACAO_TITULO, ERRO_DO_METODO_GRAUS, ROTULO_NIVEL, TEXTO_SECAO_MUSCULOS, TEXTO_SECAO_MUSCULOS_VAZIA, linhasDoBloco, notasDaSecaoDeMusculos, secaoDeMusculos, type BlocoDeMusculos } from './laudoPostural';
+import { AVISO_AVALIACAO_TEXTO, AVISO_AVALIACAO_TITULO, ERRO_DO_METODO_GRAUS, ROTULO_NIVEL, TEXTO_SECAO_MUSCULOS, linhasDoBloco, secaoDeMusculos, type BlocoDeMusculos } from './laudoPostural';
 import { TEXTO_SEM_HIPOTESE_DEFINIDA, linhasDoResultado, resultadoDaMedida, type LinhaDoResultado } from './resultadoDireto';
 import type { PosicaoPostural } from './tiposSessao';
 
@@ -293,6 +293,7 @@ function celulaDeMusculos(doc: jsPDF, l: LinhaDoResultado, faixa: Faixa): Celula
   }
   if (mus?.semHipotese) return montarCelula(doc, [{ txt: `Sem hipótese com apoio em estudo (${mus.semHipotese}).`, estilo: 'italic', tam: 7, cor: 110 }], faixa.x, faixa.w);
   if (l.semHipoteseDefinida) return montarCelula(doc, [{ txt: TEXTO_SEM_HIPOTESE_DEFINIDA, estilo: 'italic', tam: 7, cor: 135 }], faixa.x, faixa.w);
+  if (l.semLaudo && !l.alinhado) return montarCelula(doc, [{ txt: '-', estilo: 'normal', tam: 8.4, cor: 150 }], faixa.x, faixa.w);
   return montarCelula(doc, [], faixa.x, faixa.w);
 }
 
@@ -313,9 +314,11 @@ function prepararLinha(doc: jsPDF, l: LinhaDoResultado, col: Colunas, comIcone: 
   if (col.resultado) {
     const r = l.resultado;
     const recuo = comIcone ? LARGURA_DO_ICONE : 0;
+    // Negrito é "achado com laudo": a medida sem texto de laudo diz o lado ou o sentido, mas sem destaque.
+    const semDestaque = apagada || l.semLaudo;
     const trechos: Trecho[] = r
       ? [
-        { txt: r.titulo, estilo: apagada ? 'normal' : 'bold', tam: 8.2, cor: apagada ? 120 : 20 },
+        { txt: r.titulo, estilo: semDestaque ? 'normal' : 'bold', tam: 8.2, cor: apagada ? 120 : 20 },
         ...(r.apoio ? [{ txt: r.apoio, estilo: 'normal' as const, tam: 7, cor: 100 }] : []),
       ]
       : [{ txt: '-', estilo: 'normal', tam: 8.4, cor: 150 }];
@@ -578,19 +581,19 @@ export async function gerarRelatorioAngular(d: DadosRelatorioAngular): Promise<{
     doc.setTextColor(20);
   }
 
-  // Detalhes das hipóteses: os músculos já estão na tabela, aqui ficam incômodos, condutas e fontes, com o lado escrito.
+  // Detalhes das hipóteses: a tabela já diz os músculos, o que está alinhado e as regiões sem hipótese; aqui ficam incômodos, condutas e fontes,
+  // com o lado escrito. Região só com alinhado ou sem hipótese não ganha bloco nem frase: repetiria a tabela.
   const muscular = d.posicaoDoLaudo
     ? secaoDeMusculos([{ posicao: d.posicaoDoLaudo, medidas: d.medidas }], d.idadeAnos ?? null, { ladoDoItem: (i) => resultadoDaMedida(i.medida)?.ladoDosMusculos ?? null })
     : null;
-  const notasMusculares = muscular ? notasDaSecaoDeMusculos(muscular, false) : [];
-  if (muscular && (muscular.blocos.length || notasMusculares.length)) {
+  if (muscular?.blocos.length) {
     const blocos = muscular.blocos.map((b) => prepararBlocoMusculos(doc, b, PAG_LARG - 12, false, { semMusculos: true }));
     // Título (2 + 5), frase de abertura (4) e o primeiro grupo (faixa, bloco e o respiro de baixo) têm de caber juntos.
-    garantir(2 + 5 + 4 + (blocos[0] ? ALTURA_FAIXA_DE_REGIAO + blocos[0].altura + 3 : 7));
+    garantir(2 + 5 + 4 + ALTURA_FAIXA_DE_REGIAO + blocos[0].altura + 3);
     y += 2;
-    titulo(blocos.length ? TITULO_DETALHES_DAS_HIPOTESES : TITULO_SECAO_MUSCULOS);
+    titulo(TITULO_DETALHES_DAS_HIPOTESES);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(100);
-    doc.text(seguro(blocos.length ? TEXTO_SECAO_MUSCULOS : TEXTO_SECAO_MUSCULOS_VAZIA), PAG_M, y);
+    doc.text(seguro(TEXTO_SECAO_MUSCULOS), PAG_M, y);
     y += 4;
     let regiaoAtual = '';
     for (const [n, p] of blocos.entries()) {
@@ -606,16 +609,6 @@ export async function gerarRelatorioAngular(d: DadosRelatorioAngular): Promise<{
       doc.setFillColor(...AZUL); doc.roundedRect(PAG_M, y, 1.4, p.altura, 0.7, 0.7, 'F');
       desenharBlocoMusculos(doc, p, PAG_M + 6, y);
       y += p.altura + 3;
-    }
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.6); doc.setTextColor(100);
-    for (const nota of notasMusculares) {
-      const ls = doc.splitTextToSize(seguro(nota), PAG_LARG) as string[];
-      garantir(ls.length * 3.4 + 1);
-      for (const ln of ls) {
-        doc.text(ln, PAG_M, y + 2);
-        y += 3.4;
-      }
-      y += 1;
     }
     doc.setTextColor(20);
   }

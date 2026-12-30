@@ -174,12 +174,12 @@ describe('linhasDoResultado: a tabela de uma foto de frente', () => {
   });
 
   it('medida em cm: valor com "cm", sem nível, sem músculos e sem "Sem hipótese definida", mas com o lado', () => {
-    expect(porId(linhas, 'ombros-cm')).toMatchObject({ valor: '1,2 cm', emCm: true, nivel: null, musculos: null, semHipoteseDefinida: false, nome: 'Desnível dos ombros', nota: '(cm)' });
+    expect(porId(linhas, 'ombros-cm')).toMatchObject({ valor: '1,2 cm', emCm: true, nivel: null, musculos: null, semHipoteseDefinida: false, semLaudo: true, nome: 'Desnível dos ombros', nota: '(cm)' });
     expect(porId(linhas, 'ombros-cm').resultado?.titulo).toBe('Ombro direito mais alto');
   });
 
   it('dentro do erro do método: "Alinhado", sem nível, sem músculos e sem "Sem hipótese definida"', () => {
-    expect(porId(linhas, 'quadris')).toMatchObject({ alinhado: true, nivel: null, musculos: null, semHipoteseDefinida: false, nota: '(sugerida pelo modelo)' });
+    expect(porId(linhas, 'quadris')).toMatchObject({ alinhado: true, nivel: null, musculos: null, semHipoteseDefinida: false, semLaudo: false, nota: '(sugerida pelo modelo)' });
     expect(porId(linhas, 'quadris').resultado?.titulo).toBe(TITULO_ALINHADO);
   });
 
@@ -230,17 +230,23 @@ describe('linhasDoResultado: a tabela de uma foto de frente', () => {
     }
   });
 
-  it('braço sem hipótese no catálogo: "Sem hipótese definida", sem músculos e sem nível', () => {
-    expect(porId(linhas, 'braco-d')).toMatchObject({ musculos: null, semHipoteseDefinida: true, nivel: null, estimativa: true });
+  it('braço sem texto de laudo: sem nível e sem músculos, e é "sem laudo" (não "Sem hipótese definida")', () => {
+    expect(porId(linhas, 'braco-d')).toMatchObject({ musculos: null, semLaudo: true, semHipoteseDefinida: false, nivel: null, estimativa: true });
     expect(TEXTO_SEM_HIPOTESE_DEFINIDA).toBe('Sem hipótese definida');
   });
 
-  it('só a medida com região de postura, em graus e acima do erro pode ficar "sem hipótese definida"', () => {
-    expect(linhas.filter((l) => l.semHipoteseDefinida).map((l) => l.id)).toEqual(['braco-d']);
+  it('só a medida que não tem texto de laudo é "sem laudo": a em cm do desnível dos ombros e o braço, aqui', () => {
+    expect(linhas.filter((l) => l.semLaudo).map((l) => l.id)).toEqual(['ombros-cm', 'braco-d']);
+  });
+
+  it('"Sem hipótese definida" é só da medida que tem laudo, região de postura, graus e acima do erro, e cujo laudo não traz hipótese', () => {
+    expect(linhas.filter((l) => l.semHipoteseDefinida), 'na frente de exemplo o laudo tem hipótese, ou o motivo de não ter, em tudo').toEqual([]);
+    const tronco = linhasDoResultado([m('tronco-perfil', 10, { texto: 'Tronco de perfil.' })], { posicao: 'perfil_d', idadeAnos: 30 })[0];
+    expect(tronco).toMatchObject({ semHipoteseDefinida: true, semLaudo: false, musculos: null, nivel: 'acentuado' });
     const prumo = linhasDoResultado([m('prumo-perfil-orelha-graus', 4)], { posicao: 'perfil_d' })[0];
-    expect(prumo.semHipoteseDefinida, 'o fio de prumo olha o corpo todo e não tem região').toBe(false);
+    expect(prumo, 'o fio de prumo olha o corpo todo: não tem laudo nem região').toMatchObject({ semHipoteseDefinida: false, semLaudo: true });
     const livre = linhasDoResultado([m('livre-1', 12)], { posicao: 'frente' })[0];
-    expect(livre.semHipoteseDefinida, 'ferramenta livre não tem região').toBe(false);
+    expect(livre, 'ferramenta livre não tem laudo nem região').toMatchObject({ semHipoteseDefinida: false, semLaudo: true });
   });
 });
 
@@ -259,9 +265,9 @@ describe('linhasDoResultado: sem a posição da foto (análise livre) e nas foto
     m('livre-1', 12, { texto: 'Medida livre 1: 12° com a horizontal.' }),
   ];
 
-  it('sem a posição não há nível, músculos nem "sem hipótese definida"; o lado continua', () => {
+  it('sem a posição não há nível, músculos, "sem hipótese definida" nem "sem laudo" (nenhuma medida tem laudo); o lado continua', () => {
     const linhas = linhasDoResultado(frente, {});
-    for (const l of linhas) expect(l, l.id).toMatchObject({ nivel: null, musculos: null, semHipoteseDefinida: false });
+    for (const l of linhas) expect(l, l.id).toMatchObject({ nivel: null, musculos: null, semHipoteseDefinida: false, semLaudo: false });
     expect(porId(linhas, 'ombros').resultado?.titulo).toBe('Ombro direito mais alto');
     expect(porId(linhas, 'cabeca').resultado?.titulo).toBe('Inclinada para a direita');
   });
@@ -274,6 +280,13 @@ describe('linhasDoResultado: sem a posição da foto (análise livre) e nas foto
       'pelve-perfil': 'Inclinação anterior', 'quadril-perfil': 'Quadril em flexão', joelho: 'Joelho em hiperextensão', 'livre-1': null,
     });
     expect(linhas.every((l) => !l.resultado?.alto), 'no perfil não há lado mais alto').toBe(true);
+  });
+
+  it('o perfil: cabeça à frente do ombro, quadril e a medida livre não têm texto de laudo (o sentido continua dito); a do tronco tem laudo e não tem hipótese', () => {
+    const linhas = linhasDoResultado(perfil, { posicao: 'perfil_d', idadeAnos: 30 });
+    expect(linhas.filter((l) => l.semLaudo).map((l) => l.id)).toEqual(['cabeca-anterior', 'quadril-perfil', 'livre-1']);
+    expect(porId(linhas, 'quadril-perfil').resultado?.titulo).toBe('Quadril em flexão');
+    expect(linhas.filter((l) => l.semHipoteseDefinida).map((l) => l.id)).toEqual(['tronco-perfil']);
   });
 
   it('o perfil: as medidas que só descrevem entram com os grupos condicionados ao exame físico', () => {
@@ -466,5 +479,11 @@ describe('secaoDeMusculos com o lado, e linhasDoBloco sem os músculos', () => {
     expect(detalhes.find((l) => l.rotulo === ROTULO_INCOMODOS)?.texto).toBe('Tensão no pescoço e na parte de cima das costas do lado direito');
     expect(detalhes.find((l) => l.rotulo === ROTULO_SE_CONFIRMAR)?.texto).toContain('Alongar: Trapézio superior e elevador da escápula do lado direito.');
     expect(detalhes.find((l) => l.rotulo === ROTULO_PESQUISA)?.texto).toContain('Músculos:');
+  });
+
+  it('região que só tem incômodos: a tabela já os mostra no lugar dos músculos, então o bloco sem os músculos não os repete', () => {
+    const [bloco] = secaoDeMusculos([{ posicao: 'frente' as const, medidas: [m('linha-joelhos', 6, { texto: alto('direito') })] }], 30, { ladoDoItem: () => 'direito' }).blocos;
+    expect(linhasDoBloco(bloco).map((l) => l.rotulo)).toEqual([ROTULO_INCOMODOS, ROTULO_PESQUISA, ROTULO_FONTES]);
+    expect(linhasDoBloco(bloco, { semMusculos: true }).map((l) => l.rotulo)).toEqual([ROTULO_PESQUISA, ROTULO_FONTES]);
   });
 });

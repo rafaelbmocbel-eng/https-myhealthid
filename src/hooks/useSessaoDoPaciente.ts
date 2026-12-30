@@ -294,10 +294,12 @@ export function useRelatoriosDaSessao(o: {
   comFoto: boolean;
   anteriorDaPosicao: SessaoAgrupada | null;
   anteriorDoResumo: SessaoAgrupada | null;
+  /** A comparação com a avaliação anterior só entra nos PDFs quando a pessoa marca; desligada, nem a tabela nem os avisos dela saem. */
+  comComparacao?: boolean;
   /** Idade do paciente em anos, para as hipóteses do laudo que mudam em menores de 18. */
   idadeAnos?: number | null;
 }) {
-  const { estadoRef, posicao, resumo, temFoto, paciente, profile, estilo, comFoto, anteriorDaPosicao, anteriorDoResumo, idadeAnos } = o;
+  const { estadoRef, posicao, resumo, temFoto, paciente, profile, estilo, comFoto, anteriorDaPosicao, anteriorDoResumo, comComparacao = false, idadeAnos } = o;
   const [gerando, setGerando] = useState(false);
   const [gerandoDaSessao, setGerandoDaSessao] = useState(false);
   const pacienteNome = paciente ? `${paciente.nome} ${paciente.sobrenome ?? ''}`.trim() : 'Paciente';
@@ -308,9 +310,10 @@ export function useRelatoriosDaSessao(o: {
     setGerando(true);
     try {
       const imagem = comFoto ? imagemParaPdf(resumo.analise, estilo) : null;
-      const antes = anteriorDaPosicao?.posicoes[posicao];
+      const comparar = comComparacao ? anteriorDaPosicao : null;
+      const antes = comparar?.posicoes[posicao];
       const { metodo, pontos } = pontosDoItem(estadoRef.current.itens[posicao], resumo);
-      const avisos = avisosDaPosicao(posicao, resumo, anteriorDaPosicao);
+      const avisos = avisosDaPosicao(posicao, resumo, comparar);
       const livre = posicao === 'livre';
       const nomeLivre = livre ? limparNomeLivre(estadoRef.current.nomeLivre) : '';
       const tituloDaAnalise = `${ROTULO_VISTA_SESSAO.livre}${nomeLivre ? `: ${nomeLivre}` : ''}`;
@@ -320,7 +323,7 @@ export function useRelatoriosDaSessao(o: {
         ...(livre ? { tituloDaAnalise } : {}),
         medidas: resumo.medidas,
         metodo, ...(metodo === 'automatica_conferida' ? { pontos } : {}),
-        anterior: anteriorDaPosicao && antes?.medidas.length ? { data: dataDaSessao(anteriorDaPosicao.iniciadaEm), medidas: antes.medidas } : null,
+        anterior: comparar && antes?.medidas.length ? { data: dataDaSessao(comparar.iniciadaEm), medidas: antes.medidas } : null,
         imagem,
         notaExtra: resumo.notaNivel,
         ...(avisos.length ? { avisos } : {}),
@@ -338,9 +341,10 @@ export function useRelatoriosDaSessao(o: {
     setGerando(true);
     setGerandoDaSessao(true);
     try {
-      const vistas = vistasDoRelatorio(estadoRef.current, { anterior: anteriorDoResumo, comFoto, estilo });
+      const comparar = comComparacao ? anteriorDoResumo : null;
+      const vistas = vistasDoRelatorio(estadoRef.current, { anterior: comparar, comFoto, estilo });
       if (!vistas.length) { toast.error('Complete uma medida em alguma posição para gerar o PDF.'); return; }
-      const avisosGerais = avisosGeraisDoRelatorio(estadoRef.current, anteriorDoResumo);
+      const avisosGerais = avisosGeraisDoRelatorio(estadoRef.current, comparar);
       const { blob, nome } = await gerarRelatorioSessao({ paciente: pacienteNome, profissional, data: hojeBR(), vistas, idadeAnos: idadeAnos ?? null, ...(avisosGerais.length ? { avisosGerais } : {}) });
       entregarPdf({ blob, nome, pacienteId: paciente?.id ?? null, titulo: 'Análise angular da sessão' });
     } catch {

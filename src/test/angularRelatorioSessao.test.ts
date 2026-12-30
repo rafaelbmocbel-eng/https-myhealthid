@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/utils/pdfLogoHelper', () => ({ addLogoToDoc: vi.fn(async () => {}) }));
 
-interface Escrita { pagina: number; texto: string; x: number; y: number; tam: number; larg: number; alinhamento: string }
+interface Escrita { pagina: number; texto: string; x: number; y: number; tam: number; larg: number; alinhamento: string; estilo: string }
 interface Caixa { pagina: number; x: number; y: number; w: number; h: number; estilo: string }
 interface Figura { pagina: number; x: number; y: number; w: number; h: number; dados: string }
 interface Circulo { pagina: number; x: number; y: number; r: number; cor: string }
@@ -19,6 +19,7 @@ interface DocPdf {
   getFillColor: () => string;
   getCurrentPageInfo: () => { pageNumber: number };
   getFontSize: () => number;
+  getFont: () => { fontStyle: string };
   getTextWidth: (txt: string) => number;
 }
 
@@ -32,7 +33,7 @@ vi.mock('jspdf', async (importarOriginal) => {
     const text = doc.text.bind(doc);
     doc.text = (txt, x, y, op) => {
       const linha = Array.isArray(txt) ? txt.join(' ') : String(txt);
-      escritas.push({ pagina: pagina(), texto: linha, x, y, tam: doc.getFontSize(), larg: doc.getTextWidth(linha), alinhamento: op?.align ?? 'left' });
+      escritas.push({ pagina: pagina(), texto: linha, x, y, tam: doc.getFontSize(), larg: doc.getTextWidth(linha), alinhamento: op?.align ?? 'left', estilo: doc.getFont().fontStyle });
       return text(txt, x, y, op);
     };
     const roundedRect = doc.roundedRect.bind(doc);
@@ -1333,12 +1334,15 @@ describe('PDFs: grupos musculares, incômodos e o aviso de que o fisioterapeuta 
     expect(textoTodo()).toContain(AVISO);
   });
 
-  it('tudo dentro do erro do método: diz que não há hipótese e lista as regiões', async () => {
+  it('tudo dentro do erro do método: a tabela diz "Alinhado" e a página não repete isso em notas nem abre a seção de hipóteses, mas o aviso continua', async () => {
     escritas.length = 0;
     await gerarRelatorioAngular({ ...base1, vistaNome: 'frente', medidas: [m('ombros', 1.2, { texto: 'Ombros 1,2°.' })], posicaoDoLaudo: 'frente', idadeAnos: 30 });
     const texto = textoTodo();
-    expect(texto).toContain('Nenhuma região acima do erro do método tem hipótese de grupo muscular a levantar.');
-    expect(texto).toContain('Dentro do erro do método (3°), sem hipótese: Ombros.');
+    expect(texto).toContain('Alinhado');
+    expect(texto).not.toContain('Nenhuma região acima do erro do método tem hipótese de grupo muscular a levantar.');
+    expect(texto).not.toContain('Dentro do erro do método (3°), sem hipótese');
+    expect(texto).not.toContain(TITULO_SECAO);
+    expect(texto).not.toContain(TITULO_DETALHES);
     expect(texto).toContain(AVISO);
   });
 
@@ -1706,17 +1710,19 @@ describe('PDF de uma posição: resultado direto, desenho do lado e músculos na
     expect(r.texto).toContain(subtitulo);
     expect(r.resultados).toEqual(['Cabeça para a frente', 'Cabeça à frente do ombro', 'Inclinação anterior', 'Quadril em flexão', 'Joelho em hiperextensão']);
     expect(r.apoios).toEqual(['EIAS mais baixa que a EIPS', 'coxa à frente do tronco', 'atrás da linha quadril-tornozelo']);
-    expect(r.escritas.filter((e) => e.tam === 8.4 && e.texto === '-')).toHaveLength(3);
+    const tracos = r.escritas.filter((e) => e.tam === 8.4 && e.texto === '-');
+    expect(tracos.filter((e) => e.x < r.colunaMusculos), 'sem resultado direto: protração, tronco e curvas da coluna').toHaveLength(3);
+    expect(tracos.filter((e) => e.x >= r.colunaMusculos), 'sem texto de laudo: cabeça à frente do ombro e quadril').toHaveLength(2);
     expect(r.circulos).toEqual([]);
     expect(letrasDoDesenho(r.escritas)).toEqual([]);
     expect(r.texto).not.toContain('D e E: lado direito e esquerdo do cliente.');
     expect(r.valores).toEqual(['40,0° *', '8,0° *', '22,0°', '10,0°', '50,0°', '14,0°', '160,0° *', '172,0° *']);
   });
 
-  it('perfil: as medidas que só descrevem entram com a ressalva "só se o exame confirmar", e as sem hipótese dizem isso', async () => {
+  it('perfil: as medidas que só descrevem entram com a ressalva "só se o exame confirmar", e a que tem laudo sem hipótese diz isso', async () => {
     const r = await gerarUma({ vistaNome: 'perfil direito', medidas: PERFIL, posicaoDoLaudo: 'perfil_d', idadeAnos: 30 });
     expect(r.escritas.filter((e) => e.texto === 'Só se o exame confirmar a alteração:')).toHaveLength(3);
-    expect(r.escritas.filter((e) => e.texto === 'Sem hipótese definida')).toHaveLength(3);
+    expect(r.escritas.filter((e) => e.texto === 'Sem hipótese definida'), 'só o tronco de lado tem laudo sem hipótese').toHaveLength(1);
     expect(r.musculos).toContain('Flexores profundos do pescoço (longo do pescoço e longo da cabeça) e trapézio inferior');
     expect(r.musculos).toContain('Gastrocnêmio e sóleo');
   });
@@ -1761,11 +1767,79 @@ describe('PDF de uma posição: resultado direto, desenho do lado e músculos na
     expect(comprida.figuras[0].h).toBeCloseTo(62, 5);
   });
 
-  it('tudo dentro do erro do método: a coluna de músculos some, a tabela usa a largura toda e os detalhes dizem que não há hipótese', async () => {
+  it('tudo dentro do erro do método: a coluna de músculos some, a tabela usa a largura toda e a página não abre seção de hipóteses nem frase de "nenhuma região"', async () => {
     const r = await gerarUma({ medidas: [m('ombros', 2, { texto: 'Linha dos ombros: 2,0°, lado direito mais alto.' })], posicaoDoLaudo: 'frente', idadeAnos: 30 });
     expect(r.escritas.some((e) => e.tam === 8.3 && e.texto === 'Resultado')).toBe(true);
     expect(r.escritas.some((e) => e.texto === 'Músculos que podem estar envolvidos')).toBe(false);
     expect(r.texto).not.toContain(TITULO_DETALHES);
-    expect(r.texto).toContain('Nenhuma região acima do erro do método tem hipótese de grupo muscular a levantar.');
+    expect(r.texto).not.toContain('Nenhuma região acima do erro do método tem hipótese de grupo muscular a levantar.');
+    expect(r.texto).not.toContain('Possíveis grupos musculares e incômodos (hipóteses)');
+  });
+
+  // Braços e cotovelos não têm texto de laudo; os tornozelos têm laudo, mas ele não traz hipótese de músculos.
+  const SEM_LAUDO = [
+    m('ombros', 6.4, { texto: 'Linha dos ombros: 6,4° com a horizontal, lado direito mais alto.' }),
+    m('braco-d', 9.3, { sentido: 'afastado do tronco', texto: 'Braço direito: 9,3° com a vertical (reta ombro–cotovelo), cotovelo afastado do tronco.' }),
+    m('cotovelos', 3.7, { texto: 'Linha dos cotovelos: 3,7° com a horizontal, lado esquerdo mais alto.' }),
+    m('linha-tornozelos', 3.4, { texto: 'Linha dos tornozelos: 3,4° com a horizontal, lado direito mais alto.' }),
+  ];
+
+  it('frente: braços e cotovelos (sem texto de laudo) vão em texto normal e com "-" nos músculos; o título em negrito é só de quem tem laudo', async () => {
+    const r = await gerarUma({ medidas: SEM_LAUDO, posicaoDoLaudo: 'frente', idadeAnos: 30 });
+    const estiloDo = (titulo: string) => r.escritas.find((e) => e.tam === 8.2 && e.texto === titulo)?.estilo;
+    expect(r.resultados).toEqual(['Ombro direito mais alto', 'Cotovelo afastado do tronco', 'Cotovelo esquerdo mais alto', 'Tornozelo direito mais alto']);
+    expect(estiloDo('Ombro direito mais alto'), 'tem laudo: destaque').toBe('bold');
+    expect(estiloDo('Tornozelo direito mais alto'), 'tem laudo, mesmo sem hipótese: destaque').toBe('bold');
+    expect(estiloDo('Cotovelo afastado do tronco'), 'sem laudo: sem destaque').toBe('normal');
+    expect(estiloDo('Cotovelo esquerdo mais alto'), 'sem laudo: sem destaque').toBe('normal');
+    const tracosDosMusculos = r.escritas.filter((e) => e.tam === 8.4 && e.texto === '-' && e.x >= r.colunaMusculos);
+    expect(tracosDosMusculos, 'um "-" para o braço e outro para os cotovelos').toHaveLength(2);
+    expect(r.escritas.filter((e) => e.texto === 'Sem hipótese definida'), 'só os tornozelos: têm laudo e ele não traz hipótese').toHaveLength(1);
+    expect(r.niveis, 'sem laudo não se inventa Leve nem Acentuado').toEqual(['Acentuado', 'Leve']);
+  });
+
+  it('frente: o valor, o lado e a estimativa dos braços e cotovelos continuam na tabela', async () => {
+    const r = await gerarUma({ medidas: SEM_LAUDO, posicaoDoLaudo: 'frente', idadeAnos: 30 });
+    expect(r.valores).toEqual(['6,4°', '9,3° *', '3,7° *', '3,4°']);
+    expect(r.apoios).toContain('esquerdo mais baixo');
+  });
+
+  it('a medida alinhada (dentro do erro) continua cinza e sem "-" nos músculos, tenha laudo ou não', async () => {
+    const r = await gerarUma({ medidas: [SEM_LAUDO[0], m('cotovelos', 2, { texto: 'Linha dos cotovelos: 2,0° com a horizontal, lado esquerdo mais alto.' })], posicaoDoLaudo: 'frente', idadeAnos: 30 });
+    const alinhado = r.escritas.find((e) => e.tam === 8.2 && e.texto === 'Alinhado')!;
+    expect(alinhado.estilo).toBe('normal');
+    const naMesmaLinha = r.escritas.filter((e) => e.pagina === alinhado.pagina && e.x >= r.colunaMusculos && Math.abs(e.y - alinhado.y) < 3);
+    expect(naMesmaLinha.map((e) => e.texto)).toEqual([]);
+  });
+
+  it('análise livre (sem a posição da foto): nenhuma medida é "sem laudo", então não há "-" nos músculos nem texto fora do normal', async () => {
+    const r = await gerarUma({ vistaNome: 'livre', tituloDaAnalise: 'Análise livre', medidas: [m('cobb', 21.4, { texto: 'Ângulo entre as duas retas (tipo Cobb): 21,4°.' })] });
+    expect(r.escritas.filter((e) => e.tam === 8.4 && e.texto === '-')).toEqual([]);
+  });
+
+  it('página dos detalhes: sem as notas "Dentro do erro do método…" e "Sem hipótese de grupo muscular…", que a tabela já diz', async () => {
+    const medidas = [...NIVEIS, m('joelho-e', 191, { sentido: 'varo', texto: 'Ângulo do joelho esquerdo: 191,0° em varo.' })];
+    const r = await gerarUma({ medidas, posicaoDoLaudo: 'frente', idadeAnos: 30 });
+    expect(r.texto).toContain(TITULO_DETALHES);
+    expect(r.texto, 'a tabela já diz que os quadris estão alinhados').not.toContain('Dentro do erro do método (3°), sem hipótese');
+    expect(r.texto, 'a tabela já diz o motivo do joelho em varo').not.toContain('Sem hipótese de grupo muscular com apoio em estudo');
+    expect(r.musculos).toContain('Sem hipótese com apoio em estudo (joelho em varo).');
+    expect(r.escritas.filter((e) => e.texto === 'Alinhado' && e.tam === 8.2)).toHaveLength(1);
+  });
+
+  it('região só com incômodos: a tabela os mostra no lugar dos músculos e a página dos detalhes não os repete', async () => {
+    const r = await gerarUma({ medidas: [m('linha-joelhos', 6, { texto: 'Linha dos joelhos: 6,0° com a horizontal, lado direito mais alto.' })], posicaoDoLaudo: 'frente', idadeAnos: 30 });
+    expect(r.rotulos).toEqual(['Incômodo']);
+    expect(r.texto).toContain(TITULO_DETALHES);
+    expect(r.texto).not.toContain('Possíveis incômodos');
+    expect(r.texto).toContain('O que a pesquisa mostra');
+    expect(r.texto).toContain('Fontes');
+  });
+
+  it('região com tensos e fracos: o incômodo, que a tabela não mostra, continua na página dos detalhes', async () => {
+    const r = await gerarUma({ medidas: [NIVEIS[1]], posicaoDoLaudo: 'frente', idadeAnos: 30 });
+    expect(r.rotulos).toEqual(['Tensos', 'Fracos']);
+    expect(r.texto).toContain('Possíveis incômodos');
+    expect(r.texto).toContain('Tensão no pescoço e na parte de cima das costas do lado direito');
   });
 });

@@ -224,8 +224,9 @@ Pedido do Rafael em 16/12/2026: guardar a avaliação nos exames do cliente, com
   citar isso, o Rafael precisa dar o OK do texto (regra do repositório: nada de texto jurídico sem o OK dele).
 - **Dois PDFs na tela de cada posição.** "PDF desta posição" gera o relatório da vista que está na tela. Ao lado dele, "PDF da sessão
   (4 posições)" (pedido do Rafael em 25/12/2026, porque o PDF de todas as posições só aparecia no fim da aba Medidas do resumo) é um
-  atalho para o mesmo `gerarPdfDaSessao` do botão "Gerar PDF da sessão" do resumo: mesmos dados, mesma comparação com a avaliação
-  anterior e mesmos avisos. Leva as posições que já têm medidas (as vazias ficam de fora, mesmo com o "4" no nome) e fica desligado se
+  atalho para o mesmo `gerarPdfDaSessao` do botão "Gerar PDF da sessão" do resumo: mesmos dados e, se a caixinha "Incluir a comparação…"
+  estiver marcada (desligada de início, ver a seção 11), a mesma comparação com a avaliação anterior e os mesmos avisos. Leva as posições
+  que já têm medidas (as vazias ficam de fora, mesmo com o "4" no nome) e fica desligado se
   nenhuma tem; já uma posição vazia na tela não o desliga. A caixinha "Incluir a foto com as marcações" da tela é a mesma "Incluir as
   fotos" do resumo (um estado só na página). Só aparece onde a posição já tem foto, como "PDF desta posição". O laudo por região
   continua na aba "Laudo por região" do resumo. `useRelatoriosDaSessao` devolve `gerandoDaSessao` para só o botão tocado mostrar o
@@ -692,7 +693,8 @@ pés, com uma faixa por região (seção seguinte).
 
 Pedido: o PDF de uma posição (`gerarRelatorioAngular`, em `relatorio.ts`) abria com números e frases corridas. Agora a **primeira tabela já diz
 qual lado está mais alto e qual está mais baixo, o que o ângulo quer dizer e os grupos musculares que podem estar envolvidos**. Vale para
-frente, costas, perfil direito e perfil esquerdo. O PDF da sessão (4 posições, `relatorioSessao.ts`) **não mudou**.
+frente, costas, perfil direito e perfil esquerdo. O desenho do PDF da sessão (4 posições, `relatorioSessao.ts`) **não mudou**; só a comparação
+passou a ser opcional nos dois PDFs (último item desta seção).
 
 - **Página 1.** Cabeçalho, foto (de 62 a 118 mm: ocupa o que a tabela deixa) e a tabela **Resultados**, com as colunas **Medida | Valor | Resultado |
   Músculos que podem estar envolvidos** ("hipóteses, a conferir no exame físico"). Sem a posição da foto (análise livre) a tabela se chama
@@ -709,24 +711,56 @@ frente, costas, perfil direito e perfil esquerdo. O PDF da sessão (4 posições
     lado esquerdo"). As frases genéricas do catálogo ("do lado mais alto", "do lado da inclinação", "do lado para onde a cabeça inclina") são
     trocadas pelo lado certo por `hipoteseComLado` (`laudoMusculos.ts`), sem mexer no catálogo. Medida que a foto não separa de normal leva
     "Só se o exame confirmar a alteração:" antes dos grupos; região sem estudo de apoio diz o motivo em itálico ("Sem hipótese com apoio em estudo
-    (joelho em varo)"); região de postura sem hipótese diz "Sem hipótese definida".
+    (joelho em varo)"); medida que **tem texto de laudo** mas cujo laudo não define hipótese (o tronco de perfil, o tornozelo) diz "Sem hipótese
+    definida".
+  - *Medida sem texto de laudo* (30/12/2026): braço, cotovelo, desnível dos ombros em cm, cabeça à frente do ombro e quadril de perfil, fio de
+    prumo e ferramenta livre com a posição da foto não têm entrada no catálogo (`CATALOGO`). A linha mostra o lado ou o sentido que a medida já
+    sabe, o **título do Resultado em letra normal** (cor escura, sem negrito: o negrito é de quem tem laudo) e **"-"** na coluna dos músculos, sem
+    "Leve" nem "Acentuado" e sem "Sem hipótese definida" (que daria a entender que existe um laudo). `resultadoDireto.ts` marca isso em
+    `LinhaDoResultado.semLaudo` (só com a posição da foto; sem ela nada é "sem laudo", porque nenhuma medida tem laudo). Dentro de 3° continua
+    "Alinhado", cinza.
   - A tabela só se divide **entre uma linha e outra**, com o cabeçalho repetido e o título "Resultados (continuação)". A legenda sob a tabela explica
     só o que aparece nela: "Alinhado", o desenho (D e E, bolinha laranja), o `*` e as medidas em cm.
   - A caixa **"Observações das medidas"** ("Leitura" quando não há coluna de resultado) só aparece se alguma linha tem frase que a tabela não diz:
     a ressalva do método (por exemplo "Não é o ângulo de Cobb"), o aviso da ordem dos pés e o texto das ferramentas livres.
-- **Página 2.** Com avaliação anterior, a **tabela de comparação** (Medida | Agora | Antes (data) | Variação) e as notas de comparabilidade. Depois,
-  "Detalhes das hipóteses: incômodos, condutas e fontes" (os blocos de sempre, com a faixa de cada região, **sem repetir** Tensos e Fracos, que já
-  estão na tabela, e com o lado resolvido), a caixa amarela **"A avaliação do fisioterapeuta é necessária"** e a nota de como foi medido.
+- **Página 2.** Só com a caixinha da comparação marcada (ver o último item), a **tabela de comparação** (Medida | Agora | Antes (data) |
+  Variação) e as notas de comparabilidade. Depois, "Detalhes das hipóteses: incômodos, condutas e fontes" (os blocos de sempre, com a faixa de
+  cada região e o lado resolvido), a caixa amarela **"A avaliação do fisioterapeuta é necessária"** e a nota de como foi medido. **Sem repetir o
+  que a tabela já diz** (30/12/2026): Tensos e Fracos não voltam; o incômodo não volta quando a tabela já o mostra no lugar dos músculos
+  (região só com incômodo, como a linha dos joelhos; `linhasDoBloco(bloco, { semMusculos: true })` cuida disso); e não há mais as notas "Dentro
+  do erro do método (3°), sem hipótese: …" e "Sem hipótese de grupo muscular com apoio em estudo (…): …" nem a frase "Nenhuma região acima do erro
+  do método tem hipótese…", porque a tabela já diz "Alinhado" e o motivo. A seção "Detalhes das hipóteses" só abre se há ao menos um bloco. O
+  PDF da sessão (4 posições) continua com as notas e a frase (`notasDaSecaoDeMusculos`, `TEXTO_SECAO_MUSCULOS_VAZIA`).
 - **Código.** `resultadoDireto.ts` (sem jsPDF: `resultadoDaMedida`, `musculosDoItem`, `linhasDoResultado`) decide o que escrever; `relatorio.ts`
   só desenha. `secaoDeMusculos(posicoes, idade, { ladoDoItem })` junta os blocos por posição, medida **e lado** (lados diferentes não se juntam) e
   `linhasDoBloco(bloco, { semMusculos: true })` tira Tensos e Fracos dos detalhes. Nada disso é gravado: é só exibição.
 - **Limites (para dizer ao Rafael).** Os músculos são **hipóteses tiradas só da foto**, não diagnóstico, e só saem quando a posição da foto é
-  conhecida. Até 3° é "Alinhado", sem músculos. Braço, cotovelo, tornozelo e outras medidas sem hipótese no catálogo dizem "Sem hipótese definida".
-  A linha dos joelhos só tem incômodo. No **tronco** o lado é "da foto" (a medida não sabe de que lado do cliente é), então os músculos mantêm "do
-  lado da inclinação". Em perfil, protração, tronco, cifose e lordose não têm resultado direto ("-").
-- **Testes.** `src/test/angularResultadoDireto.test.ts` (as regras de texto, de lado e de músculos) e o bloco "PDF de uma posição: resultado
-  direto…" em `src/test/angularRelatorioSessao.test.ts` (frente, costas, os dois perfis, análise livre, tabela comprida, foto). O teste de costas
-  confere que o desenho inverte (E à esquerda de quem olha) e que a bolinha laranja segue o lado do cliente.
+  conhecida. Até 3° é "Alinhado", sem músculos. Braço e cotovelo (sem texto de laudo) mostram "-"; tornozelo e outras medidas que têm laudo mas
+  nenhuma hipótese no catálogo dizem "Sem hipótese definida". A linha dos joelhos só tem incômodo. No **tronco** o lado é "da foto" (a medida não
+  sabe de que lado do cliente é), então os músculos mantêm "do lado da inclinação". Em perfil, protração, tronco, cifose e lordose não têm
+  resultado direto ("-").
+- **Comparação só quando marcada (pedido do Rafael, 30/12/2026).** A tabela de comparação ia sozinha para o PDF sempre que havia avaliação
+  anterior. Agora a caixinha **"Incluir a comparação com a avaliação de DD/MM/AAAA"** (**desligada** de início) decide, nos **dois** PDFs, o da
+  posição e o da sessão de 4 posições (botão do resumo e atalho da tela da posição):
+  - Ela fica ao lado de "Incluir a foto com as marcações" na tela da posição (só com paciente escolhido) e ao lado de "Incluir as fotos" no
+    resumo. É **um estado só na página** (`comComparacao` em `AnaliseAngular.tsx`): marcada numa tela, aparece marcada na outra. Volta a desligar
+    ao trocar de paciente e em "Começar uma nova sessão".
+  - O texto diz com **qual avaliação** vai comparar (`rotuloDaComparacaoNoPdf`, em `textosSessao.ts`): a data do dia de Brasília, "(de hoje)" se for
+    do mesmo dia, "(data não informada)" se a avaliação não tem data. Sem avaliação anterior a caixinha fica **desligada e desabilitada**, com
+    "…com a avaliação anterior (ainda não há)". O PDF da posição compara com a avaliação que a tela da posição escolheu e o da sessão com a que o
+    resumo escolheria; quando são avaliações diferentes, o texto diz as duas ("… de 01/03/2026 (o PDF da sessão usa a avaliação de 01/04/2026)").
+  - **Os avisos de comparabilidade** (`avisos` do PDF da posição e `avisosGerais` do da sessão: nível da foto diferente, posição que só estava na
+    anterior, referência dos ombros mudada) só saem **junto** com a comparação. O cartão "Comparar com avaliação anterior" **na tela** não mudou:
+    continua mostrando a comparação e os avisos, marcada a caixinha ou não.
+  - Código: `useRelatoriosDaSessao(..., comComparacao)` em `useSessaoDoPaciente.ts` zera `anterior`, `avisos` e `avisosGerais` quando ela está
+    desligada; `CaixinhaDaComparacao` (em `ResumoSessao.tsx`) é o componente das duas telas. A análise livre (`useAnaliseLivre`) não tem
+    comparação e não mudou.
+- **Testes.** `src/test/angularResultadoDireto.test.ts` (as regras de texto, de lado, de músculos e de "sem laudo"), o bloco "PDF de uma posição:
+  resultado direto…" em `src/test/angularRelatorioSessao.test.ts` (frente, costas, os dois perfis, análise livre, tabela comprida, foto, braços e
+  cotovelos em letra normal com "-", página 2 sem repetição; o simulador do jsPDF guarda o estilo da fonte para conferir o negrito), a seção
+  "comparar com a avaliação anterior" de `src/test/analiseAngularSessao.test.tsx` (caixinha desligada de início, marcada e desmarcada, estado
+  único entre as telas, reinício ao trocar de paciente e em nova sessão) e `src/test/angularComparacaoNoPdf.test.ts` (o texto da caixinha). O teste
+  de costas confere que o desenho inverte (E à esquerda de quem olha) e que a bolinha laranja segue o lado do cliente.
 
 ### O que ainda falta
 

@@ -499,14 +499,16 @@ export function notasDaSecaoDeMusculos(s: SecaoDeMusculos, comVista: boolean): s
 
 /**
  * Linhas rotuladas de um bloco, na ordem em que o laudo mostra; listas vazias não geram linha. `semMusculos` tira as linhas de tensos
- * e fracos, para o PDF que já mostrou esses grupos na tabela de resultados e usa o bloco só para incômodos, condutas e fontes.
+ * e fracos, para o PDF que já mostrou esses grupos na tabela de resultados e usa o bloco só para incômodos, condutas e fontes. Na
+ * região que só tem incômodos a tabela os mostra no lugar dos músculos, então esse PDF também não os repete aqui.
  */
 export function linhasDoBloco(b: Pick<BlocoDeMusculos, 'hipotese' | 'nota'>, opcoes: { semMusculos?: boolean } = {}): { rotulo: string; texto: string; apoio: boolean }[] {
   const h = b.hipotese;
   const linhas: { rotulo: string; texto: string; apoio: boolean }[] = [];
+  const incomodosJaNaTabela = !!opcoes.semMusculos && !h.tensos.length && !h.fracos.length;
   if (h.tensos.length && !opcoes.semMusculos) linhas.push({ rotulo: ROTULO_TENSOS, texto: h.tensos.join('; '), apoio: false });
   if (h.fracos.length && !opcoes.semMusculos) linhas.push({ rotulo: ROTULO_FRACOS, texto: h.fracos.join('; '), apoio: false });
-  if (h.incomodos.length) linhas.push({ rotulo: ROTULO_INCOMODOS, texto: h.incomodos.join('; '), apoio: false });
+  if (h.incomodos.length && !incomodosJaNaTabela) linhas.push({ rotulo: ROTULO_INCOMODOS, texto: h.incomodos.join('; '), apoio: false });
   const conduta = [h.alongar.length && `Alongar: ${h.alongar.join('; ')}.`, h.fortalecer.length && `Fortalecer: ${h.fortalecer.join('; ')}.`].filter(Boolean);
   if (conduta.length) linhas.push({ rotulo: ROTULO_SE_CONFIRMAR, texto: conduta.join(' '), apoio: false });
   const forca = [h.tensos.length + h.fracos.length > 0 && `Músculos: ${ROTULO_EVIDENCIA[h.evidenciaMusculos]}.`, h.incomodos.length > 0 && `Incômodos: ${ROTULO_EVIDENCIA[h.evidenciaIncomodos]}.`].filter(Boolean);

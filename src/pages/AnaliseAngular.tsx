@@ -19,7 +19,7 @@ import AnaliseLivre from '@/components/angular/AnaliseLivre';
 import AnaliseEstatistica from '@/components/angular/AnaliseEstatistica';
 import { EditorDaFoto } from '@/components/angular/EditorDaFoto';
 import LaudoPorRegiao, { type PosicaoDoLaudo } from '@/components/angular/LaudoPorRegiao';
-import ResumoSessao, { SeletorDeAnterior, TabelaComparacao, TextoDaMedida } from '@/components/angular/ResumoSessao';
+import ResumoSessao, { CaixinhaDaComparacao, SeletorDeAnterior, TabelaComparacao, TextoDaMedida } from '@/components/angular/ResumoSessao';
 import { AvisosDaMarcacao, SentidoDoOlhar, SessaoVistas, type AbaDaSessao } from '@/components/angular/SessaoVistas';
 import { useConfirmacao } from '@/components/angular/ConfirmarAcao';
 import { AVISO_FOTO_DA_GALERIA, DICA_COMPARAR, INSTRUCAO_DA_POSICAO, ONDE_ARRASTAR } from '@/components/angular/textosSessao';
@@ -94,6 +94,7 @@ export default function AnaliseAngular() {
 
   const [anteriorId, setAnteriorId] = useState('');
   const [comFoto, setComFoto] = useState(true);
+  const [comComparacao, setComComparacao] = useState(false);
   const [modoVideo, setModoVideo] = useState<ModoDeVideo>('ponto');
   const visao = useVisaoDaFoto();
   const visaoLivre = useVisaoDaFoto();
@@ -104,8 +105,9 @@ export default function AnaliseAngular() {
   const [arteSocial, setArteSocial] = useState<{ arte: AnaliseParaExportar; landmarks: (Landmark[] | null)[] } | null>(null);
   const comparadorRef = useRef<HTMLDivElement>(null);
 
-  // A comparação padrão é a avaliação anterior mais recente: ao trocar de paciente, a escolha do anterior é refeita.
-  useEffect(() => { setAnteriorId(''); }, [pacienteId]);
+  // A comparação padrão é a avaliação anterior mais recente: ao trocar de paciente, a escolha do anterior é refeita
+  // e a comparação nos PDFs volta a ficar desligada (quem marca é o profissional, para cada paciente).
+  useEffect(() => { setAnteriorId(''); setComComparacao(false); }, [pacienteId]);
 
   const mudarEstilo = (e: EstiloMarcacao) => { setEstiloLocal(e); salvarEstilo(e); };
 
@@ -243,7 +245,7 @@ export default function AnaliseAngular() {
   }, [noResumo, resumos, estado.itens, estilo]);
 
   const { gerando, gerandoDaSessao, gerarPdf, gerarPdfDaSessao } = useRelatoriosDaSessao({
-    estadoRef, posicao, resumo, temFoto: !!foto, paciente, profile, estilo, comFoto, anteriorDaPosicao, anteriorDoResumo, idadeAnos: paciente?.idade ?? null,
+    estadoRef, posicao, resumo, temFoto: !!foto, paciente, profile, estilo, comFoto, anteriorDaPosicao, anteriorDoResumo, comComparacao, idadeAnos: paciente?.idade ?? null,
   });
 
   // ---- paciente e sessão ----
@@ -274,7 +276,7 @@ export default function AnaliseAngular() {
     titulo: 'Começar uma nova sessão?',
     texto: 'As fotos e os pontos desta sessão serão descartados. As posições já salvas continuam no prontuário.',
     confirmar: 'Começar nova sessão',
-    aoConfirmar: () => { acoes.reiniciar(); setAnteriorId(''); },
+    aoConfirmar: () => { acoes.reiniciar(); setAnteriorId(''); setComComparacao(false); },
   });
 
   const donoDasNotas = pacienteDaSessao(estado);
@@ -349,7 +351,7 @@ export default function AnaliseAngular() {
                 posicoes={VISTAS_DA_SESSAO.map((p) => ({ posicao: p, estado: estadoDaAba(estado.itens[p]), medidas: resumos[p].medidas }))}
                 membros={paresMembrosSuperiores(VISTAS_DA_SESSAO.map((p) => ({ posicao: p, medidas: resumos[p].medidas })))}
                 anteriores={anteriores} anteriorId={anteriorDoResumo?.id ?? ''} anterior={anteriorDoResumo} comparacao={comparacaoDaSessao}
-                comFoto={comFoto} aoMudarComFoto={setComFoto} aoEscolherAnterior={setAnteriorId} aoIr={acoes.ir}
+                comFoto={comFoto} aoMudarComFoto={setComFoto} comComparacao={comComparacao} aoMudarComComparacao={setComComparacao} aoEscolherAnterior={setAnteriorId} aoIr={acoes.ir}
                 aoGerarPdf={() => void gerarPdfDaSessao()} gerando={gerando} temPaciente={!!paciente} aoNovaSessao={novaSessao}
                 laudo={<LaudoPorRegiao posicoes={posicoesDoLaudo} idadeAnos={paciente?.idade ?? null} pacienteId={paciente?.id ?? null} sessaoId={estado.id} userId={user?.id} />} />
             ) : (
@@ -479,6 +481,7 @@ export default function AnaliseAngular() {
                           {baixando ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageDown className="h-4 w-4" />} Baixar imagem
                         </Button>
                         <label className="flex items-center gap-1.5 text-xs text-muted-foreground"><input type="checkbox" checked={comFoto} onChange={(e) => setComFoto(e.target.checked)} /> Incluir a foto com as marcações</label>
+                        {paciente && <CaixinhaDaComparacao anterior={anteriorDaPosicao} daSessao={anteriorDoResumo} marcada={comComparacao} aoMudar={setComComparacao} />}
                       </div>
                       {!paciente && temResultado && <p className="text-[11px] text-muted-foreground">Escolha um paciente no topo para guardar nos exames dele. A análise e o PDF funcionam sem paciente.</p>}
                       {paciente && temResultado && !outroPaciente && <p className="text-[11px] text-muted-foreground" data-testid="aviso-do-salvar">Ao salvar, as medidas e a foto com as marcações ficam nos exames de {paciente.nome}.</p>}
